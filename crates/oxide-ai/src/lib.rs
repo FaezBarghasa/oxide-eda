@@ -5,6 +5,7 @@
 //! "AI proposes, Deterministic Rules validate."
 
 pub mod altium_catalog;
+pub mod co_layout;
 pub mod intent;
 pub mod mcp;
 pub mod prompt;

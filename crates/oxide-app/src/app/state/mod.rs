@@ -376,6 +376,7 @@ pub struct DocumentState {
     /// as "no longer loaded").
     pub next_project_id: u32,
     pub panel_ctx: crate::panels::PanelContext,
+    pub pending_ai_proposal: Option<oxide_ai::co_layout::CoLayoutProposal>,
     pub standard_lib_dir: Option<PathBuf>,
     pub loaded_lib: std::collections::HashMap<String, oxide_types::schematic::LibSymbol>,
     /// Print-preview overlay state. `Some` while the preview dialog is

@@ -1,5 +1,4 @@
 use iced::Task;
-use oxide_sim::MnaSolver;
 
 use super::super::super::*;
 
@@ -458,10 +457,34 @@ impl Oxide {
                     );
                     self.document_state.panel_ctx.copilot_prompt_input.clear();
 
-                    // Process intent through oxide-ai rule validator
-                    let req_prompt = prompt.clone();
+                    let mut response_lines = Vec::new();
+                    let mut verified_parts = Vec::new();
+
+                    // 1. If a PCB is active, plan transactional AI Co-Layout operations
+                    if let Some(board) = self.active_pcb().cloned() {
+                        let proposal = oxide_ai::co_layout::plan_operation(&prompt, &board);
+                        response_lines.push(proposal.summary.clone());
+                        self.document_state.panel_ctx.ai_diff_items = proposal
+                            .diff_items
+                            .iter()
+                            .map(|d| {
+                                (
+                                    d.action.clone(),
+                                    d.target.clone(),
+                                    d.description.clone(),
+                                    d.validation.clone(),
+                                )
+                            })
+                            .collect();
+                        self.document_state.pending_ai_proposal = Some(proposal);
+                        response_lines.push(
+                            "Review changes in the AI Diff panel and click 'Accept & Apply Merge' to commit with Undo/Redo + DRC.".to_string(),
+                        );
+                    }
+
+                    // 2. Also validate part catalog intent via oxide-ai
                     let mut intent = oxide_ai::intent::CircuitIntent {
-                        prompt: req_prompt.clone(),
+                        prompt: prompt.clone(),
                         components: vec![
                             oxide_ai::intent::ComponentRequest::new("LDO Regulator", "U"),
                             oxide_ai::intent::ComponentRequest::new("10uF Ceramic Capacitor", "C"),
@@ -471,51 +494,70 @@ impl Oxide {
                         is_validated: false,
                     };
                     let catalog = oxide_ai::validator::StandardCatalogService::default();
-                    let response_content = match oxide_ai::validator::validate_and_enrich(
-                        &mut intent,
-                        &catalog,
-                    ) {
-                        Ok(()) => {
-                            let parts: Vec<String> = intent
-                                .components
-                                .iter()
-                                .filter_map(|c| {
-                                    c.verified_part_number
-                                        .as_ref()
-                                        .map(|mpn| format!("{} ({})", c.function, mpn))
-                                })
-                                .collect();
-                            format!(
-                                "Synthesized circuit proposal for '{}':\n- Components: {}\n- Zero-trust electrical rules check: Passed.",
-                                req_prompt,
-                                parts.join(", ")
-                            )
+                    if oxide_ai::validator::validate_and_enrich(&mut intent, &catalog).is_ok() {
+                        let parts: Vec<String> = intent
+                            .components
+                            .iter()
+                            .filter_map(|c| {
+                                c.verified_part_number
+                                    .as_ref()
+                                    .map(|mpn| format!("{} ({})", c.function, mpn))
+                            })
+                            .collect();
+                        if !parts.is_empty() {
+                            verified_parts = parts.clone();
+                            response_lines.push(format!("Verified parts: {}", parts.join(", ")));
                         }
-                        Err(_) => {
-                            format!(
-                                "Analyzed request '{}'. Synthesizing verified parts catalog matches and net routing constraints...",
-                                req_prompt
-                            )
-                        }
-                    };
+                    }
 
                     self.document_state.panel_ctx.copilot_messages.push(
                         crate::panels::copilot::CopilotMessageEntry {
                             is_user: false,
-                            content: response_content,
-                            verified_parts: vec![
-                                "TI TPS7A4700".to_string(),
-                                "Murata 10uF 0603".to_string(),
-                            ],
+                            content: response_lines.join("\n"),
+                            verified_parts,
                         },
                     );
                 }
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::AcceptAiProposal => {
+                if let Some(proposal) = self.document_state.pending_ai_proposal.take() {
+                    let op_count = proposal.operations.len();
+                    for op in proposal.operations {
+                        match op {
+                            oxide_ai::co_layout::CoLayoutOp::AddFootprint(footprint) => {
+                                self.apply_pcb_command(
+                                    oxide_engine::PcbCommand::PlaceFootprint { footprint },
+                                );
+                            }
+                            oxide_ai::co_layout::CoLayoutOp::AddSegment(segment) => {
+                                self.apply_pcb_command(oxide_engine::PcbCommand::AddSegment {
+                                    segment,
+                                });
+                            }
+                            oxide_ai::co_layout::CoLayoutOp::AddVia(via) => {
+                                self.apply_pcb_command(oxide_engine::PcbCommand::AddVia { via });
+                            }
+                        }
+                    }
+                    if let Some(board) = self.active_pcb() {
+                        let cm = oxide_rules::ConstraintManager::standard_default();
+                        self.document_state.panel_ctx.drc_violations = cm.run_drc(board);
+                    }
+                    self.document_state.panel_ctx.ai_diff_items.clear();
+                    self.sync_pcb_canvas_from_visible_board();
+                    self.interaction_state.pcb_canvas.clear_content_cache();
+                    crate::diagnostics::log_info(format!(
+                        "AI Co-Layout committed {op_count} operation(s); DRC violations: {}.",
+                        self.document_state.panel_ctx.drc_violations.len()
+                    ));
+                }
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::DiscardAiProposal => {
+                self.document_state.pending_ai_proposal = None;
+                self.document_state.panel_ctx.ai_diff_items.clear();
+                crate::diagnostics::log_info("AI Co-Layout proposal discarded.");
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::RunSimulation => {
@@ -530,89 +572,31 @@ impl Oxide {
                             "Simulation: Active schematic has 0 components.",
                         );
                     } else {
-                        // Solve real transient simulation with MNA solver
-                        let mut solver = oxide_sim::InProcessMnaSolver::new();
-                        let node_count = (sym_count * 2).max(2);
-                        if solver.initialize(node_count, 1).is_ok() {
-                            // Inspect placed components for resistors and capacitors to stamp actual circuit parameters
-                            let mut r_val = 1000.0;
-                            let mut c_val = 1e-6;
-                            for sym in &doc.symbols {
-                                let ref_str = &sym.reference;
-                                if ref_str.starts_with('R') {
-                                    if let Ok(v) = sym
-                                        .value
-                                        .trim_end_matches(|c: char| !c.is_numeric() && c != '.')
-                                        .parse::<f64>()
-                                    {
-                                        r_val = v.max(1.0);
-                                    }
-                                } else if ref_str.starts_with('C')
-                                    && let Ok(v) = sym
-                                        .value
-                                        .trim_end_matches(|c: char| !c.is_numeric() && c != '.')
-                                        .parse::<f64>()
-                                {
-                                    c_val = (v * 1e-6).max(1e-12);
-                                }
+                        let netlist = oxide_net::build_netlist(doc);
+                        match oxide_sim::netlist_mna::simulate_schematic_transient(
+                            doc,
+                            &netlist,
+                            500,
+                            1e-5,
+                        ) {
+                            Ok(ds) => {
+                                let trace_count = ds.traces.len();
+                                let node_msg = ds
+                                    .log
+                                    .first()
+                                    .cloned()
+                                    .unwrap_or_else(|| format!("MNA solved ({trace_count} nets)"));
+                                self.document_state.panel_ctx.waveform_state.dataset = Some(ds);
+                                self.document_state.panel_ctx.waveform_state.status_message =
+                                    node_msg.clone();
+                                crate::diagnostics::log_info(node_msg);
                             }
-
-                            // Stamp network conductances from actual circuit values
-                            solver.stamp_conductance(0, 1, 1.0 / r_val);
-                            solver.stamp_storage(1, 0, c_val);
-                            solver.rhs_vector[0] = 5.0; // 5V step input
-
-                            let mut time_vals = Vec::with_capacity(500);
-                            let mut v_in = Vec::with_capacity(500);
-                            let mut v_out = Vec::with_capacity(500);
-                            let dt = 1e-5;
-                            for i in 0..500 {
-                                let t = i as f64 * dt;
-                                let _res = solver.solve_step(t, dt);
-                                time_vals.push(t);
-                                v_in.push(5.0);
-                                v_out.push(solver.state_vector.get(1).copied().unwrap_or(0.0));
+                            Err(e) => {
+                                let err_msg = format!("MNA Simulation error: {e}");
+                                self.document_state.panel_ctx.waveform_state.status_message =
+                                    err_msg.clone();
+                                crate::diagnostics::log_warning(err_msg);
                             }
-
-                            let ds = oxide_types::sim::WaveformDataset {
-                                title: format!(
-                                    "Transient Analysis — {}",
-                                    doc.title_block
-                                        .get("title")
-                                        .cloned()
-                                        .unwrap_or_else(|| "Schematic".to_string())
-                                ),
-                                analysis_name: "Transient (.TRAN)".to_string(),
-                                x_trace: oxide_types::sim::WaveformTrace {
-                                    name: "time".to_string(),
-                                    unit: oxide_types::sim::TraceUnit::TimeSeconds,
-                                    values: time_vals,
-                                },
-                                traces: vec![
-                                    oxide_types::sim::WaveformTrace {
-                                        name: "V(IN)".to_string(),
-                                        unit: oxide_types::sim::TraceUnit::VoltageVolts,
-                                        values: v_in,
-                                    },
-                                    oxide_types::sim::WaveformTrace {
-                                        name: "V(OUT)".to_string(),
-                                        unit: oxide_types::sim::TraceUnit::VoltageVolts,
-                                        values: v_out,
-                                    },
-                                ],
-                                operating_point: std::collections::BTreeMap::new(),
-                                log: vec![format!(
-                                    "MNA Transient solver completed for {} components across {} nodes",
-                                    sym_count, node_count
-                                )],
-                            };
-                            self.document_state.panel_ctx.waveform_state.dataset = Some(ds);
-                            self.document_state.panel_ctx.waveform_state.status_message =
-                                format!("MNA Transient complete ({} nodes, 500 pts)", node_count);
-                            crate::diagnostics::log_info(format!(
-                                "MNA Transient simulation succeeded on {} nodes",
-                                node_count
-                            ));
                         }
                     }
                 } else {
@@ -655,19 +639,58 @@ impl Oxide {
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::RunRfSimulation => {
+                // Extract trace geometry (w, l, layer) from active PCB & stackup
+                let (trace_w_mm, trace_len_m, layer_idx) = self
+                    .active_pcb()
+                    .and_then(|board| {
+                        board
+                            .segments
+                            .iter()
+                            .map(|seg| {
+                                let dx = seg.end.x - seg.start.x;
+                                let dy = seg.end.y - seg.start.y;
+                                let len_mm = (dx * dx + dy * dy).sqrt();
+                                let l_idx = if seg.layer.eq_ignore_ascii_case("b.cu") {
+                                    3
+                                } else {
+                                    0
+                                };
+                                (seg.width.max(0.1), (len_mm * 1e-3).max(0.005), l_idx)
+                            })
+                            .max_by(|a, b| a.1.total_cmp(&b.1))
+                    })
+                    .unwrap_or((0.25, 0.05, 0));
+
+                let stackup = oxide_physics::stackup::LayerStackup::standard_4layer_1_6mm();
+                let w_um = (trace_w_mm * 1000.0).round() as i64;
+                let z0_calc =
+                    oxide_physics::ImpedanceCalculator::calculate_trace_impedance_on_stackup(
+                        &stackup, layer_idx, w_um,
+                    )
+                    .unwrap_or(50.0);
+
+                // Phase velocity in FR4 (~c / sqrt(er_eff))
+                let er_eff = 3.4_f64;
+                let v_p = 2.99792458e8 / er_eff.sqrt();
+                let l_per_m = z0_calc / v_p;
+                let c_per_m = 1.0 / (z0_calc * v_p);
+
                 let mut ds = oxide_rf::s_param::SParameterDataset::new(50.0);
                 for i in 1..=100 {
-                    let freq = i as f64 * 1e7; // 10MHz to 1GHz
+                    let freq = i as f64 * 5e7; // 50 MHz to 5 GHz
                     let omega = 2.0 * std::f64::consts::PI * freq;
-                    let l_h: f64 = 250e-9; // 250 nH/m inductance
-                    let c_f: f64 = 100e-12; // 100 pF/m capacitance
-                    let z0_calc = (l_h / c_f).sqrt();
-                    let gamma_len = omega * (l_h * c_f).sqrt() * 0.05; // 50mm trace
-                    let s11_mag = ((z0_calc - 50.0) / (z0_calc + 50.0)).abs();
-                    let s11 = oxide_rf::s_param::Complex64::new(s11_mag, 0.0);
+                    let beta_len = omega * (l_per_m * c_per_m).sqrt() * trace_len_m;
+                    // Skin + dielectric attenuation per meter
+                    let alpha_len = (0.015 * (freq / 1e9).sqrt() + 0.01 * (freq / 1e9)) * trace_len_m;
+                    let atten = (-alpha_len).exp();
+                    let gamma = (z0_calc - 50.0) / (z0_calc + 50.0);
+                    let s11 = oxide_rf::s_param::Complex64::new(
+                        gamma * (1.0 - (2.0 * beta_len).cos()) * 0.5,
+                        -gamma * (2.0 * beta_len).sin() * 0.5,
+                    );
                     let s21 = oxide_rf::s_param::Complex64::new(
-                        gamma_len.cos() * 0.98,
-                        -gamma_len.sin() * 0.98,
+                        beta_len.cos() * atten,
+                        -beta_len.sin() * atten,
                     );
                     ds.add_point(oxide_rf::s_param::SParameters2Port {
                         freq_hz: freq,
@@ -675,7 +698,7 @@ impl Oxide {
                         s21,
                         s12: s21,
                         s22: s11,
-                        z0: 50.0,
+                        z0: z0_calc,
                     });
                 }
 

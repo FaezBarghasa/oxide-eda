@@ -519,6 +519,7 @@ impl Oxide {
             sch_list_filter: self.document_state.panel_ctx.sch_list_filter.clone(),
             outjob_last_status: self.document_state.panel_ctx.outjob_last_status.clone(),
             net_class_profile: self.document_state.panel_ctx.net_class_profile.clone(),
+            ai_diff_items: self.document_state.panel_ctx.ai_diff_items.clone(),
         };
         self.document_state.panel_ctx.project_tree =
             crate::panels::build_project_tree(&self.document_state.panel_ctx);

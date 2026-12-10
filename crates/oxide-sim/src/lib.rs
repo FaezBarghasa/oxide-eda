@@ -12,6 +12,7 @@ pub mod abm;
 pub mod analysis;
 pub mod deck;
 pub mod engine;
+pub mod netlist_mna;
 pub mod parser;
 pub mod simulator;
 

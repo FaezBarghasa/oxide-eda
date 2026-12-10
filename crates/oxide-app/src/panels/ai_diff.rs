@@ -54,47 +54,24 @@ pub fn view_ai_diff<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         .align_y(iced::Alignment::Center),
     );
 
-    let changes = [
-        (
-            DiffClassification::Added,
-            "+ Add Component",
-            "U1 (TI TPS7A4700RGWR)",
-            "Low-Noise LDO Regulator",
-            "Verified (DigiKey #296-30232-1-ND)",
-        ),
-        (
-            DiffClassification::Added,
-            "+ Add Component",
-            "C1 (Murata GRM188R61E106MA73D)",
-            "10µF 25V X5R 0603",
-            "Verified (Mouser #81-GRM188R61E106MA73)",
-        ),
-        (
-            DiffClassification::Modified,
-            "~ Mod Routing",
-            "VIN -> U1.IN, C1.1",
-            "Coupled Accordion Filleted",
-            "Clearance: 250µm verified | Clothoid G2",
-        ),
-        (
-            DiffClassification::Modified,
-            "~ Mod Routing",
-            "VOUT -> U1.OUT, C2.1",
-            "Regulated 3.3V Power Net",
-            "Width: 400µm rule applied | SAH BVH Pass",
-        ),
-        (
-            DiffClassification::Removed,
-            "- Del Component",
-            "R_OLD (Legacy Pullup)",
-            "Redundant 0805 Resistor",
-            "Hungarian Pin-Swap Re-routed",
-        ),
-    ];
-
     let mut diff_col = Column::new().spacing(4);
 
-    for (idx, (classification, action, target, desc, validation)) in changes.iter().enumerate() {
+    if ctx.ai_diff_items.is_empty() {
+        diff_col = diff_col.push(
+            text("No pending AI Co-Layout proposal. Submit a layout command in Signal AI / Copilot (e.g. 'Fanout BGA U1' or 'Place decoupling capacitor around U1').")
+                .size(11)
+                .color(theme_ext::text_secondary(&ctx.tokens)),
+        );
+    }
+
+    for (idx, (action, target, desc, validation)) in ctx.ai_diff_items.iter().enumerate() {
+        let classification = if action.starts_with('-') {
+            DiffClassification::Removed
+        } else if action.starts_with('~') {
+            DiffClassification::Modified
+        } else {
+            DiffClassification::Added
+        };
         let tag_color = match classification {
             DiffClassification::Added => iced::Color::from_rgb(0.15, 0.85, 0.30),
             DiffClassification::Removed => iced::Color::from_rgb(0.90, 0.20, 0.20),
@@ -104,19 +81,19 @@ pub fn view_ai_diff<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         diff_col = diff_col.push(
             container(
                 row![
-                    text(*action)
+                    text(action.as_str())
                         .size(10)
                         .color(tag_color)
                         .width(Length::FillPortion(2)),
-                    text(*target)
+                    text(target.as_str())
                         .size(10)
                         .color(theme_ext::text_primary(&ctx.tokens))
                         .width(Length::FillPortion(3)),
-                    text(*desc)
+                    text(desc.as_str())
                         .size(10)
                         .color(theme_ext::text_secondary(&ctx.tokens))
                         .width(Length::FillPortion(3)),
-                    text(*validation)
+                    text(validation.as_str())
                         .size(10)
                         .color(theme_ext::text_primary(&ctx.tokens))
                         .width(Length::FillPortion(3)),

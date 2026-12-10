@@ -208,4 +208,6 @@ pub struct PanelContext {
     pub outjob_last_status: Option<String>,
     /// Active rule profile name in Net Classes panel ("Standard" | "HDI Advanced").
     pub net_class_profile: String,
+    /// Pending AI Co-Layout diff items shown in AI Diff panel.
+    pub ai_diff_items: Vec<(String, String, String, String)>,
 }
