@@ -1063,6 +1063,72 @@ impl Oxide {
                 ));
                 self.refresh_panel_ctx();
             }
+            crate::panels::PanelMsg::SetSchListFilter(query) => {
+                self.document_state.panel_ctx.sch_list_filter = query.clone();
+            }
+            crate::panels::PanelMsg::ApplyRuleProfile(profile) => {
+                self.document_state.panel_ctx.net_class_profile = profile.clone();
+                let cm = if profile == "HDI Advanced" {
+                    oxide_rules::ConstraintManager::hdi_advanced_default()
+                } else {
+                    oxide_rules::ConstraintManager::standard_default()
+                };
+                if let Some(board) = self.active_pcb() {
+                    self.document_state.panel_ctx.drc_violations = cm.run_drc(board);
+                }
+                crate::diagnostics::log_info(format!(
+                    "Applied '{}' rule profile ({} rules, {} DRC violations).",
+                    profile,
+                    cm.rules.len(),
+                    self.document_state.panel_ctx.drc_violations.len()
+                ));
+            }
+            crate::panels::PanelMsg::OutputJobsRunBatch(kind) => {
+                let status = if let Some(board) = self.active_pcb() {
+                    match kind.as_str() {
+                        "gerber" => match oxide_output::GerberExporter::new(
+                            oxide_output::GerberOptions::default(),
+                        )
+                        .export_board(board)
+                        {
+                            Ok(layers) => format!(
+                                "OutputJobs: Generated {} Gerber RS-274X layers.",
+                                layers.len()
+                            ),
+                            Err(e) => format!("OutputJobs: Gerber export failed: {e}"),
+                        },
+                        "drill" => match oxide_output::ExcellonExporter::new().export_board(board) {
+                            Ok(files) => format!(
+                                "OutputJobs: Generated {} Excellon NC drill file(s).",
+                                files.len()
+                            ),
+                            Err(e) => format!("OutputJobs: Drill export failed: {e}"),
+                        },
+                        "ipc2581" => match oxide_output::export_ipc2581(
+                            board,
+                            &oxide_output::Ipc2581Options::default(),
+                        ) {
+                            Ok(out) => format!(
+                                "OutputJobs: Generated IPC-2581C XML ({} bytes).",
+                                out.xml_content.len()
+                            ),
+                            Err(e) => format!("OutputJobs: IPC-2581 export failed: {e}"),
+                        },
+                        "odbpp" => match oxide_output::export_odbpp_package(board) {
+                            Ok(pkg) => format!(
+                                "OutputJobs: Generated ODB++ package ({} files).",
+                                pkg.files.len()
+                            ),
+                            Err(e) => format!("OutputJobs: ODB++ export failed: {e}"),
+                        },
+                        other => format!("OutputJobs: Unknown batch '{other}'"),
+                    }
+                } else {
+                    "OutputJobs: Open a PCB document first to run CAM exports.".to_string()
+                };
+                crate::diagnostics::log_info(&status);
+                self.document_state.panel_ctx.outjob_last_status = Some(status);
+            }
             _ => return None,
         }
 

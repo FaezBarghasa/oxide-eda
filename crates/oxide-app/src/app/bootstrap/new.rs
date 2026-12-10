@@ -365,6 +365,9 @@ impl Oxide {
                     footprint_wizard_state:
                         crate::panels::footprint_wizard::FootprintWizardState::default(),
                     pin_swap_state: crate::panels::pin_swap::PinSwapState::default(),
+                    sch_list_filter: String::new(),
+                    outjob_last_status: None,
+                    net_class_profile: "Standard".to_string(),
                 },
                 history: crate::panels::history::HistoryPanelState::default(),
                 standard_lib_dir,

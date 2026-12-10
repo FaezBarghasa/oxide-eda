@@ -255,58 +255,59 @@ impl Oxide {
             })
         };
 
-        let mut items = Vec::new();
-        // Select (Q)
-        items.push(btn(
-            crate::icons::icon_select(tid),
-            interaction.current_tool == crate::app::Tool::Select,
-            Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Select)),
-            "Select (Q)",
-        ));
-        items.push(ActiveBarItem::Separator);
-        // Wire / Route Track (W)
-        items.push(btn(
-            crate::icons::icon_wire(tid),
-            interaction.current_tool == crate::app::Tool::Wire,
-            Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Wire)),
-            "Route Track (W)",
-        ));
-        // Route Diff Pair (Shift+W)
-        items.push(btn(
-            crate::icons::icon_dd_diff_pair(tid),
-            false,
-            Message::Menu(crate::menu_bar::MenuMessage::RouteDiffPair),
-            "Route Differential Pair (Shift+W)",
-        ));
-        // Via (V)
-        items.push(btn(
-            crate::icons::icon_shape_circle(tid),
-            interaction.current_tool == crate::app::Tool::Circle,
-            Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Circle)),
-            "Place Via (V)",
-        ));
-        // Polygon Pour (P)
-        items.push(btn(
-            crate::icons::icon_shape_polygon(tid),
-            interaction.current_tool == crate::app::Tool::Polyline,
-            Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Polyline)),
-            "Polygon Pour (P)",
-        ));
-        // Text (T)
-        items.push(btn(
-            crate::icons::icon_text(tid),
-            interaction.current_tool == crate::app::Tool::Text,
-            Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Text)),
-            "Place Text (T)",
-        ));
-        items.push(ActiveBarItem::Separator);
-        // Measure (Ctrl+M)
-        items.push(btn(
-            crate::icons::icon_align(tid),
-            false,
-            Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Line)),
-            "Measure (Ctrl+M)",
-        ));
+        let items = vec![
+            // Select (Q)
+            btn(
+                crate::icons::icon_select(tid),
+                interaction.current_tool == crate::app::Tool::Select,
+                Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Select)),
+                "Select (Q)",
+            ),
+            ActiveBarItem::Separator,
+            // Wire / Route Track (W)
+            btn(
+                crate::icons::icon_wire(tid),
+                interaction.current_tool == crate::app::Tool::Wire,
+                Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Wire)),
+                "Route Track (W)",
+            ),
+            // Route Diff Pair (Shift+W)
+            btn(
+                crate::icons::icon_dd_diff_pair(tid),
+                false,
+                Message::Menu(crate::menu_bar::MenuMessage::RouteDiffPair),
+                "Route Differential Pair (Shift+W)",
+            ),
+            // Via (V)
+            btn(
+                crate::icons::icon_shape_circle(tid),
+                interaction.current_tool == crate::app::Tool::Circle,
+                Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Circle)),
+                "Place Via (V)",
+            ),
+            // Polygon Pour (P)
+            btn(
+                crate::icons::icon_shape_polygon(tid),
+                interaction.current_tool == crate::app::Tool::Polyline,
+                Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Polyline)),
+                "Polygon Pour (P)",
+            ),
+            // Text (T)
+            btn(
+                crate::icons::icon_text(tid),
+                interaction.current_tool == crate::app::Tool::Text,
+                Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Text)),
+                "Place Text (T)",
+            ),
+            ActiveBarItem::Separator,
+            // Measure (Ctrl+M)
+            btn(
+                crate::icons::icon_align(tid),
+                false,
+                Message::Tool(crate::toolbar::ToolMessage::SelectTool(crate::app::Tool::Line)),
+                "Measure (Ctrl+M)",
+            ),
+        ];
 
         let bar = oxide_widgets::active_bar::view(items, tokens);
         Some(

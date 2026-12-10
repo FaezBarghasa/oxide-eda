@@ -1020,6 +1020,12 @@ pub enum PanelMsg {
         item_index: usize,
         accept: bool,
     },
+    /// Filter query for SCH List panel.
+    SetSchListFilter(String),
+    /// Apply design rule profile ("Standard" or "HDI Advanced") to active PCB.
+    ApplyRuleProfile(String),
+    /// Run manufacturing output job batch ("gerber", "drill", "ipc2581", "odbpp").
+    OutputJobsRunBatch(String),
     /// No-op placeholder for unimplemented UI controls.
     Noop,
 }

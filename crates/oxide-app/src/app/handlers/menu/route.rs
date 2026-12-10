@@ -48,7 +48,7 @@ impl Oxide {
                         std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
                     let mut autorouter =
                         oxide_router::topology::TopologicalAutorouter::new(rules, spatial);
-                    let _ = autorouter.build_topological_map(&board);
+                    let _map = autorouter.build_topological_map(&board);
                     let net_ids: Vec<u32> = board.nets.iter().map(|n| n.number).collect();
                     let results = autorouter.route_board(&mut board, &net_ids);
                     let count = results.len();
@@ -69,32 +69,32 @@ impl Oxide {
                     for fp in &board.footprints {
                         if fp.pads.len() >= 8 {
                             for pad in &fp.pads {
-                                if let Some(pad_net) = &pad.net {
-                                    if pad_net.number > 0 {
-                                        let px = fp.position.x + pad.position.x;
-                                        let py = fp.position.y + pad.position.y;
-                                        let via_x = px + 0.35;
-                                        let via_y = py + 0.35;
-                                        board.segments.push(oxide_types::pcb::Segment {
-                                            uuid: uuid::Uuid::new_v4(),
-                                            start: oxide_types::pcb::Point::new(px, py),
-                                            end: oxide_types::pcb::Point::new(via_x, via_y),
-                                            width: 0.15,
-                                            layer: "F.Cu".to_string(),
-                                            net: pad_net.number,
-                                        });
-                                        board.vias.push(oxide_types::pcb::Via {
-                                            uuid: uuid::Uuid::new_v4(),
-                                            position: oxide_types::pcb::Point::new(via_x, via_y),
-                                            diameter: 0.45,
-                                            drill: 0.2,
-                                            layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
-                                            net: pad_net.number,
-                                            via_type: oxide_types::pcb::ViaType::Through,
-                                            via_span: None,
-                                        });
-                                        fanouts_added += 1;
-                                    }
+                                if let Some(pad_net) = &pad.net
+                                    && pad_net.number > 0
+                                {
+                                    let px = fp.position.x + pad.position.x;
+                                    let py = fp.position.y + pad.position.y;
+                                    let via_x = px + 0.35;
+                                    let via_y = py + 0.35;
+                                    board.segments.push(oxide_types::pcb::Segment {
+                                        uuid: uuid::Uuid::new_v4(),
+                                        start: oxide_types::pcb::Point::new(px, py),
+                                        end: oxide_types::pcb::Point::new(via_x, via_y),
+                                        width: 0.15,
+                                        layer: "F.Cu".to_string(),
+                                        net: pad_net.number,
+                                    });
+                                    board.vias.push(oxide_types::pcb::Via {
+                                        uuid: uuid::Uuid::new_v4(),
+                                        position: oxide_types::pcb::Point::new(via_x, via_y),
+                                        diameter: 0.45,
+                                        drill: 0.2,
+                                        layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
+                                        net: pad_net.number,
+                                        via_type: oxide_types::pcb::ViaType::Through,
+                                        via_span: None,
+                                    });
+                                    fanouts_added += 1;
                                 }
                             }
                         }
@@ -139,18 +139,18 @@ impl Oxide {
             }
             MenuMessage::RouteUnrouteNet => {
                 let net_to_unroute = self.interaction_state.pcb_canvas.routing_net.get();
-                if let Some(engine) = self.active_pcb_engine_mut() {
-                    if net_to_unroute > 0 {
-                        engine
-                            .board_mut()
-                            .segments
-                            .retain(|s| s.net != net_to_unroute);
-                        engine
-                            .board_mut()
-                            .vias
-                            .retain(|v| v.net != net_to_unroute);
-                        crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
-                    }
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && net_to_unroute > 0
+                {
+                    engine
+                        .board_mut()
+                        .segments
+                        .retain(|s| s.net != net_to_unroute);
+                    engine
+                        .board_mut()
+                        .vias
+                        .retain(|v| v.net != net_to_unroute);
+                    crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
                 }
                 self.sync_pcb_canvas_from_visible_board();
                 self.interaction_state.pcb_canvas.clear_content_cache();

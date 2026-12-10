@@ -803,20 +803,21 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
             });
         }
 
-        if let Some(net) = &pad.net_name {
-            if !net.is_empty() && font_size >= 0.25 {
-                scene.texts.push(TextItem {
-                    content: net.clone(),
-                    position: [pad.center[0], pad.center[1] + font_size * 0.55],
-                    size_mm: font_size * 0.8,
-                    color: net_text_color,
-                    bold: false,
-                    italic: false,
-                    rotation: pad.rotation_deg,
-                    h_align: TextHAlign::Center,
-                    v_align: TextVAlign::Center,
-                });
-            }
+        if let Some(net) = &pad.net_name
+            && !net.is_empty()
+            && font_size >= 0.25
+        {
+            scene.texts.push(TextItem {
+                content: net.clone(),
+                position: [pad.center[0], pad.center[1] + font_size * 0.55],
+                size_mm: font_size * 0.8,
+                color: net_text_color,
+                bold: false,
+                italic: false,
+                rotation: pad.rotation_deg,
+                h_align: TextHAlign::Center,
+                v_align: TextVAlign::Center,
+            });
         }
     }
 

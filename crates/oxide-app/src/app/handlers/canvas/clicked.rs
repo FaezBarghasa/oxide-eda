@@ -153,7 +153,7 @@ impl Oxide {
                                 router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
                                 let start_pt =
                                     oxide_router::geometry::Point2D::from_mm(world_x, world_y);
-                                let _ = router.start_routing(start_pt, net_id, layer_id);
+                                let _res = router.start_routing(start_pt, net_id, layer_id);
                                 self.interaction_state.pcb_canvas.start_interactive_router(
                                     router,
                                     layer_id,
@@ -201,7 +201,7 @@ impl Oxide {
                             oxide_router::interactive::InteractiveRouter::from_board(&board, rules);
                         router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
                         let start_pt = oxide_router::geometry::Point2D::from_mm(world_x, world_y);
-                        let _ = router.start_routing(start_pt, net_id, layer_id);
+                        let _res = router.start_routing(start_pt, net_id, layer_id);
                         self.interaction_state.pcb_canvas.start_interactive_router(
                             router,
                             layer_id,

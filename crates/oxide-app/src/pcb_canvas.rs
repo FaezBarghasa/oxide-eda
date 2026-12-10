@@ -728,26 +728,26 @@ impl canvas::Program<Message> for PcbCanvas {
             self.live_preview_cache.borrow_mut().0.clear();
             self.live_preview_cache.borrow_mut().1.clear();
         }
-        if let Some(mode) = self.pending_routing_mode.take() {
-            if let Some(router) = &mut state.active_router {
-                router.mode = mode;
-                if let Some(session) = &mut router.session {
-                    session.mode = mode;
-                }
+        if let Some(mode) = self.pending_routing_mode.take()
+            && let Some(router) = &mut state.active_router
+        {
+            router.mode = mode;
+            if let Some(session) = &mut router.session {
+                session.mode = mode;
             }
         }
         if let Some(cm) = self.pending_corner_mode.take() {
             state.corner_mode = cm;
-            if let Some(router) = &mut state.active_router {
-                if let Some(session) = &mut router.session {
-                    session.corner_mode = cm;
-                }
+            if let Some(router) = &mut state.active_router
+                && let Some(session) = &mut router.session
+            {
+                session.corner_mode = cm;
             }
         }
-        if let Some((target_len, tol)) = self.pending_length_tuning.take() {
-            if let Some(router) = &mut state.active_router {
-                router.enable_length_tuning(target_len, tol);
-            }
+        if let Some((target_len, tol)) = self.pending_length_tuning.take()
+            && let Some(router) = &mut state.active_router
+        {
+            router.enable_length_tuning(target_len, tol);
         }
 
         match event {
@@ -1127,7 +1127,7 @@ impl canvas::Program<Message> for PcbCanvas {
                         let dy = cursor_pos.y - last_pan_pos.y;
                         if state.view_mode_3d {
                             if state.camera_3d_yaw == 0.0 {
-                                state.camera_3d_yaw = 0.7854;
+                                state.camera_3d_yaw = std::f32::consts::FRAC_PI_4;
                             }
                             if state.camera_3d_pitch == 0.0 {
                                 state.camera_3d_pitch = 0.615;
@@ -1295,7 +1295,7 @@ impl canvas::Program<Message> for PcbCanvas {
             let center_screen = iced::Point::new(bounds.width * 0.5, bounds.height * 0.5);
             let iso_scale = (camera.scale * 0.85).max(4.0);
             let yaw = if state.camera_3d_yaw == 0.0 {
-                0.7854f32
+                std::f32::consts::FRAC_PI_4
             } else {
                 state.camera_3d_yaw
             };

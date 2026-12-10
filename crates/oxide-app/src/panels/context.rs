@@ -202,4 +202,10 @@ pub struct PanelContext {
     pub footprint_wizard_state: super::footprint_wizard::FootprintWizardState,
     /// Topological Pin & Gate Swapping state.
     pub pin_swap_state: super::pin_swap::PinSwapState,
+    /// Search filter string for SCH List panel.
+    pub sch_list_filter: String,
+    /// Last status message from Output Jobs batch execution.
+    pub outjob_last_status: Option<String>,
+    /// Active rule profile name in Net Classes panel ("Standard" | "HDI Advanced").
+    pub net_class_profile: String,
 }

@@ -133,6 +133,16 @@ pub fn view_sch_list<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(separator(&ctx.tokens));
 
     col = col.push(
+        text_input(
+            "Filter by designator, value, or footprint...",
+            &ctx.sch_list_filter,
+        )
+        .on_input(PanelMsg::SetSchListFilter)
+        .size(11),
+    );
+    col = col.push(separator(&ctx.tokens));
+
+    col = col.push(
         row![
             text("Desig")
                 .size(10)
@@ -150,14 +160,30 @@ pub fn view_sch_list<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         .spacing(4),
     );
 
-    if ctx.placed_symbols.is_empty() {
+    let q = ctx.sch_list_filter.trim().to_ascii_lowercase();
+    let filtered: Vec<_> = ctx
+        .placed_symbols
+        .iter()
+        .filter(|(r, v, fp, _)| {
+            q.is_empty()
+                || r.to_ascii_lowercase().contains(&q)
+                || v.to_ascii_lowercase().contains(&q)
+                || fp.to_ascii_lowercase().contains(&q)
+        })
+        .collect();
+
+    if filtered.is_empty() {
         col = col.push(
-            text("No placed symbols on active sheet.")
-                .size(11)
-                .color(muted),
+            text(if ctx.placed_symbols.is_empty() {
+                "No placed symbols on active sheet."
+            } else {
+                "No symbols match filter query."
+            })
+            .size(11)
+            .color(muted),
         );
     } else {
-        for (idx, (refdes, val, fp, _lib)) in ctx.placed_symbols.iter().take(120).enumerate() {
+        for (idx, (refdes, val, fp, _lib)) in filtered.into_iter().take(120).enumerate() {
             let row_el = container(
                 row![
                     text(if refdes.is_empty() { "?" } else { refdes })
@@ -199,10 +225,25 @@ pub fn view_sch_list<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col.into()
 }
 
-/// Net Classes & Design Rules panel.
+/// Net Classes & Design Rules panel backed by `oxide_rules::ConstraintManager`.
 pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let primary = theme_ext::text_primary(&ctx.tokens);
     let muted = theme_ext::text_secondary(&ctx.tokens);
+
+    let cm = if ctx.net_class_profile == "HDI Advanced" {
+        oxide_rules::ConstraintManager::hdi_advanced_default()
+    } else {
+        oxide_rules::ConstraintManager::standard_default()
+    };
+
+    let clr_um = cm
+        .resolve_clearance_rule("Default", None, None)
+        .map(|r| r.min_distance)
+        .unwrap_or(150);
+    let (w_min, w_pref, w_max) = cm
+        .resolve_width_rule("Default", None, None)
+        .map(|r| (r.min_width, r.preferred_width, r.max_width))
+        .unwrap_or((150, 250, 2000));
 
     let mut col = Column::new().spacing(6).padding(8).width(Length::Fill);
     col = col.push(
@@ -218,29 +259,61 @@ pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     );
     col = col.push(separator(&ctx.tokens));
 
+    col = col.push(
+        row![
+            button(text("Standard Profile").size(10).color(primary))
+                .padding([3, 8])
+                .on_press(PanelMsg::ApplyRuleProfile("Standard".to_string()))
+                .style(crate::styles::menu_item(&ctx.tokens)),
+            button(text("HDI Advanced").size(10).color(primary))
+                .padding([3, 8])
+                .on_press(PanelMsg::ApplyRuleProfile("HDI Advanced".to_string()))
+                .style(crate::styles::menu_item(&ctx.tokens)),
+        ]
+        .spacing(6),
+    );
+
+    col = col.push(prop_kv_row(
+        "Active Rule Profile",
+        &ctx.net_class_profile,
+        &ctx.tokens,
+    ));
     col = col.push(prop_kv_row(
         "Active DRC Violations",
         &ctx.drc_violations.len().to_string(),
         &ctx.tokens,
     ));
     col = col.push(separator(&ctx.tokens));
-    col = col.push(section_title("Configured Net Classes", &ctx.tokens));
-    col = col.push(prop_kv_row("Default", "Clearance 0.20mm | Width 0.25mm", &ctx.tokens));
-    col = col.push(prop_kv_row("Power", "Clearance 0.30mm | Width 0.60mm", &ctx.tokens));
+    col = col.push(section_title("oxide-rules Constraint Rules", &ctx.tokens));
     col = col.push(prop_kv_row(
-        "DiffPair_90R",
-        "Width 0.15mm | Gap 0.15mm | Zdiff 90 Ω",
+        "Global Clearance",
+        &format!("{:.2} mm ({} µm)", clr_um as f64 / 1000.0, clr_um),
         &ctx.tokens,
     ));
     col = col.push(prop_kv_row(
-        "DiffPair_100R",
-        "Width 0.13mm | Gap 0.18mm | Zdiff 100 Ω",
+        "Trace Width (Min / Pref / Max)",
+        &format!(
+            "{:.2} / {:.2} / {:.2} mm",
+            w_min as f64 / 1000.0,
+            w_pref as f64 / 1000.0,
+            w_max as f64 / 1000.0
+        ),
+        &ctx.tokens,
+    ));
+    col = col.push(prop_kv_row(
+        "Total Rules Loaded",
+        &cm.rules.len().to_string(),
+        &ctx.tokens,
+    ));
+    col = col.push(prop_kv_row(
+        "DiffPair_90R / 100R",
+        "90 Ω (0.15mm/0.15mm) | 100 Ω (0.13mm/0.18mm)",
         &ctx.tokens,
     ));
 
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text("Net rules integrate with oxide-rules hierarchical scoping and impedance targets.")
+        text("Rules evaluate hierarchically: Net > NetClass > Room > Global via oxide-rules.")
             .size(10)
             .color(muted),
     );
@@ -248,7 +321,7 @@ pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col.into()
 }
 
-/// Output Jobs panel — quick-launch manufacturing & documentation exports.
+/// Output Jobs panel — one-click manufacturing & verification deliverables via `oxide-output`.
 pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let primary = theme_ext::text_primary(&ctx.tokens);
     let muted = theme_ext::text_secondary(&ctx.tokens);
@@ -257,17 +330,20 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(section_title("Output Jobs (.snxoutjob)", &ctx.tokens));
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text("Run validation and manufacturing deliverables directly from the active workspace:")
+        text("Execute manufacturing exports & design sign-off via oxide-output:")
             .size(10)
             .color(muted),
     );
 
-    let actions: [(&str, &str, PanelMsg); 5] = [
+    let actions: [(&str, &str, PanelMsg); 8] = [
+        ("Export Gerber RS-274X", "CAM", PanelMsg::OutputJobsRunBatch("gerber".to_string())),
+        ("Export Excellon NC Drill", "CAM", PanelMsg::OutputJobsRunBatch("drill".to_string())),
+        ("Export IPC-2581C", "CAM", PanelMsg::OutputJobsRunBatch("ipc2581".to_string())),
+        ("Export ODB++ Package", "CAM", PanelMsg::OutputJobsRunBatch("odbpp".to_string())),
+        ("Variant BOM Export", "ActiveBOM", PanelMsg::VariantExportBom),
         ("Electrical Rules Check (ERC)", "Schematic", PanelMsg::RunErc),
         ("Design Rule Check (DRC)", "PCB", PanelMsg::RunDrc),
-        ("SPICE Transient / DC Sim", "Simulation", PanelMsg::RunSimulation),
-        ("RF / S-Parameter Sweep", "RF / Telecom", PanelMsg::RunRfSimulation),
-        ("Variant BOM Export", "ActiveBOM", PanelMsg::VariantExportBom),
+        ("SPICE / RF Sweep", "Simulation", PanelMsg::RunSimulation),
     ];
 
     for (label, tag, msg) in actions {
@@ -287,12 +363,10 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         );
     }
 
-    col = col.push(separator(&ctx.tokens));
-    col = col.push(
-        text("Use File ▸ Export or Reports menu for Gerber RS-274X/X2, Excellon Drill, Pick-and-Place, IPC-2581C, ODB++, PDF, and Draftsman.")
-            .size(10)
-            .color(muted),
-    );
+    if let Some(status) = &ctx.outjob_last_status {
+        col = col.push(separator(&ctx.tokens));
+        col = col.push(text(status).size(10).color(theme_ext::accent(&ctx.tokens)));
+    }
 
     col.into()
 }
@@ -377,28 +451,41 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col.into()
 }
 
-/// Signal AI hub panel — connects to Copilot prompt + live ERC/DRC design health.
+/// Signal AI & RF Signal Integrity hub panel — connects to `oxide-rf` / `oxide-physics` telemetry + Copilot.
 pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let primary = theme_ext::text_primary(&ctx.tokens);
     let muted = theme_ext::text_secondary(&ctx.tokens);
 
     let mut col = Column::new().spacing(6).padding(8).width(Length::Fill);
-    col = col.push(section_title("Signal AI Design Assistant", &ctx.tokens));
+    col = col.push(section_title("Signal Integrity & AI Hub", &ctx.tokens));
     col = col.push(separator(&ctx.tokens));
 
+    let z0_str = ctx
+        .telecom_state
+        .s_params
+        .as_ref()
+        .map(|s| format!("{:.1} Ω ({} pts)", s.z0, s.points.len()))
+        .unwrap_or_else(|| "Not swept (click Run RF Sweep)".to_string());
+    let s21_str = ctx
+        .telecom_state
+        .s_params
+        .as_ref()
+        .and_then(|s| s.points.last())
+        .map(|p| format!("S11: -{:.1} dB | S21: -{:.2} dB", p.return_loss_port1_db(), p.insertion_loss_db()))
+        .unwrap_or_else(|| "—".to_string());
+    let eye_str = ctx
+        .telecom_state
+        .eye_diagram
+        .as_ref()
+        .map(|e| format!("H: {:.2} V | Jitter: {:.1} ps", e.metrics.eye_height, e.metrics.jitter_rms_s * 1e12))
+        .unwrap_or_else(|| "—".to_string());
+
+    col = col.push(prop_kv_row("RF / Transmission Z0", &z0_str, &ctx.tokens));
+    col = col.push(prop_kv_row("S-Parameters", &s21_str, &ctx.tokens));
+    col = col.push(prop_kv_row("Eye Diagram SI", &eye_str, &ctx.tokens));
     col = col.push(prop_kv_row(
-        "ERC Diagnostics",
-        &ctx.erc_diagnostics.len().to_string(),
-        &ctx.tokens,
-    ));
-    col = col.push(prop_kv_row(
-        "DRC Violations",
-        &ctx.drc_violations.len().to_string(),
-        &ctx.tokens,
-    ));
-    col = col.push(prop_kv_row(
-        "MCP / UTCP Server",
-        "Ready (`oxide-cli mcp` / `oxide-cli utcp`)",
+        "ERC / DRC Health",
+        &format!("{} ERC | {} DRC", ctx.erc_diagnostics.len(), ctx.drc_violations.len()),
         &ctx.tokens,
     ));
     col = col.push(separator(&ctx.tokens));
@@ -416,9 +503,9 @@ pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 .padding([4, 10])
                 .on_press(PanelMsg::SubmitCopilotPrompt)
                 .style(crate::styles::menu_item(&ctx.tokens)),
-            button(text("Run ERC").size(10).color(primary))
+            button(text("Run RF Sweep").size(10).color(primary))
                 .padding([4, 10])
-                .on_press(PanelMsg::RunErc)
+                .on_press(PanelMsg::RunRfSimulation)
                 .style(crate::styles::menu_item(&ctx.tokens)),
             button(text("Run DRC").size(10).color(primary))
                 .padding([4, 10])
