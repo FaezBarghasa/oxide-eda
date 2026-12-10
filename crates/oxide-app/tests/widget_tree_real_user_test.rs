@@ -11,10 +11,9 @@
 use iced_test::simulator;
 use uuid::Uuid;
 
-use oxide_app::app::{CanvasEvent, DocumentTab, MenuMessage, Message, Oxide, TabKind, Tool};
-use oxide_app::dock::{DockMessage, PanelKind};
-use oxide_app::panels::{self, PanelMsg};
-use oxide_engine::PcbEngine;
+use oxide_app::app::{CanvasEvent, FileMsg, MenuMessage, Message, Oxide, Tool};
+use oxide_app::dock::DockMessage;
+use oxide_app::panels::{self, PanelKind, PanelMsg};
 use oxide_types::pcb::{Footprint, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard, Point};
 
 fn sample_pcb_with_pads() -> PcbBoard {
@@ -113,7 +112,7 @@ fn test_widget_tree_menus_and_zero_stubs() {
     ];
 
     for &(kind, expected_heading) in panel_cases {
-        let mut panel_ui = simulator(panels::view(kind, &app.document_state.panel_ctx));
+        let mut panel_ui = simulator(panels::view_panel(kind, &app.document_state.panel_ctx));
         assert!(
             panel_ui.find(expected_heading).is_ok(),
             "Panel {kind:?} should render '{expected_heading}'"
@@ -129,18 +128,11 @@ fn test_widget_tree_menus_and_zero_stubs() {
 fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     let (mut app, _) = Oxide::new();
     let pcb_path = std::path::PathBuf::from("test_widget_tree_board.snxpcb");
-    let engine = PcbEngine::from_board(sample_pcb_with_pads());
-    app.document_state
-        .pcb_engines
-        .insert(pcb_path.clone(), engine);
-    app.document_state.tabs.push(DocumentTab {
-        id: 1,
+    let _ = app.update(Message::File(FileMsg::PcbOpenFinished {
+        path: pcb_path,
         title: "test_widget_tree_board.snxpcb".to_string(),
-        kind: TabKind::Pcb(pcb_path.clone()),
-        dirty: false,
-    });
-    app.document_state.active_tab = app.document_state.tabs.len() - 1;
-    app.refresh_panel_ctx();
+        result: Ok(Box::new(sample_pcb_with_pads())),
+    }));
 
     assert!(app.has_active_pcb(), "PCB tab must be active");
 
@@ -149,7 +141,10 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
         .ui_state
         .main_window_id
         .unwrap_or_else(iced::window::Id::unique);
-    let _ui = simulator(app.view(win_id));
+    {
+        let mut ui = simulator(app.view(win_id));
+        assert!(ui.find("Route").is_ok(), "PCB tab must render Route menu");
+    }
 
     // 2. Select Interactive Routing from Route menu & click pad-to-pad on PcbCanvas
     let _ = app.update(Message::Menu(MenuMessage::RouteInteractive));
@@ -191,14 +186,17 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
         "AI Co-Layout prompt must populate ai_diff_items"
     );
 
-    let mut diff_ui = simulator(panels::view(
-        PanelKind::AiDiff,
-        &app.document_state.panel_ctx,
-    ));
-    assert!(diff_ui.find("Accept & Apply Merge").is_ok());
-    assert!(diff_ui.click("Accept & Apply Merge").is_ok());
+    let messages: Vec<_> = {
+        let mut diff_ui = simulator(panels::view_panel(
+            PanelKind::AiDiff,
+            &app.document_state.panel_ctx,
+        ));
+        assert!(diff_ui.find("Accept & Apply Merge").is_ok());
+        assert!(diff_ui.click("Accept & Apply Merge").is_ok());
+        diff_ui.into_messages().collect()
+    };
 
-    for msg in diff_ui.into_messages() {
+    for msg in messages {
         let _ = app.update(Message::Dock(DockMessage::Panel(msg)));
     }
 
