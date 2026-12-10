@@ -100,6 +100,7 @@ test-prefs-redirect = []
 [dev-dependencies]
 oxide-app = { path = ".", features = ["test-prefs-redirect"] }
 wiremock = "0.6"
+iced_test = "0.14"
 
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"

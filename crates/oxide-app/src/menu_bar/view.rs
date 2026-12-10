@@ -419,8 +419,18 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 ctx.has_schematic,
             ),
             separator(mc),
-            leaf_stub("Back Annotate Schematics...", None, mc),
-            leaf_stub("Number Schematic Sheets...", None, mc),
+            leaf_if(
+                "Back Annotate Schematics...",
+                None,
+                MenuMessage::AnnotateBack,
+                ctx.has_schematic,
+            ),
+            leaf_if(
+                "Number Schematic Sheets...",
+                None,
+                MenuMessage::AnnotateSheets,
+                ctx.has_schematic,
+            ),
         ]),
     );
 
@@ -460,8 +470,18 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     let tools_menu = Item::with_menu(
         root_btn("Tools", mc),
         menu_template(vec![
-            leaf_stub("Assign Footprints", None, mc),
-            leaf_stub("Library Editor", None, mc),
+            leaf(
+                "Assign Footprints",
+                None,
+                MenuMessage::OpenPropertiesPanel,
+                mc,
+            ),
+            leaf(
+                "Library Editor",
+                None,
+                MenuMessage::OpenComponentsPanel,
+                mc,
+            ),
             separator(mc),
             leaf_if(
                 "Design Rule Check (DRC)",
@@ -475,7 +495,12 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::RunSimulation,
                 ctx.has_schematic || ctx.has_pcb,
             ),
-            leaf_stub("Net Inspector", None, mc),
+            leaf(
+                "Net Inspector",
+                None,
+                MenuMessage::OpenNavigatorPanel,
+                mc,
+            ),
             separator(mc),
             // Multi-part component flow — only meaningful when the
             // active tab is a `.snxsym` standalone editor; the
