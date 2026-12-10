@@ -259,8 +259,6 @@ pub fn simulate_schematic_transient(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxide_types::net::{Net, NetId, Terminal};
-    use oxide_types::schematic::{Point, SchSymbol};
 
     #[test]
     fn test_parse_si_values() {
@@ -271,66 +269,54 @@ mod tests {
 
     #[test]
     fn test_netlist_mna_voltage_divider() {
-        let mut sheet = SchematicSheet::default();
-        sheet.symbols.push(SchSymbol {
-            uuid: uuid::Uuid::new_v4(),
-            reference: "R1".to_string(),
-            value: "1k".to_string(),
-            lib_id: "Device:R".to_string(),
-            position: Point::new(0.0, 0.0),
-            rotation: 0.0,
-            mirror_x: false,
-            mirror_y: false,
-            footprint: String::new(),
-            properties: Default::default(),
-            pins: vec![],
-            unit: 1,
-            dnp: false,
-            exclude_from_sim: false,
-            in_bom: true,
-            on_board: true,
-        });
-        sheet.symbols.push(SchSymbol {
-            uuid: uuid::Uuid::new_v4(),
-            reference: "R2".to_string(),
-            value: "1k".to_string(),
-            lib_id: "Device:R".to_string(),
-            position: Point::new(0.0, 20.0),
-            rotation: 0.0,
-            mirror_x: false,
-            mirror_y: false,
-            footprint: String::new(),
-            properties: Default::default(),
-            pins: vec![],
-            unit: 1,
-            dnp: false,
-            exclude_from_sim: false,
-            in_bom: true,
-            on_board: true,
-        });
+        let sheet: SchematicSheet = serde_json::from_str(
+            r#"{
+                "uuid": "00000000-0000-0000-0000-000000000001",
+                "symbols": [
+                    {
+                        "uuid": "00000000-0000-0000-0000-000000000010",
+                        "lib_id": "Device:R",
+                        "reference": "R1",
+                        "value": "1k",
+                        "position": { "x": 0.0, "y": 0.0 }
+                    },
+                    {
+                        "uuid": "00000000-0000-0000-0000-000000000011",
+                        "lib_id": "Device:R",
+                        "reference": "R2",
+                        "value": "1k",
+                        "position": { "x": 0.0, "y": 20.0 }
+                    }
+                ]
+            }"#,
+        )
+        .unwrap();
 
-        let netlist = Netlist {
-            nets: vec![
-                Net {
-                    id: NetId(1),
-                    name: "VCC".to_string(),
-                    terminals: vec![Terminal::new(uuid::Uuid::nil(), "R1", "1")],
-                },
-                Net {
-                    id: NetId(2),
-                    name: "MID".to_string(),
-                    terminals: vec![
-                        Terminal::new(uuid::Uuid::nil(), "R1", "2"),
-                        Terminal::new(uuid::Uuid::nil(), "R2", "1"),
-                    ],
-                },
-                Net {
-                    id: NetId(3),
-                    name: "GND".to_string(),
-                    terminals: vec![Terminal::new(uuid::Uuid::nil(), "R2", "2")],
-                },
-            ],
-        };
+        let netlist: Netlist = serde_json::from_str(
+            r#"{
+                "nets": [
+                    {
+                        "id": 1,
+                        "name": "VCC",
+                        "terminals": [{ "reference": "R1", "pin": "1" }]
+                    },
+                    {
+                        "id": 2,
+                        "name": "MID",
+                        "terminals": [
+                            { "reference": "R1", "pin": "2" },
+                            { "reference": "R2", "pin": "1" }
+                        ]
+                    },
+                    {
+                        "id": 3,
+                        "name": "GND",
+                        "terminals": [{ "reference": "R2", "pin": "2" }]
+                    }
+                ]
+            }"#,
+        )
+        .unwrap();
 
         let ds = simulate_schematic_transient(&sheet, &netlist, 20, 1e-5).unwrap();
         let v_mid = ds.operating_point.get("V(MID)").copied().unwrap_or(0.0);
