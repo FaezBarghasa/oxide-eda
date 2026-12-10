@@ -67,6 +67,7 @@ pub(super) fn pad_from_footprint(footprint: &Footprint, pad: &Pad) -> PadInput {
         },
         net_name: pad.net.as_ref().map(|n| n.name.clone()),
         pad_number: pad.number.clone(),
+        drill_mm: pad.drill.as_ref().map(|d| d.diameter as f32),
         selected: false,
     }
 }
@@ -400,11 +401,12 @@ pub(super) fn emit_vias(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &m
 
         // Dark drill hole cutout for thru-hole via
         let drill_radius = (via.drill_mm * 0.5).max(0.005);
+        let drill_color = with_alpha_mul(theme.color(ColorSlot::Grid), 0.15);
         scene.circles.push(Circle {
             center: via.center,
             radius: drill_radius,
             stroke_width: 0.0,
-            color: [0.08, 0.08, 0.10, 1.0],
+            color: drill_color,
         });
     }
 }
@@ -469,6 +471,21 @@ pub(super) fn emit_static_polygons(
             stroke_color: Some(stroke_color),
             stroke_width,
         });
+
+        // Thru-hole pad drill cutout (rendered on top of pad polygon in both CPU & GPU paths)
+        if let Some(drill) = pad.drill_mm
+            && drill > 0.0
+        {
+            let drill_r = (drill * 0.5).max(0.05);
+            let drill_fill = with_alpha_mul(theme.color(ColorSlot::Grid), 0.15);
+            let drill_ring = with_alpha_mul(theme.color(ColorSlot::SymbolBody), 0.8);
+            scene.polygons.push(GpuPolygon {
+                vertices: ellipse_vertices(pad.center, [drill_r, drill_r], 12),
+                fill_color: drill_fill,
+                stroke_color: Some(drill_ring),
+                stroke_width: 0.02,
+            });
+        }
     }
 
     for zone in &snapshot.zones {
@@ -735,15 +752,16 @@ pub(super) fn emit_overlays(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene
     }
 }
 
-pub(super) fn emit_texts(snapshot: &PcbSnapshot, _theme: &ResolvedTheme, scene: &mut Scene) {
+pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &mut Scene) {
     use oxide_gfx::primitive::text::{TextHAlign, TextItem, TextVAlign};
 
     scene.texts.clear();
     scene.texts.reserve(snapshot.texts.len() + snapshot.pads.len());
 
-    let silkscreen_color = [0.95, 0.95, 0.92, 0.95];
-    let pad_text_color = [1.0, 1.0, 1.0, 0.9];
-    let net_text_color = [0.2, 0.9, 1.0, 0.85];
+    let silkscreen_color = oxide_types::layer::layer_color_rgba("F.SilkS", None);
+    let pad_text_color = with_alpha_mul(theme.color(ColorSlot::SymbolBody), 0.92);
+    let net_text_color = with_alpha_mul(theme.color(ColorSlot::ErcInfo), 0.9);
+    let trace_net_color = with_alpha_mul(theme.color(ColorSlot::ErcInfo), 0.82);
 
     // 1. Board & Footprint Silkscreen texts
     for t in &snapshot.texts {
@@ -814,11 +832,17 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, _theme: &ResolvedTheme, scene: 
                     (trace.p0[1] + trace.p1[1]) * 0.5,
                 ];
                 let rot = dy.atan2(dx).to_degrees();
+                let label = snapshot
+                    .net_names
+                    .get(&trace.net)
+                    .filter(|s| !s.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| format!("Net_{}", trace.net));
                 scene.texts.push(TextItem {
-                    content: format!("Net_{}", trace.net),
+                    content: label,
                     position: mid,
                     size_mm: (trace.width_mm * 0.65).clamp(0.2, 0.8),
-                    color: [1.0, 1.0, 1.0, 0.75],
+                    color: trace_net_color,
                     bold: false,
                     italic: false,
                     rotation: rot,

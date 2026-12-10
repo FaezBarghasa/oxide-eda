@@ -55,7 +55,18 @@ pub struct PadInput {
     pub layers: Vec<String>,
     pub net_name: Option<String>,
     pub pad_number: String,
+    pub drill_mm: Option<f32>,
     pub selected: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct FootprintBodyInput {
+    pub center: [f32; 2],
+    pub size_mm: [f32; 2],
+    pub height_mm: f32,
+    pub rotation_deg: f32,
+    pub is_bottom: bool,
+    pub reference: String,
 }
 
 #[derive(Clone, Debug)]
@@ -111,6 +122,8 @@ pub struct PcbSnapshot {
     pub rule_areas: Vec<ZonePolygonInput>,
     pub graphics: Vec<PcbGraphicInput>,
     pub texts: Vec<PcbTextInput>,
+    pub footprint_bodies: Vec<FootprintBodyInput>,
+    pub net_names: HashMap<u32, String>,
     pub ratsnest_lines: Vec<RatsnestInput>,
     pub drc_markers: Vec<DrcMarkerInput>,
     pub active_layer: Option<String>,
@@ -150,6 +163,12 @@ impl PcbSnapshot {
         let mut pads = Vec::new();
         let mut graphics = Vec::new();
         let mut texts = Vec::new();
+        let mut footprint_bodies = Vec::new();
+        let net_names: HashMap<u32, String> = board
+            .nets
+            .iter()
+            .map(|n| (n.number, n.name.clone()))
+            .collect();
 
         // 1. Board-level outline, graphics, and texts
         if board.outline.len() >= 3 {
@@ -182,14 +201,41 @@ impl PcbSnapshot {
             });
         }
 
-        // 2. Footprint pads, silkscreen graphics, and reference designators
+        // 2. Footprint pads, silkscreen graphics, reference designators, and 3D bodies
         for footprint in &board.footprints {
             let fp_selected = is_selected(footprint.uuid);
+            let mut min_x = f32::MAX;
+            let mut min_y = f32::MAX;
+            let mut max_x = f32::MIN;
+            let mut max_y = f32::MIN;
             for pad in &footprint.pads {
                 let mut pi = pad_from_footprint(footprint, pad);
                 pi.selected = fp_selected || is_selected(pad.uuid);
+                min_x = min_x.min(pi.center[0] - pi.size_mm[0] * 0.5);
+                min_y = min_y.min(pi.center[1] - pi.size_mm[1] * 0.5);
+                max_x = max_x.max(pi.center[0] + pi.size_mm[0] * 0.5);
+                max_y = max_y.max(pi.center[1] + pi.size_mm[1] * 0.5);
                 pads.push(pi);
             }
+
+            let is_bottom = footprint.layer.to_ascii_lowercase().contains("bottom")
+                || footprint.layer.eq_ignore_ascii_case("b.cu");
+            let (body_w, body_h) = if !footprint.pads.is_empty() && max_x > min_x && max_y > min_y {
+                (
+                    ((max_x - min_x) * 0.72).max(1.2),
+                    ((max_y - min_y) * 0.72).max(1.2),
+                )
+            } else {
+                (2.4, 2.4)
+            };
+            footprint_bodies.push(FootprintBodyInput {
+                center: [footprint.position.x as f32, footprint.position.y as f32],
+                size_mm: [body_w, body_h],
+                height_mm: if footprint.pads.len() >= 16 { 1.4 } else { 0.85 },
+                rotation_deg: footprint.rotation as f32,
+                is_bottom,
+                reference: footprint.reference.clone(),
+            });
 
             for fg in &footprint.graphics {
                 if let Some(gi) = graphic_from_fp_graphic(footprint, fg) {
@@ -241,6 +287,8 @@ impl PcbSnapshot {
             rule_areas,
             graphics,
             texts,
+            footprint_bodies,
+            net_names,
             ratsnest_lines: Vec::new(),
             drc_markers: Vec::new(),
             active_layer: None,
@@ -558,12 +606,12 @@ mod tests {
 
         PcbRenderer::build_scene(&snapshot, &theme, DirtyFlags::CIRCLES, &mut scene);
         assert_eq!(scene.lines.len(), 1);
-        assert_eq!(scene.circles.len(), 1);
+        assert_eq!(scene.circles.len(), 2);
         assert_eq!(scene.polygons.len(), 0);
 
         PcbRenderer::build_scene(&snapshot, &theme, DirtyFlags::POLYGONS, &mut scene);
         assert_eq!(scene.lines.len(), 1);
-        assert_eq!(scene.circles.len(), 1);
+        assert_eq!(scene.circles.len(), 2);
         assert_eq!(scene.polygons.len(), 4);
         assert_eq!(scene.lines[0].style, 1);
     }

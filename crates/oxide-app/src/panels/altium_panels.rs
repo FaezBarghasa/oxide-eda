@@ -12,7 +12,20 @@ use crate::active_bar::SelectionFilter;
 
 use super::context::PanelContext;
 use super::messages::PanelMsg;
-use super::widgets::{prop_kv_row, section_title, separator};
+use super::widgets::{prop_kv_row as raw_prop_kv_row, section_title, separator};
+
+fn prop_kv_row<'a>(
+    key: &str,
+    val: &str,
+    tokens: &oxide_types::theme::ThemeTokens,
+) -> Element<'a, PanelMsg> {
+    raw_prop_kv_row(
+        key,
+        val,
+        theme_ext::text_secondary(tokens),
+        theme_ext::text_primary(tokens),
+    )
+}
 
 /// Selection Filter & SCH Filter panel — live toggles synced with the Active Bar.
 pub fn view_selection_filter<'a>(
@@ -424,7 +437,11 @@ pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     } else {
         for msg in ctx.copilot_messages.iter().rev().take(6) {
             col = col.push(
-                text(format!("[{}] {}", msg.sender, msg.text))
+                text(format!(
+                    "[{}] {}",
+                    if msg.is_user { "User" } else { "Signal AI" },
+                    msg.content
+                ))
                     .size(10)
                     .color(primary),
             );

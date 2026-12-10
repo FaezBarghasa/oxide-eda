@@ -58,6 +58,28 @@ impl Oxide {
                 select,
             } => self.handle_focus_at(world_x, world_y, select),
             OverlayMsg::ToggleAutoFocus => self.handle_toggle_auto_focus(),
+            OverlayMsg::OpenAltiumCatalog => {
+                self.ui_state.altium_catalog_modal.open = true;
+                Task::none()
+            }
+            OverlayMsg::CloseAltiumCatalog => {
+                self.ui_state.altium_catalog_modal.open = false;
+                Task::none()
+            }
+            OverlayMsg::AltiumCatalogQuery(q) => {
+                self.ui_state.altium_catalog_modal.query = q;
+                Task::none()
+            }
+            OverlayMsg::AltiumCatalogNamespace(ns) => {
+                self.ui_state.altium_catalog_modal.namespace_filter = ns;
+                Task::none()
+            }
+            OverlayMsg::DispatchAltiumCommand(cmd) => {
+                let res = self.ui_state.command_registry.dispatch(&cmd, "");
+                self.ui_state.altium_catalog_modal.last_status =
+                    Some(format!("{cmd} -> {res:?}"));
+                Task::none()
+            }
         }
     }
 

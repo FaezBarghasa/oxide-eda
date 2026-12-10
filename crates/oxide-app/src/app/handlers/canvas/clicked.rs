@@ -4,6 +4,34 @@ use super::super::super::helpers::constrain_segments;
 use super::super::super::*;
 use super::pre_placement_shape;
 
+fn board_layer_name(layer_id: u8) -> String {
+    match layer_id {
+        0 => "F.Cu".to_string(),
+        1 | 31 => "B.Cu".to_string(),
+        n => format!("In{n}.Cu"),
+    }
+}
+
+fn rules_from_board(board: &oxide_types::pcb::PcbBoard) -> std::sync::Arc<oxide_rules::ConstraintManager> {
+    let mut cm = oxide_rules::ConstraintManager::standard_default();
+    if let Some(setup) = &board.setup {
+        if setup.clearance > 0.0 {
+            let clr_um = (setup.clearance * 1000.0).round() as i64;
+            cm.add_rule(oxide_rules::DesignRule::Clearance(
+                oxide_rules::ClearanceRule::new(oxide_rules::RuleScope::Global, clr_um),
+            ));
+        }
+        if setup.trace_width > 0.0 || setup.track_min_width > 0.0 {
+            let min_w = ((setup.track_min_width.max(0.1)) * 1000.0).round() as i64;
+            let pref_w = ((setup.trace_width.max(0.25)) * 1000.0).round() as i64;
+            cm.add_rule(oxide_rules::DesignRule::Width(
+                oxide_rules::WidthRule::new(oxide_rules::RuleScope::Global, min_w, pref_w, 2000),
+            ));
+        }
+    }
+    std::sync::Arc::new(cm)
+}
+
 impl Oxide {
     pub(super) fn handle_canvas_clicked(&mut self, world_x: f64, world_y: f64) -> Task<Message> {
         if self.has_active_pcb() {
@@ -21,14 +49,13 @@ impl Oxide {
 
                     if let Some(board) = maybe_board {
                         // Detect net and layer from starting anchor or clicked point
-                        let (net_id, layer_id, layer_name) = self
+                        let (net_id, net_name, layer_name, layer_id) = self
                             .active_pcb_engine()
                             .and_then(|e| {
                                 e.find_copper_at(anchor.x, anchor.y)
                                     .or_else(|| e.find_copper_at(world_x, world_y))
                             })
-                            .map(|(n, _name, l_name, l_id)| (n, l_id, l_name))
-                            .unwrap_or((1, 0, "F.Cu".to_string()));
+                            .unwrap_or_else(|| (1, "Net_1".to_string(), "F.Cu".to_string(), 0));
 
                         if !live_segs.is_empty() {
                             for r_seg in live_segs {
@@ -39,23 +66,15 @@ impl Oxide {
                                     start: oxide_types::pcb::Point::new(p0_x, p0_y),
                                     end: oxide_types::pcb::Point::new(p1_x, p1_y),
                                     width: (r_seg.width as f64) / 1000.0,
-                                    layer: if r_seg.layer == 0 {
-                                        "F.Cu".to_string()
-                                    } else {
-                                        "B.Cu".to_string()
-                                    },
+                                    layer: board_layer_name(r_seg.layer),
                                     net: r_seg.net_id,
                                 });
                             }
                         } else {
-                            let rules = std::sync::Arc::new(
-                                oxide_rules::ConstraintManager::standard_default(),
-                            );
-                            let spatial =
-                                std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
+                            let rules = rules_from_board(&board);
                             let mut router =
-                                oxide_router::interactive::InteractiveRouter::new(rules, spatial);
-                            router.mode = oxide_router::RoutingMode::PushAndShove;
+                                oxide_router::interactive::InteractiveRouter::from_board(&board, rules);
+                            router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
                             let start_pt =
                                 oxide_router::geometry::Point2D::from_mm(anchor.x, anchor.y);
                             let _res = router.start_routing(start_pt, net_id, layer_id);
@@ -70,11 +89,7 @@ impl Oxide {
                                         start: oxide_types::pcb::Point::new(p0_x, p0_y),
                                         end: oxide_types::pcb::Point::new(p1_x, p1_y),
                                         width: (r_seg.width as f64) / 1000.0,
-                                        layer: if r_seg.layer == 0 {
-                                            "F.Cu".to_string()
-                                        } else {
-                                            "B.Cu".to_string()
-                                        },
+                                        layer: board_layer_name(r_seg.layer),
                                         net: r_seg.net_id,
                                     });
                                 }
@@ -131,30 +146,26 @@ impl Oxide {
                             // Anchor next segment and keep interactive router active
                             self.interaction_state.shape_anchor = Some(pt);
                             if let Some(fresh_board) = self.active_pcb().cloned() {
-                                let rules = std::sync::Arc::new(
-                                    oxide_rules::ConstraintManager::standard_default(),
+                                let rules = rules_from_board(&fresh_board);
+                                let mut router = oxide_router::interactive::InteractiveRouter::from_board(
+                                    &fresh_board, rules,
                                 );
-                                let spatial = std::sync::Arc::new(
-                                    oxide_router::SpatialIndex::build(&fresh_board),
-                                );
-                                let mut router = oxide_router::interactive::InteractiveRouter::new(
-                                    rules, spatial,
-                                );
-                                router.mode = oxide_router::RoutingMode::PushAndShove;
+                                router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
                                 let start_pt =
                                     oxide_router::geometry::Point2D::from_mm(world_x, world_y);
                                 let _ = router.start_routing(start_pt, net_id, layer_id);
                                 self.interaction_state.pcb_canvas.start_interactive_router(
                                     router,
-                                    layer_id as u8,
+                                    layer_id,
                                     net_id,
+                                    net_name.clone(),
                                 );
                             }
                         }
 
                         // Trigger continuous incremental DRC
                         if let Some(b) = self.active_pcb() {
-                            let cm = oxide_rules::ConstraintManager::standard_default();
+                            let cm = rules_from_board(b);
                             self.document_state.panel_ctx.drc_violations = cm.run_drc(b);
                         }
                     } else if segments_to_commit.is_empty() {
@@ -180,25 +191,22 @@ impl Oxide {
                     // Click 1: Initialize Interactive Router session
                     self.interaction_state.shape_anchor = Some(pt);
                     if let Some(board) = self.active_pcb().cloned() {
-                        let (net_id, layer_id, _) = self
+                        let (net_id, net_name, _l_name, layer_id) = self
                             .active_pcb_engine()
                             .and_then(|e| e.find_copper_at(world_x, world_y))
-                            .map(|(n, _name, l_name, l_id)| (n, l_id, l_name))
-                            .unwrap_or((1, 0, "F.Cu".to_string()));
+                            .unwrap_or_else(|| (1, "Net_1".to_string(), "F.Cu".to_string(), 0));
 
-                        let rules =
-                            std::sync::Arc::new(oxide_rules::ConstraintManager::standard_default());
-                        let spatial =
-                            std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
+                        let rules = rules_from_board(&board);
                         let mut router =
-                            oxide_router::interactive::InteractiveRouter::new(rules, spatial);
-                        router.mode = oxide_router::RoutingMode::PushAndShove;
+                            oxide_router::interactive::InteractiveRouter::from_board(&board, rules);
+                        router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
                         let start_pt = oxide_router::geometry::Point2D::from_mm(world_x, world_y);
                         let _ = router.start_routing(start_pt, net_id, layer_id);
                         self.interaction_state.pcb_canvas.start_interactive_router(
                             router,
-                            layer_id as u8,
+                            layer_id,
                             net_id,
+                            net_name,
                         );
                     }
                 }

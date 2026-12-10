@@ -37,6 +37,7 @@ pub struct PcbCanvasState {
     pub preview_vias: Vec<ViaPlacement>,
     pub routing_layer: u8,
     pub routing_net: u32,
+    pub routing_net_name: String,
     pub corner_mode: CornerMode,
     // --- 3D Viewport Mode (Altium/KiCad '2' / '3' Toggle) ---
     pub view_mode_3d: bool,
@@ -103,6 +104,8 @@ pub struct PcbCanvas {
     pub pending_start_router: std::cell::RefCell<Option<(InteractiveRouter, u8, u32)>>,
     pub pending_cancel_router: std::cell::Cell<bool>,
     pub pending_routing_mode: std::cell::Cell<Option<oxide_router::interactive::RoutingMode>>,
+    pub desired_routing_mode: std::cell::Cell<oxide_router::interactive::RoutingMode>,
+    pub pending_net_name: std::cell::RefCell<String>,
     pub pending_corner_mode: std::cell::Cell<Option<oxide_router::CornerMode>>,
     pub pending_length_tuning: std::cell::Cell<Option<(i64, i64)>>,
     pub live_preview_cache: std::cell::RefCell<(Vec<RouteSegment>, Vec<ViaPlacement>)>,
@@ -138,6 +141,10 @@ impl PcbCanvas {
             pending_start_router: std::cell::RefCell::new(None),
             pending_cancel_router: std::cell::Cell::new(false),
             pending_routing_mode: std::cell::Cell::new(None),
+            desired_routing_mode: std::cell::Cell::new(
+                oxide_router::interactive::RoutingMode::PushAndShove,
+            ),
+            pending_net_name: std::cell::RefCell::new(String::new()),
             pending_corner_mode: std::cell::Cell::new(None),
             pending_length_tuning: std::cell::Cell::new(None),
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
@@ -145,7 +152,15 @@ impl PcbCanvas {
         }
     }
 
-    pub fn start_interactive_router(&self, router: InteractiveRouter, layer: u8, net: u32) {
+    pub fn start_interactive_router(
+        &self,
+        router: InteractiveRouter,
+        layer: u8,
+        net: u32,
+        net_name: String,
+    ) {
+        *self.pending_net_name.borrow_mut() = net_name;
+        self.routing_net.set(net);
         *self.pending_start_router.borrow_mut() = Some((router, layer, net));
     }
 
@@ -156,6 +171,7 @@ impl PcbCanvas {
     }
 
     pub fn set_routing_mode(&self, mode: oxide_router::interactive::RoutingMode) {
+        self.desired_routing_mode.set(mode);
         self.pending_routing_mode.set(Some(mode));
     }
 
@@ -616,15 +632,32 @@ fn draw_texts(
     camera: &Camera,
     bounds: Rectangle,
 ) {
+    use oxide_gfx::primitive::text::{TextHAlign, TextVAlign};
     for item in texts {
+        let screen_size = item.size_mm * camera.scale;
+        if screen_size < 4.5 {
+            continue;
+        }
+        let clamped_size = screen_size.clamp(5.0, 48.0);
         let pos = world_to_screen(camera, bounds, item.position);
-        let screen_size = (item.size_mm * camera.scale).clamp(5.0, 48.0);
         let color = Color::from_rgba(item.color[0], item.color[1], item.color[2], item.color[3]);
+        let align_x = match item.h_align {
+            TextHAlign::Left => iced::alignment::Horizontal::Left.into(),
+            TextHAlign::Center => iced::alignment::Horizontal::Center.into(),
+            TextHAlign::Right => iced::alignment::Horizontal::Right.into(),
+        };
+        let align_y = match item.v_align {
+            TextVAlign::Top => iced::alignment::Vertical::Top,
+            TextVAlign::Center => iced::alignment::Vertical::Center,
+            TextVAlign::Bottom => iced::alignment::Vertical::Bottom,
+        };
         frame.fill_text(canvas::Text {
             content: item.content.clone(),
             position: pos,
             color,
-            size: screen_size.into(),
+            size: clamped_size.into(),
+            align_x,
+            align_y,
             ..Default::default()
         });
     }
@@ -681,6 +714,7 @@ impl canvas::Program<Message> for PcbCanvas {
             state.active_router = Some(router);
             state.routing_layer = layer;
             state.routing_net = net;
+            state.routing_net_name = self.pending_net_name.borrow().clone();
             state.routing_epoch += 1;
             state.live_route_preview.clear();
             state.preview_vias.clear();
@@ -739,7 +773,9 @@ impl canvas::Program<Message> for PcbCanvas {
                 state.shift_held = mods.shift();
             }
             Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) => {
-                if let iced::keyboard::Key::Character(c) = key {
+                if state.active_router.is_none()
+                    && let iced::keyboard::Key::Character(c) = key
+                {
                     if c.as_str() == "2" {
                         state.view_mode_3d = false;
                         return Some(
@@ -824,7 +860,7 @@ impl canvas::Program<Message> for PcbCanvas {
                             if c.as_str() == "*" || c.as_str().eq_ignore_ascii_case("v") =>
                         {
                             state.routing_epoch += 1;
-                            let next_layer = if state.routing_layer == 0 { 1 } else { 0 };
+                            let next_layer = if state.routing_layer == 0 { 31 } else { 0 };
                             if let Some(via) =
                                 router.hotkey_drop_via_and_switch_layer(next_layer, 600, 300)
                             {
@@ -1087,9 +1123,20 @@ impl canvas::Program<Message> for PcbCanvas {
                     if state.panning
                         && let Some(last_pan_pos) = state.last_pan_pos
                     {
-                        self.camera
-                            .borrow_mut()
-                            .pan(cursor_pos.x - last_pan_pos.x, cursor_pos.y - last_pan_pos.y);
+                        let dx = cursor_pos.x - last_pan_pos.x;
+                        let dy = cursor_pos.y - last_pan_pos.y;
+                        if state.view_mode_3d {
+                            if state.camera_3d_yaw == 0.0 {
+                                state.camera_3d_yaw = 0.7854;
+                            }
+                            if state.camera_3d_pitch == 0.0 {
+                                state.camera_3d_pitch = 0.615;
+                            }
+                            state.camera_3d_yaw += dx * 0.008;
+                            state.camera_3d_pitch = (state.camera_3d_pitch + dy * 0.008).clamp(0.15, 1.45);
+                        } else {
+                            self.camera.borrow_mut().pan(dx, dy);
+                        }
                         state.last_pan_pos = Some(cursor_pos);
                         return Some(
                             canvas::Action::publish(Message::CanvasEvent(CanvasEvent::CursorMoved))
@@ -1163,6 +1210,9 @@ impl canvas::Program<Message> for PcbCanvas {
                             );
                             if let Some(resp) = solver.poll_latest(state.routing_epoch) {
                                 state.live_route_preview = resp.segments;
+                            } else {
+                                // Immediate synchronous fallback so frame-1 preview is never blank
+                                state.live_route_preview = router.on_mouse_move(target);
                             }
                         } else {
                             state.live_route_preview = router.on_mouse_move(target);
@@ -1244,16 +1294,18 @@ impl canvas::Program<Message> for PcbCanvas {
 
             let center_screen = iced::Point::new(bounds.width * 0.5, bounds.height * 0.5);
             let iso_scale = (camera.scale * 0.85).max(4.0);
-            let project_3d = |x: f32, y: f32, z: f32| -> iced::Point {
-                let cos45 = 0.7071f32;
-                let sin45 = 0.7071f32;
-                let iso_x = (x - y) * cos45;
-                let iso_y = (x + y) * sin45 * 0.5 - z;
-                iced::Point::new(
-                    center_screen.x + iso_x * iso_scale,
-                    center_screen.y + iso_y * iso_scale,
-                )
+            let yaw = if state.camera_3d_yaw == 0.0 {
+                0.7854f32
+            } else {
+                state.camera_3d_yaw
             };
+            let pitch = if state.camera_3d_pitch == 0.0 {
+                0.615f32
+            } else {
+                state.camera_3d_pitch
+            };
+            let (cos_y, sin_y) = (yaw.cos(), yaw.sin());
+            let (cos_p, sin_p) = (pitch.cos(), pitch.sin());
 
             if let Some(snapshot) = self.active_renderer_snapshot() {
                 let b_bounds = renderer_snapshot_bounds(snapshot).unwrap_or(Rectangle {
@@ -1262,11 +1314,44 @@ impl canvas::Program<Message> for PcbCanvas {
                     width: 50.0,
                     height: 50.0,
                 });
+                let bcx = b_bounds.x + b_bounds.width * 0.5;
+                let bcy = b_bounds.y + b_bounds.height * 0.5;
+                let project_3d = |x: f32, y: f32, z: f32| -> iced::Point {
+                    let rx = x - bcx;
+                    let ry = y - bcy;
+                    let tx = rx * cos_y - ry * sin_y;
+                    let ty = rx * sin_y + ry * cos_y;
+                    let screen_x = tx;
+                    let screen_y = ty * sin_p - z * cos_p;
+                    iced::Point::new(
+                        center_screen.x + screen_x * iso_scale,
+                        center_screen.y + screen_y * iso_scale,
+                    )
+                };
+
                 let bx0 = b_bounds.x;
                 let by0 = b_bounds.y;
                 let bx1 = b_bounds.x + b_bounds.width;
                 let by1 = b_bounds.y + b_bounds.height;
                 let thickness = 1.6f32;
+
+                // Bottom copper layer traces/pads (under substrate)
+                let bot_copper_color = Color::from_rgba(0.25, 0.55, 0.90, 0.78);
+                for trace in &snapshot.traces {
+                    if trace.layer_name.eq_ignore_ascii_case("b.cu")
+                        || trace.layer_name.to_ascii_lowercase().contains("bottom")
+                    {
+                        let pt0 = project_3d(trace.p0[0], trace.p0[1], -thickness - 0.02);
+                        let pt1 = project_3d(trace.p1[0], trace.p1[1], -thickness - 0.02);
+                        let stroke_w = (trace.width_mm * iso_scale).max(1.0);
+                        frame3d.stroke(
+                            &canvas::Path::line(pt0, pt1),
+                            canvas::Stroke::default()
+                                .with_width(stroke_w)
+                                .with_color(bot_copper_color),
+                        );
+                    }
+                }
 
                 let p_bot0 = project_3d(bx0, by0, -thickness);
                 let p_bot1 = project_3d(bx1, by0, -thickness);
@@ -1313,33 +1398,126 @@ impl canvas::Program<Message> for PcbCanvas {
 
                 let copper_color = Color::from_rgba(0.85, 0.58, 0.22, 0.9);
                 for trace in &snapshot.traces {
-                    let pt0 = project_3d(trace.p0[0], trace.p0[1], 0.02);
-                    let pt1 = project_3d(trace.p1[0], trace.p1[1], 0.02);
-                    let stroke_w = (trace.width_mm * iso_scale).max(1.0);
-                    frame3d.stroke(
-                        &canvas::Path::line(pt0, pt1),
-                        canvas::Stroke::default()
-                            .with_width(stroke_w)
-                            .with_color(copper_color),
-                    );
+                    if !(trace.layer_name.eq_ignore_ascii_case("b.cu")
+                        || trace.layer_name.to_ascii_lowercase().contains("bottom"))
+                    {
+                        let pt0 = project_3d(trace.p0[0], trace.p0[1], 0.02);
+                        let pt1 = project_3d(trace.p1[0], trace.p1[1], 0.02);
+                        let stroke_w = (trace.width_mm * iso_scale).max(1.0);
+                        frame3d.stroke(
+                            &canvas::Path::line(pt0, pt1),
+                            canvas::Stroke::default()
+                                .with_width(stroke_w)
+                                .with_color(copper_color),
+                        );
+                    }
                 }
 
                 let pad_color = Color::from_rgba(0.95, 0.82, 0.35, 0.95);
+                let drill_color = Color::from_rgba(0.02, 0.02, 0.03, 1.0);
                 for pad in &snapshot.pads {
                     let pad_pt = project_3d(pad.center[0], pad.center[1], 0.03);
                     let radius = ((pad.size_mm[0].min(pad.size_mm[1]) * 0.5) * iso_scale)
                         .clamp(1.5, 30.0);
                     frame3d.fill(&canvas::Path::circle(pad_pt, radius), pad_color);
+                    if let Some(drill) = pad.drill_mm
+                        && drill > 0.0
+                    {
+                        let drill_r = ((drill * 0.5) * iso_scale).clamp(0.6, 16.0);
+                        frame3d.fill(&canvas::Path::circle(pad_pt, drill_r), drill_color);
+                    }
                 }
 
                 let via_color = Color::from_rgba(0.85, 0.58, 0.22, 0.95);
-                let drill_color = Color::from_rgba(0.02, 0.02, 0.03, 1.0);
                 for via in &snapshot.vias {
                     let via_pt = project_3d(via.center[0], via.center[1], 0.03);
                     let via_rad = ((via.diameter_mm * 0.5) * iso_scale).clamp(1.0, 20.0);
                     let drill_rad = ((via.drill_mm * 0.5) * iso_scale).clamp(0.5, 10.0);
                     frame3d.fill(&canvas::Path::circle(via_pt, via_rad), via_color);
                     frame3d.fill(&canvas::Path::circle(via_pt, drill_rad), drill_color);
+                }
+
+                // Extruded 3D Component Packages
+                for body in &snapshot.footprint_bodies {
+                    let hw = body.size_mm[0] * 0.5;
+                    let hh = body.size_mm[1] * 0.5;
+                    let z_base = if body.is_bottom { -thickness } else { 0.04 };
+                    let z_top = if body.is_bottom {
+                        -thickness - body.height_mm
+                    } else {
+                        0.04 + body.height_mm
+                    };
+                    let corners = [
+                        [-hw, -hh],
+                        [hw, -hh],
+                        [hw, hh],
+                        [-hw, hh],
+                    ];
+                    let rad = body.rotation_deg.to_radians();
+                    let (cr, sr) = (rad.cos(), rad.sin());
+                    let world_corners: Vec<[f32; 2]> = corners
+                        .iter()
+                        .map(|c| {
+                            [
+                                body.center[0] + c[0] * cr - c[1] * sr,
+                                body.center[1] + c[0] * sr + c[1] * cr,
+                            ]
+                        })
+                        .collect();
+
+                    let b0 = project_3d(world_corners[0][0], world_corners[0][1], z_base);
+                    let b1 = project_3d(world_corners[1][0], world_corners[1][1], z_base);
+                    let b2 = project_3d(world_corners[2][0], world_corners[2][1], z_base);
+                    let t0 = project_3d(world_corners[0][0], world_corners[0][1], z_top);
+                    let t1 = project_3d(world_corners[1][0], world_corners[1][1], z_top);
+                    let t2 = project_3d(world_corners[2][0], world_corners[2][1], z_top);
+                    let t3 = project_3d(world_corners[3][0], world_corners[3][1], z_top);
+
+                    let side_a = canvas::Path::new(|p| {
+                        p.move_to(t0);
+                        p.line_to(t1);
+                        p.line_to(b1);
+                        p.line_to(b0);
+                        p.close();
+                    });
+                    frame3d.fill(&side_a, Color::from_rgba(0.11, 0.12, 0.14, 0.96));
+
+                    let side_b = canvas::Path::new(|p| {
+                        p.move_to(t1);
+                        p.line_to(t2);
+                        p.line_to(b2);
+                        p.line_to(b1);
+                        p.close();
+                    });
+                    frame3d.fill(&side_b, Color::from_rgba(0.08, 0.09, 0.11, 0.96));
+
+                    let cap = canvas::Path::new(|p| {
+                        p.move_to(t0);
+                        p.line_to(t1);
+                        p.line_to(t2);
+                        p.line_to(t3);
+                        p.close();
+                    });
+                    frame3d.fill(&cap, Color::from_rgba(0.16, 0.17, 0.20, 0.98));
+                    frame3d.stroke(
+                        &cap,
+                        canvas::Stroke::default()
+                            .with_width(0.8)
+                            .with_color(Color::from_rgba(0.4, 0.45, 0.55, 0.7)),
+                    );
+
+                    if !body.reference.is_empty() {
+                        let lbl_pt = project_3d(body.center[0], body.center[1], z_top + 0.05);
+                        frame3d.fill_text(canvas::Text {
+                            content: body.reference.clone(),
+                            position: lbl_pt,
+                            color: Color::from_rgba(0.92, 0.95, 1.0, 0.9),
+                            size: (0.7 * iso_scale).clamp(7.0, 18.0).into(),
+                            align_x: iced::alignment::Horizontal::Center.into(),
+                            align_y: iced::alignment::Vertical::Center,
+                            ..Default::default()
+                        });
+                    }
                 }
 
                 for text_item in &snapshot.texts {
@@ -1581,40 +1759,75 @@ impl canvas::Program<Message> for PcbCanvas {
                 );
             }
 
-            // Floating On-Cursor Length & Routing Telemetry HUD badge (D10 Parity)
+            // Floating On-Cursor Length, Impedance & Routing Telemetry HUD badge
             if (state.active_router.is_some() || !state.live_route_preview.is_empty())
                 && let Some(cursor_pos) = cursor.position_in(bounds).or(state.crosshair_pos)
             {
                 let total_len_um: i64 = state.live_route_preview.iter().map(|s| s.length()).sum();
-                let last_seg_len_um: i64 = state
+                let total_mm = total_len_um as f64 / 1000.0;
+                let trace_w_um = state
                     .live_route_preview
                     .last()
-                    .map(|s| s.length())
-                    .unwrap_or(0);
-                let total_mm = total_len_um as f64 / 1000.0;
-                let seg_mm = last_seg_len_um as f64 / 1000.0;
+                    .map(|s| s.width)
+                    .unwrap_or(200);
 
-                let net_name = if state.routing_net > 0 {
+                let net_name = if !state.routing_net_name.is_empty() {
+                    state.routing_net_name.clone()
+                } else if state.routing_net > 0 {
                     format!("Net_{}", state.routing_net)
                 } else {
                     "Trace".to_string()
                 };
 
                 let layer_name = match state.routing_layer {
-                    0 => "Top Layer",
-                    31 => "Bottom Layer",
-                    _ => "Copper",
+                    0 => "F.Cu (Top)".to_string(),
+                    1 | 31 => "B.Cu (Bottom)".to_string(),
+                    n => format!("In{n}.Cu"),
                 };
 
-                let hud_x = (cursor_pos.x + 18.0).min(bounds.width - 180.0).max(10.0);
-                let hud_y = (cursor_pos.y + 18.0).min(bounds.height - 65.0).max(10.0);
+                let z0_ohms = state
+                    .active_router
+                    .as_ref()
+                    .and_then(|r| {
+                        r.stackup.as_ref().and_then(|st| {
+                            oxide_physics::ImpedanceCalculator::calculate_trace_impedance_on_stackup(
+                                st,
+                                if state.routing_layer == 0 { 0 } else { 1 },
+                                trace_w_um,
+                            )
+                        })
+                    })
+                    .unwrap_or_else(|| {
+                        oxide_physics::ImpedanceCalculator::calculate_microstrip(
+                            trace_w_um,
+                            200,
+                            35,
+                            4.4,
+                        )
+                    });
+
+                // FR4 effective propagation delay (~6.6 ps/mm)
+                let delay_ps = total_mm * 6.6;
+                let skew_text = state
+                    .active_router
+                    .as_ref()
+                    .and_then(|r| r.session.as_ref())
+                    .and_then(|s| s.tuning_hud.as_ref())
+                    .map(|hud| {
+                        let delta_mm = (total_len_um - hud.target_length_microns) as f64 / 1000.0;
+                        format!(" | Skew: {:+.1}ps", delta_mm * 6.6)
+                    })
+                    .unwrap_or_default();
+
+                let hud_x = (cursor_pos.x + 18.0).min(bounds.width - 246.0).max(10.0);
+                let hud_y = (cursor_pos.y + 18.0).min(bounds.height - 68.0).max(10.0);
                 let hud_pos = iced::Point::new(hud_x, hud_y);
-                let hud_size = iced::Size::new(172.0, 50.0);
+                let hud_size = iced::Size::new(238.0, 54.0);
 
                 overlay_frame.fill_rectangle(
                     hud_pos,
                     hud_size,
-                    Color::from_rgba(0.04, 0.06, 0.10, 0.92),
+                    Color::from_rgba(0.04, 0.06, 0.10, 0.93),
                 );
                 overlay_frame.stroke(
                     &canvas::Path::rectangle(hud_pos, hud_size),
@@ -1625,26 +1838,26 @@ impl canvas::Program<Message> for PcbCanvas {
 
                 // Line 1: Net & Layer
                 overlay_frame.fill_text(canvas::Text {
-                    content: format!("{net_name} [{layer_name}]"),
+                    content: format!("Net: {net_name} | {layer_name}"),
                     position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 5.0),
                     color: Color::from_rgb(0.0, 0.9, 1.0),
                     size: 11.0.into(),
                     ..Default::default()
                 });
 
-                // Line 2: Length and Segment
+                // Line 2: Z0, Length, Delay/Skew
                 overlay_frame.fill_text(canvas::Text {
-                    content: format!("L: {:.2}mm  (Seg: {:.2})", total_mm, seg_mm),
-                    position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 20.0),
+                    content: format!("Z0: {z0_ohms:.1}Ω | L: {total_mm:.2}mm | {delay_ps:.1}ps{skew_text}"),
+                    position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 21.0),
                     color: Color::from_rgb(0.95, 0.95, 0.95),
-                    size: 12.0.into(),
+                    size: 11.0.into(),
                     ..Default::default()
                 });
 
                 // Line 3: Corner Mode
                 overlay_frame.fill_text(canvas::Text {
-                    content: format!("Mode: {:?}", state.corner_mode),
-                    position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 36.0),
+                    content: format!("Mode: {:?} | Space: Corner | V: Via", state.corner_mode),
+                    position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 37.0),
                     color: Color::from_rgb(1.0, 0.8, 0.2),
                     size: 9.0.into(),
                     ..Default::default()

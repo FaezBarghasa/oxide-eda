@@ -81,13 +81,13 @@ pub fn view<'a>(
     .size(12)
     .width(Length::Fill);
 
-    let mut chips_row = row![].spacing(4).wrap(true);
+    let mut chips: Vec<Element<'a, Message>> = Vec::with_capacity(NAMESPACE_CHIPS.len());
     for &ns in NAMESPACE_CHIPS {
         let label = if ns.is_empty() { "All" } else { ns };
         let active = state.namespace_filter == ns;
         let bg = if active { accent } else { panel_bg };
         let fg = if active { iced::Color::WHITE } else { text_primary };
-        chips_row = chips_row.push(
+        chips.push(
             button(text(label).size(10).color(fg))
                 .padding([3, 7])
                 .on_press(Message::Overlay(OverlayMsg::AltiumCatalogNamespace(
@@ -102,9 +102,11 @@ pub fn view<'a>(
                         radius: 3.0.into(),
                     },
                     ..Default::default()
-                }),
+                })
+                .into(),
         );
     }
+    let chips_row = iced::widget::Row::with_children(chips).spacing(4).wrap();
 
     let q_lower = state.query.trim().to_ascii_lowercase();
     let ns_filter = state.namespace_filter.as_str();

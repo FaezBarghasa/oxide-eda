@@ -15,7 +15,9 @@ pub mod catalog;
 pub mod registry;
 
 pub use catalog::{UiCatalog, UiCommand};
-pub use registry::{CommandHandler, CommandRegistry, DispatchResult, NotImplementedHandler};
+pub use registry::{
+    CommandHandler, CommandRegistry, DispatchResult, NotImplementedHandler, map_altium_command,
+};
 
 #[cfg(test)]
 mod tests {

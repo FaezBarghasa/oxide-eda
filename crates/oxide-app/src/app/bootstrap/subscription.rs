@@ -225,6 +225,7 @@ impl OpenOverlays {
             OverlayId::PassiveCalculator => self
                 .passive_calculator_open
                 .then(|| Message::Overlay(OverlayMsg::ClosePassiveCalculator)),
+            OverlayId::AltiumCatalog => None,
             OverlayId::FirstRunTour => self
                 .first_run_tour_open
                 .then(|| Message::Overlay(OverlayMsg::DismissFirstRunTour)),
