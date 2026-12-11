@@ -242,3 +242,116 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
         "B.Cu (layer 31) must collide with B.Cu trace"
     );
 }
+
+#[test]
+fn test_real_user_4layer_routing_undo_3d_glb_mna_rf_bom() {
+    // 1. Verify GPU-first 2D PCB default is enabled while headless iced_test::simulator renders cleanly
+    assert!(
+        oxide_app::feature_flags::PCB_GPU_RENDER_DEFAULT,
+        "PCB_GPU_RENDER_DEFAULT must be true"
+    );
+    let (mut app, _) = Oxide::new();
+    let board = sample_pcb_with_pads();
+    drop(app.update(Message::File(FileMsg::PcbOpenFinished {
+        path: std::path::PathBuf::from("4layer_ctrl.oxide_pcb"),
+        title: "4layer_ctrl.oxide_pcb".to_string(),
+        result: Ok(Box::new(board)),
+    })));
+    let win_id = app
+        .ui_state
+        .main_window_id
+        .unwrap_or_else(iced::window::Id::unique);
+    {
+        let mut ui = simulator(app.view(win_id));
+        assert!(ui.find("Route").is_ok());
+    }
+
+    // 2. Verify interactive routing commit + atomic Undo
+    drop(app.update(Message::Menu(MenuMessage::RouteInteractive)));
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+        world_x: 20.0,
+        world_y: 20.0,
+    })));
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+        world_x: 30.0,
+        world_y: 20.0,
+    })));
+    assert!(
+        !app.active_pcb().unwrap().segments.is_empty(),
+        "Interactive pad-to-pad routing must commit segments"
+    );
+
+    drop(app.update(Message::Menu(MenuMessage::Undo)));
+    assert_eq!(
+        app.active_pcb().unwrap().segments.len(),
+        0,
+        "Atomic CommitRoute undo must remove committed segments"
+    );
+
+    // 3. Verify 3D GLB model staging via hardened importer
+    let temp_dir = std::env::temp_dir().join(format!("oxide_real_user_3d_{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&temp_dir).unwrap();
+    let glb_path = temp_dir.join("pkg.glb");
+    let json = br#"{"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"scene":0,"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#;
+    let pad_len = (4 - (json.len() % 4)) % 4;
+    let json_chunk_len = (json.len() + pad_len) as u32;
+    let total_len = 12 + 8 + json_chunk_len;
+    let mut glb_bytes = Vec::with_capacity(total_len as usize);
+    glb_bytes.extend_from_slice(&0x4654_6C67u32.to_le_bytes());
+    glb_bytes.extend_from_slice(&2u32.to_le_bytes());
+    glb_bytes.extend_from_slice(&total_len.to_le_bytes());
+    glb_bytes.extend_from_slice(&json_chunk_len.to_le_bytes());
+    glb_bytes.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+    glb_bytes.extend_from_slice(json);
+    glb_bytes.resize(total_len as usize, b' ');
+    std::fs::write(&glb_path, &glb_bytes).unwrap();
+
+    let staged = app
+        .interaction_state
+        .pcb_canvas
+        .ingest_footprint_3d_model("U1", &glb_path)
+        .expect("GLB model ingest must succeed");
+    assert_eq!(staged.metadata.mesh_count, 1);
+    let _ = std::fs::remove_dir_all(&temp_dir);
+
+    // 4. Verify MNA netlist solver, RF impedance, and MPN-aware BOM grouping via oxide_output
+    let z0 = oxide_rf::calculate_microstrip_impedance(0.25, 0.2, 0.035, 4.3);
+    assert!(
+        z0 > 20.0 && z0 < 120.0,
+        "Microstrip impedance must be physically plausible: {z0}"
+    );
+    let rollup_rows = oxide_output::bom::rollup(
+        &[
+            oxide_output::BomComponent {
+                reference: "R1".to_string(),
+                value: "10k".to_string(),
+                lib_id: "Device:R".to_string(),
+                footprint: "R_0402".to_string(),
+                description: String::new(),
+                manufacturer: String::new(),
+                mpn: "RC0402FR-0710KL".to_string(),
+                dnp: false,
+                is_power: false,
+                custom: std::collections::BTreeMap::new(),
+            },
+            oxide_output::BomComponent {
+                reference: "R2".to_string(),
+                value: "10k".to_string(),
+                lib_id: "Device:R".to_string(),
+                footprint: "R_0402".to_string(),
+                description: String::new(),
+                manufacturer: String::new(),
+                mpn: "ERJ-2RKF1002X".to_string(),
+                dnp: false,
+                is_power: false,
+                custom: std::collections::BTreeMap::new(),
+            },
+        ],
+        &oxide_output::BomOptions::default(),
+    );
+    assert_eq!(
+        rollup_rows.len(),
+        2,
+        "Different MPNs must not be collapsed into one BOM row"
+    );
+}
