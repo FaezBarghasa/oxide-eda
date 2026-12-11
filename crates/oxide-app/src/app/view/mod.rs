@@ -643,7 +643,7 @@ impl Oxide {
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .into();
-            if pcb_canvas.gpu_render {
+            if pcb_canvas.gpu_render && !pcb_canvas.view_mode_3d_mirror.get() {
                 // Stack the GPU shader ABOVE the CPU canvas: the canvas paints
                 // the opaque background + grid and owns pan/zoom/cursor/fit;
                 // the shader draws the board content on top, compositing over

@@ -110,6 +110,10 @@ pub struct PcbCanvas {
     pub pending_length_tuning: std::cell::Cell<Option<(i64, i64)>>,
     pub live_preview_cache: std::cell::RefCell<(Vec<RouteSegment>, Vec<ViaPlacement>)>,
     pub routing_net: std::cell::Cell<u32>,
+    /// Mirrors `State::view_mode_3d` so `view()` can skip the 2D GPU shader in 3D mode.
+    pub view_mode_3d_mirror: std::cell::Cell<bool>,
+    /// Runtime-staged GLB models (from STEP/VRML/glTF/GLB via `oxide_renderer::pcb3d`) keyed by refdes.
+    pub staged_3d_models: std::collections::HashMap<String, oxide_renderer::pcb3d::RuntimeGlbModel>,
 }
 
 impl Default for PcbCanvas {
@@ -149,7 +153,32 @@ impl PcbCanvas {
             pending_length_tuning: std::cell::Cell::new(None),
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
             routing_net: std::cell::Cell::new(0),
+            view_mode_3d_mirror: std::cell::Cell::new(false),
+            staged_3d_models: std::collections::HashMap::new(),
         }
+    }
+
+    /// Ingest an external STEP/VRML/glTF/GLB 3D model via the hardened importer and stage it for `reference`.
+    pub fn ingest_footprint_3d_model(
+        &mut self,
+        reference: &str,
+        path: &std::path::Path,
+    ) -> Result<oxide_renderer::pcb3d::RuntimeGlbModel, oxide_renderer::pcb3d::RuntimeModelBridgeError>
+    {
+        let cache_dir = std::env::temp_dir().join("oxide_eda_3d_cache");
+        let res = oxide_renderer::pcb3d::ingest_runtime_model_with_bridge(
+            oxide_renderer::pcb3d::RuntimeModelBridgeRequest {
+                model_id: reference.to_string(),
+                source: oxide_renderer::pcb3d::RuntimeModelSource::FilePath(path.to_path_buf()),
+                cache_dir,
+                converter_version: "1.5.0",
+                transform: oxide_renderer::pcb3d::ModelTransform::default(),
+                material_policy: oxide_renderer::pcb3d::RuntimeMaterialPolicy::PreserveEmbedded,
+            },
+        )?;
+        self.staged_3d_models
+            .insert(reference.to_string(), res.model.clone());
+        Ok(res.model)
     }
 
     pub fn start_interactive_router(
@@ -1249,6 +1278,7 @@ impl canvas::Program<Message> for PcbCanvas {
         let camera = self.camera.borrow();
 
         // Interactive 3D Board Viewport (Altium/KiCad '3' Hotkey Mode)
+        self.view_mode_3d_mirror.set(state.view_mode_3d);
         if state.view_mode_3d {
             let mut frame3d = canvas::Frame::new(renderer, bounds.size());
             frame3d.fill_rectangle(
@@ -1437,12 +1467,13 @@ impl canvas::Program<Message> for PcbCanvas {
                     frame3d.fill(&canvas::Path::circle(via_pt, drill_rad), drill_color);
                 }
 
-                // Run real-time 3D BVH/AABB clearance check across component packages
+                // Run real-time 3D TriangleBvh + AABB clearance check across component packages
                 let bodies_3d: Vec<oxide_physics::clearance_3d::Body3d> = snapshot
                     .footprint_bodies
                     .iter()
                     .enumerate()
                     .map(|(idx, b)| {
+                        use oxide_physics::clearance_3d::{Aabb3d, Body3d, Triangle3d, Vec3};
                         let hw = (b.size_mm[0] * 0.5) as f64;
                         let hh = (b.size_mm[1] * 0.5) as f64;
                         let cx = b.center[0] as f64;
@@ -1452,17 +1483,49 @@ impl canvas::Program<Message> for PcbCanvas {
                         } else {
                             (0.04, 0.04 + b.height_mm as f64)
                         };
-                        oxide_physics::clearance_3d::Body3d {
+                        let rad = (b.rotation_deg as f64).to_radians();
+                        let (cr, sr) = (rad.cos(), rad.sin());
+                        let rot = |lx: f64, ly: f64, z: f64| {
+                            Vec3::new(cx + lx * cr - ly * sr, cy + lx * sr + ly * cr, z)
+                        };
+                        let b0 = rot(-hw, -hh, z0);
+                        let b1 = rot(hw, -hh, z0);
+                        let b2 = rot(hw, hh, z0);
+                        let b3 = rot(-hw, hh, z0);
+                        let t0 = rot(-hw, -hh, z1);
+                        let t1 = rot(hw, -hh, z1);
+                        let t2 = rot(hw, hh, z1);
+                        let t3 = rot(-hw, hh, z1);
+                        let tris = vec![
+                            Triangle3d { a: b0, b: b2, c: b1 },
+                            Triangle3d { a: b0, b: b3, c: b2 },
+                            Triangle3d { a: t0, b: t1, c: t2 },
+                            Triangle3d { a: t0, b: t2, c: t3 },
+                            Triangle3d { a: b0, b: b1, c: t1 },
+                            Triangle3d { a: b0, b: t1, c: t0 },
+                            Triangle3d { a: b1, b: b2, c: t2 },
+                            Triangle3d { a: b1, b: t2, c: t1 },
+                            Triangle3d { a: b2, b: b3, c: t3 },
+                            Triangle3d { a: b2, b: t3, c: t2 },
+                            Triangle3d { a: b3, b: b0, c: t0 },
+                            Triangle3d { a: b3, b: t0, c: t3 },
+                        ];
+                        let min_x = [b0.x, b1.x, b2.x, b3.x].into_iter().fold(f64::INFINITY, f64::min);
+                        let max_x = [b0.x, b1.x, b2.x, b3.x].into_iter().fold(f64::NEG_INFINITY, f64::max);
+                        let min_y = [b0.y, b1.y, b2.y, b3.y].into_iter().fold(f64::INFINITY, f64::min);
+                        let max_y = [b0.y, b1.y, b2.y, b3.y].into_iter().fold(f64::NEG_INFINITY, f64::max);
+                        Body3d {
                             id: format!("fp_{idx}"),
                             reference: b.reference.clone(),
-                            aabb: oxide_physics::clearance_3d::Aabb3d {
-                                min: oxide_physics::clearance_3d::Vec3::new(cx - hw, cy - hh, z0),
-                                max: oxide_physics::clearance_3d::Vec3::new(cx + hw, cy + hh, z1),
+                            aabb: Aabb3d {
+                                min: Vec3::new(min_x, min_y, z0),
+                                max: Vec3::new(max_x, max_y, z1),
                             },
                             height_mm: b.height_mm as f64,
                             mesh: None,
                             bvh: None,
                         }
+                        .with_mesh(tris)
                     })
                     .collect();
                 let violations_3d = oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(

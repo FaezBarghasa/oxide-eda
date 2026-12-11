@@ -66,8 +66,6 @@ pub const FOOTPRINT_EDITOR_ENABLED: bool = true;
 ///   switch today. If one is ever needed, it has to be a real gate read where
 ///   the shader is mounted, not an edit here.
 ///
-/// Still `false` because GPU visual parity is unconfirmed on hardware
-/// (background clear colour, ortho Y-orientation) and the base-bucket draw
-/// order deliberately diverges from the CPU path — see
-/// `oxide_gfx::scene::order` and issue #645.
-pub const PCB_GPU_RENDER_DEFAULT: bool = false;
+/// Enabled by default in v1.5+ (`true`) for GPU-first 2D PCB rendering via
+/// `oxide_gfx` + `wgpu`; users can toggle it off in Preferences -> Appearance.
+pub const PCB_GPU_RENDER_DEFAULT: bool = true;
