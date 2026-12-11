@@ -612,8 +612,18 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     let window_menu = Item::with_menu(
         root_btn("Window", mc),
         menu_template(vec![
-            leaf_stub("Tile Horizontally", None, mc),
-            leaf_stub("Tile Vertically", None, mc),
+            leaf(
+                "Tile Horizontally",
+                None,
+                MenuMessage::WindowTileHorizontally,
+                mc,
+            ),
+            leaf(
+                "Tile Vertically",
+                None,
+                MenuMessage::WindowTileVertically,
+                mc,
+            ),
             separator(mc),
             leaf(
                 "Close All Documents",

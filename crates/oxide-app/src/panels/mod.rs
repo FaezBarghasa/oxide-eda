@@ -96,7 +96,7 @@ pub use symbol_context::{
 pub(super) use widgets::{
     collapsible_section, collapsible_section_header, form_edit_row_f64, is_section_collapsed,
     part_tree_row, prop_kv_row, property_label, section_title, separator, shape_fill_row,
-    shape_icon_handle, view_stub,
+    shape_icon_handle,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -295,13 +295,7 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
         PanelKind::Snippets => altium_panels::view_snippets_favorites(ctx, false),
         PanelKind::Todo => altium_panels::view_todo_panel(ctx),
         PanelKind::Wiki => altium_panels::view_wiki_panel(ctx),
-        PanelKind::Library => view_stub(
-            "Library",
-            "Library panel — see Oxide.library state. Use the dock host's Library panel \
-             rendering path; this stub fires only if Library is mounted via PanelMsg \
-             instead of LibraryMessage routing.",
-            ctx,
-        ),
+        PanelKind::Library => view_sch_library(ctx),
         PanelKind::SchLibrary => view_sch_library(ctx),
         PanelKind::FootprintLibrary => view_footprint_library(ctx),
         PanelKind::History => return history::view_history(ctx),

@@ -165,14 +165,32 @@ fn test_real_user_e2e_gui_workflow_lifecycle() {
         "First click in Tool::Wire must set shape anchor for interactive routing"
     );
 
-    // Click target point to complete route
+    let segs_before = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
+
+    // Click intermediate waypoint -> stays anchored
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+        world_x: 105.0,
+        world_y: 100.0,
+    })));
+    let segs_after_mid = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
+    assert!(
+        segs_after_mid > segs_before,
+        "Second click must commit segments"
+    );
+    assert!(
+        app.interaction_state.shape_anchor.is_some(),
+        "Mid-air waypoint click must keep route anchored"
+    );
+
+    // Click target pad -> commits final segment and completes route
     drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
         world_x: 110.0,
         world_y: 100.0,
     })));
+    let segs_after_end = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
     assert!(
-        app.interaction_state.shape_anchor.is_some(),
-        "Second click must commit segments and update anchor"
+        segs_after_end > segs_after_mid,
+        "Final click on target pad must commit closing segment"
     );
 
     // -------------------------------------------------------------------------

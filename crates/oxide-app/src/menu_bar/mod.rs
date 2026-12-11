@@ -180,6 +180,8 @@ pub enum MenuMessage {
     PlaceBusEntry,
     // Window
     CloseAllDocuments,
+    WindowTileHorizontally,
+    WindowTileVertically,
     // Help
     About,
     // Design

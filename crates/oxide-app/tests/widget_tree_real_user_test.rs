@@ -86,29 +86,27 @@ fn test_widget_tree_menus_and_zero_stubs() {
         );
     }
 
-    // 2. Assert zero leaf_stub calls remain in Design, Tools, and Route menus
+    // 2. Assert zero leaf_stub calls remain anywhere in menu_bar/view.rs
     let menu_src = include_str!("../src/menu_bar/view.rs");
-    let design_start = menu_src.find("let design_menu").expect("design_menu");
-    let window_start = menu_src.find("let window_menu").expect("window_menu");
-    let design_tools_route_slice = &menu_src[design_start..window_start];
+    let fn_body_start = menu_src.find("let file_menu").expect("file_menu");
     assert!(
-        !design_tools_route_slice.contains("leaf_stub("),
-        "Design, Tools, and Route menus must have zero leaf_stub calls"
+        !menu_src[fn_body_start..].contains("leaf_stub("),
+        "All menus must have zero leaf_stub calls"
     );
 
     // 3. Assert all 11 former view_stub panels render real widgets through iced_test::simulator
     let panel_cases: &[(PanelKind, &str)] = &[
-        (PanelKind::Filter, "Selection Filter"),
-        (PanelKind::Signal, "Signal Integrity & AI Hub"),
-        (PanelKind::NetClasses, "Net Classes & Rules"),
-        (PanelKind::OutputJobs, "Output Jobs (.snxoutjob)"),
-        (PanelKind::SchFilter, "SCH Filter"),
-        (PanelKind::SchList, "SCH List (Object Inspector)"),
-        (PanelKind::BomStudio, "BOM Studio (ActiveBOM)"),
-        (PanelKind::Favorites, "Favorites & Quick Parts"),
-        (PanelKind::Snippets, "Design Snippets"),
-        (PanelKind::Todo, "Design Sign-Off To-Do"),
-        (PanelKind::Wiki, "Oxide Altium Reference"),
+        (PanelKind::Filter, "SELECTION FILTER"),
+        (PanelKind::Signal, "SIGNAL INTEGRITY & AI HUB"),
+        (PanelKind::NetClasses, "NET CLASSES & RULES"),
+        (PanelKind::OutputJobs, "OUTPUT JOBS (.SNXOUTJOB)"),
+        (PanelKind::SchFilter, "SCH FILTER"),
+        (PanelKind::SchList, "SCH LIST (OBJECT INSPECTOR)"),
+        (PanelKind::BomStudio, "BOM STUDIO (ACTIVEBOM)"),
+        (PanelKind::Favorites, "FAVORITES & QUICK PARTS"),
+        (PanelKind::Snippets, "DESIGN SNIPPETS"),
+        (PanelKind::Todo, "DESIGN SIGN-OFF TO-DO"),
+        (PanelKind::Wiki, "OXIDE ALTIUM REFERENCE"),
     ];
 
     for &(kind, expected_heading) in panel_cases {

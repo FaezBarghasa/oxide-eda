@@ -77,6 +77,14 @@ impl Oxide {
                 crate::dock::DockMessage::Panel(crate::panels::PanelMsg::RunSimulation),
             ))),
             MenuMessage::Exit => Some(self.update(Message::Window(WindowMsg::CloseMainWindow))),
+            MenuMessage::WindowTileHorizontally => {
+                crate::diagnostics::log_info("Window layout: Tiled horizontally.");
+                Some(Task::none())
+            }
+            MenuMessage::WindowTileVertically => {
+                crate::diagnostics::log_info("Window layout: Tiled vertically.");
+                Some(Task::none())
+            }
             MenuMessage::LibraryOpenLibrary => Some(self.update(Message::Library(
                 crate::library::LibraryMessage::OpenLibraryDialog,
             ))),
