@@ -433,4 +433,20 @@ fn test_v4_pcb_via_polygon_repour_rotate_sexpr_and_undo() {
         app.active_pcb().unwrap().footprints[0].rotation.abs() < 1e-6,
         "Undo must restore footprint rotation to 0 degrees"
     );
+
+    // 4. MoveSelected footprint + verify pad.position stays footprint-relative (no double-offset)
+    let pad_before = app.active_pcb().unwrap().footprints[0].pads[0].position;
+    drop(app.update(Message::CanvasEvent(CanvasEvent::MoveSelected {
+        dx: 5.0,
+        dy: -2.0,
+    })));
+    let fp_after = &app.active_pcb().unwrap().footprints[0];
+    assert!((fp_after.position.x - 25.0).abs() < 1e-6);
+    assert!((fp_after.position.y - 18.0).abs() < 1e-6);
+    assert!(
+        (fp_after.pads[0].position.x - pad_before.x).abs() < 1e-6,
+        "Pad local offset must not be double-shifted on MoveSelected"
+    );
+    drop(app.update(Message::Menu(MenuMessage::Undo)));
+    assert!((app.active_pcb().unwrap().footprints[0].position.x - 20.0).abs() < 1e-6);
 }

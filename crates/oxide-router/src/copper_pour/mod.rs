@@ -186,7 +186,10 @@ impl CopperPourEngine {
                 let is_thru = pad.pad_type == oxide_types::pcb::PadType::Thru;
                 let on_layer = is_thru
                     || (pad.layers.is_empty() && fp.layer.eq_ignore_ascii_case(&zone.layer))
-                    || pad.layers.iter().any(|l| l.eq_ignore_ascii_case(&zone.layer));
+                    || pad
+                        .layers
+                        .iter()
+                        .any(|l| l.eq_ignore_ascii_case(&zone.layer));
                 if !on_layer {
                     continue;
                 }

@@ -199,8 +199,7 @@ fn is_glb_path(path: &Path) -> bool {
 fn validate_and_stage_glb_payload(
     model_id: &str,
     bytes: &[u8],
-) -> Result<(RuntimeGlbMetadata, RuntimeMeshStaging, Vec<[[f32; 3]; 3]>), RuntimeGlbIngestError>
-{
+) -> Result<(RuntimeGlbMetadata, RuntimeMeshStaging, Vec<[[f32; 3]; 3]>), RuntimeGlbIngestError> {
     if bytes.len() < GLB_HEADER_LEN {
         return Err(invalid_glb(model_id, "payload shorter than GLB header"));
     }
@@ -351,7 +350,10 @@ fn extract_glb_triangles(root: &Value, bytes: &[u8]) -> Vec<[[f32; 3]; 3]> {
                 positions.push([x, y, z]);
             }
 
-            if let Some(idx_acc) = prim.get("indices").and_then(Value::as_u64).map(|v| v as usize)
+            if let Some(idx_acc) = prim
+                .get("indices")
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
                 && let Some((idx_bytes, idx_count, _, idx_ctype)) = read_accessor_slice(idx_acc)
             {
                 let mut indices = Vec::with_capacity(idx_count);
@@ -362,7 +364,9 @@ fn extract_glb_triangles(root: &Value, bytes: &[u8]) -> Vec<[[f32; 3]; 3]> {
                             if off + 2 > idx_bytes.len() {
                                 break;
                             }
-                            indices.push(u16::from_le_bytes([idx_bytes[off], idx_bytes[off + 1]]) as usize);
+                            indices
+                                .push(u16::from_le_bytes([idx_bytes[off], idx_bytes[off + 1]])
+                                    as usize);
                         }
                     }
                     5125 => {
@@ -379,9 +383,11 @@ fn extract_glb_triangles(root: &Value, bytes: &[u8]) -> Vec<[[f32; 3]; 3]> {
                     _ => {}
                 }
                 for tri in indices.chunks_exact(3) {
-                    if let (Some(&a), Some(&b), Some(&c)) =
-                        (positions.get(tri[0]), positions.get(tri[1]), positions.get(tri[2]))
-                    {
+                    if let (Some(&a), Some(&b), Some(&c)) = (
+                        positions.get(tri[0]),
+                        positions.get(tri[1]),
+                        positions.get(tri[2]),
+                    ) {
                         tris.push([a, b, c]);
                     }
                 }

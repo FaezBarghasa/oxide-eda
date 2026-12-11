@@ -9,4 +9,5 @@ description = "Clean-room S-expression schematic and PCB board importer for Oxid
 [dependencies]
 anyhow = { workspace = true }
 oxide-types = { workspace = true }
+serde_json = { workspace = true }
 uuid = { workspace = true }

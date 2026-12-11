@@ -1509,7 +1509,11 @@ impl canvas::Program<Message> for PcbCanvas {
                             self.staged_3d_models.get(&b.reference)
                             && !glb.triangles.is_empty()
                         {
-                            let z_off = if b.is_bottom { -(thickness as f64) } else { 0.04 };
+                            let z_off = if b.is_bottom {
+                                -(thickness as f64)
+                            } else {
+                                0.04
+                            };
                             let z_dir = if b.is_bottom { -1.0 } else { 1.0 };
                             glb.triangles
                                 .iter()

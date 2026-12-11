@@ -2,7 +2,8 @@
 
 use anyhow::{Result, bail};
 use oxide_types::schematic::{
-    HAlign, Junction, Label, LabelType, NoConnect, Point, SchematicSheet, Symbol, VAlign, Wire,
+    ChildSheet, FillType, HAlign, Junction, Label, LabelType, LibPin, LibSymbol, NoConnect, Pin,
+    PinDirection, PinShape, Point, SchematicSheet, Symbol, VAlign, Wire,
 };
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -21,6 +22,22 @@ pub fn parse_sexpr_schematic(input: &str) -> Result<SchematicSheet> {
     let mut junctions = Vec::new();
     let mut labels = Vec::new();
     let mut no_connects = Vec::new();
+    let mut child_sheets = Vec::new();
+    let mut lib_symbols = HashMap::new();
+
+    if let Some(lib_syms_node) = root.find("lib_symbols") {
+        for sym_node in lib_syms_node.find_all("symbol") {
+            if let Some(lib_sym) = parse_lib_symbol(sym_node) {
+                lib_symbols.insert(lib_sym.id.clone(), lib_sym);
+            }
+        }
+    }
+
+    for sheet_node in root.find_all("sheet") {
+        if let Some(cs) = parse_child_sheet(sheet_node) {
+            child_sheets.push(cs);
+        }
+    }
 
     for wire_node in root.find_all("wire") {
         if let Some(pts) = wire_node.find("pts") {
@@ -102,7 +119,7 @@ pub fn parse_sexpr_schematic(input: &str) -> Result<SchematicSheet> {
         wires,
         junctions,
         labels,
-        child_sheets: Vec::new(),
+        child_sheets,
         no_connects,
         text_notes: Vec::new(),
         buses: Vec::new(),
@@ -110,7 +127,121 @@ pub fn parse_sexpr_schematic(input: &str) -> Result<SchematicSheet> {
         drawings: Vec::new(),
         no_erc_directives: Vec::new(),
         title_block: HashMap::new(),
-        lib_symbols: HashMap::new(),
+        lib_symbols,
+    })
+}
+
+fn parse_child_sheet(node: &SExpr) -> Option<ChildSheet> {
+    let position = parse_xy(node.find("at"))?;
+    let size = parse_xy(node.find("size"))
+        .map(|p| (p.x, p.y))
+        .unwrap_or((20.0, 20.0));
+    let mut name = String::new();
+    let mut filename = String::new();
+    for prop in node.find_all("property") {
+        if let [_, k, v, ..] = prop.items()
+            && let (Some(key), Some(val)) = (k.as_atom(), v.as_atom())
+        {
+            match key {
+                "Sheetname" => name = val.to_string(),
+                "Sheetfile" => filename = val.to_string(),
+                _ => {}
+            }
+        }
+    }
+    Some(ChildSheet {
+        uuid: Uuid::new_v4(),
+        name,
+        filename,
+        position,
+        size,
+        stroke_width: 0.15,
+        fill: FillType::None,
+        stroke_color: None,
+        fill_color: None,
+        fields_autoplaced: false,
+        pins: Vec::new(),
+        instances: Vec::new(),
+    })
+}
+
+fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
+    let id = node.items().get(1)?.as_atom()?.to_string();
+    let mut pins = Vec::new();
+    let collect_pins = |unit_node: &SExpr, out: &mut Vec<LibPin>| {
+        for pin_node in unit_node.find_all("pin") {
+            let dir = match pin_node.items().get(1).and_then(SExpr::as_atom) {
+                Some("input") => PinDirection::Input,
+                Some("output") => PinDirection::Output,
+                Some("bidirectional") => PinDirection::Bidirectional,
+                Some("power_in") => PinDirection::PowerIn,
+                Some("power_out") => PinDirection::PowerOut,
+                Some("open_collector") => PinDirection::OpenCollector,
+                _ => PinDirection::Passive,
+            };
+            let pos = parse_xy(pin_node.find("at")).unwrap_or(Point::new(0.0, 0.0));
+            let rot = pin_node
+                .find("at")
+                .and_then(|n| n.items().get(3))
+                .and_then(SExpr::as_f64)
+                .unwrap_or(0.0);
+            let length = pin_node
+                .find("length")
+                .and_then(|n| n.items().get(1))
+                .and_then(SExpr::as_f64)
+                .unwrap_or(2.54);
+            let name = pin_node
+                .find("name")
+                .and_then(|n| n.items().get(1))
+                .and_then(SExpr::as_atom)
+                .unwrap_or("")
+                .to_string();
+            let number = pin_node
+                .find("number")
+                .and_then(|n| n.items().get(1))
+                .and_then(SExpr::as_atom)
+                .unwrap_or("")
+                .to_string();
+            out.push(LibPin {
+                unit: 1,
+                body_style: 1,
+                pin: Pin {
+                    number,
+                    name,
+                    direction: dir,
+                    shape: PinShape::Line,
+                    position: pos,
+                    rotation: rot,
+                    length,
+                    hidden: false,
+                    name_size: 1.27,
+                    number_size: 1.27,
+                },
+            });
+        }
+    };
+    collect_pins(node, &mut pins);
+    for sub in node.find_all("symbol") {
+        collect_pins(sub, &mut pins);
+    }
+    Some(LibSymbol {
+        id,
+        reference: String::new(),
+        value: String::new(),
+        footprint: String::new(),
+        datasheet: String::new(),
+        description: String::new(),
+        keywords: String::new(),
+        fp_filters: String::new(),
+        in_bom: true,
+        on_board: true,
+        in_pos_files: true,
+        duplicate_pin_numbers_are_jumpers: false,
+        graphics: Vec::new(),
+        pins,
+        show_pin_numbers: true,
+        show_pin_names: true,
+        pin_name_offset: 0.508,
     })
 }
 

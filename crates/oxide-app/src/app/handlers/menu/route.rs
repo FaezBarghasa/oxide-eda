@@ -34,12 +34,33 @@ impl Oxide {
             }
             MenuMessage::RouteLengthTuning => {
                 self.interaction_state.current_tool = Tool::Wire;
+                let active_net = self.interaction_state.pcb_canvas.routing_net.get();
+                let target_um = self
+                    .active_pcb()
+                    .map(|board| {
+                        let mut by_net: std::collections::HashMap<u32, f64> =
+                            std::collections::HashMap::new();
+                        for seg in &board.segments {
+                            let len_mm = (seg.end.x - seg.start.x).hypot(seg.end.y - seg.start.y);
+                            *by_net.entry(seg.net).or_insert(0.0) += len_mm;
+                        }
+                        let longest_mm = by_net.values().copied().fold(0.0_f64, f64::max);
+                        let net_mm = by_net.get(&active_net).copied().unwrap_or(0.0);
+                        let chosen_mm = longest_mm.max(net_mm);
+                        if chosen_mm > 1.0 {
+                            (chosen_mm * 1000.0).round() as i64
+                        } else {
+                            15_000
+                        }
+                    })
+                    .unwrap_or(15_000);
                 self.interaction_state
                     .pcb_canvas
-                    .enable_length_tuning(15_000, 500);
-                crate::diagnostics::log_info(
-                    "Interactive Length Tuning enabled (Target: 15.00mm, Tol: ±0.50mm)",
-                );
+                    .enable_length_tuning(target_um, 500);
+                crate::diagnostics::log_info(format!(
+                    "Interactive Length Tuning enabled (Target: {:.2}mm, Tol: ±0.50mm)",
+                    target_um as f64 / 1000.0
+                ));
                 Some(Task::none())
             }
             MenuMessage::RouteAutoRoute => {
@@ -257,8 +278,7 @@ impl Oxide {
         let mut poured_zones = Vec::with_capacity(board.zones.len());
         let mut removed_islands = 0usize;
         for z in &board.zones {
-            let poured_outlines =
-                oxide_router::copper_pour::CopperPourEngine::pour_zone(&board, z);
+            let poured_outlines = oxide_router::copper_pour::CopperPourEngine::pour_zone(&board, z);
             if poured_outlines.is_empty() {
                 removed_islands += 1;
                 continue;
