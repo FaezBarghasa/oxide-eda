@@ -594,10 +594,6 @@ impl PcbEngine {
                             {
                                 fp.position.x += dx;
                                 fp.position.y += dy;
-                                for pad in &mut fp.pads {
-                                    pad.position.x += dx;
-                                    pad.position.y += dy;
-                                }
                             }
                         }
                         SelectedPcbKind::Segment => {

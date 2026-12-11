@@ -93,6 +93,7 @@ pub struct RuntimeGlbModel {
     pub material_policy: RuntimeMaterialPolicy,
     pub metadata: RuntimeGlbMetadata,
     pub mesh_staging: RuntimeMeshStaging,
+    pub triangles: Vec<[[f32; 3]; 3]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

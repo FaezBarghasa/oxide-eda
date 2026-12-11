@@ -6316,6 +6316,7 @@ dependencies = [
 name = "oxide-router"
 version = "1.5.0"
 dependencies = [
+ "i_overlay",
  "oxide-ml",
  "oxide-output",
  "oxide-physics",

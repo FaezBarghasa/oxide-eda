@@ -1118,6 +1118,7 @@ impl canvas::Program<Message> for PcbCanvas {
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 state.split_swipe_dragging = false;
                 if state.move_dragging
+                    && state.active_router.is_none()
                     && let Some((ox, oy)) = state.move_origin.take()
                     && let Some(cursor_pos) = cursor.position_in(bounds)
                 {
@@ -1127,9 +1128,12 @@ impl canvas::Program<Message> for PcbCanvas {
                     state.move_dragging = false;
                     state.click_start = None;
                     if dx.abs() > 0.01 || dy.abs() > 0.01 {
-                        return Some(canvas::Action::publish(Message::CanvasEvent(
-                            CanvasEvent::MoveSelected { dx, dy },
-                        )));
+                        return Some(
+                            canvas::Action::publish(Message::CanvasEvent(
+                                CanvasEvent::MoveSelected { dx, dy },
+                            ))
+                            .and_capture(),
+                        );
                     }
                 } else {
                     state.move_dragging = false;
@@ -1501,68 +1505,96 @@ impl canvas::Program<Message> for PcbCanvas {
                         let t1 = rot(hw, -hh, z1);
                         let t2 = rot(hw, hh, z1);
                         let t3 = rot(-hw, hh, z1);
-                        let tris = vec![
-                            Triangle3d {
-                                a: b0,
-                                b: b2,
-                                c: b1,
-                            },
-                            Triangle3d {
-                                a: b0,
-                                b: b3,
-                                c: b2,
-                            },
-                            Triangle3d {
-                                a: t0,
-                                b: t1,
-                                c: t2,
-                            },
-                            Triangle3d {
-                                a: t0,
-                                b: t2,
-                                c: t3,
-                            },
-                            Triangle3d {
-                                a: b0,
-                                b: b1,
-                                c: t1,
-                            },
-                            Triangle3d {
-                                a: b0,
-                                b: t1,
-                                c: t0,
-                            },
-                            Triangle3d {
-                                a: b1,
-                                b: b2,
-                                c: t2,
-                            },
-                            Triangle3d {
-                                a: b1,
-                                b: t2,
-                                c: t1,
-                            },
-                            Triangle3d {
-                                a: b2,
-                                b: b3,
-                                c: t3,
-                            },
-                            Triangle3d {
-                                a: b2,
-                                b: t3,
-                                c: t2,
-                            },
-                            Triangle3d {
-                                a: b3,
-                                b: b0,
-                                c: t0,
-                            },
-                            Triangle3d {
-                                a: b3,
-                                b: t0,
-                                c: t3,
-                            },
-                        ];
+                        let tris: Vec<Triangle3d> = if let Some(glb) =
+                            self.staged_3d_models.get(&b.reference)
+                            && !glb.triangles.is_empty()
+                        {
+                            let z_off = if b.is_bottom { -(thickness as f64) } else { 0.04 };
+                            let z_dir = if b.is_bottom { -1.0 } else { 1.0 };
+                            glb.triangles
+                                .iter()
+                                .map(|[pa, pb, pc]| {
+                                    let xform = |p: [f32; 3]| {
+                                        let lx = p[0] as f64;
+                                        let ly = p[1] as f64;
+                                        let lz = p[2] as f64 * z_dir;
+                                        Vec3::new(
+                                            cx + lx * cr - ly * sr,
+                                            cy + lx * sr + ly * cr,
+                                            z_off + lz,
+                                        )
+                                    };
+                                    Triangle3d {
+                                        a: xform(*pa),
+                                        b: xform(*pb),
+                                        c: xform(*pc),
+                                    }
+                                })
+                                .collect()
+                        } else {
+                            vec![
+                                Triangle3d {
+                                    a: b0,
+                                    b: b2,
+                                    c: b1,
+                                },
+                                Triangle3d {
+                                    a: b0,
+                                    b: b3,
+                                    c: b2,
+                                },
+                                Triangle3d {
+                                    a: t0,
+                                    b: t1,
+                                    c: t2,
+                                },
+                                Triangle3d {
+                                    a: t0,
+                                    b: t2,
+                                    c: t3,
+                                },
+                                Triangle3d {
+                                    a: b0,
+                                    b: b1,
+                                    c: t1,
+                                },
+                                Triangle3d {
+                                    a: b0,
+                                    b: t1,
+                                    c: t0,
+                                },
+                                Triangle3d {
+                                    a: b1,
+                                    b: b2,
+                                    c: t2,
+                                },
+                                Triangle3d {
+                                    a: b1,
+                                    b: t2,
+                                    c: t1,
+                                },
+                                Triangle3d {
+                                    a: b2,
+                                    b: b3,
+                                    c: t3,
+                                },
+                                Triangle3d {
+                                    a: b2,
+                                    b: t3,
+                                    c: t2,
+                                },
+                                Triangle3d {
+                                    a: b3,
+                                    b: b0,
+                                    c: t0,
+                                },
+                                Triangle3d {
+                                    a: b3,
+                                    b: t0,
+                                    c: t3,
+                                },
+                            ]
+                        };
                         let min_x = [b0.x, b1.x, b2.x, b3.x]
                             .into_iter()
                             .fold(f64::INFINITY, f64::min);
@@ -1675,6 +1707,43 @@ impl canvas::Program<Message> for PcbCanvas {
                                 Color::from_rgba(0.4, 0.45, 0.55, 0.7)
                             }),
                     );
+
+                    if let Some(glb) = self.staged_3d_models.get(&body.reference)
+                        && !glb.triangles.is_empty()
+                    {
+                        let z_dir = if body.is_bottom { -1.0 } else { 1.0 };
+                        for [pa, pb, pc] in &glb.triangles {
+                            let xform = |p: [f32; 3]| {
+                                let wx = body.center[0] + p[0] * cr - p[1] * sr;
+                                let wy = body.center[1] + p[0] * sr + p[1] * cr;
+                                let wz = z_base + p[2] * z_dir;
+                                project_3d(wx, wy, wz)
+                            };
+                            let sa = xform(*pa);
+                            let sb = xform(*pb);
+                            let sc = xform(*pc);
+                            let tri_path = canvas::Path::new(|p| {
+                                p.move_to(sa);
+                                p.line_to(sb);
+                                p.line_to(sc);
+                                p.close();
+                            });
+                            frame3d.fill(
+                                &tri_path,
+                                if is_colliding {
+                                    Color::from_rgba(0.75, 0.16, 0.16, 0.92)
+                                } else {
+                                    Color::from_rgba(0.22, 0.26, 0.32, 0.92)
+                                },
+                            );
+                            frame3d.stroke(
+                                &tri_path,
+                                canvas::Stroke::default()
+                                    .with_width(0.6)
+                                    .with_color(Color::from_rgba(0.55, 0.65, 0.78, 0.65)),
+                            );
+                        }
+                    }
 
                     if !body.reference.is_empty() {
                         let lbl_pt = project_3d(body.center[0], body.center[1], z_top + 0.05);

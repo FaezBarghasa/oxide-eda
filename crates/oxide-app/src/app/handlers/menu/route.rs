@@ -254,35 +254,43 @@ impl Oxide {
         let Some(mut board) = self.active_pcb().cloned() else {
             return;
         };
-        let mut valid_zones = 0usize;
+        let mut poured_zones = Vec::with_capacity(board.zones.len());
         let mut removed_islands = 0usize;
-        board.zones.retain(|z| {
-            let pts: Vec<oxide_router::geometry::Point2D> = z
-                .outline
-                .iter()
-                .map(|p| oxide_router::geometry::Point2D::from_mm(p.x, p.y))
-                .collect();
-            // 1.0 mm² minimum island area (1_000_000 µm²)
-            let keep =
-                oxide_router::copper_pour::CopperPourEngine::is_valid_island(&pts, 1_000_000);
-            if keep {
-                valid_zones += 1;
-            } else {
+        for z in &board.zones {
+            let poured_outlines =
+                oxide_router::copper_pour::CopperPourEngine::pour_zone(&board, z);
+            if poured_outlines.is_empty() {
                 removed_islands += 1;
+                continue;
             }
-            keep
-        });
-        for z in &mut board.zones {
-            if z.fill_type.is_empty() {
-                z.fill_type = "solid".to_string();
-            }
-            if z.thermal_gap <= 0.0 {
-                z.thermal_gap = 0.25;
-            }
-            if z.thermal_width <= 0.0 {
-                z.thermal_width = 0.25;
+            for (idx, outline) in poured_outlines.into_iter().enumerate() {
+                let pts: Vec<oxide_router::geometry::Point2D> = outline
+                    .iter()
+                    .map(|p| oxide_router::geometry::Point2D::from_mm(p.x, p.y))
+                    .collect();
+                if oxide_router::copper_pour::CopperPourEngine::is_valid_island(&pts, 1_000_000) {
+                    let mut cloned = z.clone();
+                    if idx > 0 {
+                        cloned.uuid = uuid::Uuid::new_v4();
+                    }
+                    cloned.outline = outline;
+                    if cloned.fill_type.is_empty() {
+                        cloned.fill_type = "solid".to_string();
+                    }
+                    if cloned.thermal_gap <= 0.0 {
+                        cloned.thermal_gap = 0.25;
+                    }
+                    if cloned.thermal_width <= 0.0 {
+                        cloned.thermal_width = 0.25;
+                    }
+                    poured_zones.push(cloned);
+                } else {
+                    removed_islands += 1;
+                }
             }
         }
+        let valid_zones = poured_zones.len();
+        board.zones = poured_zones;
         self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board });
         crate::diagnostics::log_info(format!(
             "Repoured {valid_zones} copper polygon zone(s); pruned {removed_islands} dead island(s)."

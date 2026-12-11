@@ -124,6 +124,117 @@ impl CopperPourEngine {
         let area = (area_twice.abs()) / 2;
         area >= min_area_sq_microns
     }
+
+    /// Pour a copper zone against foreign-net tracks, vias, pads, and same-net
+    /// thermal reliefs using boolean polygon subtraction (`i_overlay`).
+    pub fn pour_zone(
+        board: &oxide_types::pcb::PcbBoard,
+        zone: &oxide_types::pcb::Zone,
+    ) -> Vec<Vec<oxide_types::pcb::Point>> {
+        use i_overlay::core::fill_rule::FillRule;
+        use i_overlay::core::overlay_rule::OverlayRule;
+        use i_overlay::float::single::SingleFloatOverlay;
+
+        if zone.outline.len() < 3 {
+            return Vec::new();
+        }
+        let subject: Vec<[f64; 2]> = zone.outline.iter().map(|p| [p.x, p.y]).collect();
+        let clr = zone.clearance.max(0.15);
+        let mut clips: Vec<Vec<[f64; 2]>> = Vec::new();
+
+        let rect_poly = |cx: f64, cy: f64, hw: f64, hh: f64, rot_deg: f64| -> Vec<[f64; 2]> {
+            let rad = rot_deg.to_radians();
+            let (c, s) = (rad.cos(), rad.sin());
+            [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]
+                .into_iter()
+                .map(|[lx, ly]| [cx + lx * c - ly * s, cy + lx * s + ly * c])
+                .collect()
+        };
+
+        // 1. Subtract foreign-net segments on the same layer
+        for seg in &board.segments {
+            if seg.net == zone.net || !seg.layer.eq_ignore_ascii_case(&zone.layer) {
+                continue;
+            }
+            let dx = seg.end.x - seg.start.x;
+            let dy = seg.end.y - seg.start.y;
+            let len = dx.hypot(dy);
+            if len < 1e-6 {
+                continue;
+            }
+            let half_w = seg.width * 0.5 + clr;
+            let angle = dy.atan2(dx).to_degrees();
+            let mx = (seg.start.x + seg.end.x) * 0.5;
+            let my = (seg.start.y + seg.end.y) * 0.5;
+            clips.push(rect_poly(mx, my, len * 0.5 + half_w, half_w, angle));
+        }
+
+        // 2. Subtract foreign-net vias
+        for via in &board.vias {
+            if via.net == zone.net {
+                continue;
+            }
+            let r = via.diameter * 0.5 + clr;
+            clips.push(rect_poly(via.position.x, via.position.y, r, r, 0.0));
+        }
+
+        // 3. Subtract foreign-net pads & punch thermal-relief quadrants on same-net pads
+        for fp in &board.footprints {
+            let rad = fp.rotation.to_radians();
+            let (c, s) = (rad.cos(), rad.sin());
+            for pad in &fp.pads {
+                let is_thru = pad.pad_type == oxide_types::pcb::PadType::Thru;
+                let on_layer = is_thru
+                    || (pad.layers.is_empty() && fp.layer.eq_ignore_ascii_case(&zone.layer))
+                    || pad.layers.iter().any(|l| l.eq_ignore_ascii_case(&zone.layer));
+                if !on_layer {
+                    continue;
+                }
+                let px = fp.position.x + pad.position.x * c - pad.position.y * s;
+                let py = fp.position.y + pad.position.x * s + pad.position.y * c;
+                let pad_net = pad.net.as_ref().map(|n| n.number).unwrap_or(0);
+                let hw = pad.size.x * 0.5;
+                let hh = pad.size.y * 0.5;
+                if pad_net != zone.net {
+                    clips.push(rect_poly(px, py, hw + clr, hh + clr, fp.rotation));
+                } else if zone.thermal_relief {
+                    let gap = zone.thermal_gap.max(0.15);
+                    let spoke_half = (zone.thermal_width.max(0.15)) * 0.5;
+                    let qx = (hw + gap - spoke_half) * 0.5;
+                    let qy = (hh + gap - spoke_half) * 0.5;
+                    if qx > 0.02 && qy > 0.02 {
+                        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                            let ox = sx * (spoke_half + qx);
+                            let oy = sy * (spoke_half + qy);
+                            let wx = px + ox * c - oy * s;
+                            let wy = py + ox * s + oy * c;
+                            clips.push(rect_poly(wx, wy, qx, qy, fp.rotation));
+                        }
+                    }
+                }
+            }
+        }
+
+        if clips.is_empty() {
+            return vec![zone.outline.clone()];
+        }
+
+        let shapes = subject.overlay(&clips, OverlayRule::Difference, FillRule::NonZero);
+        let mut out = Vec::new();
+        for shape in shapes {
+            if let Some(outer) = shape.first()
+                && outer.len() >= 3
+            {
+                out.push(
+                    outer
+                        .iter()
+                        .map(|&[x, y]| oxide_types::pcb::Point::new(x, y))
+                        .collect(),
+                );
+            }
+        }
+        out
+    }
 }
 
 /// Automated teardrop fillet generator.
@@ -525,5 +636,44 @@ mod tests {
         assert!(td.is_some());
         let segments = td.unwrap();
         assert_eq!(segments.len(), 2);
+    }
+
+    #[test]
+    fn test_boolean_pour_subtracts_foreign_trace() {
+        let mut board = oxide_types::pcb::PcbBoard::default();
+        // Foreign trace (net 2) bisects a 10x10mm GND zone (net 1) horizontally at y=5
+        board.segments.push(oxide_types::pcb::Segment {
+            uuid: uuid::Uuid::new_v4(),
+            start: oxide_types::pcb::Point::new(-1.0, 5.0),
+            end: oxide_types::pcb::Point::new(11.0, 5.0),
+            width: 0.5,
+            layer: "F.Cu".to_string(),
+            net: 2,
+        });
+        let zone = oxide_types::pcb::Zone {
+            uuid: uuid::Uuid::new_v4(),
+            net: 1,
+            net_name: "GND".to_string(),
+            layer: "F.Cu".to_string(),
+            outline: vec![
+                oxide_types::pcb::Point::new(0.0, 0.0),
+                oxide_types::pcb::Point::new(10.0, 0.0),
+                oxide_types::pcb::Point::new(10.0, 10.0),
+                oxide_types::pcb::Point::new(0.0, 10.0),
+            ],
+            priority: 0,
+            fill_type: "solid".to_string(),
+            thermal_relief: true,
+            thermal_gap: 0.25,
+            thermal_width: 0.25,
+            clearance: 0.25,
+            min_thickness: 0.2,
+        };
+        let poured = CopperPourEngine::pour_zone(&board, &zone);
+        assert_eq!(
+            poured.len(),
+            2,
+            "Foreign trace bisecting zone must split poured copper into 2 separate islands"
+        );
     }
 }

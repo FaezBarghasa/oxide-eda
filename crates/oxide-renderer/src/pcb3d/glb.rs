@@ -107,7 +107,8 @@ pub fn ingest_runtime_glb(
     request: RuntimeGlbIngestRequest,
 ) -> Result<RuntimeGlbModel, RuntimeGlbIngestError> {
     let bytes = load_glb_bytes(&request.model_id, &request.glb_source)?;
-    let (metadata, mesh_staging) = validate_and_stage_glb_payload(&request.model_id, &bytes)?;
+    let (metadata, mesh_staging, triangles) =
+        validate_and_stage_glb_payload(&request.model_id, &bytes)?;
 
     Ok(RuntimeGlbModel {
         model_id: request.model_id,
@@ -115,6 +116,7 @@ pub fn ingest_runtime_glb(
         material_policy: request.material_policy,
         metadata,
         mesh_staging,
+        triangles,
     })
 }
 
@@ -197,7 +199,8 @@ fn is_glb_path(path: &Path) -> bool {
 fn validate_and_stage_glb_payload(
     model_id: &str,
     bytes: &[u8],
-) -> Result<(RuntimeGlbMetadata, RuntimeMeshStaging), RuntimeGlbIngestError> {
+) -> Result<(RuntimeGlbMetadata, RuntimeMeshStaging, Vec<[[f32; 3]; 3]>), RuntimeGlbIngestError>
+{
     if bytes.len() < GLB_HEADER_LEN {
         return Err(invalid_glb(model_id, "payload shorter than GLB header"));
     }
@@ -258,7 +261,138 @@ fn validate_and_stage_glb_payload(
         byte_len: bytes.len(),
     };
 
-    Ok((metadata, RuntimeMeshStaging { opaque_primitives }))
+    let triangles = extract_glb_triangles(&root, bytes);
+
+    Ok((
+        metadata,
+        RuntimeMeshStaging { opaque_primitives },
+        triangles,
+    ))
+}
+
+fn extract_glb_triangles(root: &Value, bytes: &[u8]) -> Vec<[[f32; 3]; 3]> {
+    const GLB_BIN_CHUNK_TYPE: u32 = 0x004E_4942;
+    let Some(json_len) = read_u32_le(bytes, GLB_HEADER_LEN).map(|v| v as usize) else {
+        return Vec::new();
+    };
+    let bin_header_off = GLB_HEADER_LEN + GLB_CHUNK_HEADER_LEN + json_len;
+    if bin_header_off + GLB_CHUNK_HEADER_LEN > bytes.len() {
+        return Vec::new();
+    }
+    let Some(bin_len) = read_u32_le(bytes, bin_header_off).map(|v| v as usize) else {
+        return Vec::new();
+    };
+    let Some(bin_type) = read_u32_le(bytes, bin_header_off + 4) else {
+        return Vec::new();
+    };
+    if bin_type != GLB_BIN_CHUNK_TYPE {
+        return Vec::new();
+    }
+    let bin_start = bin_header_off + GLB_CHUNK_HEADER_LEN;
+    let bin_end = bin_start.saturating_add(bin_len).min(bytes.len());
+    let bin = &bytes[bin_start..bin_end];
+
+    let Some(accessors) = root.get("accessors").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let Some(views) = root.get("bufferViews").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let Some(meshes) = root.get("meshes").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+
+    let read_accessor_slice = |acc_idx: usize| -> Option<(&[u8], usize, usize, u64)> {
+        let acc = accessors.get(acc_idx)?;
+        let view_idx = acc.get("bufferView")?.as_u64()? as usize;
+        let view = views.get(view_idx)?;
+        let v_off = view.get("byteOffset").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let a_off = acc.get("byteOffset").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let count = acc.get("count")?.as_u64()? as usize;
+        let ctype = acc.get("componentType")?.as_u64()?;
+        let start = v_off.checked_add(a_off)?;
+        let stride = view.get("byteStride").and_then(Value::as_u64).unwrap_or(0) as usize;
+        (start <= bin.len()).then_some((&bin[start..], count, stride, ctype))
+    };
+
+    let mut tris = Vec::new();
+    for mesh in meshes {
+        let Some(prims) = mesh.get("primitives").and_then(Value::as_array) else {
+            continue;
+        };
+        for prim in prims {
+            let Some(pos_idx) = prim
+                .get("attributes")
+                .and_then(|a| a.get("POSITION"))
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+            else {
+                continue;
+            };
+            let Some((pos_bytes, pos_count, pos_stride, pos_ctype)) = read_accessor_slice(pos_idx)
+            else {
+                continue;
+            };
+            if pos_ctype != 5126 {
+                continue;
+            }
+            let step = if pos_stride >= 12 { pos_stride } else { 12 };
+            let mut positions = Vec::with_capacity(pos_count);
+            for i in 0..pos_count {
+                let off = i * step;
+                if off + 12 > pos_bytes.len() {
+                    break;
+                }
+                let x = f32::from_le_bytes(pos_bytes[off..off + 4].try_into().unwrap_or([0; 4]));
+                let y =
+                    f32::from_le_bytes(pos_bytes[off + 4..off + 8].try_into().unwrap_or([0; 4]));
+                let z =
+                    f32::from_le_bytes(pos_bytes[off + 8..off + 12].try_into().unwrap_or([0; 4]));
+                positions.push([x, y, z]);
+            }
+
+            if let Some(idx_acc) = prim.get("indices").and_then(Value::as_u64).map(|v| v as usize)
+                && let Some((idx_bytes, idx_count, _, idx_ctype)) = read_accessor_slice(idx_acc)
+            {
+                let mut indices = Vec::with_capacity(idx_count);
+                match idx_ctype {
+                    5123 => {
+                        for i in 0..idx_count {
+                            let off = i * 2;
+                            if off + 2 > idx_bytes.len() {
+                                break;
+                            }
+                            indices.push(u16::from_le_bytes([idx_bytes[off], idx_bytes[off + 1]]) as usize);
+                        }
+                    }
+                    5125 => {
+                        for i in 0..idx_count {
+                            let off = i * 4;
+                            if off + 4 > idx_bytes.len() {
+                                break;
+                            }
+                            indices.push(u32::from_le_bytes(
+                                idx_bytes[off..off + 4].try_into().unwrap_or([0; 4]),
+                            ) as usize);
+                        }
+                    }
+                    _ => {}
+                }
+                for tri in indices.chunks_exact(3) {
+                    if let (Some(&a), Some(&b), Some(&c)) =
+                        (positions.get(tri[0]), positions.get(tri[1]), positions.get(tri[2]))
+                    {
+                        tris.push([a, b, c]);
+                    }
+                }
+            } else {
+                for tri in positions.chunks_exact(3) {
+                    tris.push([tri[0], tri[1], tri[2]]);
+                }
+            }
+        }
+    }
+    tris
 }
 
 fn invalid_glb(model_id: &str, reason: impl Into<String>) -> RuntimeGlbIngestError {
