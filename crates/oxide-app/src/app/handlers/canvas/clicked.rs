@@ -121,6 +121,15 @@ impl Oxide {
                             });
                         }
 
+                        // Check if clicked point hit an existing destination pad/copper BEFORE committing new segments
+                        let dest_copper = self
+                            .active_pcb_engine()
+                            .and_then(|e| e.find_copper_at(world_x, world_y));
+                        let hit_target = dest_copper
+                            .map(|(dn, _, _, _)| dn == net_id)
+                            .unwrap_or(false)
+                            && (world_x != anchor.x || world_y != anchor.y);
+
                         for seg in segments_to_commit {
                             self.apply_pcb_command(oxide_engine::PcbCommand::AddSegment {
                                 segment: seg,
@@ -129,15 +138,6 @@ impl Oxide {
                         for via in vias_to_commit {
                             self.apply_pcb_command(oxide_engine::PcbCommand::AddVia { via });
                         }
-
-                        // Check if clicked point hit a destination pad of matching net
-                        let dest_copper = self
-                            .active_pcb_engine()
-                            .and_then(|e| e.find_copper_at(world_x, world_y));
-                        let hit_target = dest_copper
-                            .map(|(dn, _, _, _)| dn == net_id)
-                            .unwrap_or(false)
-                            && (world_x != anchor.x || world_y != anchor.y);
 
                         if hit_target {
                             self.interaction_state.shape_anchor = None;

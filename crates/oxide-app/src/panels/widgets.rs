@@ -1,7 +1,6 @@
 //! Shared panel widget helpers (chevrons, section rows, form rows).
 
 use super::*;
-use iced::widget::column;
 
 // ─── Helpers ──────────────────────────────────────────────────
 
