@@ -5916,6 +5916,7 @@ name = "oxide-3d-model-importer"
 version = "1.5.0"
 dependencies = [
  "base64 0.23.1",
+ "oxide-types",
  "serde",
  "serde_json",
  "sha2 0.11.0",

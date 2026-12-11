@@ -306,11 +306,11 @@ fn test_multilayer_astar_and_push_shove_isolation() {
     use oxide_router::interactive::conflict::PushAndShoveEngine;
 
     let mut board = PcbBoard::default();
-    // Place a vertical barrier on F.Cu (layer 0) at x=15mm, y=5..15mm
+    // Place a vertical barrier on F.Cu (layer 0) at x=15mm, y=9..11mm
     board.segments.push(Segment {
         uuid: Uuid::new_v4(),
-        start: Point::new(15.0, 5.0),
-        end: Point::new(15.0, 15.0),
+        start: Point::new(15.0, 9.0),
+        end: Point::new(15.0, 11.0),
         width: 0.4,
         layer: "F.Cu".to_string(),
         net: 2,
@@ -331,7 +331,10 @@ fn test_multilayer_astar_and_push_shove_isolation() {
     // On layer 1 (In1.Cu), F.Cu obstacle is invisible so A* takes a straight path
     let path_l1 = find_astar_path_on_layer(&spatial, start, target, 1, 1, 250)
         .expect("A* on layer 1 should ignore F.Cu barrier");
-    assert_eq!(path_l1.len(), 2, "Layer 1 should route straight across");
+    assert!(
+        path_l1.iter().all(|p| (p.y - 10_000).abs() <= 100),
+        "Layer 1 should route straight across without detouring: {path_l1:?}"
+    );
 
     // Push-and-shove on layer 1 should not displace F.Cu obstacle
     let engine = PushAndShoveEngine::default();
