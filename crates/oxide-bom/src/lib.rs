@@ -211,6 +211,34 @@ pub fn build_table_with_variant(
     }
 }
 
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct GroupKey {
+    name: String,
+    value: String,
+    footprint: String,
+    lib_ref: String,
+    description: String,
+    custom: BTreeMap<String, String>,
+}
+
+impl GroupKey {
+    fn of(component: &BomComponent) -> Self {
+        Self {
+            name: component.name.clone(),
+            value: component.value.clone(),
+            footprint: component.footprint.clone(),
+            lib_ref: component.lib_ref.clone(),
+            description: component.description.clone(),
+            custom: component
+                .custom
+                .iter()
+                .filter(|(_, value)| !value.trim().is_empty())
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        }
+    }
+}
+
 /// Build a BOM table from a normalized BOM context.
 pub fn build_table(ctx: &BomContext, opts: &BomEngineOptions) -> BomTable {
     let mut components = ctx
@@ -227,24 +255,18 @@ pub fn build_table(ctx: &BomContext, opts: &BomEngineOptions) -> BomTable {
 
     let rows = match opts.grouping {
         BomGrouping::Grouped => {
-            let mut grouped: HashMap<(String, String, String, String), Vec<&BomComponent>> =
-                HashMap::new();
+            let mut grouped: HashMap<GroupKey, Vec<&BomComponent>> = HashMap::new();
 
             for component in &components {
                 grouped
-                    .entry((
-                        component.name.clone(),
-                        component.value.clone(),
-                        component.footprint.clone(),
-                        component.lib_ref.clone(),
-                    ))
+                    .entry(GroupKey::of(component))
                     .or_default()
                     .push(component);
             }
 
             let mut rows = grouped
                 .into_iter()
-                .map(|((name, value, footprint, lib_ref), grouped_components)| {
+                .map(|(key, grouped_components)| {
                     let references = grouped_components
                         .iter()
                         .map(|component| component.reference.clone())
@@ -256,27 +278,17 @@ pub fn build_table(ctx: &BomContext, opts: &BomEngineOptions) -> BomTable {
                         .count() as u32;
                     let qty = grouped_components.len() as u32;
 
-                    let description = grouped_components
-                        .first()
-                        .map(|component| component.description.clone())
-                        .unwrap_or_default();
-
-                    let custom = grouped_components
-                        .first()
-                        .map(|component| component.custom.clone())
-                        .unwrap_or_default();
-
                     BomRow {
                         references,
-                        name,
+                        name: key.name,
                         qty,
                         fitted_qty,
                         not_fitted_qty: qty.saturating_sub(fitted_qty),
-                        value,
-                        footprint,
-                        lib_ref,
-                        description,
-                        custom,
+                        value: key.value,
+                        footprint: key.footprint,
+                        lib_ref: key.lib_ref,
+                        description: key.description,
+                        custom: key.custom,
                     }
                 })
                 .collect::<Vec<_>>();

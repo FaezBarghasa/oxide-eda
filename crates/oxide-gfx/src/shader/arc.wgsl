@@ -60,6 +60,13 @@ fn sdf_arc(
 
     var a = normalize_angle(atan2(local.y, local.x) - start_angle);
     var sweep = normalize_angle(end_angle - start_angle);
+
+    // A span of a whole number of turns is a circle, not a zero-length point.
+    let raw_span = end_angle - start_angle;
+    if (abs(raw_span) > 1e-4 && sweep < 1e-4) {
+        return radial;
+    }
+
     let in_sweep = a <= sweep;
 
     if (!in_sweep) {

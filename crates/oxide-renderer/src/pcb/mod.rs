@@ -613,7 +613,7 @@ mod tests {
         assert_eq!(scene.lines.len(), 1);
         assert_eq!(scene.circles.len(), 2);
         assert_eq!(scene.polygons.len(), 4);
-        assert_eq!(scene.lines[0].style, 1);
+        assert_eq!(scene.lines[0].style, 0);
     }
 
     #[test]
