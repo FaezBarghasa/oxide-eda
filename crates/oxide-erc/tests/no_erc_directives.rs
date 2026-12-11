@@ -34,7 +34,6 @@ fn sheet(wires: Vec<Wire>, directives: Vec<NoConnect>) -> SchematicSheet {
         no_erc_directives: directives,
         title_block: HashMap::new(),
         lib_symbols: HashMap::new(),
-        unknown: Default::default(),
     }
 }
 

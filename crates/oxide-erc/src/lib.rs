@@ -26,7 +26,7 @@ pub mod rule;
 mod rules;
 
 pub use context::ErcContext;
-pub use diagnostic::Diagnostic;
+pub use diagnostic::{Diagnostic, LocationSpace};
 pub use rule::{AnalysisScope, Applicability, RuleDefinition, RuleId, RuleTarget};
 
 /// What kind of violation this is. Stable identifier that maps to a severity

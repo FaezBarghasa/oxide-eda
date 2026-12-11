@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use oxide_erc::engine::EvalFn;
 use oxide_erc::{
-    AnalysisScope, Applicability, Diagnostic, ErcContext, RuleDefinition, RuleId, RuleKind,
-    RuleTarget, Severity,
+    AnalysisScope, Applicability, Diagnostic, ErcContext, LocationSpace, RuleDefinition, RuleId,
+    RuleKind, RuleTarget, Severity,
 };
 use oxide_types::schematic::{PinDirection, Point, SelectedItem, SelectedKind};
 use regex::Regex;
@@ -201,6 +201,7 @@ fn evaluate_rule(
                         severity,
                         message: message.to_string(),
                         location: Point::new(0.0, 0.0),
+                        location_space: LocationSpace::Unplaced,
                         primary: None,
                         peer: None,
                     });
@@ -217,6 +218,7 @@ fn evaluate_rule(
                             severity,
                             message: message.to_string(),
                             location: pin.world_pos,
+                            location_space: LocationSpace::ThisSheet,
                             primary: Some(SelectedItem::new(symbol.uuid, SelectedKind::Symbol)),
                             peer: None,
                         });
@@ -233,6 +235,7 @@ fn evaluate_rule(
                         severity,
                         message: message.to_string(),
                         location: symbol.position,
+                        location_space: LocationSpace::ThisSheet,
                         primary: Some(SelectedItem::new(symbol.uuid, SelectedKind::Symbol)),
                         peer: None,
                     });
@@ -248,6 +251,7 @@ fn evaluate_rule(
                         severity,
                         message: message.to_string(),
                         location: sheet.position,
+                        location_space: LocationSpace::ThisSheet,
                         primary: Some(SelectedItem::new(sheet.uuid, SelectedKind::ChildSheet)),
                         peer: None,
                     });
