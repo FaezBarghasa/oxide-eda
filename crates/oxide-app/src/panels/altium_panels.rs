@@ -336,12 +336,36 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     );
 
     let actions: [(&str, &str, PanelMsg); 8] = [
-        ("Export Gerber RS-274X", "CAM", PanelMsg::OutputJobsRunBatch("gerber".to_string())),
-        ("Export Excellon NC Drill", "CAM", PanelMsg::OutputJobsRunBatch("drill".to_string())),
-        ("Export IPC-2581C", "CAM", PanelMsg::OutputJobsRunBatch("ipc2581".to_string())),
-        ("Export ODB++ Package", "CAM", PanelMsg::OutputJobsRunBatch("odbpp".to_string())),
-        ("Variant BOM Export", "ActiveBOM", PanelMsg::VariantExportBom),
-        ("Electrical Rules Check (ERC)", "Schematic", PanelMsg::RunErc),
+        (
+            "Export Gerber RS-274X",
+            "CAM",
+            PanelMsg::OutputJobsRunBatch("gerber".to_string()),
+        ),
+        (
+            "Export Excellon NC Drill",
+            "CAM",
+            PanelMsg::OutputJobsRunBatch("drill".to_string()),
+        ),
+        (
+            "Export IPC-2581C",
+            "CAM",
+            PanelMsg::OutputJobsRunBatch("ipc2581".to_string()),
+        ),
+        (
+            "Export ODB++ Package",
+            "CAM",
+            PanelMsg::OutputJobsRunBatch("odbpp".to_string()),
+        ),
+        (
+            "Variant BOM Export",
+            "ActiveBOM",
+            PanelMsg::VariantExportBom,
+        ),
+        (
+            "Electrical Rules Check (ERC)",
+            "Schematic",
+            PanelMsg::RunErc,
+        ),
         ("Design Rule Check (DRC)", "PCB", PanelMsg::RunDrc),
         ("SPICE / RF Sweep", "Simulation", PanelMsg::RunSimulation),
     ];
@@ -391,7 +415,11 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(separator(&ctx.tokens));
 
     let active_variant = ctx.variant_state.active_variant();
-    col = col.push(prop_kv_row("Active Variant", &active_variant.name, &ctx.tokens));
+    col = col.push(prop_kv_row(
+        "Active Variant",
+        &active_variant.name,
+        &ctx.tokens,
+    ));
 
     let mut grouped: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     for (refdes, val, fp, _lib) in &ctx.placed_symbols {
@@ -418,8 +446,14 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         col = col.push(
             row![
                 text("Qty").size(10).color(muted).width(Length::Fixed(28.0)),
-                text("Value").size(10).color(muted).width(Length::FillPortion(2)),
-                text("Designators").size(10).color(muted).width(Length::FillPortion(3)),
+                text("Value")
+                    .size(10)
+                    .color(muted)
+                    .width(Length::FillPortion(2)),
+                text("Designators")
+                    .size(10)
+                    .color(muted)
+                    .width(Length::FillPortion(3)),
             ]
             .spacing(4),
         );
@@ -434,10 +468,14 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                         .size(11)
                         .color(primary)
                         .width(Length::Fixed(28.0)),
-                    text(if label.is_empty() { "—".to_string() } else { label })
-                        .size(11)
-                        .color(primary)
-                        .width(Length::FillPortion(2)),
+                    text(if label.is_empty() {
+                        "—".to_string()
+                    } else {
+                        label
+                    })
+                    .size(11)
+                    .color(primary)
+                    .width(Length::FillPortion(2)),
                     text(refs_str)
                         .size(10)
                         .color(muted)
@@ -471,13 +509,25 @@ pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         .s_params
         .as_ref()
         .and_then(|s| s.points.last())
-        .map(|p| format!("S11: -{:.1} dB | S21: -{:.2} dB", p.return_loss_port1_db(), p.insertion_loss_db()))
+        .map(|p| {
+            format!(
+                "S11: -{:.1} dB | S21: -{:.2} dB",
+                p.return_loss_port1_db(),
+                p.insertion_loss_db()
+            )
+        })
         .unwrap_or_else(|| "—".to_string());
     let eye_str = ctx
         .telecom_state
         .eye_diagram
         .as_ref()
-        .map(|e| format!("H: {:.2} V | Jitter: {:.1} ps", e.metrics.eye_height, e.metrics.jitter_rms_s * 1e12))
+        .map(|e| {
+            format!(
+                "H: {:.2} V | Jitter: {:.1} ps",
+                e.metrics.eye_height,
+                e.metrics.jitter_rms_s * 1e12
+            )
+        })
         .unwrap_or_else(|| "—".to_string());
 
     col = col.push(prop_kv_row("RF / Transmission Z0", &z0_str, &ctx.tokens));
@@ -485,16 +535,23 @@ pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(prop_kv_row("Eye Diagram SI", &eye_str, &ctx.tokens));
     col = col.push(prop_kv_row(
         "ERC / DRC Health",
-        &format!("{} ERC | {} DRC", ctx.erc_diagnostics.len(), ctx.drc_violations.len()),
+        &format!(
+            "{} ERC | {} DRC",
+            ctx.erc_diagnostics.len(),
+            ctx.drc_violations.len()
+        ),
         &ctx.tokens,
     ));
     col = col.push(separator(&ctx.tokens));
 
     col = col.push(
-        text_input("Ask Signal AI or enter circuit intent...", &ctx.copilot_prompt_input)
-            .on_input(PanelMsg::SetCopilotPromptInput)
-            .on_submit(PanelMsg::SubmitCopilotPrompt)
-            .size(11),
+        text_input(
+            "Ask Signal AI or enter circuit intent...",
+            &ctx.copilot_prompt_input,
+        )
+        .on_input(PanelMsg::SetCopilotPromptInput)
+        .on_submit(PanelMsg::SubmitCopilotPrompt)
+        .size(11),
     );
 
     col = col.push(
@@ -529,8 +586,8 @@ pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                     if msg.is_user { "User" } else { "Signal AI" },
                     msg.content
                 ))
-                    .size(10)
-                    .color(primary),
+                .size(10)
+                .color(primary),
             );
         }
     }
@@ -603,7 +660,10 @@ pub fn view_todo_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(separator(&ctx.tokens));
 
     let items = [
-        ("Project / Schematic Loaded", ctx.has_schematic || ctx.has_pcb),
+        (
+            "Project / Schematic Loaded",
+            ctx.has_schematic || ctx.has_pcb,
+        ),
         ("All Designators Annotated", unannotated == 0),
         ("All Symbols Have Footprints", missing_fp == 0),
         ("Zero ERC Diagnostics", ctx.erc_diagnostics.is_empty()),
@@ -612,11 +672,11 @@ pub fn view_todo_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
     for (label, done) in items {
         let marker = if done { "[x]" } else { "[ ]" };
-        col = col.push(
-            text(format!("{marker} {label}"))
-                .size(11)
-                .color(if done { primary } else { muted }),
-        );
+        col = col.push(text(format!("{marker} {label}")).size(11).color(if done {
+            primary
+        } else {
+            muted
+        }));
     }
 
     col = col.push(separator(&ctx.tokens));

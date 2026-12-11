@@ -96,11 +96,7 @@ impl SpatialIndex {
             let bbox = BoundingBox::from_center_radius(center, radius);
             let via_layer = match via.via_type {
                 oxide_types::pcb::ViaType::Through => 255,
-                _ => via
-                    .layers
-                    .first()
-                    .map(|l| parse_layer_id(l))
-                    .unwrap_or(0),
+                _ => via.layers.first().map(|l| parse_layer_id(l)).unwrap_or(0),
             };
 
             index.insert(SpatialObject {

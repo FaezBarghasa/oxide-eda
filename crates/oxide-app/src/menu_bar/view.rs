@@ -476,12 +476,7 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::OpenPropertiesPanel,
                 mc,
             ),
-            leaf(
-                "Library Editor",
-                None,
-                MenuMessage::OpenComponentsPanel,
-                mc,
-            ),
+            leaf("Library Editor", None, MenuMessage::OpenComponentsPanel, mc),
             separator(mc),
             leaf_if(
                 "Design Rule Check (DRC)",
@@ -495,12 +490,7 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::RunSimulation,
                 ctx.has_schematic || ctx.has_pcb,
             ),
-            leaf(
-                "Net Inspector",
-                None,
-                MenuMessage::OpenNavigatorPanel,
-                mc,
-            ),
+            leaf("Net Inspector", None, MenuMessage::OpenNavigatorPanel, mc),
             separator(mc),
             // Multi-part component flow — only meaningful when the
             // active tab is a `.snxsym` standalone editor; the

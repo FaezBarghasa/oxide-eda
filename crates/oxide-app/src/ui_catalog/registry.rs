@@ -105,8 +105,7 @@ impl CommandRegistry {
 
     /// Register (or override) a live handler for a command by its Altium name.
     pub fn register(&mut self, command: &str, handler: impl CommandHandler + 'static) {
-        self.handlers
-            .insert(command.to_string(), Box::new(handler));
+        self.handlers.insert(command.to_string(), Box::new(handler));
         self.live_commands.insert(command.to_string());
     }
 
@@ -209,20 +208,22 @@ pub enum AltiumMappedTarget {
 /// Map exact Altium `.rcs` command identifiers onto Oxide's command/menu/panel targets.
 pub fn map_altium_command(command: &str) -> Option<AltiumMappedTarget> {
     match command {
-        "PCB:Undo" | "Sch:Undo" | "CAMTASTIC:EditUndo" | "LayerStackManager:Undo"
-        | "ConstraintsManager:Undo" | "ConstraintsManager2:Undo" => {
-            Some(AltiumMappedTarget::CoreCommand("undo"))
-        }
-        "PCB:Redo" | "Sch:Redo" | "CAMTASTIC:EditRedo" | "LayerStackManager:Redo"
-        | "ConstraintsManager:Redo" | "ConstraintsManager2:Redo" => {
-            Some(AltiumMappedTarget::CoreCommand("redo"))
-        }
+        "PCB:Undo"
+        | "Sch:Undo"
+        | "CAMTASTIC:EditUndo"
+        | "LayerStackManager:Undo"
+        | "ConstraintsManager:Undo"
+        | "ConstraintsManager2:Undo" => Some(AltiumMappedTarget::CoreCommand("undo")),
+        "PCB:Redo"
+        | "Sch:Redo"
+        | "CAMTASTIC:EditRedo"
+        | "LayerStackManager:Redo"
+        | "ConstraintsManager:Redo"
+        | "ConstraintsManager2:Redo" => Some(AltiumMappedTarget::CoreCommand("redo")),
         "PCB:Cut" | "Client:CutObject" | "CAMTASTIC:EditCut" => {
             Some(AltiumMappedTarget::CoreCommand("cut"))
         }
-        "Client:CopyObject" | "CAMTASTIC:EditCopy" => {
-            Some(AltiumMappedTarget::CoreCommand("copy"))
-        }
+        "Client:CopyObject" | "CAMTASTIC:EditCopy" => Some(AltiumMappedTarget::CoreCommand("copy")),
         "PCB:Paste" | "Sch:Paste" | "Client:PasteObject" | "CAMTASTIC:EditPaste" => {
             Some(AltiumMappedTarget::CoreCommand("paste"))
         }

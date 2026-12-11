@@ -86,7 +86,11 @@ pub fn view<'a>(
         let label = if ns.is_empty() { "All" } else { ns };
         let active = state.namespace_filter == ns;
         let bg = if active { accent } else { panel_bg };
-        let fg = if active { iced::Color::WHITE } else { text_primary };
+        let fg = if active {
+            iced::Color::WHITE
+        } else {
+            text_primary
+        };
         chips.push(
             button(text(label).size(10).color(fg))
                 .padding([3, 7])
@@ -181,7 +185,9 @@ pub fn view<'a>(
         )
         .padding([4, 8])
         .width(Length::Fill)
-        .on_press(Message::Overlay(OverlayMsg::DispatchAltiumCommand(cmd_name)))
+        .on_press(Message::Overlay(OverlayMsg::DispatchAltiumCommand(
+            cmd_name,
+        )))
         .style(styles::menu_item(tokens));
 
         list_col = list_col.push(row_btn);

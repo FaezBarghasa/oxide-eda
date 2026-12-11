@@ -231,7 +231,11 @@ impl PcbSnapshot {
             footprint_bodies.push(FootprintBodyInput {
                 center: [footprint.position.x as f32, footprint.position.y as f32],
                 size_mm: [body_w, body_h],
-                height_mm: if footprint.pads.len() >= 16 { 1.4 } else { 0.85 },
+                height_mm: if footprint.pads.len() >= 16 {
+                    1.4
+                } else {
+                    0.85
+                },
                 rotation_deg: footprint.rotation as f32,
                 is_bottom,
                 reference: footprint.reference.clone(),

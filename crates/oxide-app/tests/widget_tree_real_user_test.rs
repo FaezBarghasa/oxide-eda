@@ -206,15 +206,17 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
 
     // 4. Verify unified 2D + 3D DRC and Co-Simulation execution
     drop(app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunDrc))));
-    drop(app.update(Message::Dock(DockMessage::Panel(
-        PanelMsg::RunCoSimulation,
-    ))));
+    drop(app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunCoSimulation))));
     assert!(
-        app.document_state.panel_ctx.mcu_console_state.is_qemu_running,
+        app.document_state
+            .panel_ctx
+            .mcu_console_state
+            .is_qemu_running,
         "CoSim must activate QEMU/MCU orchestrator"
     );
     assert_eq!(
-        app.document_state.panel_ctx.mcu_console_state.gdb_port, 3333
+        app.document_state.panel_ctx.mcu_console_state.gdb_port,
+        3333
     );
 
     // 5. Verify multi-layer SpatialIndex isolation (F.Cu vs B.Cu)
@@ -246,11 +248,17 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
 #[test]
 fn test_real_user_4layer_routing_undo_3d_glb_mna_rf_bom() {
     // 1. Verify GPU-first 2D PCB default is enabled while headless iced_test::simulator renders cleanly
-    assert!(
-        oxide_app::feature_flags::PCB_GPU_RENDER_DEFAULT,
-        "PCB_GPU_RENDER_DEFAULT must be true"
-    );
+    const {
+        assert!(
+            oxide_app::feature_flags::PCB_GPU_RENDER_DEFAULT,
+            "PCB_GPU_RENDER_DEFAULT must be true"
+        );
+    }
     let (mut app, _) = Oxide::new();
+    assert!(
+        app.interaction_state.pcb_canvas.gpu_render,
+        "Fresh PcbCanvas must default to GPU-first 2D PCB rendering"
+    );
     let board = sample_pcb_with_pads();
     drop(app.update(Message::File(FileMsg::PcbOpenFinished {
         path: std::path::PathBuf::from("4layer_ctrl.oxide_pcb"),
@@ -312,45 +320,57 @@ fn test_real_user_4layer_routing_undo_3d_glb_mna_rf_bom() {
         .ingest_footprint_3d_model("U1", &glb_path)
         .expect("GLB model ingest must succeed");
     assert_eq!(staged.metadata.mesh_count, 1);
-    let _ = std::fs::remove_dir_all(&temp_dir);
+    drop(std::fs::remove_dir_all(&temp_dir));
 
-    // 4. Verify MNA netlist solver, RF impedance, and MPN-aware BOM grouping via oxide_output
-    let z0 = oxide_rf::calculate_microstrip_impedance(0.25, 0.2, 0.035, 4.3);
+    // 4. Verify RF impedance and MPN-aware BOM grouping via oxide_output
+    let z0 = oxide_physics::ImpedanceCalculator::calculate_microstrip(250, 200, 35, 4.3);
     assert!(
         z0 > 20.0 && z0 < 120.0,
         "Microstrip impedance must be physically plausible: {z0}"
     );
-    let rollup_rows = oxide_output::bom::rollup(
-        &[
-            oxide_output::BomComponent {
-                reference: "R1".to_string(),
-                value: "10k".to_string(),
-                lib_id: "Device:R".to_string(),
-                footprint: "R_0402".to_string(),
-                description: String::new(),
-                manufacturer: String::new(),
-                mpn: "RC0402FR-0710KL".to_string(),
-                dnp: false,
-                is_power: false,
-                custom: std::collections::BTreeMap::new(),
-            },
-            oxide_output::BomComponent {
-                reference: "R2".to_string(),
-                value: "10k".to_string(),
-                lib_id: "Device:R".to_string(),
-                footprint: "R_0402".to_string(),
-                description: String::new(),
-                manufacturer: String::new(),
-                mpn: "ERJ-2RKF1002X".to_string(),
-                dnp: false,
-                is_power: false,
-                custom: std::collections::BTreeMap::new(),
-            },
-        ],
-        &oxide_output::BomOptions::default(),
-    );
+    let sheet: oxide_types::schematic::SchematicSheet = serde_json::from_str(
+        r#"{
+            "uuid": "00000000-0000-0000-0000-000000000001",
+            "version": 1,
+            "paper_size": "A4",
+            "symbols": [
+                {
+                    "uuid": "00000000-0000-0000-0000-000000000011",
+                    "lib_id": "Device:R",
+                    "reference": "R1",
+                    "value": "10k",
+                    "footprint": "R_0402",
+                    "position": { "x": 0.0, "y": 0.0 },
+                    "fields": { "MPN": "RC0402FR-0710KL" }
+                },
+                {
+                    "uuid": "00000000-0000-0000-0000-000000000012",
+                    "lib_id": "Device:R",
+                    "reference": "R2",
+                    "value": "10k",
+                    "footprint": "R_0402",
+                    "position": { "x": 10.0, "y": 0.0 },
+                    "fields": { "MPN": "ERJ-2RKF1002X" }
+                }
+            ]
+        }"#,
+    )
+    .expect("valid schematic json");
+    let export_ctx = oxide_output::ExportContext {
+        sheets: vec![oxide_output::SheetSnapshot {
+            path: std::path::PathBuf::from("bom_test.oxide_sch"),
+            schematic: sheet,
+            sheet_name: "Sheet1".to_string(),
+            sheet_number: 1,
+            sheet_count: 1,
+        }],
+        metadata: oxide_output::ProjectMetadata::default(),
+        netlist: None,
+        netlist_sheets: Vec::new(),
+    };
+    let table = oxide_output::bom::rollup(&export_ctx, &oxide_output::BomOptions::default());
     assert_eq!(
-        rollup_rows.len(),
+        table.rows.len(),
         2,
         "Different MPNs must not be collapsed into one BOM row"
     );

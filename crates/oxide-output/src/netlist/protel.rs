@@ -251,7 +251,7 @@ mod tests {
                 no_erc_directives: vec![],
                 title_block: Default::default(),
                 lib_symbols: Default::default(),
-                },
+            },
             sheet_name: "a".into(),
             sheet_number: 1,
             sheet_count: 1,

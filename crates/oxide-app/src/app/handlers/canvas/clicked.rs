@@ -12,7 +12,9 @@ fn board_layer_name(layer_id: u8) -> String {
     }
 }
 
-fn rules_from_board(board: &oxide_types::pcb::PcbBoard) -> std::sync::Arc<oxide_rules::ConstraintManager> {
+fn rules_from_board(
+    board: &oxide_types::pcb::PcbBoard,
+) -> std::sync::Arc<oxide_rules::ConstraintManager> {
     let mut cm = oxide_rules::ConstraintManager::standard_default();
     if let Some(setup) = &board.setup {
         if setup.clearance > 0.0 {
@@ -24,9 +26,12 @@ fn rules_from_board(board: &oxide_types::pcb::PcbBoard) -> std::sync::Arc<oxide_
         if setup.trace_width > 0.0 || setup.track_min_width > 0.0 {
             let min_w = ((setup.track_min_width.max(0.1)) * 1000.0).round() as i64;
             let pref_w = ((setup.trace_width.max(0.25)) * 1000.0).round() as i64;
-            cm.add_rule(oxide_rules::DesignRule::Width(
-                oxide_rules::WidthRule::new(oxide_rules::RuleScope::Global, min_w, pref_w, 2000),
-            ));
+            cm.add_rule(oxide_rules::DesignRule::Width(oxide_rules::WidthRule::new(
+                oxide_rules::RuleScope::Global,
+                min_w,
+                pref_w,
+                2000,
+            )));
         }
     }
     std::sync::Arc::new(cm)
@@ -73,8 +78,11 @@ impl Oxide {
                         } else {
                             let rules = rules_from_board(&board);
                             let mut router =
-                                oxide_router::interactive::InteractiveRouter::from_board(&board, rules);
-                            router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
+                                oxide_router::interactive::InteractiveRouter::from_board(
+                                    &board, rules,
+                                );
+                            router.mode =
+                                self.interaction_state.pcb_canvas.desired_routing_mode.get();
                             let start_pt =
                                 oxide_router::geometry::Point2D::from_mm(anchor.x, anchor.y);
                             let _res = router.start_routing(start_pt, net_id, layer_id);
@@ -137,16 +145,21 @@ impl Oxide {
 
                         if hit_target {
                             self.interaction_state.shape_anchor = None;
-                            self.interaction_state.pcb_canvas.cancel_interactive_router();
+                            self.interaction_state
+                                .pcb_canvas
+                                .cancel_interactive_router();
                         } else {
                             // Anchor next segment and keep interactive router active
                             self.interaction_state.shape_anchor = Some(pt);
                             if let Some(fresh_board) = self.active_pcb().cloned() {
                                 let rules = rules_from_board(&fresh_board);
-                                let mut router = oxide_router::interactive::InteractiveRouter::from_board(
-                                    &fresh_board, rules,
-                                );
-                                router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
+                                let mut router =
+                                    oxide_router::interactive::InteractiveRouter::from_board(
+                                        &fresh_board,
+                                        rules,
+                                    );
+                                router.mode =
+                                    self.interaction_state.pcb_canvas.desired_routing_mode.get();
                                 let start_pt =
                                     oxide_router::geometry::Point2D::from_mm(world_x, world_y);
                                 let _res = router.start_routing(start_pt, net_id, layer_id);
@@ -198,12 +211,9 @@ impl Oxide {
                         router.mode = self.interaction_state.pcb_canvas.desired_routing_mode.get();
                         let start_pt = oxide_router::geometry::Point2D::from_mm(world_x, world_y);
                         let _res = router.start_routing(start_pt, net_id, layer_id);
-                        self.interaction_state.pcb_canvas.start_interactive_router(
-                            router,
-                            layer_id,
-                            net_id,
-                            net_name,
-                        );
+                        self.interaction_state
+                            .pcb_canvas
+                            .start_interactive_router(router, layer_id, net_id, net_name);
                     }
                 }
                 return Task::none();

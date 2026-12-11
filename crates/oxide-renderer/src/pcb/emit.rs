@@ -728,7 +728,9 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
     use oxide_gfx::primitive::text::{TextHAlign, TextItem, TextVAlign};
 
     scene.texts.clear();
-    scene.texts.reserve(snapshot.texts.len() + snapshot.pads.len());
+    scene
+        .texts
+        .reserve(snapshot.texts.len() + snapshot.pads.len());
 
     let silkscreen_color = oxide_types::layer::layer_color_rgba("F.SilkS", None);
     let pad_text_color = with_alpha_mul(theme.color(ColorSlot::SymbolBody), 0.92);

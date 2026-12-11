@@ -277,7 +277,8 @@ pub async fn run_mcp_command(args: McpArgs) -> Result<(), Box<dyn std::error::Er
             session,
             format,
         }) => {
-            let parsed_args = parse_tool_arguments(args.as_deref(), args_file.as_deref(), &kv_args)?;
+            let parsed_args =
+                parse_tool_arguments(args.as_deref(), args_file.as_deref(), &kv_args)?;
             let mut ctx = session.load_context()?;
             let req = McpRequest {
                 id: Value::String("cli-call".to_string()),
@@ -354,11 +355,8 @@ async fn run_mcp_stdio(session: SessionArgs) -> Result<(), Box<dyn std::error::E
                 println!("{}", serde_json::to_string(&resp)?);
             }
             Err(e) => {
-                let err_resp = oxide_ai::McpResponse::err(
-                    Value::Null,
-                    -32700,
-                    format!("Parse error: {e}"),
-                );
+                let err_resp =
+                    oxide_ai::McpResponse::err(Value::Null, -32700, format!("Parse error: {e}"));
                 println!("{}", serde_json::to_string(&err_resp)?);
             }
         }
@@ -419,7 +417,10 @@ pub fn run_utcp_command(args: UtcpArgs) -> Result<(), Box<dyn std::error::Error>
             let found = manifest
                 .get("tools")
                 .and_then(|v| v.as_array())
-                .and_then(|arr| arr.iter().find(|t| t.get("name").and_then(|n| n.as_str()) == Some(&tool)))
+                .and_then(|arr| {
+                    arr.iter()
+                        .find(|t| t.get("name").and_then(|n| n.as_str()) == Some(&tool))
+                })
                 .cloned();
             let Some(item) = found else {
                 return Err(format!("Unknown UTCP tool: '{tool}'").into());
@@ -435,7 +436,8 @@ pub fn run_utcp_command(args: UtcpArgs) -> Result<(), Box<dyn std::error::Error>
             session,
             format,
         }) => {
-            let parsed_args = parse_tool_arguments(args.as_deref(), args_file.as_deref(), &kv_args)?;
+            let parsed_args =
+                parse_tool_arguments(args.as_deref(), args_file.as_deref(), &kv_args)?;
             let mut ctx = session.load_context()?;
             let resp = execute_utcp_call(&tool, parsed_args, &mut ctx);
             let saved = session.persist_if_needed(&mut ctx)?;
@@ -490,7 +492,9 @@ pub fn run_utcp_command(args: UtcpArgs) -> Result<(), Box<dyn std::error::Error>
     }
 }
 
-pub fn run_altium_catalog_command(args: AltiumCatalogArgs) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run_altium_catalog_command(
+    args: AltiumCatalogArgs,
+) -> Result<(), Box<dyn std::error::Error>> {
     let cat = AltiumCatalog::global();
     match args.action {
         AltiumCatalogSubcommand::Stats { format } => {

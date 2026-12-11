@@ -52,7 +52,11 @@ fn find_target_footprint<'a>(prompt: &str, board: &'a PcbBoard) -> Option<&'a Fo
     let upper = prompt.to_ascii_uppercase();
     for fp in &board.footprints {
         let ref_u = fp.reference.to_ascii_uppercase();
-        if !ref_u.is_empty() && upper.split_whitespace().any(|w| w.trim_matches(',') == ref_u) {
+        if !ref_u.is_empty()
+            && upper
+                .split_whitespace()
+                .any(|w| w.trim_matches(',') == ref_u)
+        {
             return Some(fp);
         }
     }
@@ -184,7 +188,10 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
         diff_items.push(CoLayoutDiffItem {
             action: "+ Place Decoupling Cap".to_string(),
             target: format!("{cap_ref} (100nF 0402)"),
-            description: format!("Placed at ({:.1}mm, {:.1}mm) + GND return via", cap_pos.x, cap_pos.y),
+            description: format!(
+                "Placed at ({:.1}mm, {:.1}mm) + GND return via",
+                cap_pos.x, cap_pos.y
+            ),
             validation: "Murata GRM155R71C104KA88D".to_string(),
         });
     } else {
@@ -203,7 +210,10 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
         diff_items.push(CoLayoutDiffItem {
             action: "+ Synthesize Trace".to_string(),
             target: "Net 1 (F.Cu)".to_string(),
-            description: format!("4.0mm x 0.25mm controlled trace from ({:.1}, {:.1})", target_pt.x, target_pt.y),
+            description: format!(
+                "4.0mm x 0.25mm controlled trace from ({:.1}, {:.1})",
+                target_pt.x, target_pt.y
+            ),
             validation: "DRC Pre-check Verified".to_string(),
         });
     }

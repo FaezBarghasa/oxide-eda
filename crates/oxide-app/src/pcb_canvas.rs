@@ -163,8 +163,10 @@ impl PcbCanvas {
         &mut self,
         reference: &str,
         path: &std::path::Path,
-    ) -> Result<oxide_renderer::pcb3d::RuntimeGlbModel, oxide_renderer::pcb3d::RuntimeModelBridgeError>
-    {
+    ) -> Result<
+        oxide_renderer::pcb3d::RuntimeGlbModel,
+        oxide_renderer::pcb3d::RuntimeModelBridgeError,
+    > {
         let cache_dir = std::env::temp_dir().join("oxide_eda_3d_cache");
         let res = oxide_renderer::pcb3d::ingest_runtime_model_with_bridge(
             oxide_renderer::pcb3d::RuntimeModelBridgeRequest {
@@ -209,7 +211,8 @@ impl PcbCanvas {
     }
 
     pub fn enable_length_tuning(&self, target_len: i64, tolerance: i64) {
-        self.pending_length_tuning.set(Some((target_len, tolerance)));
+        self.pending_length_tuning
+            .set(Some((target_len, tolerance)));
     }
 
     pub fn take_live_preview(&self) -> (Vec<RouteSegment>, Vec<ViaPlacement>) {
@@ -1162,7 +1165,8 @@ impl canvas::Program<Message> for PcbCanvas {
                                 state.camera_3d_pitch = 0.615;
                             }
                             state.camera_3d_yaw += dx * 0.008;
-                            state.camera_3d_pitch = (state.camera_3d_pitch + dy * 0.008).clamp(0.15, 1.45);
+                            state.camera_3d_pitch =
+                                (state.camera_3d_pitch + dy * 0.008).clamp(0.15, 1.45);
                         } else {
                             self.camera.borrow_mut().pan(dx, dy);
                         }
@@ -1246,10 +1250,8 @@ impl canvas::Program<Message> for PcbCanvas {
                         } else {
                             state.live_route_preview = router.on_mouse_move(target);
                         }
-                        *self.live_preview_cache.borrow_mut() = (
-                            state.live_route_preview.clone(),
-                            state.preview_vias.clone(),
-                        );
+                        *self.live_preview_cache.borrow_mut() =
+                            (state.live_route_preview.clone(), state.preview_vias.clone());
                     }
 
                     return Some(canvas::Action::publish(Message::CanvasEvent(
@@ -1447,8 +1449,8 @@ impl canvas::Program<Message> for PcbCanvas {
                 let drill_color = Color::from_rgba(0.02, 0.02, 0.03, 1.0);
                 for pad in &snapshot.pads {
                     let pad_pt = project_3d(pad.center[0], pad.center[1], 0.03);
-                    let radius = ((pad.size_mm[0].min(pad.size_mm[1]) * 0.5) * iso_scale)
-                        .clamp(1.5, 30.0);
+                    let radius =
+                        ((pad.size_mm[0].min(pad.size_mm[1]) * 0.5) * iso_scale).clamp(1.5, 30.0);
                     frame3d.fill(&canvas::Path::circle(pad_pt, radius), pad_color);
                     if let Some(drill) = pad.drill_mm
                         && drill > 0.0
@@ -1479,7 +1481,10 @@ impl canvas::Program<Message> for PcbCanvas {
                         let cx = b.center[0] as f64;
                         let cy = b.center[1] as f64;
                         let (z0, z1) = if b.is_bottom {
-                            (-(thickness as f64) - b.height_mm as f64, -(thickness as f64))
+                            (
+                                -(thickness as f64) - b.height_mm as f64,
+                                -(thickness as f64),
+                            )
                         } else {
                             (0.04, 0.04 + b.height_mm as f64)
                         };
@@ -1497,23 +1502,79 @@ impl canvas::Program<Message> for PcbCanvas {
                         let t2 = rot(hw, hh, z1);
                         let t3 = rot(-hw, hh, z1);
                         let tris = vec![
-                            Triangle3d { a: b0, b: b2, c: b1 },
-                            Triangle3d { a: b0, b: b3, c: b2 },
-                            Triangle3d { a: t0, b: t1, c: t2 },
-                            Triangle3d { a: t0, b: t2, c: t3 },
-                            Triangle3d { a: b0, b: b1, c: t1 },
-                            Triangle3d { a: b0, b: t1, c: t0 },
-                            Triangle3d { a: b1, b: b2, c: t2 },
-                            Triangle3d { a: b1, b: t2, c: t1 },
-                            Triangle3d { a: b2, b: b3, c: t3 },
-                            Triangle3d { a: b2, b: t3, c: t2 },
-                            Triangle3d { a: b3, b: b0, c: t0 },
-                            Triangle3d { a: b3, b: t0, c: t3 },
+                            Triangle3d {
+                                a: b0,
+                                b: b2,
+                                c: b1,
+                            },
+                            Triangle3d {
+                                a: b0,
+                                b: b3,
+                                c: b2,
+                            },
+                            Triangle3d {
+                                a: t0,
+                                b: t1,
+                                c: t2,
+                            },
+                            Triangle3d {
+                                a: t0,
+                                b: t2,
+                                c: t3,
+                            },
+                            Triangle3d {
+                                a: b0,
+                                b: b1,
+                                c: t1,
+                            },
+                            Triangle3d {
+                                a: b0,
+                                b: t1,
+                                c: t0,
+                            },
+                            Triangle3d {
+                                a: b1,
+                                b: b2,
+                                c: t2,
+                            },
+                            Triangle3d {
+                                a: b1,
+                                b: t2,
+                                c: t1,
+                            },
+                            Triangle3d {
+                                a: b2,
+                                b: b3,
+                                c: t3,
+                            },
+                            Triangle3d {
+                                a: b2,
+                                b: t3,
+                                c: t2,
+                            },
+                            Triangle3d {
+                                a: b3,
+                                b: b0,
+                                c: t0,
+                            },
+                            Triangle3d {
+                                a: b3,
+                                b: t0,
+                                c: t3,
+                            },
                         ];
-                        let min_x = [b0.x, b1.x, b2.x, b3.x].into_iter().fold(f64::INFINITY, f64::min);
-                        let max_x = [b0.x, b1.x, b2.x, b3.x].into_iter().fold(f64::NEG_INFINITY, f64::max);
-                        let min_y = [b0.y, b1.y, b2.y, b3.y].into_iter().fold(f64::INFINITY, f64::min);
-                        let max_y = [b0.y, b1.y, b2.y, b3.y].into_iter().fold(f64::NEG_INFINITY, f64::max);
+                        let min_x = [b0.x, b1.x, b2.x, b3.x]
+                            .into_iter()
+                            .fold(f64::INFINITY, f64::min);
+                        let max_x = [b0.x, b1.x, b2.x, b3.x]
+                            .into_iter()
+                            .fold(f64::NEG_INFINITY, f64::max);
+                        let min_y = [b0.y, b1.y, b2.y, b3.y]
+                            .into_iter()
+                            .fold(f64::INFINITY, f64::min);
+                        let max_y = [b0.y, b1.y, b2.y, b3.y]
+                            .into_iter()
+                            .fold(f64::NEG_INFINITY, f64::max);
                         Body3d {
                             id: format!("fp_{idx}"),
                             reference: b.reference.clone(),
@@ -1528,11 +1589,12 @@ impl canvas::Program<Message> for PcbCanvas {
                         .with_mesh(tris)
                     })
                     .collect();
-                let violations_3d = oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
-                    &bodies_3d,
-                    0.25,
-                    Some(10.0),
-                );
+                let violations_3d =
+                    oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
+                        &bodies_3d,
+                        0.25,
+                        Some(10.0),
+                    );
                 let colliding_refs: std::collections::HashSet<&str> = violations_3d
                     .iter()
                     .flat_map(|v| [v.item_a.as_str(), v.item_b.as_str()])
@@ -1549,12 +1611,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     } else {
                         0.04 + body.height_mm
                     };
-                    let corners = [
-                        [-hw, -hh],
-                        [hw, -hh],
-                        [hw, hh],
-                        [-hw, hh],
-                    ];
+                    let corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
                     let rad = body.rotation_deg.to_radians();
                     let (cr, sr) = (rad.cos(), rad.sin());
                     let world_corners: Vec<[f32; 2]> = corners
@@ -1639,16 +1696,17 @@ impl canvas::Program<Message> for PcbCanvas {
                         content: text_item.text.clone(),
                         position: pos,
                         color: Color::from_rgba(0.95, 0.95, 0.95, 0.9),
-                        size: (text_item.font_size_mm * iso_scale)
-                            .clamp(7.0, 32.0)
-                            .into(),
+                        size: (text_item.font_size_mm * iso_scale).clamp(7.0, 32.0).into(),
                         ..Default::default()
                     });
                 }
 
                 // Live 3D MCAD Clearance Status Badge
                 let mc_status = if violations_3d.is_empty() {
-                    format!("3D Bodies: {} | 3D Clearance: PASS (0.25mm)", bodies_3d.len())
+                    format!(
+                        "3D Bodies: {} | 3D Clearance: PASS (0.25mm)",
+                        bodies_3d.len()
+                    )
                 } else {
                     format!(
                         "3D Bodies: {} | 3D Collisions: {}",
@@ -1982,7 +2040,9 @@ impl canvas::Program<Message> for PcbCanvas {
 
                 // Line 2: Z0, Length, Delay/Skew
                 overlay_frame.fill_text(canvas::Text {
-                    content: format!("Z0: {z0_ohms:.1}Ω | L: {total_mm:.2}mm | {delay_ps:.1}ps{skew_text}"),
+                    content: format!(
+                        "Z0: {z0_ohms:.1}Ω | L: {total_mm:.2}mm | {delay_ps:.1}ps{skew_text}"
+                    ),
                     position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 21.0),
                     color: Color::from_rgb(0.95, 0.95, 0.95),
                     size: 11.0.into(),

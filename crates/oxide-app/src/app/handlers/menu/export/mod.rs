@@ -340,14 +340,14 @@ pub(crate) fn build_export_scope(
         Some(result.netlist)
     });
 
-        let netlist_sheets = sheets.iter().map(|s| s.schematic.clone()).collect();
-        Some((
-            ExportContext {
-                sheets,
-                metadata,
-                netlist,
-                netlist_sheets,
-            },
-            issues,
-        ))
+    let netlist_sheets = sheets.iter().map(|s| s.schematic.clone()).collect();
+    Some((
+        ExportContext {
+            sheets,
+            metadata,
+            netlist,
+            netlist_sheets,
+        },
+        issues,
+    ))
 }

@@ -89,14 +89,12 @@ impl AltiumCatalog {
             by_file.insert(source_file.clone(), cmds.len());
             for cmd in cmds {
                 let idx = entries.len();
-                *by_namespace
-                    .entry(cmd.namespace().to_string())
-                    .or_insert(0) += 1;
-                by_command
-                    .entry(cmd.command.clone())
-                    .or_default()
-                    .push(idx);
-                entries.push(AltiumCatalogEntry { source_file: source_file.clone(), cmd });
+                *by_namespace.entry(cmd.namespace().to_string()).or_insert(0) += 1;
+                by_command.entry(cmd.command.clone()).or_default().push(idx);
+                entries.push(AltiumCatalogEntry {
+                    source_file: source_file.clone(),
+                    cmd,
+                });
             }
         }
 

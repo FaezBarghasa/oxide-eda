@@ -84,10 +84,7 @@ pub fn simulate_schematic_transient(
             net.name.trim().to_string()
         };
         for term in &net.terminals {
-            pin_to_net.insert(
-                (term.reference.clone(), term.pin.clone()),
-                net_name.clone(),
-            );
+            pin_to_net.insert((term.reference.clone(), term.pin.clone()), net_name.clone());
         }
         if !is_ground_net(&net_name) && !net_to_node.contains_key(&net_name) {
             let next_idx = net_to_node.len() + 1;
@@ -321,6 +318,9 @@ mod tests {
         let ds = simulate_schematic_transient(&sheet, &netlist, 20, 1e-5).unwrap();
         let v_mid = ds.operating_point.get("V(MID)").copied().unwrap_or(0.0);
         // 5V across equal 1k-1k divider => 2.5V
-        assert!((v_mid - 2.5).abs() < 0.05, "Expected ~2.5V at MID, got {v_mid}");
+        assert!(
+            (v_mid - 2.5).abs() < 0.05,
+            "Expected ~2.5V at MID, got {v_mid}"
+        );
     }
 }

@@ -470,9 +470,9 @@ impl InteractiveRouter {
             layer,
             width,
         ) {
-                Ok(pts) => pts,
-                Err(_) => vec![start, end],
-            };
+            Ok(pts) => pts,
+            Err(_) => vec![start, end],
+        };
         let mut segments = Vec::new();
 
         for i in 0..centerline.len().saturating_sub(1) {
@@ -610,9 +610,9 @@ impl InteractiveRouter {
                         crate::geometry::BoundingBox::from_points(&[current, p1, p2, next_base])
                             .expand((width / 2) + clearance);
 
-                    let obstacles = self
-            .spatial_index
-            .check_collision_on_layer(&bbox, layer, &[net_id]);
+                    let obstacles =
+                        self.spatial_index
+                            .check_collision_on_layer(&bbox, layer, &[net_id]);
                     if obstacles.is_empty() {
                         safe_amp = test_amp;
                     } else {

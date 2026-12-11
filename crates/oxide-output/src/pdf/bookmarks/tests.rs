@@ -356,7 +356,7 @@ fn multi_sheet_bookmarks_have_independent_groups() {
             sheets,
             metadata: ProjectMetadata::default(),
             netlist: None,
-        netlist_sheets: Vec::new(),
+            netlist_sheets: Vec::new(),
         }
     };
     let opts = PdfOptions {

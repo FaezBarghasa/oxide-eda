@@ -428,7 +428,8 @@ impl Oxide {
                         Some(10.0),
                     ) {
                         violations.push(oxide_rules::RuleViolation {
-                            violation_type: oxide_rules::RuleViolationType::ComponentClearanceViolation,
+                            violation_type:
+                                oxide_rules::RuleViolationType::ComponentClearanceViolation,
                             message: format!(
                                 "3D Component Clearance: {} vs {} ({:.2}mm < {:.2}mm)",
                                 v3d.item_a,
@@ -579,9 +580,9 @@ impl Oxide {
                     for op in proposal.operations {
                         match op {
                             oxide_ai::co_layout::CoLayoutOp::AddFootprint(footprint) => {
-                                self.apply_pcb_command(
-                                    oxide_engine::PcbCommand::PlaceFootprint { footprint },
-                                );
+                                self.apply_pcb_command(oxide_engine::PcbCommand::PlaceFootprint {
+                                    footprint,
+                                });
                             }
                             oxide_ai::co_layout::CoLayoutOp::AddSegment(segment) => {
                                 self.apply_pcb_command(oxide_engine::PcbCommand::AddSegment {
@@ -627,18 +628,14 @@ impl Oxide {
                     } else {
                         let netlist = oxide_net::build_netlist(doc);
                         match oxide_sim::netlist_mna::simulate_schematic_transient(
-                            doc,
-                            &netlist,
-                            500,
-                            1e-5,
+                            doc, &netlist, 500, 1e-5,
                         ) {
                             Ok(ds) => {
                                 let trace_count = ds.traces.len();
-                                let node_msg = ds
-                                    .log
-                                    .first()
-                                    .cloned()
-                                    .unwrap_or_else(|| format!("MNA solved ({trace_count} nets)"));
+                                let node_msg =
+                                    ds.log.first().cloned().unwrap_or_else(|| {
+                                        format!("MNA solved ({trace_count} nets)")
+                                    });
                                 self.document_state.panel_ctx.waveform_state.dataset = Some(ds);
                                 self.document_state.panel_ctx.waveform_state.status_message =
                                     node_msg.clone();
@@ -734,7 +731,8 @@ impl Oxide {
                     let omega = 2.0 * std::f64::consts::PI * freq;
                     let beta_len = omega * (l_per_m * c_per_m).sqrt() * trace_len_m;
                     // Skin + dielectric attenuation per meter
-                    let alpha_len = (0.015 * (freq / 1e9).sqrt() + 0.01 * (freq / 1e9)) * trace_len_m;
+                    let alpha_len =
+                        (0.015 * (freq / 1e9).sqrt() + 0.01 * (freq / 1e9)) * trace_len_m;
                     let atten = (-alpha_len).exp();
                     let gamma = (z0_calc - 50.0) / (z0_calc + 50.0);
                     let s11 = oxide_rf::s_param::Complex64::new(
@@ -1186,13 +1184,15 @@ impl Oxide {
                             ),
                             Err(e) => format!("OutputJobs: Gerber export failed: {e}"),
                         },
-                        "drill" => match oxide_output::ExcellonExporter::new().export_board(board) {
-                            Ok(files) => format!(
-                                "OutputJobs: Generated {} Excellon NC drill file(s).",
-                                files.len()
-                            ),
-                            Err(e) => format!("OutputJobs: Drill export failed: {e}"),
-                        },
+                        "drill" => {
+                            match oxide_output::ExcellonExporter::new().export_board(board) {
+                                Ok(files) => format!(
+                                    "OutputJobs: Generated {} Excellon NC drill file(s).",
+                                    files.len()
+                                ),
+                                Err(e) => format!("OutputJobs: Drill export failed: {e}"),
+                            }
+                        }
                         "ipc2581" => match oxide_output::export_ipc2581(
                             board,
                             &oxide_output::Ipc2581Options::default(),

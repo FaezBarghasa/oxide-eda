@@ -27,7 +27,9 @@ impl Oxide {
                 self.interaction_state
                     .pcb_canvas
                     .set_routing_mode(oxide_router::interactive::RoutingMode::WalkAround);
-                crate::diagnostics::log_info("Interactive Routing: Walkaround / Multi-route enabled");
+                crate::diagnostics::log_info(
+                    "Interactive Routing: Walkaround / Multi-route enabled",
+                );
                 Some(Task::none())
             }
             MenuMessage::RouteLengthTuning => {
@@ -44,8 +46,7 @@ impl Oxide {
                 if let Some(mut board) = self.active_pcb().cloned() {
                     let rules =
                         std::sync::Arc::new(oxide_rules::ConstraintManager::standard_default());
-                    let spatial =
-                        std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
+                    let spatial = std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
                     let mut autorouter =
                         oxide_router::topology::TopologicalAutorouter::new(rules, spatial);
                     let _map = autorouter.build_topological_map(&board);
@@ -146,10 +147,7 @@ impl Oxide {
                         .board_mut()
                         .segments
                         .retain(|s| s.net != net_to_unroute);
-                    engine
-                        .board_mut()
-                        .vias
-                        .retain(|v| v.net != net_to_unroute);
+                    engine.board_mut().vias.retain(|v| v.net != net_to_unroute);
                     crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
                 }
                 self.sync_pcb_canvas_from_visible_board();

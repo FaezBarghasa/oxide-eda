@@ -76,8 +76,7 @@ impl Oxide {
             }
             OverlayMsg::DispatchAltiumCommand(cmd) => {
                 let res = self.ui_state.command_registry.dispatch(&cmd, "");
-                self.ui_state.altium_catalog_modal.last_status =
-                    Some(format!("{cmd} -> {res:?}"));
+                self.ui_state.altium_catalog_modal.last_status = Some(format!("{cmd} -> {res:?}"));
                 Task::none()
             }
         }

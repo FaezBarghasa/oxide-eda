@@ -538,11 +538,7 @@ impl McpServer {
                 McpResponse::ok(req.id.clone(), json!({ "resources": resources }))
             }
             "resources/read" => {
-                let uri = req
-                    .params
-                    .get("uri")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
+                let uri = req.params.get("uri").and_then(|v| v.as_str()).unwrap_or("");
                 match uri {
                     "oxide://altium/catalog/stats" => {
                         let stats = AltiumCatalog::global().stats();
@@ -616,10 +612,18 @@ impl McpServer {
                     .and_then(|v| v.as_str())
                     .unwrap_or("drc_audit");
                 let text = match name {
-                    "drc_audit" => "1. Call read_pcb with include_details=true.\n2. Call run_drc and list_violations.\n3. Propose or apply fix_violation strategies and re-run run_drc.",
-                    "altium_migration" => "1. Call import_altium with input_path.\n2. Run run_erc / run_drc.\n3. Verify BOM via export_bom and netlist via export_netlist.",
-                    "impedance_budget" => "1. Inspect board layers via read_pcb.\n2. Compute microstrip/stripline/differential Z0 via calculate_impedance.",
-                    _ => "Inspect design with read_schematic and read_pcb, then validate with run_erc and run_drc.",
+                    "drc_audit" => {
+                        "1. Call read_pcb with include_details=true.\n2. Call run_drc and list_violations.\n3. Propose or apply fix_violation strategies and re-run run_drc."
+                    }
+                    "altium_migration" => {
+                        "1. Call import_altium with input_path.\n2. Run run_erc / run_drc.\n3. Verify BOM via export_bom and netlist via export_netlist."
+                    }
+                    "impedance_budget" => {
+                        "1. Inspect board layers via read_pcb.\n2. Compute microstrip/stripline/differential Z0 via calculate_impedance."
+                    }
+                    _ => {
+                        "Inspect design with read_schematic and read_pcb, then validate with run_erc and run_drc."
+                    }
                 };
                 McpResponse::ok(
                     req.id.clone(),
@@ -860,10 +864,7 @@ impl McpServer {
             .unwrap_or("")
             .trim()
             .to_ascii_lowercase();
-        let kind = args
-            .get("kind")
-            .and_then(|v| v.as_str())
-            .unwrap_or("all");
+        let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("all");
 
         let mut matches = Vec::new();
         if let Some(sheet) = &ctx.schematic {
@@ -988,10 +989,7 @@ impl McpServer {
         let Some(board) = &ctx.board else {
             return Err((-32000, "No active PCB layout loaded".to_string()));
         };
-        let limit = args
-            .get("limit")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(100) as usize;
+        let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(100) as usize;
         let cm = ctx.effective_rules(board);
         let violations = cm.run_drc_parallel(board);
         let total = violations.len();
@@ -1049,11 +1047,13 @@ impl McpServer {
             let cm = ctx.effective_rules(board);
             for (i, v) in cm.run_drc_parallel(board).into_iter().enumerate() {
                 let kind = format!("{:?}", v.violation_type);
-                let cat = if kind.contains("Acid") || kind.contains("Sliver") || kind.contains("Annular") {
-                    "Manufacturing"
-                } else {
-                    "Clearance"
-                };
+                let cat =
+                    if kind.contains("Acid") || kind.contains("Sliver") || kind.contains("Annular")
+                    {
+                        "Manufacturing"
+                    } else {
+                        "Clearance"
+                    };
                 if category == "All" || category == cat {
                     all.push(json!({
                         "id": format!("DRC-{}", i + 1),
@@ -1332,8 +1332,7 @@ impl McpServer {
                     "labels": sheet.labels.len()
                 });
                 if let Some(out) = out_path {
-                    write_schematic_file(Path::new(out), &sheet)
-                        .map_err(|e| (-32001, e))?;
+                    write_schematic_file(Path::new(out), &sheet).map_err(|e| (-32001, e))?;
                 }
                 if load_into_session {
                     ctx.schematic = Some(sheet);
@@ -1372,8 +1371,8 @@ impl McpServer {
             }
             AltiumImportResult::FootprintLibrary(fps) => {
                 if let Some(out) = out_path {
-                    let json = serde_json::to_string_pretty(&fps)
-                        .map_err(|e| (-32001, e.to_string()))?;
+                    let json =
+                        serde_json::to_string_pretty(&fps).map_err(|e| (-32001, e.to_string()))?;
                     atomic_write(Path::new(out), json.as_bytes())
                         .map_err(|e| (-32001, e.to_string()))?;
                 }
@@ -1402,7 +1401,10 @@ impl McpServer {
     }
 
     fn tool_export_bom(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
-        let grouped = args.get("grouped").and_then(|v| v.as_bool()).unwrap_or(true);
+        let grouped = args
+            .get("grouped")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
         let include_dnp = args
             .get("include_dnp")
             .and_then(|v| v.as_bool())
@@ -1430,7 +1432,10 @@ impl McpServer {
                 ));
             }
         } else {
-            return Err((-32000, "No schematic or PCB loaded for BOM export".to_string()));
+            return Err((
+                -32000,
+                "No schematic or PCB loaded for BOM export".to_string(),
+            ));
         }
 
         let bom_items: Vec<Value> = if grouped {
@@ -1468,8 +1473,8 @@ impl McpServer {
         };
 
         if let Some(out_path) = args.get("out_path").and_then(|v| v.as_str()) {
-            let payload = serde_json::to_string_pretty(&bom_items)
-                .map_err(|e| (-32001, e.to_string()))?;
+            let payload =
+                serde_json::to_string_pretty(&bom_items).map_err(|e| (-32001, e.to_string()))?;
             atomic_write(Path::new(out_path), payload.as_bytes())
                 .map_err(|e| (-32001, e.to_string()))?;
         }
@@ -1499,8 +1504,8 @@ impl McpServer {
             .collect();
 
         if let Some(out_path) = args.get("out_path").and_then(|v| v.as_str()) {
-            let payload = serde_json::to_string_pretty(&nets)
-                .map_err(|e| (-32001, e.to_string()))?;
+            let payload =
+                serde_json::to_string_pretty(&nets).map_err(|e| (-32001, e.to_string()))?;
             atomic_write(Path::new(out_path), payload.as_bytes())
                 .map_err(|e| (-32001, e.to_string()))?;
         }
@@ -1516,10 +1521,7 @@ impl McpServer {
         let Some(board) = &ctx.board else {
             return Err((-32000, "No active PCB layout loaded".to_string()));
         };
-        let format = args
-            .get("format")
-            .and_then(|v| v.as_str())
-            .unwrap_or("all");
+        let format = args.get("format").and_then(|v| v.as_str()).unwrap_or("all");
         let out_dir_str = args
             .get("out_dir")
             .and_then(|v| v.as_str())
@@ -1530,7 +1532,9 @@ impl McpServer {
         let mut files_written = Vec::new();
         if format == "gerber" || format == "all" {
             let exp = GerberExporter::new(GerberOptions::default());
-            let outputs = exp.export_board(board).map_err(|e| (-32001, e.to_string()))?;
+            let outputs = exp
+                .export_board(board)
+                .map_err(|e| (-32001, e.to_string()))?;
             for g in outputs {
                 let p = out_dir.join(&g.filename);
                 std::fs::write(&p, &g.content).map_err(|e| (-32001, e.to_string()))?;
@@ -1539,7 +1543,9 @@ impl McpServer {
         }
         if format == "drill" || format == "all" {
             let exp = ExcellonExporter::new();
-            let outputs = exp.export_board(board).map_err(|e| (-32001, e.to_string()))?;
+            let outputs = exp
+                .export_board(board)
+                .map_err(|e| (-32001, e.to_string()))?;
             for d in outputs {
                 let p = out_dir.join(&d.filename);
                 std::fs::write(&p, &d.content).map_err(|e| (-32001, e.to_string()))?;
@@ -1680,7 +1686,10 @@ impl McpServer {
 
         let entries = AltiumCatalog::global().inspect(command);
         if entries.is_empty() {
-            return Err((-32602, format!("Altium command '{command}' not found in catalog")));
+            return Err((
+                -32602,
+                format!("Altium command '{command}' not found in catalog"),
+            ));
         }
         let definitions: Vec<Value> = entries
             .into_iter()
@@ -1710,7 +1719,10 @@ impl McpServer {
     }
 
     fn tool_save_design(args: &Value, ctx: &mut McpContext) -> Result<Value, (i32, String)> {
-        let board_out = args.get("board_out").and_then(|v| v.as_str()).map(Path::new);
+        let board_out = args
+            .get("board_out")
+            .and_then(|v| v.as_str())
+            .map(Path::new);
         let sch_out = args
             .get("schematic_out")
             .and_then(|v| v.as_str())
