@@ -126,11 +126,11 @@ fn test_widget_tree_menus_and_zero_stubs() {
 fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     let (mut app, _) = Oxide::new();
     let pcb_path = std::path::PathBuf::from("test_widget_tree_board.snxpcb");
-    let _ = app.update(Message::File(FileMsg::PcbOpenFinished {
+    drop(app.update(Message::File(FileMsg::PcbOpenFinished {
         path: pcb_path,
         title: "test_widget_tree_board.snxpcb".to_string(),
         result: Ok(Box::new(sample_pcb_with_pads())),
-    }));
+    })));
 
     assert!(app.has_active_pcb(), "PCB tab must be active");
 
@@ -145,13 +145,13 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     }
 
     // 2. Select Interactive Routing from Route menu & click pad-to-pad on PcbCanvas
-    let _ = app.update(Message::Menu(MenuMessage::RouteInteractive));
+    drop(app.update(Message::Menu(MenuMessage::RouteInteractive)));
     assert_eq!(app.interaction_state.current_tool, Tool::Wire);
 
-    let _ = app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
         world_x: 20.0,
         world_y: 20.0,
-    }));
+    })));
     assert!(
         app.interaction_state.shape_anchor.is_some(),
         "Click 1 on pad should anchor interactive router"
@@ -162,10 +162,10 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
         "Click 1 should detect VCC_3V3 net (id=1)"
     );
 
-    let _ = app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
         world_x: 30.0,
         world_y: 20.0,
-    }));
+    })));
     let seg_count = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
     assert!(
         seg_count >= 1,
@@ -173,12 +173,12 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     );
 
     // 3. Submit AI Co-Layout prompt, inspect AiDiff widget tree, and click Accept
-    let _ = app.update(Message::Dock(DockMessage::Panel(
+    drop(app.update(Message::Dock(DockMessage::Panel(
         PanelMsg::SetCopilotPromptInput("Place decoupling capacitor around U1".to_string()),
-    )));
-    let _ = app.update(Message::Dock(DockMessage::Panel(
+    ))));
+    drop(app.update(Message::Dock(DockMessage::Panel(
         PanelMsg::SubmitCopilotPrompt,
-    )));
+    ))));
     assert!(
         !app.document_state.panel_ctx.ai_diff_items.is_empty(),
         "AI Co-Layout prompt must populate ai_diff_items"
@@ -195,7 +195,7 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     };
 
     for msg in messages {
-        let _ = app.update(Message::Dock(DockMessage::Panel(msg)));
+        drop(app.update(Message::Dock(DockMessage::Panel(msg))));
     }
 
     let fp_count = app.active_pcb().map(|b| b.footprints.len()).unwrap_or(0);
@@ -205,10 +205,10 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     );
 
     // 4. Verify unified 2D + 3D DRC and Co-Simulation execution
-    let _ = app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunDrc)));
-    let _ = app.update(Message::Dock(DockMessage::Panel(
+    drop(app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunDrc))));
+    drop(app.update(Message::Dock(DockMessage::Panel(
         PanelMsg::RunCoSimulation,
-    )));
+    ))));
     assert!(
         app.document_state.panel_ctx.mcu_console_state.is_qemu_running,
         "CoSim must activate QEMU/MCU orchestrator"

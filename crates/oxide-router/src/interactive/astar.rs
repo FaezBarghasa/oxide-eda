@@ -6,7 +6,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use oxide_physics::Microns;
 
 use crate::RoutingError;
-use crate::geometry::rtree::{NetId, SpatialIndex};
+use crate::geometry::rtree::{LayerId, NetId, SpatialIndex};
 use crate::geometry::{BoundingBox, Point2D};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -25,7 +25,21 @@ pub fn find_astar_path(
     net_id: NetId,
     width: Microns,
 ) -> Result<Vec<Point2D>, RoutingError> {
-    find_astar_path_with_grid(spatial_index, start, target, net_id, width, 100)
+    find_astar_path_on_layer(spatial_index, start, target, net_id, 0, width)
+}
+
+/// Find a clear path from `start` to `target` on `layer` using weighted A* on a routing grid.
+///
+/// Returns `Ok(path)` if a DRC-compliant trajectory reaches `target`, or `Err(RoutingError::NoPathFound)`.
+pub fn find_astar_path_on_layer(
+    spatial_index: &SpatialIndex,
+    start: Point2D,
+    target: Point2D,
+    net_id: NetId,
+    layer: LayerId,
+    width: Microns,
+) -> Result<Vec<Point2D>, RoutingError> {
+    find_astar_path_with_grid_on_layer(spatial_index, start, target, net_id, layer, width, 100)
 }
 
 /// Find a clear path with explicit grid step resolution.
@@ -34,6 +48,27 @@ pub fn find_astar_path_with_grid(
     start: Point2D,
     target: Point2D,
     net_id: NetId,
+    width: Microns,
+    grid_step_microns: Microns,
+) -> Result<Vec<Point2D>, RoutingError> {
+    find_astar_path_with_grid_on_layer(
+        spatial_index,
+        start,
+        target,
+        net_id,
+        0,
+        width,
+        grid_step_microns,
+    )
+}
+
+/// Find a clear path on `layer` with explicit grid step resolution.
+pub fn find_astar_path_with_grid_on_layer(
+    spatial_index: &SpatialIndex,
+    start: Point2D,
+    target: Point2D,
+    net_id: NetId,
+    layer: LayerId,
     width: Microns,
     grid_step_microns: Microns,
 ) -> Result<Vec<Point2D>, RoutingError> {
@@ -55,7 +90,7 @@ pub fn find_astar_path_with_grid(
         let half_w = width / 2 + 50;
         let check_bbox = BoundingBox::from_points(&[start, target]).expand(half_w);
         if spatial_index
-            .check_collision(&check_bbox, &[net_id])
+            .check_collision_on_layer(&check_bbox, layer, &[net_id])
             .is_empty()
         {
             return Ok(vec![start, target]);
@@ -117,7 +152,7 @@ pub fn find_astar_path_with_grid(
             let pt = Point2D::new(neighbor.x * grid_step, neighbor.y * grid_step);
             let half_w = width / 2 + 50;
             let check_bbox = BoundingBox::from_center_radius(pt, half_w);
-            let collisions = spatial_index.check_collision(&check_bbox, &[net_id]);
+            let collisions = spatial_index.check_collision_on_layer(&check_bbox, layer, &[net_id]);
 
             if !collisions.is_empty() {
                 continue;
@@ -163,6 +198,19 @@ pub fn find_astar_path_with_ml(
     width: Microns,
     advisor: Option<&mut oxide_ml::RoutingAdvisor>,
 ) -> Result<Vec<Point2D>, RoutingError> {
+    find_astar_path_with_ml_on_layer(spatial_index, start, target, net_id, 0, width, advisor)
+}
+
+/// Find a clear path on `layer` using ML-guided A* heuristics while maintaining 100% deterministic DRC enforcement.
+pub fn find_astar_path_with_ml_on_layer(
+    spatial_index: &SpatialIndex,
+    start: Point2D,
+    target: Point2D,
+    net_id: NetId,
+    layer: LayerId,
+    width: Microns,
+    advisor: Option<&mut oxide_ml::RoutingAdvisor>,
+) -> Result<Vec<Point2D>, RoutingError> {
     if start == target {
         return Ok(vec![start]);
     }
@@ -181,7 +229,7 @@ pub fn find_astar_path_with_ml(
         let half_w = width / 2 + 50;
         let check_bbox = BoundingBox::from_points(&[start, target]).expand(half_w);
         if spatial_index
-            .check_collision(&check_bbox, &[net_id])
+            .check_collision_on_layer(&check_bbox, layer, &[net_id])
             .is_empty()
         {
             return Ok(vec![start, target]);
@@ -252,7 +300,7 @@ pub fn find_astar_path_with_ml(
             let pt = Point2D::new(neighbor.x * grid_step, neighbor.y * grid_step);
             let half_w = width / 2 + 50;
             let check_bbox = BoundingBox::from_center_radius(pt, half_w);
-            let collisions = spatial_index.check_collision(&check_bbox, &[net_id]);
+            let collisions = spatial_index.check_collision_on_layer(&check_bbox, layer, &[net_id]);
 
             if !collisions.is_empty() {
                 // Hard deterministic rule rejection: cannot route through foreign obstacles

@@ -338,8 +338,14 @@ impl InteractiveRouter {
         layer: LayerId,
         width: Microns,
     ) -> Vec<RouteSegment> {
-        let waypoints = match astar::find_astar_path(&self.spatial_index, start, end, net_id, width)
-        {
+        let waypoints = match astar::find_astar_path_on_layer(
+            &self.spatial_index,
+            start,
+            end,
+            net_id,
+            layer,
+            width,
+        ) {
             Ok(pts) => pts,
             Err(_) => return self.direct_route(start, end, net_id, layer, width),
         };
@@ -369,11 +375,12 @@ impl InteractiveRouter {
         width: Microns,
     ) -> (Vec<RouteSegment>, Vec<PushResult>) {
         let clearance = 150; // 150µm minimum clearance
-        let pushes = self.push_engine.resolve_cascade_push(
+        let pushes = self.push_engine.resolve_cascade_push_on_layer(
             &self.spatial_index,
             start,
             end,
             net_id,
+            layer,
             clearance,
         );
 
@@ -455,8 +462,14 @@ impl InteractiveRouter {
         } else {
             150 // 150µm default diff pair gap
         };
-        let centerline =
-            match astar::find_astar_path(&self.spatial_index, start, end, net_id, width) {
+        let centerline = match astar::find_astar_path_on_layer(
+            &self.spatial_index,
+            start,
+            end,
+            net_id,
+            layer,
+            width,
+        ) {
                 Ok(pts) => pts,
                 Err(_) => vec![start, end],
             };
@@ -853,14 +866,16 @@ impl TopologicalRouter for InteractiveRouter {
             return Ok(deflections);
         }
 
+        let active_layer = self.session.as_ref().map(|s| s.current_layer).unwrap_or(0);
         for window in active_path.windows(2) {
             let start = window[0];
             let end = window[1];
-            let push_res = self.push_engine.resolve_cascade_push(
+            let push_res = self.push_engine.resolve_cascade_push_on_layer(
                 &self.spatial_index,
                 start,
                 end,
                 1,
+                active_layer,
                 clearance_um as Microns,
             );
             for p in push_res {

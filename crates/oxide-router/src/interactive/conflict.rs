@@ -3,7 +3,7 @@
 use oxide_physics::Microns;
 use std::collections::{HashMap, HashSet};
 
-use crate::geometry::rtree::{ObjectId, SpatialIndex, SpatialObject};
+use crate::geometry::rtree::{LayerId, ObjectId, SpatialIndex, SpatialObject};
 use crate::geometry::{BoundingBox, Point2D};
 
 /// Result of pushing an obstacle away from an advancing trace.
@@ -93,6 +93,26 @@ impl PushAndShoveEngine {
         net_id: u32,
         required_clearance: Microns,
     ) -> Vec<PushResult> {
+        self.resolve_cascade_push_on_layer(
+            spatial_index,
+            trace_start,
+            trace_end,
+            net_id,
+            0,
+            required_clearance,
+        )
+    }
+
+    /// Resolve a cascade push on `layer` for a trace segment advancing through `spatial_index`.
+    pub fn resolve_cascade_push_on_layer(
+        &self,
+        spatial_index: &SpatialIndex,
+        trace_start: Point2D,
+        trace_end: Point2D,
+        net_id: u32,
+        layer: LayerId,
+        required_clearance: Microns,
+    ) -> Vec<PushResult> {
         let mut results = Vec::new();
         let mut visited = HashSet::new();
         let mut pushed_positions: HashMap<ObjectId, Point2D> = HashMap::new();
@@ -108,7 +128,8 @@ impl PushAndShoveEngine {
             ),
         );
 
-        let initial_obstacles = spatial_index.check_collision(&sweep_box, &[net_id]);
+        let initial_obstacles =
+            spatial_index.check_collision_on_layer(&sweep_box, layer, &[net_id]);
 
         for obstacle in initial_obstacles {
             if visited.contains(&obstacle.id) {
@@ -127,6 +148,7 @@ impl PushAndShoveEngine {
                     &mut visited,
                     &mut pushed_positions,
                     obstacle,
+                    layer,
                     required_clearance,
                     1,
                 );
@@ -144,6 +166,7 @@ impl PushAndShoveEngine {
         visited: &mut HashSet<ObjectId>,
         pushed_positions: &mut HashMap<ObjectId, Point2D>,
         source_obs: &SpatialObject,
+        layer: LayerId,
         required_clearance: Microns,
         depth: usize,
     ) {
@@ -158,7 +181,8 @@ impl PushAndShoveEngine {
         let secondary_bbox = BoundingBox::from_center_radius(current_pos, required_clearance + 200);
 
         let exclude_nets: Vec<u32> = source_obs.net_id.into_iter().collect();
-        let secondary_obstacles = spatial_index.check_collision(&secondary_bbox, &exclude_nets);
+        let secondary_obstacles =
+            spatial_index.check_collision_on_layer(&secondary_bbox, layer, &exclude_nets);
 
         for sec_obs in secondary_obstacles {
             if visited.contains(&sec_obs.id) {
@@ -200,6 +224,7 @@ impl PushAndShoveEngine {
                 visited,
                 pushed_positions,
                 sec_obs,
+                layer,
                 required_clearance,
                 depth + 1,
             );

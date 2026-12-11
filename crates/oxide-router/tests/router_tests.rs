@@ -299,3 +299,52 @@ fn test_bga_half_mm_escape_routing_and_shove_benchmark() {
         elapsed
     );
 }
+
+#[test]
+fn test_multilayer_astar_and_push_shove_isolation() {
+    use oxide_router::interactive::astar::find_astar_path_on_layer;
+    use oxide_router::interactive::conflict::PushAndShoveEngine;
+
+    let mut board = PcbBoard::default();
+    // Place a vertical barrier on F.Cu (layer 0) at x=15mm, y=5..15mm
+    board.segments.push(Segment {
+        uuid: Uuid::new_v4(),
+        start: Point::new(15.0, 5.0),
+        end: Point::new(15.0, 15.0),
+        width: 0.4,
+        layer: "F.Cu".to_string(),
+        net: 2,
+    });
+
+    let spatial = SpatialIndex::build(&board);
+    let start = Point2D::from_mm(10.0, 10.0);
+    let target = Point2D::from_mm(20.0, 10.0);
+
+    // On layer 0 (F.Cu), A* must detour around y=5..15 (so >2 waypoints or y != 10mm)
+    let path_l0 = find_astar_path_on_layer(&spatial, start, target, 1, 0, 250)
+        .expect("A* on layer 0 should detour around F.Cu barrier");
+    assert!(
+        path_l0.iter().any(|p| (p.y - 10_000).abs() > 500),
+        "Layer 0 route must detour around F.Cu obstacle"
+    );
+
+    // On layer 1 (In1.Cu), F.Cu obstacle is invisible so A* takes a straight path
+    let path_l1 = find_astar_path_on_layer(&spatial, start, target, 1, 1, 250)
+        .expect("A* on layer 1 should ignore F.Cu barrier");
+    assert_eq!(path_l1.len(), 2, "Layer 1 should route straight across");
+
+    // Push-and-shove on layer 1 should not displace F.Cu obstacle
+    let engine = PushAndShoveEngine::default();
+    let pushes_l1 = engine.resolve_cascade_push_on_layer(&spatial, start, target, 1, 1, 200);
+    assert!(
+        pushes_l1.is_empty(),
+        "Push-and-shove on In1.Cu must not push F.Cu segments"
+    );
+
+    // Push-and-shove on layer 0 must detect and push the F.Cu obstacle
+    let pushes_l0 = engine.resolve_cascade_push_on_layer(&spatial, start, target, 1, 0, 200);
+    assert!(
+        !pushes_l0.is_empty(),
+        "Push-and-shove on F.Cu must push F.Cu segment"
+    );
+}

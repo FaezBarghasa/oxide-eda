@@ -153,6 +153,37 @@ pub fn compute_analytical_safe_amplitude(
     clearance_um: f64,
     trace_width_um: f64,
 ) -> f64 {
+    compute_analytical_safe_amplitude_on_layer(
+        si,
+        net_id,
+        0,
+        p_base1,
+        p_base2,
+        perp_x,
+        perp_y,
+        sign,
+        max_amplitude_um,
+        clearance_um,
+        trace_width_um,
+    )
+}
+
+/// Continuously and analytically computes safe meander amplitude on `layer` against obstacles
+/// within the lobe's corridor envelope without iterative step-sampling.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_analytical_safe_amplitude_on_layer(
+    si: &SpatialIndex,
+    net_id: NetId,
+    layer: LayerId,
+    p_base1: Point2D,
+    p_base2: Point2D,
+    perp_x: f64,
+    perp_y: f64,
+    sign: f64,
+    max_amplitude_um: f64,
+    clearance_um: f64,
+    trace_width_um: f64,
+) -> f64 {
     let p_peak1 = Point2D::new(
         (p_base1.x as f64 + perp_x * max_amplitude_um * sign).round() as i64,
         (p_base1.y as f64 + perp_y * max_amplitude_um * sign).round() as i64,
@@ -166,7 +197,7 @@ pub fn compute_analytical_safe_amplitude(
     let envelope_bbox =
         BoundingBox::from_points(&[p_base1, p_base2, p_peak1, p_peak2]).expand(required_margin);
 
-    let obstacles = si.check_collision(&envelope_bbox, &[net_id]);
+    let obstacles = si.check_collision_on_layer(&envelope_bbox, layer, &[net_id]);
     if obstacles.is_empty() {
         return max_amplitude_um;
     }
@@ -210,7 +241,7 @@ pub fn synthesize_obstacle_aware_accordion(
     forward_coupling_k: f64,
     spatial_index: Option<&SpatialIndex>,
     net_id: NetId,
-    _layer: LayerId,
+    layer: LayerId,
     clearance_um: f64,
 ) -> Result<Vec<Point2D>, TuningError> {
     let dx = (end.x - start.x) as f64;
@@ -265,9 +296,10 @@ pub fn synthesize_obstacle_aware_accordion(
             let Some(si) = spatial_index else {
                 return initial_amplitude;
             };
-            compute_analytical_safe_amplitude(
+            compute_analytical_safe_amplitude_on_layer(
                 si,
                 net_id,
+                layer,
                 p_base1,
                 p_base2,
                 perp_x,
