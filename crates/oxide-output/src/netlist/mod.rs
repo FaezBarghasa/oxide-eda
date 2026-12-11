@@ -16,6 +16,7 @@ use std::fmt::Write as _;
 
 use thiserror::Error;
 
+pub mod protel;
 pub mod pspice;
 pub use pspice::{
     PSpiceNetlistError, PSpiceNetlistExporter, PSpiceNetlistOptions, PSpiceNetlistOutput,
@@ -25,8 +26,32 @@ use crate::{ExportContext, Exporter};
 
 pub struct NetlistExporter;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NetlistFormat {
+    #[default]
+    Protel,
+    Listing,
+}
+
+impl NetlistFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Protel => "NET",
+            Self::Listing => "net",
+        }
+    }
+
+    pub fn default_file_name(self) -> &'static str {
+        match self {
+            Self::Protel => "schematic.NET",
+            Self::Listing => "schematic.net",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct NetlistOptions {
+    pub format: NetlistFormat,
     pub include_timestamps: bool,
     /// When `Some`, the listing is prefixed with an INCOMPLETE-netlist header
     /// comment block — one comment line per string, naming the pages this
@@ -49,6 +74,18 @@ pub enum NetlistError {
         "no netlist was derived for this export — the app must attach `ExportContext.netlist` (via oxide_net::build_project_netlist) before exporting"
     )]
     NoNetlist,
+    #[error(
+        "the Protel netlist cannot be written: designator(s) {0} are held by more than one part — run \"Reset Duplicate Schematic Designators...\" and export again"
+    )]
+    DuplicateDesignators(String),
+    #[error(
+        "the Protel netlist cannot be written: designator(s) {0} are unannotated — run \"Annotate Schematics...\" and export again"
+    )]
+    UnannotatedDesignators(String),
+    #[error(
+        "the Protel netlist cannot be written: {0} part(s) have a blank designator — run \"Annotate Schematics...\" (or give each part a designator) and export again"
+    )]
+    BlankDesignators(usize),
 }
 
 impl Exporter for NetlistExporter {
@@ -62,9 +99,12 @@ impl Exporter for NetlistExporter {
         opts: &Self::Options,
     ) -> Result<Self::Output, Self::Error> {
         let netlist = ctx.netlist.as_ref().ok_or(NetlistError::NoNetlist)?;
-        Ok(NetlistOutput {
-            bytes: render_listing(netlist, opts.incomplete_note.as_deref()),
-        })
+        let note = opts.incomplete_note.as_deref();
+        let bytes = match opts.format {
+            NetlistFormat::Listing => render_listing(netlist, note),
+            NetlistFormat::Protel => protel::emit(ctx, netlist)?,
+        };
+        Ok(NetlistOutput { bytes })
     }
 }
 
@@ -141,11 +181,26 @@ mod tests {
     use oxide_types::net::{Net, NetId, Netlist, Terminal};
     use uuid::Uuid;
 
+    fn listing_opts() -> NetlistOptions {
+        NetlistOptions {
+            format: NetlistFormat::Listing,
+            ..NetlistOptions::default()
+        }
+    }
+
+    #[test]
+    fn protel_is_the_default_format() {
+        assert_eq!(NetlistOptions::default().format, NetlistFormat::Protel);
+        assert_eq!(NetlistFormat::Protel.extension(), "NET");
+        assert_eq!(NetlistFormat::Protel.default_file_name(), "schematic.NET");
+    }
+
     fn ctx_with(netlist: Option<Netlist>) -> ExportContext {
         ExportContext {
             sheets: Vec::new(),
             metadata: Default::default(),
             netlist,
+            netlist_sheets: Vec::new(),
         }
     }
 
@@ -172,7 +227,7 @@ mod tests {
             xsignals: Vec::new(),
         };
         let out = NetlistExporter
-            .export(&ctx_with(Some(netlist)), &NetlistOptions::default())
+            .export(&ctx_with(Some(netlist)), &listing_opts())
             .expect("netlist present");
         let text = String::from_utf8(out.bytes).unwrap();
         assert_eq!(
@@ -205,7 +260,7 @@ mod tests {
             incomplete_note: Some(vec![
                 "Netlist: page 'b.snxsch' is not in the netlist".to_string(),
             ]),
-            ..NetlistOptions::default()
+            ..listing_opts()
         };
         let out = NetlistExporter
             .export(&ctx_with(Some(one_net())), &opts)
@@ -241,7 +296,7 @@ mod tests {
     fn without_a_note_the_output_is_byte_identical_to_the_plain_dump() {
         // #431: the header is strictly opt-in. `None` must not change a byte.
         let with_none = NetlistExporter
-            .export(&ctx_with(Some(one_net())), &NetlistOptions::default())
+            .export(&ctx_with(Some(one_net())), &listing_opts())
             .expect("netlist present");
         assert_eq!(
             String::from_utf8(with_none.bytes).unwrap(),

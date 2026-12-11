@@ -270,6 +270,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 sheets: Vec::new(),
                 metadata: oxide_output::ProjectMetadata::default(),
                 netlist: None,
+                netlist_sheets: Vec::new(),
             };
             let pkg = OutputJobRunner::run(&config, &empty_ctx, &pcb)?;
             pkg.write_to_disk(&out_dir)?;

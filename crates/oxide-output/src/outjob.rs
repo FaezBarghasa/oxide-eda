@@ -234,6 +234,7 @@ mod tests {
             sheets: Vec::new(),
             metadata: ProjectMetadata::default(),
             netlist: None,
+            netlist_sheets: Vec::new(),
         };
         let board = PcbBoard::default();
         (ctx, board)
