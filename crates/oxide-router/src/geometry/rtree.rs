@@ -37,6 +37,25 @@ pub struct SpatialIndex {
     pub objects: Vec<SpatialObject>,
 }
 
+/// Map a copper layer name to its canonical `LayerId` (`0` = Top, `31` = Bottom, `1..=30` = Inner).
+/// `255` is reserved for thru-hole copper spanning all layers.
+pub fn parse_layer_id(layer_name: &str) -> LayerId {
+    let lower = layer_name.trim().to_ascii_lowercase();
+    if lower == "f.cu" || lower.contains("top") {
+        return 0;
+    }
+    if lower == "b.cu" || lower.contains("bottom") {
+        return 31;
+    }
+    if let Some(rest) = lower.strip_prefix("in")
+        && let Some(num_str) = rest.strip_suffix(".cu")
+        && let Ok(n) = num_str.parse::<u8>()
+    {
+        return n.clamp(1, 30);
+    }
+    0
+}
+
 impl SpatialIndex {
     pub fn new() -> Self {
         Self {
@@ -66,28 +85,37 @@ impl SpatialIndex {
                 bbox,
                 object_type: SpatialObjectType::Track,
                 net_id: Some(seg.net),
-                layer: 0,
+                layer: parse_layer_id(&seg.layer),
             });
         }
 
-        // 2. Vias
+        // 2. Vias (255 = thru-hole spanning all copper layers)
         for via in &board.vias {
             let center = Point2D::from_mm(via.position.x, via.position.y);
             let radius = (via.diameter * 500.0).round() as i64;
             let bbox = BoundingBox::from_center_radius(center, radius);
+            let via_layer = match via.via_type {
+                oxide_types::pcb::ViaType::Through => 255,
+                _ => via
+                    .layers
+                    .first()
+                    .map(|l| parse_layer_id(l))
+                    .unwrap_or(0),
+            };
 
             index.insert(SpatialObject {
                 id: via.uuid,
                 bbox,
                 object_type: SpatialObjectType::Via,
                 net_id: Some(via.net),
-                layer: 0,
+                layer: via_layer,
             });
         }
 
         // 3. Component Footprints and Pads
         for fp in &board.footprints {
             let fp_center = Point2D::from_mm(fp.position.x, fp.position.y);
+            let fp_layer = parse_layer_id(&fp.layer);
             for pad in &fp.pads {
                 let pad_pos = Point2D::from_mm(
                     fp.position.x + pad.position.x,
@@ -99,13 +127,21 @@ impl SpatialIndex {
                     Point2D::new(pad_pos.x - half_w, pad_pos.y - half_h),
                     Point2D::new(pad_pos.x + half_w, pad_pos.y + half_h),
                 );
+                let pad_layer = match pad.pad_type {
+                    oxide_types::pcb::PadType::Thru | oxide_types::pcb::PadType::NpThru => 255,
+                    _ => pad
+                        .layers
+                        .first()
+                        .map(|l| parse_layer_id(l))
+                        .unwrap_or(fp_layer),
+                };
 
                 index.insert(SpatialObject {
                     id: pad.uuid,
                     bbox,
                     object_type: SpatialObjectType::Pad,
                     net_id: pad.net.as_ref().map(|n| n.number),
-                    layer: 0,
+                    layer: pad_layer,
                 });
             }
 
@@ -116,7 +152,7 @@ impl SpatialIndex {
                 bbox: fp_bbox,
                 object_type: SpatialObjectType::Component,
                 net_id: None,
-                layer: 0,
+                layer: fp_layer,
             });
         }
 
@@ -173,6 +209,31 @@ impl SpatialIndex {
     /// Calculate minimum distance between two spatial objects.
     pub fn min_distance(&self, obj1: &SpatialObject, obj2: &SpatialObject) -> Microns {
         obj1.bbox.distance_to(&obj2.bbox)
+    }
+
+    /// Check collision with bounding box on a specific copper layer (matching thru-hole `255` too).
+    pub fn check_collision_on_layer(
+        &self,
+        bbox: &BoundingBox,
+        layer: LayerId,
+        exclude_nets: &[NetId],
+    ) -> Vec<&SpatialObject> {
+        self.objects
+            .iter()
+            .filter(|obj| {
+                if obj.layer != 255 && obj.layer != layer {
+                    return false;
+                }
+                if !obj.bbox.intersects(bbox) {
+                    return false;
+                }
+                if let Some(net_id) = obj.net_id {
+                    !exclude_nets.contains(&net_id)
+                } else {
+                    true
+                }
+            })
+            .collect()
     }
 
     /// Total count of indexed objects.

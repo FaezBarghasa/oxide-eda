@@ -314,7 +314,9 @@ impl InteractiveRouter {
         width: Microns,
     ) -> Vec<RouteSegment> {
         let bbox = crate::geometry::BoundingBox::new(start, end);
-        let obstacles = self.spatial_index.check_collision(&bbox, &[net_id]);
+        let obstacles = self
+            .spatial_index
+            .check_collision_on_layer(&bbox, layer, &[net_id]);
 
         if obstacles.is_empty() {
             self.direct_route(start, end, net_id, layer, width)
@@ -595,7 +597,9 @@ impl InteractiveRouter {
                         crate::geometry::BoundingBox::from_points(&[current, p1, p2, next_base])
                             .expand((width / 2) + clearance);
 
-                    let obstacles = self.spatial_index.check_collision(&bbox, &[net_id]);
+                    let obstacles = self
+            .spatial_index
+            .check_collision_on_layer(&bbox, layer, &[net_id]);
                     if obstacles.is_empty() {
                         safe_amp = test_amp;
                     } else {

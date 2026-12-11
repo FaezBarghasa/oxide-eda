@@ -83,6 +83,14 @@ pub enum PcbCommand {
         dx: f64,
         dy: f64,
     },
+    CommitRoute {
+        segments: Vec<Segment>,
+        vias: Vec<Via>,
+    },
+    UncommitRoute {
+        segment_uuids: Vec<Uuid>,
+        via_uuids: Vec<Uuid>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -503,6 +511,43 @@ impl PcbEngine {
                 let uuid = via.uuid;
                 self.board.vias.push(via);
                 Ok(Some(PcbCommand::DeleteVia { uuid }))
+            }
+            PcbCommand::CommitRoute { segments, vias } => {
+                let segment_uuids = segments.iter().map(|s| s.uuid).collect();
+                let via_uuids = vias.iter().map(|v| v.uuid).collect();
+                self.board.segments.extend(segments);
+                self.board.vias.extend(vias);
+                Ok(Some(PcbCommand::UncommitRoute {
+                    segment_uuids,
+                    via_uuids,
+                }))
+            }
+            PcbCommand::UncommitRoute {
+                segment_uuids,
+                via_uuids,
+            } => {
+                let mut removed_segs = Vec::new();
+                let mut i = 0;
+                while i < self.board.segments.len() {
+                    if segment_uuids.contains(&self.board.segments[i].uuid) {
+                        removed_segs.push(self.board.segments.remove(i));
+                    } else {
+                        i += 1;
+                    }
+                }
+                let mut removed_vias = Vec::new();
+                let mut j = 0;
+                while j < self.board.vias.len() {
+                    if via_uuids.contains(&self.board.vias[j].uuid) {
+                        removed_vias.push(self.board.vias.remove(j));
+                    } else {
+                        j += 1;
+                    }
+                }
+                Ok(Some(PcbCommand::CommitRoute {
+                    segments: removed_segs,
+                    vias: removed_vias,
+                }))
             }
             PcbCommand::MoveVia { uuid, new_position } => {
                 if let Some(via) = self.board.vias.iter_mut().find(|v| v.uuid == uuid) {

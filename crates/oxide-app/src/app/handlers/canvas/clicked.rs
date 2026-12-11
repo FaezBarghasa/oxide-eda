@@ -130,14 +130,10 @@ impl Oxide {
                             .unwrap_or(false)
                             && (world_x != anchor.x || world_y != anchor.y);
 
-                        for seg in segments_to_commit {
-                            self.apply_pcb_command(oxide_engine::PcbCommand::AddSegment {
-                                segment: seg,
-                            });
-                        }
-                        for via in vias_to_commit {
-                            self.apply_pcb_command(oxide_engine::PcbCommand::AddVia { via });
-                        }
+                        self.apply_pcb_command(oxide_engine::PcbCommand::CommitRoute {
+                            segments: segments_to_commit,
+                            vias: vias_to_commit,
+                        });
 
                         if hit_target {
                             self.interaction_state.shape_anchor = None;
