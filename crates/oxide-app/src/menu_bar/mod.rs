@@ -237,6 +237,10 @@ pub enum MenuMessage {
     RouteUnrouteNet,
     RouteCorner45,
     RouteCornerRounded,
+    PlacePcbVia,
+    PlacePcbPad,
+    PlacePcbPolygon,
+    RepourPolygons,
 }
 
 /// Context passed into `view` so each menu leaf can decide whether to

@@ -615,9 +615,14 @@ fn read_and_parse_schematic(
     std::fs::read_to_string(path)
         .with_context(|| format!("read schematic {}", path.display()))
         .and_then(|text| {
-            oxide_types::format::SnxSchematic::parse(&text)
-                .with_context(|| format!("parse schematic {}", path.display()))
-                .map(|schematic| schematic.sheet)
+            if text.trim_start().starts_with('(') {
+                oxide_sexpr_importer::parse_sexpr_schematic(&text)
+                    .with_context(|| format!("parse S-expression schematic {}", path.display()))
+            } else {
+                oxide_types::format::SnxSchematic::parse(&text)
+                    .with_context(|| format!("parse schematic {}", path.display()))
+                    .map(|schematic| schematic.sheet)
+            }
         })
         .map_err(|err| format!("{err:#}"))
 }
@@ -628,9 +633,14 @@ fn read_and_parse_pcb(path: &std::path::Path) -> Result<oxide_types::pcb::PcbBoa
     std::fs::read_to_string(path)
         .with_context(|| format!("read pcb {}", path.display()))
         .and_then(|text| {
-            oxide_types::format::SnxPcb::parse(&text)
-                .with_context(|| format!("parse pcb {}", path.display()))
-                .map(|pcb| pcb.board)
+            if text.trim_start().starts_with('(') {
+                oxide_sexpr_importer::parse_sexpr_pcb(&text)
+                    .with_context(|| format!("parse S-expression pcb {}", path.display()))
+            } else {
+                oxide_types::format::SnxPcb::parse(&text)
+                    .with_context(|| format!("parse pcb {}", path.display()))
+                    .map(|pcb| pcb.board)
+            }
         })
         .map_err(|err| format!("{err:#}"))
 }

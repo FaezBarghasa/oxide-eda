@@ -490,6 +490,77 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 }
 
 /// Signal AI & RF Signal Integrity hub panel — connects to `oxide-rf` / `oxide-physics` telemetry + Copilot.
+struct SiWaveformCanvas {
+    s21_db: Vec<f32>,
+    s11_db: Vec<f32>,
+    bg: iced::Color,
+    border: iced::Color,
+}
+
+impl iced::widget::canvas::Program<PanelMsg> for SiWaveformCanvas {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &iced::Renderer,
+        _theme: &iced::Theme,
+        bounds: iced::Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Vec<iced::widget::canvas::Geometry> {
+        use iced::widget::canvas::{Frame, Path, Stroke, Text};
+        let mut frame = Frame::new(renderer, bounds.size());
+        frame.fill_rectangle(iced::Point::ORIGIN, bounds.size(), self.bg);
+        frame.stroke(
+            &Path::rectangle(
+                iced::Point::new(0.5, 0.5),
+                iced::Size::new(
+                    (bounds.width - 1.0).max(1.0),
+                    (bounds.height - 1.0).max(1.0),
+                ),
+            ),
+            Stroke::default().with_color(self.border).with_width(1.0),
+        );
+        let plot = |vals: &[f32], color: iced::Color, frame: &mut Frame| {
+            if vals.len() < 2 {
+                return;
+            }
+            let n = (vals.len() - 1) as f32;
+            let path = Path::new(|b| {
+                for (i, &v) in vals.iter().enumerate() {
+                    let x = 6.0 + (i as f32 / n) * (bounds.width - 12.0).max(1.0);
+                    let y = 14.0 + (v.clamp(0.0, 40.0) / 40.0) * (bounds.height - 20.0).max(1.0);
+                    let pt = iced::Point::new(x, y);
+                    if i == 0 {
+                        b.move_to(pt);
+                    } else {
+                        b.line_to(pt);
+                    }
+                }
+            });
+            frame.stroke(&path, Stroke::default().with_color(color).with_width(1.5));
+        };
+        plot(
+            &self.s21_db,
+            iced::Color::from_rgb(0.25, 0.90, 0.45),
+            &mut frame,
+        );
+        plot(
+            &self.s11_db,
+            iced::Color::from_rgb(0.25, 0.78, 0.98),
+            &mut frame,
+        );
+        frame.fill_text(Text {
+            content: "S21 (green) / S11 (cyan) dB".to_string(),
+            position: iced::Point::new(6.0, 3.0),
+            color: iced::Color::from_rgb(0.75, 0.78, 0.84),
+            size: 9.0.into(),
+            ..Default::default()
+        });
+        vec![frame.into_geometry()]
+    }
+}
+
 pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let primary = theme_ext::text_primary(&ctx.tokens);
     let muted = theme_ext::text_secondary(&ctx.tokens);
@@ -533,6 +604,30 @@ pub fn view_signal_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(prop_kv_row("RF / Transmission Z0", &z0_str, &ctx.tokens));
     col = col.push(prop_kv_row("S-Parameters", &s21_str, &ctx.tokens));
     col = col.push(prop_kv_row("Eye Diagram SI", &eye_str, &ctx.tokens));
+    if let Some(sp) = &ctx.telecom_state.s_params
+        && sp.points.len() >= 2
+    {
+        let pts_s21: Vec<f32> = sp
+            .points
+            .iter()
+            .map(|p| p.insertion_loss_db() as f32)
+            .collect();
+        let pts_s11: Vec<f32> = sp
+            .points
+            .iter()
+            .map(|p| p.return_loss_port1_db() as f32)
+            .collect();
+        col = col.push(
+            iced::widget::canvas(SiWaveformCanvas {
+                s21_db: pts_s21,
+                s11_db: pts_s11,
+                bg: crate::render_config::to_iced(&ctx.tokens.panel_bg),
+                border: theme_ext::border_color(&ctx.tokens),
+            })
+            .width(Length::Fill)
+            .height(Length::Fixed(72.0)),
+        );
+    }
     col = col.push(prop_kv_row(
         "ERC / DRC Health",
         &format!(

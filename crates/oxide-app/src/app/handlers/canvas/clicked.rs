@@ -219,6 +219,42 @@ impl Oxide {
                 return Task::none();
             }
 
+            if self.interaction_state.current_tool == Tool::Polyline {
+                let pt = oxide_types::pcb::Point::new(world_x, world_y);
+                let mut pts = self.ui_state.lasso_polygon.take().unwrap_or_default();
+                let close_to_start =
+                    pts.len() >= 3 && ((pts[0].x - pt.x).hypot(pts[0].y - pt.y) < 0.5);
+                if close_to_start {
+                    if let Some(mut board) = self.active_pcb().cloned() {
+                        let outline: Vec<oxide_types::pcb::Point> = pts
+                            .iter()
+                            .map(|p| oxide_types::pcb::Point::new(p.x, p.y))
+                            .collect();
+                        board.zones.push(oxide_types::pcb::Zone {
+                            uuid: uuid::Uuid::new_v4(),
+                            net: 1,
+                            net_name: "GND".to_string(),
+                            layer: "F.Cu".to_string(),
+                            outline,
+                            priority: 0,
+                            fill_type: "solid".to_string(),
+                            thermal_relief: true,
+                            thermal_gap: 0.25,
+                            thermal_width: 0.25,
+                            clearance: 0.2,
+                            min_thickness: 0.2,
+                        });
+                        self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        crate::diagnostics::log_info("Placed copper polygon zone on F.Cu");
+                    }
+                    self.interaction_state.current_tool = Tool::Select;
+                } else {
+                    pts.push(oxide_types::schematic::Point::new(world_x, world_y));
+                    self.ui_state.lasso_polygon = Some(pts);
+                }
+                return Task::none();
+            }
+
             if self.interaction_state.current_tool == Tool::Circle {
                 let via = oxide_types::pcb::Via {
                     uuid: uuid::Uuid::new_v4(),

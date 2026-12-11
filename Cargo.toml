@@ -31,6 +31,7 @@ members = [
     "crates/oxide-cosim",
     "crates/oxide-cli",
     "crates/oxide-altium-importer",
+    "crates/oxide-sexpr-importer",
     "xtask",
     "crates/oxide_eda_core",
     "crates/oxide_eda_model",
@@ -55,6 +56,7 @@ default-members = [
     "crates/oxide-bake",
     "crates/oxide-3d-model-importer",
     "crates/oxide-altium-importer",
+    "crates/oxide-sexpr-importer",
     "crates/oxide-bom",
     "crates/oxide-gfx",
     "crates/oxide-renderer",
@@ -154,6 +156,7 @@ oxide-net = { path = "crates/oxide-net" }
 oxide-output = { path = "crates/oxide-output" }
 oxide-3d-model-importer = { path = "crates/oxide-3d-model-importer" }
 oxide-altium-importer = { path = "crates/oxide-altium-importer" }
+oxide-sexpr-importer = { path = "crates/oxide-sexpr-importer" }
 oxide-physics = { path = "crates/oxide-physics" }
 oxide-rules = { path = "crates/oxide-rules" }
 oxide-router = { path = "crates/oxide-router" }

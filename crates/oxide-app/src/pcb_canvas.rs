@@ -1702,15 +1702,23 @@ impl canvas::Program<Message> for PcbCanvas {
                 }
 
                 // Live 3D MCAD Clearance Status Badge
+                let staged_prims: usize = self
+                    .staged_3d_models
+                    .values()
+                    .map(|m| m.mesh_staging.opaque_primitives.len())
+                    .sum();
                 let mc_status = if violations_3d.is_empty() {
                     format!(
-                        "3D Bodies: {} | 3D Clearance: PASS (0.25mm)",
-                        bodies_3d.len()
+                        "3D Bodies: {} | GLB Staged: {} ({} prims) | 3D BVH Clearance: PASS (0.25mm)",
+                        bodies_3d.len(),
+                        self.staged_3d_models.len(),
+                        staged_prims
                     )
                 } else {
                     format!(
-                        "3D Bodies: {} | 3D Collisions: {}",
+                        "3D Bodies: {} | GLB Staged: {} | 3D BVH Collisions: {}",
                         bodies_3d.len(),
+                        self.staged_3d_models.len(),
                         violations_3d.len()
                     )
                 };

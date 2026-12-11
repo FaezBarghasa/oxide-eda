@@ -5996,6 +5996,7 @@ dependencies = [
  "oxide-rf",
  "oxide-router",
  "oxide-rules",
+ "oxide-sexpr-importer",
  "oxide-sim",
  "oxide-sketch",
  "oxide-types",
@@ -6337,6 +6338,15 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "toml 1.1.6+spec-1.1.0",
+ "uuid",
+]
+
+[[package]]
+name = "oxide-sexpr-importer"
+version = "1.5.0"
+dependencies = [
+ "anyhow",
+ "oxide-types",
  "uuid",
 ]
 

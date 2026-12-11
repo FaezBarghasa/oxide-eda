@@ -375,3 +375,62 @@ fn test_real_user_4layer_routing_undo_3d_glb_mna_rf_bom() {
         "Different MPNs must not be collapsed into one BOM row"
     );
 }
+
+#[test]
+fn test_v4_pcb_via_polygon_repour_rotate_sexpr_and_undo() {
+    let sexpr_src = r#"(oxide_pcb (version 20240101)
+      (general (thickness 1.6))
+      (layers (0 "F.Cu" signal) (31 "B.Cu" signal))
+      (net 1 "GND")
+      (footprint "Package_SO:SOIC-8" (layer "F.Cu") (at 20 20 0)
+        (property "Reference" "U1")
+        (property "Value" "LM358")
+        (pad "1" smd roundrect (at 0 0) (size 1.2 0.8) (layers "F.Cu") (net 1 "GND"))
+      )
+    )"#;
+    let board = oxide_sexpr_importer::parse_sexpr_pcb(sexpr_src).expect("parse sexpr pcb");
+    let (mut app, _) = Oxide::new();
+    drop(app.update(Message::File(FileMsg::PcbOpenFinished {
+        path: std::path::PathBuf::from("imported.snxpcb"),
+        title: "imported.snxpcb".to_string(),
+        result: Ok(Box::new(board)),
+    })));
+
+    // 1. PlacePcbVia + Undo
+    drop(app.update(Message::Menu(MenuMessage::PlacePcbVia)));
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+        world_x: 35.0,
+        world_y: 25.0,
+    })));
+    assert_eq!(app.active_pcb().unwrap().vias.len(), 1);
+    drop(app.update(Message::Menu(MenuMessage::Undo)));
+    assert_eq!(app.active_pcb().unwrap().vias.len(), 0);
+
+    // 2. PlacePcbPolygon + RepourPolygons
+    drop(app.update(Message::Menu(MenuMessage::PlacePcbPolygon)));
+    for (x, y) in [(10.0, 10.0), (20.0, 10.0), (20.0, 20.0), (10.0, 10.1)] {
+        drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+            world_x: x,
+            world_y: y,
+        })));
+    }
+    assert_eq!(app.active_pcb().unwrap().zones.len(), 1);
+    drop(app.update(Message::Menu(MenuMessage::RepourPolygons)));
+    assert_eq!(app.active_pcb().unwrap().zones.len(), 1);
+
+    // 3. Select U1 + RotateSelected (90 deg) + Undo
+    drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+        world_x: 20.0,
+        world_y: 20.0,
+    })));
+    drop(app.update(Message::Edit(oxide_app::app::EditMsg::RotateSelected)));
+    assert!(
+        (app.active_pcb().unwrap().footprints[0].rotation - 90.0).abs() < 1e-6,
+        "Selected footprint must rotate by 90 degrees"
+    );
+    drop(app.update(Message::Menu(MenuMessage::Undo)));
+    assert!(
+        app.active_pcb().unwrap().footprints[0].rotation.abs() < 1e-6,
+        "Undo must restore footprint rotation to 0 degrees"
+    );
+}

@@ -76,11 +76,13 @@ impl GerberLayer {
                     || n.eq_ignore_ascii_case("F.Cu")
                     || n.eq_ignore_ascii_case("L1")
                     || n.eq_ignore_ascii_case("Top")
+                    || n.eq_ignore_ascii_case("Top Layer")
             }
             GerberLayer::BottomCopper => {
                 n.eq_ignore_ascii_case("BottomCopper")
                     || n.eq_ignore_ascii_case("B.Cu")
                     || n.eq_ignore_ascii_case("Bottom")
+                    || n.eq_ignore_ascii_case("Bottom Layer")
             }
             GerberLayer::InnerCopper(idx) => {
                 n.eq_ignore_ascii_case(&format!("In{idx}.Cu"))

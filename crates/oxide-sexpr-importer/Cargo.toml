@@ -1,0 +1,12 @@
+[package]
+name = "oxide-sexpr-importer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Clean-room S-expression schematic and PCB board importer for Oxide EDA"
+
+[dependencies]
+anyhow = { workspace = true }
+oxide-types = { workspace = true }
+uuid = { workspace = true }

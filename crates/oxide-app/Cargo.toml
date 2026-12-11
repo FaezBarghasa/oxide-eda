@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 oxide-types = { workspace = true }
 oxide-engine = { workspace = true }
+oxide-sexpr-importer = { workspace = true }
 oxide-renderer = { workspace = true }
 oxide-gfx = { workspace = true }
 iced = { workspace = true }

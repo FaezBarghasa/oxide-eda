@@ -204,6 +204,25 @@ impl Oxide {
     }
 
     pub(crate) fn handle_selection_rotate_requested(&mut self) {
+        if self.has_active_pcb() {
+            let uuids: Vec<uuid::Uuid> = self
+                .active_pcb_engine()
+                .map(|e| {
+                    e.selected_items()
+                        .iter()
+                        .filter(|s| s.kind == oxide_engine::SelectedPcbKind::Footprint)
+                        .map(|s| s.uuid)
+                        .collect()
+                })
+                .unwrap_or_default();
+            for uuid in uuids {
+                self.apply_pcb_command(oxide_engine::PcbCommand::RotateFootprint {
+                    uuid,
+                    delta_deg: 90.0,
+                });
+            }
+            return;
+        }
         if let Some(engine) = self.document_state.active_engine()
             && engine.selection_is_single_symbol(&self.interaction_state.active_canvas().selected)
         {

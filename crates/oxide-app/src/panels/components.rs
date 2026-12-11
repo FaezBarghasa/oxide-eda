@@ -227,29 +227,24 @@ pub fn view_components<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 .padding([4, 8]),
             );
 
-            // Footprint preview placeholder
-            detail_col = detail_col.push(
-                container(
-                    container(
-                        text("Footprint preview")
-                            .size(10)
-                            .color(muted)
-                            .align_x(iced::alignment::Horizontal::Center),
-                    )
-                    .width(Length::Fill)
-                    .padding([30, 8])
-                    .style(move |_: &Theme| container::Style {
-                        background: Some(Background::Color(panel_bg_c)),
-                        border: Border {
-                            width: 1.0,
-                            radius: 2.0.into(),
-                            color: border_c,
-                        },
-                        ..container::Style::default()
-                    }),
-                )
-                .padding([4, 8]),
-            );
+            // Live Footprint Preview Canvas
+            let fp_label = if !lib_sym.footprint.is_empty() {
+                lib_sym.footprint.clone()
+            } else {
+                selected_entry
+                    .map(|entry| entry.symbol_name.clone())
+                    .unwrap_or_else(|| lib_sym.id.clone())
+            };
+            let fp_preview = iced::widget::canvas(FootprintPreviewCanvas {
+                footprint_id: fp_label,
+                bg: panel_bg_c,
+                border: border_c,
+                pad_color: theme_ext::accent(&ctx.tokens),
+                text_color: primary,
+            })
+            .width(Length::Fill)
+            .height(Length::Fixed(84.0));
+            detail_col = detail_col.push(container(fp_preview).padding([4, 8]));
         }
 
         for section in &["References", "Part Choices", "Where Used"] {
@@ -291,4 +286,110 @@ pub fn view_components<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     ]
     .spacing(0)
     .into()
+}
+
+struct FootprintPreviewCanvas {
+    footprint_id: String,
+    bg: iced::Color,
+    border: iced::Color,
+    pad_color: iced::Color,
+    text_color: iced::Color,
+}
+
+impl iced::widget::canvas::Program<PanelMsg> for FootprintPreviewCanvas {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &iced::Renderer,
+        _theme: &Theme,
+        bounds: iced::Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Vec<iced::widget::canvas::Geometry> {
+        use iced::widget::canvas::{Frame, Path, Stroke, Text};
+        let mut frame = Frame::new(renderer, bounds.size());
+        frame.fill_rectangle(iced::Point::ORIGIN, bounds.size(), self.bg);
+        frame.stroke(
+            &Path::rectangle(
+                iced::Point::new(0.5, 0.5),
+                iced::Size::new(
+                    (bounds.width - 1.0).max(1.0),
+                    (bounds.height - 1.0).max(1.0),
+                ),
+            ),
+            Stroke::default().with_color(self.border).with_width(1.0),
+        );
+        let cx = bounds.width * 0.5;
+        let cy = bounds.height * 0.5 + 4.0;
+        let is_qfp = self.footprint_id.to_ascii_lowercase().contains("qfp")
+            || self.footprint_id.to_ascii_lowercase().contains("qfn");
+        if is_qfp {
+            frame.stroke(
+                &Path::rectangle(
+                    iced::Point::new(cx - 14.0, cy - 14.0),
+                    iced::Size::new(28.0, 28.0),
+                ),
+                Stroke::default()
+                    .with_color(self.text_color)
+                    .with_width(1.2),
+            );
+            for i in 0..4 {
+                let off = -10.5 + (i as f32) * 7.0;
+                frame.fill_rectangle(
+                    iced::Point::new(cx + off - 2.0, cy - 22.0),
+                    iced::Size::new(4.0, 6.0),
+                    self.pad_color,
+                );
+                frame.fill_rectangle(
+                    iced::Point::new(cx + off - 2.0, cy + 16.0),
+                    iced::Size::new(4.0, 6.0),
+                    self.pad_color,
+                );
+                frame.fill_rectangle(
+                    iced::Point::new(cx - 22.0, cy + off - 2.0),
+                    iced::Size::new(6.0, 4.0),
+                    self.pad_color,
+                );
+                frame.fill_rectangle(
+                    iced::Point::new(cx + 16.0, cy + off - 2.0),
+                    iced::Size::new(6.0, 4.0),
+                    self.pad_color,
+                );
+            }
+        } else {
+            frame.stroke(
+                &Path::rectangle(
+                    iced::Point::new(cx - 12.0, cy - 9.0),
+                    iced::Size::new(24.0, 18.0),
+                ),
+                Stroke::default()
+                    .with_color(self.text_color)
+                    .with_width(1.2),
+            );
+            frame.fill_rectangle(
+                iced::Point::new(cx - 20.0, cy - 6.0),
+                iced::Size::new(8.0, 12.0),
+                self.pad_color,
+            );
+            frame.fill_rectangle(
+                iced::Point::new(cx + 12.0, cy - 6.0),
+                iced::Size::new(8.0, 12.0),
+                self.pad_color,
+            );
+        }
+        let label = if self.footprint_id.is_empty() {
+            "No footprint".to_string()
+        } else {
+            self.footprint_id.clone()
+        };
+        frame.fill_text(Text {
+            content: label,
+            position: iced::Point::new(6.0, 4.0),
+            color: self.text_color,
+            size: 9.5.into(),
+            ..Default::default()
+        });
+        vec![frame.into_geometry()]
+    }
 }

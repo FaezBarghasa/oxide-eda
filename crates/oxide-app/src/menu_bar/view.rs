@@ -565,6 +565,26 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 ctx.has_pcb,
             ),
             separator(mc),
+            leaf_if("Place Via", None, MenuMessage::PlacePcbVia, ctx.has_pcb),
+            leaf_if(
+                "Place Footprint / Pad",
+                None,
+                MenuMessage::PlacePcbPad,
+                ctx.has_pcb,
+            ),
+            leaf_if(
+                "Place Copper Polygon Zone",
+                None,
+                MenuMessage::PlacePcbPolygon,
+                ctx.has_pcb,
+            ),
+            leaf_if(
+                "Repour All Polygons (B)",
+                Some("B".to_string()),
+                MenuMessage::RepourPolygons,
+                ctx.has_pcb,
+            ),
+            separator(mc),
             leaf_if(
                 "Teardrops...",
                 None,

@@ -103,7 +103,29 @@ pub fn configured_level_label() -> &'static str {
 
 impl Log for OxideLogger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        self.level >= metadata.level().to_level_filter()
+        if self.level < metadata.level().to_level_filter() {
+            return false;
+        }
+        let target = metadata.target();
+        // Keep internal Oxide crates at the configured level, but quiet noisy
+        // D-Bus/Wayland/GPU dependency chatter unless explicitly raised to Debug/Trace.
+        if self.level <= LevelFilter::Info && !target.starts_with("oxide") {
+            if target.starts_with("zbus") || target.starts_with("zvariant") {
+                return metadata.level() <= Level::Error;
+            }
+            if target.starts_with("wgpu")
+                || target.starts_with("naga")
+                || target.starts_with("iced_")
+                || target.starts_with("winit")
+                || target.starts_with("calloop")
+                || target.starts_with("sctk")
+                || target.starts_with("smithay")
+                || target.starts_with("cosmic_text")
+            {
+                return metadata.level() <= Level::Warn;
+            }
+        }
+        true
     }
 
     fn log(&self, record: &Record<'_>) {
@@ -112,6 +134,9 @@ impl Log for OxideLogger {
         }
 
         let rendered = format!("{}", record.args());
+        if rendered.starts_with("Suboptimal present of frame") {
+            return;
+        }
         let (code, message) = summarize_record(record.target(), &rendered);
         push_entry(DiagnosticEntry {
             id: NEXT_ENTRY_ID.fetch_add(1, Ordering::Relaxed),

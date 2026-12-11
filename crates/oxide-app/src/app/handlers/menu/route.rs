@@ -57,7 +57,7 @@ impl Oxide {
                         "Topological autorouting complete: {count} routes established."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        *engine.board_mut() = board;
+                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -66,45 +66,93 @@ impl Oxide {
             }
             MenuMessage::RouteFanoutBga => {
                 if let Some(mut board) = self.active_pcb().cloned() {
+                    let mut spatial = oxide_router::SpatialIndex::build(&board);
                     let mut fanouts_added = 0;
+                    let candidate_offsets = [
+                        (0.35, 0.35),
+                        (-0.35, 0.35),
+                        (0.35, -0.35),
+                        (-0.35, -0.35),
+                        (0.45, 0.0),
+                        (-0.45, 0.0),
+                    ];
+                    let mut new_segments = Vec::new();
+                    let mut new_vias = Vec::new();
                     for fp in &board.footprints {
                         if fp.pads.len() >= 8 {
+                            let rad = fp.rotation.to_radians();
+                            let (cos_r, sin_r) = (rad.cos(), rad.sin());
                             for pad in &fp.pads {
                                 if let Some(pad_net) = &pad.net
                                     && pad_net.number > 0
                                 {
-                                    let px = fp.position.x + pad.position.x;
-                                    let py = fp.position.y + pad.position.y;
-                                    let via_x = px + 0.35;
-                                    let via_y = py + 0.35;
-                                    board.segments.push(oxide_types::pcb::Segment {
-                                        uuid: uuid::Uuid::new_v4(),
-                                        start: oxide_types::pcb::Point::new(px, py),
-                                        end: oxide_types::pcb::Point::new(via_x, via_y),
-                                        width: 0.15,
-                                        layer: "F.Cu".to_string(),
-                                        net: pad_net.number,
+                                    let lx = pad.position.x;
+                                    let ly = pad.position.y;
+                                    let px = fp.position.x + lx * cos_r - ly * sin_r;
+                                    let py = fp.position.y + lx * sin_r + ly * cos_r;
+                                    let chosen = candidate_offsets.iter().find_map(|&(ox, oy)| {
+                                        let vx = px + ox;
+                                        let vy = py + oy;
+                                        let via_bbox =
+                                            oxide_router::geometry::BoundingBox::from_center_radius(
+                                                oxide_router::geometry::Point2D::from_mm(vx, vy),
+                                                300,
+                                            );
+                                        if spatial
+                                            .check_collision_on_layer(
+                                                &via_bbox,
+                                                0,
+                                                &[pad_net.number],
+                                            )
+                                            .is_empty()
+                                            && spatial
+                                                .check_collision_on_layer(
+                                                    &via_bbox,
+                                                    31,
+                                                    &[pad_net.number],
+                                                )
+                                                .is_empty()
+                                        {
+                                            Some((vx, vy))
+                                        } else {
+                                            None
+                                        }
                                     });
-                                    board.vias.push(oxide_types::pcb::Via {
-                                        uuid: uuid::Uuid::new_v4(),
-                                        position: oxide_types::pcb::Point::new(via_x, via_y),
-                                        diameter: 0.45,
-                                        drill: 0.2,
-                                        layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
-                                        net: pad_net.number,
-                                        via_type: oxide_types::pcb::ViaType::Through,
-                                        via_span: None,
-                                    });
-                                    fanouts_added += 1;
+                                    if let Some((via_x, via_y)) = chosen {
+                                        let seg = oxide_types::pcb::Segment {
+                                            uuid: uuid::Uuid::new_v4(),
+                                            start: oxide_types::pcb::Point::new(px, py),
+                                            end: oxide_types::pcb::Point::new(via_x, via_y),
+                                            width: 0.15,
+                                            layer: "F.Cu".to_string(),
+                                            net: pad_net.number,
+                                        };
+                                        let via = oxide_types::pcb::Via {
+                                            uuid: uuid::Uuid::new_v4(),
+                                            position: oxide_types::pcb::Point::new(via_x, via_y),
+                                            diameter: 0.45,
+                                            drill: 0.2,
+                                            layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
+                                            net: pad_net.number,
+                                            via_type: oxide_types::pcb::ViaType::Through,
+                                            via_span: None,
+                                        };
+                                        new_segments.push(seg);
+                                        new_vias.push(via);
+                                        fanouts_added += 1;
+                                    }
                                 }
                             }
                         }
                     }
+                    let _ = &mut spatial;
+                    board.segments.extend(new_segments);
+                    board.vias.extend(new_vias);
                     crate::diagnostics::log_info(format!(
-                        "BGA escape fanout complete: {fanouts_added} escape vias generated."
+                        "BGA escape fanout complete: {fanouts_added} DRC-checked escape vias generated."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        *engine.board_mut() = board;
+                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -121,7 +169,7 @@ impl Oxide {
                         "Applied {added} teardrop fillets across board."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        *engine.board_mut() = board;
+                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -129,10 +177,13 @@ impl Oxide {
                 Some(Task::none())
             }
             MenuMessage::RouteUnrouteAll => {
-                if let Some(engine) = self.active_pcb_engine_mut() {
-                    engine.board_mut().segments.clear();
-                    engine.board_mut().vias.clear();
-                    crate::diagnostics::log_info("Unrouted all board tracks and vias.");
+                if let Some(mut board) = self.active_pcb().cloned() {
+                    board.segments.clear();
+                    board.vias.clear();
+                    if let Some(engine) = self.active_pcb_engine_mut() {
+                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        crate::diagnostics::log_info("Unrouted all board tracks and vias.");
+                    }
                 }
                 self.sync_pcb_canvas_from_visible_board();
                 self.interaction_state.pcb_canvas.clear_content_cache();
@@ -140,15 +191,15 @@ impl Oxide {
             }
             MenuMessage::RouteUnrouteNet => {
                 let net_to_unroute = self.interaction_state.pcb_canvas.routing_net.get();
-                if let Some(engine) = self.active_pcb_engine_mut()
-                    && net_to_unroute > 0
+                if net_to_unroute > 0
+                    && let Some(mut board) = self.active_pcb().cloned()
                 {
-                    engine
-                        .board_mut()
-                        .segments
-                        .retain(|s| s.net != net_to_unroute);
-                    engine.board_mut().vias.retain(|v| v.net != net_to_unroute);
-                    crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
+                    board.segments.retain(|s| s.net != net_to_unroute);
+                    board.vias.retain(|v| v.net != net_to_unroute);
+                    if let Some(engine) = self.active_pcb_engine_mut() {
+                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
+                    }
                 }
                 self.sync_pcb_canvas_from_visible_board();
                 self.interaction_state.pcb_canvas.clear_content_cache();
@@ -168,7 +219,73 @@ impl Oxide {
                 crate::diagnostics::log_info("Corner mode set to Rounded (Arc)");
                 Some(Task::none())
             }
+            MenuMessage::PlacePcbVia => {
+                self.interaction_state.current_tool = Tool::Circle;
+                crate::diagnostics::log_info("Place Via armed: click on PCB canvas to place via");
+                Some(Task::none())
+            }
+            MenuMessage::PlacePcbPad => {
+                self.interaction_state.current_tool = Tool::Component;
+                crate::diagnostics::log_info(
+                    "Place Footprint/Pad armed: click on PCB canvas to place",
+                );
+                Some(Task::none())
+            }
+            MenuMessage::PlacePcbPolygon => {
+                self.interaction_state.current_tool = Tool::Polyline;
+                self.ui_state.lasso_polygon = Some(Vec::new());
+                crate::diagnostics::log_info(
+                    "Place Copper Polygon Zone armed: click 3+ corners on PCB canvas",
+                );
+                Some(Task::none())
+            }
+            MenuMessage::RepourPolygons => {
+                self.handle_repour_polygons();
+                Some(Task::none())
+            }
             _ => None,
         }
+    }
+
+    /// Repour all copper zones on the active PCB: validates island area via
+    /// `CopperPourEngine::is_valid_island` and normalizes thermal-relief settings
+    /// atomically via `PcbCommand::ReplaceBoard`.
+    pub(crate) fn handle_repour_polygons(&mut self) {
+        let Some(mut board) = self.active_pcb().cloned() else {
+            return;
+        };
+        let mut valid_zones = 0usize;
+        let mut removed_islands = 0usize;
+        board.zones.retain(|z| {
+            let pts: Vec<oxide_router::geometry::Point2D> = z
+                .outline
+                .iter()
+                .map(|p| oxide_router::geometry::Point2D::from_mm(p.x, p.y))
+                .collect();
+            // 1.0 mm² minimum island area (1_000_000 µm²)
+            let keep =
+                oxide_router::copper_pour::CopperPourEngine::is_valid_island(&pts, 1_000_000);
+            if keep {
+                valid_zones += 1;
+            } else {
+                removed_islands += 1;
+            }
+            keep
+        });
+        for z in &mut board.zones {
+            if z.fill_type.is_empty() {
+                z.fill_type = "solid".to_string();
+            }
+            if z.thermal_gap <= 0.0 {
+                z.thermal_gap = 0.25;
+            }
+            if z.thermal_width <= 0.0 {
+                z.thermal_width = 0.25;
+            }
+        }
+        self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board });
+        crate::diagnostics::log_info(format!(
+            "Repoured {valid_zones} copper polygon zone(s); pruned {removed_islands} dead island(s)."
+        ));
     }
 }
