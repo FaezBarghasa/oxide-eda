@@ -428,7 +428,7 @@ impl Oxide {
                         Some(10.0),
                     ) {
                         violations.push(oxide_rules::RuleViolation {
-                            violation_type: oxide_rules::RuleViolationType::ComponentClearance,
+                            violation_type: oxide_rules::RuleViolationType::ComponentClearanceViolation,
                             message: format!(
                                 "3D Component Clearance: {} vs {} ({:.2}mm < {:.2}mm)",
                                 v3d.item_a,
