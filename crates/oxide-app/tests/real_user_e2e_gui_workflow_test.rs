@@ -170,7 +170,7 @@ fn test_real_user_e2e_gui_workflow_lifecycle() {
     // Click intermediate waypoint -> stays anchored
     drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
         world_x: 105.0,
-        world_y: 100.0,
+        world_y: 103.0,
     })));
     let segs_after_mid = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
     assert!(

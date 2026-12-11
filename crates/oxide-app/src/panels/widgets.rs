@@ -144,22 +144,6 @@ pub fn separator<'a>(tokens: &ThemeTokens) -> iced::widget::Text<'a> {
     text(SEP).size(4).color(theme_ext::border_color(tokens))
 }
 
-pub fn view_stub<'a>(title: &str, desc: &str, ctx: &PanelContext) -> Element<'a, PanelMsg> {
-    container(
-        column![
-            section_title(title, &ctx.tokens),
-            separator(&ctx.tokens),
-            text(desc.to_string())
-                .size(10)
-                .color(theme_ext::text_secondary(&ctx.tokens)),
-        ]
-        .spacing(4)
-        .padding(6),
-    )
-    .width(Length::Fill)
-    .into()
-}
-
 /// Render one indented part row inside the SCH Library tree-expander.
 /// Active part gets the selection background; otherwise the row hovers
 /// like the symbol rows above it.
