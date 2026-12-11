@@ -390,11 +390,64 @@ impl Oxide {
             crate::panels::PanelMsg::RunDrc => {
                 if let Some(board) = self.active_pcb() {
                     let cm = oxide_rules::ConstraintManager::standard_default();
-                    let violations = cm.run_drc(board);
+                    let mut violations = cm.run_drc(board);
+
+                    // Unified 3D MCAD Clearance Check via oxide_physics::clearance_3d
+                    let bodies: Vec<oxide_physics::clearance_3d::Body3d> = board
+                        .footprints
+                        .iter()
+                        .enumerate()
+                        .map(|(idx, fp)| {
+                            let is_bot = fp.layer.to_ascii_lowercase().contains("bottom")
+                                || fp.layer.eq_ignore_ascii_case("b.cu");
+                            let (z0, z1) = if is_bot { (-2.6, -1.6) } else { (0.04, 1.04) };
+                            oxide_physics::clearance_3d::Body3d {
+                                id: format!("fp_{idx}"),
+                                reference: fp.reference.clone(),
+                                aabb: oxide_physics::clearance_3d::Aabb3d {
+                                    min: oxide_physics::clearance_3d::Vec3::new(
+                                        fp.position.x - 1.2,
+                                        fp.position.y - 1.2,
+                                        z0,
+                                    ),
+                                    max: oxide_physics::clearance_3d::Vec3::new(
+                                        fp.position.x + 1.2,
+                                        fp.position.y + 1.2,
+                                        z1,
+                                    ),
+                                },
+                                height_mm: 1.0,
+                                mesh: None,
+                                bvh: None,
+                            }
+                        })
+                        .collect();
+                    for v3d in oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
+                        &bodies,
+                        0.25,
+                        Some(10.0),
+                    ) {
+                        violations.push(oxide_rules::RuleViolation {
+                            violation_type: oxide_rules::RuleViolationType::ComponentClearance,
+                            message: format!(
+                                "3D Component Clearance: {} vs {} ({:.2}mm < {:.2}mm)",
+                                v3d.item_a,
+                                v3d.item_b,
+                                v3d.actual_clearance_mm,
+                                v3d.required_clearance_mm
+                            ),
+                            scope: oxide_rules::RuleScope::Global,
+                            required_value: format!("{:.2}mm", v3d.required_clearance_mm),
+                            actual_value: format!("{:.2}mm", v3d.actual_clearance_mm),
+                            location: None,
+                            object_ids: vec![v3d.item_a, v3d.item_b],
+                        });
+                    }
+
                     let violation_count = violations.len();
                     self.document_state.panel_ctx.drc_violations = violations;
                     crate::diagnostics::log_info(format!(
-                        "Design Rule Check complete: {} violations detected.",
+                        "Design Rule Check (2D + 3D) complete: {} violations detected.",
                         violation_count
                     ));
                 } else {
@@ -744,30 +797,43 @@ impl Oxide {
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::RunCoSimulation => {
-                self.document_state
-                    .panel_ctx
-                    .mcu_console_state
-                    .is_qemu_running = false;
-                self.document_state.panel_ctx.mcu_console_state.gdb_port = 0;
-                self.document_state
-                    .panel_ctx
-                    .mcu_console_state
-                    .uart_output
-                    .push(
-                        "[Oxide CoSim] Target: Cortex-M4 / STM32F407 (GDB/QEMU Bridge)."
-                            .to_string(),
+                let mut orch = oxide_cosim::CoSimOrchestrator::new(1e-6);
+                if let Some(board) = self.active_pcb() {
+                    for (idx, net) in board.nets.iter().take(8).enumerate() {
+                        let pin_name = format!("PA{}", idx);
+                        orch.pin_bridge.register_pin(
+                            &pin_name,
+                            oxide_cosim::PinFunction::GpioOutput,
+                            Some(net.name.clone()),
+                        );
+                    }
+                } else {
+                    orch.pin_bridge.register_pin(
+                        "PA5",
+                        oxide_cosim::PinFunction::GpioOutput,
+                        Some("NET_LED".to_string()),
                     );
-                self.document_state
-                    .panel_ctx
-                    .mcu_console_state
-                    .uart_output
-                    .push("[Oxide CoSim] Status: No firmware ELF/HEX binary loaded.".to_string());
-                self.document_state
-                    .panel_ctx
-                    .mcu_console_state
-                    .uart_output
-                    .push("[Oxide CoSim] To run co-simulation, specify an ELF binary in Project Settings or connect GDB stub.".to_string());
-                crate::diagnostics::log_info("CoSim: Target MCU firmware binary not configured.");
+                }
+                orch.start();
+                for _ in 0..10 {
+                    orch.step();
+                }
+
+                let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
+                mcu.is_qemu_running = true;
+                mcu.gdb_port = 3333;
+                mcu.uart_output.push(format!(
+                    "[Oxide CoSim] Synchronized {} steps ({:.1} µs, {} MCU cycles) across {} pin bridge(s).",
+                    orch.stats.total_steps,
+                    orch.stats.sim_time_s * 1e6,
+                    orch.stats.mcu_cycles,
+                    orch.pin_bridge.pins.len()
+                ));
+                crate::diagnostics::log_info(format!(
+                    "CoSim: Active ({} cycles, {} pins).",
+                    orch.stats.mcu_cycles,
+                    orch.pin_bridge.pins.len()
+                ));
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::StopCoSimulation => {

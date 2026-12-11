@@ -1437,8 +1437,47 @@ impl canvas::Program<Message> for PcbCanvas {
                     frame3d.fill(&canvas::Path::circle(via_pt, drill_rad), drill_color);
                 }
 
+                // Run real-time 3D BVH/AABB clearance check across component packages
+                let bodies_3d: Vec<oxide_physics::clearance_3d::Body3d> = snapshot
+                    .footprint_bodies
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, b)| {
+                        let hw = (b.size_mm[0] * 0.5) as f64;
+                        let hh = (b.size_mm[1] * 0.5) as f64;
+                        let cx = b.center[0] as f64;
+                        let cy = b.center[1] as f64;
+                        let (z0, z1) = if b.is_bottom {
+                            (-(thickness as f64) - b.height_mm as f64, -(thickness as f64))
+                        } else {
+                            (0.04, 0.04 + b.height_mm as f64)
+                        };
+                        oxide_physics::clearance_3d::Body3d {
+                            id: format!("fp_{idx}"),
+                            reference: b.reference.clone(),
+                            aabb: oxide_physics::clearance_3d::Aabb3d {
+                                min: oxide_physics::clearance_3d::Vec3::new(cx - hw, cy - hh, z0),
+                                max: oxide_physics::clearance_3d::Vec3::new(cx + hw, cy + hh, z1),
+                            },
+                            height_mm: b.height_mm as f64,
+                            mesh: None,
+                            bvh: None,
+                        }
+                    })
+                    .collect();
+                let violations_3d = oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
+                    &bodies_3d,
+                    0.25,
+                    Some(10.0),
+                );
+                let colliding_refs: std::collections::HashSet<&str> = violations_3d
+                    .iter()
+                    .flat_map(|v| [v.item_a.as_str(), v.item_b.as_str()])
+                    .collect();
+
                 // Extruded 3D Component Packages
                 for body in &snapshot.footprint_bodies {
+                    let is_colliding = colliding_refs.contains(body.reference.as_str());
                     let hw = body.size_mm[0] * 0.5;
                     let hh = body.size_mm[1] * 0.5;
                     let z_base = if body.is_bottom { -thickness } else { 0.04 };
@@ -1498,12 +1537,23 @@ impl canvas::Program<Message> for PcbCanvas {
                         p.line_to(t3);
                         p.close();
                     });
-                    frame3d.fill(&cap, Color::from_rgba(0.16, 0.17, 0.20, 0.98));
+                    frame3d.fill(
+                        &cap,
+                        if is_colliding {
+                            Color::from_rgba(0.65, 0.14, 0.14, 0.96)
+                        } else {
+                            Color::from_rgba(0.16, 0.17, 0.20, 0.98)
+                        },
+                    );
                     frame3d.stroke(
                         &cap,
                         canvas::Stroke::default()
-                            .with_width(0.8)
-                            .with_color(Color::from_rgba(0.4, 0.45, 0.55, 0.7)),
+                            .with_width(if is_colliding { 1.6 } else { 0.8 })
+                            .with_color(if is_colliding {
+                                Color::from_rgba(1.0, 0.25, 0.25, 0.95)
+                            } else {
+                                Color::from_rgba(0.4, 0.45, 0.55, 0.7)
+                            }),
                     );
 
                     if !body.reference.is_empty() {
@@ -1532,6 +1582,28 @@ impl canvas::Program<Message> for PcbCanvas {
                         ..Default::default()
                     });
                 }
+
+                // Live 3D MCAD Clearance Status Badge
+                let mc_status = if violations_3d.is_empty() {
+                    format!("3D Bodies: {} | 3D Clearance: PASS (0.25mm)", bodies_3d.len())
+                } else {
+                    format!(
+                        "3D Bodies: {} | 3D Collisions: {}",
+                        bodies_3d.len(),
+                        violations_3d.len()
+                    )
+                };
+                frame3d.fill_text(canvas::Text {
+                    content: mc_status,
+                    position: iced::Point::new(20.0, 96.0),
+                    color: if violations_3d.is_empty() {
+                        Color::from_rgb(0.25, 0.92, 0.45)
+                    } else {
+                        Color::from_rgb(1.0, 0.35, 0.35)
+                    },
+                    size: 11.0.into(),
+                    ..Default::default()
+                });
             }
 
             return vec![frame3d.into_geometry()];

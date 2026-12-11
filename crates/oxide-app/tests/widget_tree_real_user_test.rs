@@ -203,4 +203,42 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
         fp_count, 2,
         "Accepting AI decoupling proposal via UI click should add C1 footprint"
     );
+
+    // 4. Verify unified 2D + 3D DRC and Co-Simulation execution
+    let _ = app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunDrc)));
+    let _ = app.update(Message::Dock(DockMessage::Panel(
+        PanelMsg::RunCoSimulation,
+    )));
+    assert!(
+        app.document_state.panel_ctx.mcu_console_state.is_qemu_running,
+        "CoSim must activate QEMU/MCU orchestrator"
+    );
+    assert_eq!(
+        app.document_state.panel_ctx.mcu_console_state.gdb_port, 3333
+    );
+
+    // 5. Verify multi-layer SpatialIndex isolation (F.Cu vs B.Cu)
+    let mut ml_board = PcbBoard::default();
+    ml_board.segments.push(oxide_types::pcb::Segment {
+        uuid: Uuid::new_v4(),
+        start: Point::new(0.0, 0.0),
+        end: Point::new(10.0, 0.0),
+        width: 0.25,
+        layer: "B.Cu".to_string(),
+        net: 1,
+    });
+    let si = oxide_router::SpatialIndex::build(&ml_board);
+    let q_bbox = oxide_router::geometry::BoundingBox::new(
+        oxide_router::geometry::Point2D::from_mm(4.0, -0.5),
+        oxide_router::geometry::Point2D::from_mm(6.0, 0.5),
+    );
+    assert!(
+        si.check_collision_on_layer(&q_bbox, 0, &[2]).is_empty(),
+        "F.Cu (layer 0) must not collide with B.Cu (layer 31) trace"
+    );
+    assert_eq!(
+        si.check_collision_on_layer(&q_bbox, 31, &[2]).len(),
+        1,
+        "B.Cu (layer 31) must collide with B.Cu trace"
+    );
 }

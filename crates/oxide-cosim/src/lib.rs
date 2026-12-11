@@ -15,6 +15,7 @@ pub use mixed_signal::{
     AtoDGateway, DtoAGateway, LockstepSynchronizer, Logic12State, LogicEvent, LogicEventQueue,
 };
 pub use orchestrator::CoSimOrchestrator;
+pub use oxide_mcu::pin_bridge::{LogicLevel, PinFunction};
 pub use session::{CoSimStats, CoSimStatus};
 
 #[cfg(test)]

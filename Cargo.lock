@@ -5981,6 +5981,7 @@ dependencies = [
  "oxide-altium-importer",
  "oxide-app",
  "oxide-bake",
+ "oxide-cosim",
  "oxide-engine",
  "oxide-erc",
  "oxide-erc-dsl",
