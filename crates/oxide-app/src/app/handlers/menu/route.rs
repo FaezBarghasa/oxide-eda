@@ -57,7 +57,7 @@ impl Oxide {
                         "Topological autorouting complete: {count} routes established."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -152,7 +152,7 @@ impl Oxide {
                         "BGA escape fanout complete: {fanouts_added} DRC-checked escape vias generated."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -169,7 +169,7 @@ impl Oxide {
                         "Applied {added} teardrop fillets across board."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -181,7 +181,7 @@ impl Oxide {
                     board.segments.clear();
                     board.vias.clear();
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
                         crate::diagnostics::log_info("Unrouted all board tracks and vias.");
                     }
                 }
@@ -197,7 +197,7 @@ impl Oxide {
                     board.segments.retain(|s| s.net != net_to_unroute);
                     board.vias.retain(|v| v.net != net_to_unroute);
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        let _ = engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
                         crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
                     }
                 }
