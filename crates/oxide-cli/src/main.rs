@@ -323,8 +323,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         sheet.labels.len()
                     );
                     if let Some(out_path) = out {
-                        let json = serde_json::to_string_pretty(sheet)?;
-                        std::fs::write(&out_path, json)?;
+                        let content = oxide_types::format::SnxSch::new(sheet.clone())
+                            .write_string()
+                            .map_err(|e| format!("Failed to serialize schematic: {e}"))?;
+                        std::fs::write(&out_path, content)?;
                         println!("Wrote native schematic to {}", out_path.display());
                     }
                 }
@@ -337,8 +339,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         board.zones.len()
                     );
                     if let Some(out_path) = out {
-                        let json = serde_json::to_string_pretty(board)?;
-                        std::fs::write(&out_path, json)?;
+                        let content = oxide_types::format::SnxPcb::new(board.clone())
+                            .write_string()
+                            .map_err(|e| format!("Failed to serialize PCB: {e}"))?;
+                        std::fs::write(&out_path, content)?;
                         println!("Wrote native PCB board to {}", out_path.display());
                     }
                 }

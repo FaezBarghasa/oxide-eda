@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use oxide_types::schematic::{
     ChildSheet, FillType, HAlign, Junction, Label, LabelType, LibPin, LibSymbol, NoConnect, Pin,
-    PinDirection, PinShape, Point, SchematicSheet, Symbol, VAlign, Wire,
+    PinDirection, PinShapeStyle, Point, SchematicSheet, Symbol, VAlign, Wire,
 };
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -174,9 +174,9 @@ fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
                 Some("input") => PinDirection::Input,
                 Some("output") => PinDirection::Output,
                 Some("bidirectional") => PinDirection::Bidirectional,
-                Some("power_in") => PinDirection::PowerIn,
-                Some("power_out") => PinDirection::PowerOut,
-                Some("open_collector") => PinDirection::OpenCollector,
+                Some("power_in") => PinDirection::PowerInput,
+                Some("power_out") => PinDirection::PowerOutput,
+                Some("open_collector") => PinDirection::OpenDrainLow,
                 _ => PinDirection::Passive,
             };
             let pos = parse_xy(pin_node.find("at")).unwrap_or(Point::new(0.0, 0.0));
@@ -209,13 +209,13 @@ fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
                     number,
                     name,
                     direction: dir,
-                    shape: PinShape::Line,
+                    shape_style: PinShapeStyle::Plain,
                     position: pos,
                     rotation: rot,
                     length,
-                    hidden: false,
-                    name_size: 1.27,
-                    number_size: 1.27,
+                    visible: true,
+                    name_visible: true,
+                    number_visible: true,
                 },
             });
         }

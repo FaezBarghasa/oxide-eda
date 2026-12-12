@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/alplabai/oxide/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
-  <a href="https://github.com/alplabai/oxide/releases/tag/v0.14.0"><img src="https://img.shields.io/badge/version-v0.14.0-green.svg" alt="Version"></a>
+  <a href="https://github.com/alplabai/oxide/releases/tag/v1.5.0"><img src="https://img.shields.io/badge/version-v1.5.0-green.svg" alt="Version"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.88%2B-orange.svg" alt="Rust"></a>
   <a href="https://github.com/alplabai/oxide/wiki"><img src="https://img.shields.io/badge/wiki-user%20guide-blueviolet.svg" alt="Wiki"></a>
   <a href="https://github.com/alplabai/oxide/discussions"><img src="https://img.shields.io/badge/discussions-join-brightgreen.svg" alt="Discussions"></a>
@@ -46,7 +46,7 @@ formats one-way. Run it once against your project; open the resulting
 - **Oxide Pro** (subscription) — adds Signal AI (Claude-powered design
   copilot), real-time collaboration, and Oxide 365 cloud PLM
 
-> **Status:** Early development — **v0.14.0 shipped** — the **Footprint
+> **Status:** Active development — **v1.5.0** (workspace aligned with `Cargo.toml`) — the **Footprint
 > Editor** milestone. The `.snxfpt` pad + parametric-sketch editor is
 > now enabled: place pads, draw a parametric sketch driven by an
 > Apache-clean Newton-LM constraint solver (19 constraint kinds), and

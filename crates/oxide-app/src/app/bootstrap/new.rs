@@ -479,7 +479,6 @@ impl Oxide {
                     let path = std::fs::canonicalize(&raw_path).unwrap_or(raw_path);
                     let doc_task = app.handle_document_file_opened(Some(path));
                     boot_task = Task::batch([boot_task, doc_task]);
-                    break;
                 }
             }
         }
