@@ -148,6 +148,9 @@ jobs:
       - name: Check licenses
         run: cargo deny --all-features check licenses
 
+      - name: Guard single wgpu version
+        run: cargo tree -i wgpu --depth 0
+
       - name: Check sources
         run: cargo deny --all-features check sources
         continue-on-error: true

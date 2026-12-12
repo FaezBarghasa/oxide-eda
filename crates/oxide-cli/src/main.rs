@@ -323,7 +323,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         sheet.labels.len()
                     );
                     if let Some(out_path) = out {
-                        let content = oxide_types::format::SnxSch::new(sheet.clone())
+                        let content = oxide_types::format::SnxSchematic::new(sheet.clone())
                             .write_string()
                             .map_err(|e| format!("Failed to serialize schematic: {e}"))?;
                         std::fs::write(&out_path, content)?;
