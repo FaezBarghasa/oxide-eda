@@ -58,7 +58,18 @@ pub fn view<'a>(
         // marker now lives on the corresponding row in the Projects
         // tree (red dot to the right of the file name) so the user
         // sees dirty state without it competing with tab close-X.
-        let label = tab.title.clone();
+        let label = if tab.title.contains('.') {
+            tab.title.clone()
+        } else {
+            let ext = match &tab.kind {
+                crate::app::TabKind::Schematic => ".snxsch",
+                crate::app::TabKind::Pcb => ".snxpcb",
+                crate::app::TabKind::SymbolEditor(_) => ".snxsym",
+                crate::app::TabKind::FootprintEditor(_) => ".snxfpt",
+                _ => "",
+            };
+            format!("{}{}", tab.title, ext)
+        };
 
         let is_active = i == active;
         let is_dragging = dragging == Some(i);

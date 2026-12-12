@@ -142,20 +142,69 @@ pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     }
 
     if !ctx.has_schematic {
-        // Don't mislead the user into thinking nothing is loaded when
-        // they've just switched to a PCB tab — distinguish "no project
-        // yet" from "project open, but the active tab isn't a
-        // schematic". GitHub issue #51.
-        let hint = if ctx.has_pcb {
-            "Properties are available when a schematic is active"
-        } else {
-            "Open a project"
-        };
+        if ctx.has_pcb {
+            let mut pcb_col = column![
+                text("PCB Properties").size(12).color(primary),
+                Space::new().height(8.0),
+                text(ctx.paper_size.clone()).size(11).color(primary),
+                Space::new().height(6.0),
+                row![
+                    text("Footprints:").size(11).color(muted),
+                    Space::new().width(Length::Fill),
+                    text(ctx.sym_count.to_string()).size(11).color(primary),
+                ],
+                row![
+                    text("Tracks:").size(11).color(muted),
+                    Space::new().width(Length::Fill),
+                    text(ctx.wire_count.to_string()).size(11).color(primary),
+                ],
+                row![
+                    text("Vias:").size(11).color(muted),
+                    Space::new().width(Length::Fill),
+                    text(ctx.junction_count.to_string()).size(11).color(primary),
+                ],
+                row![
+                    text("Texts:").size(11).color(muted),
+                    Space::new().width(Length::Fill),
+                    text(ctx.label_count.to_string()).size(11).color(primary),
+                ],
+                row![
+                    text("DRC Violations:").size(11).color(muted),
+                    Space::new().width(Length::Fill),
+                    text(ctx.drc_violations.len().to_string())
+                        .size(11)
+                        .color(primary),
+                ],
+                row![
+                    text("Grid:").size(11).color(muted),
+                    Space::new().width(Length::Fill),
+                    text(format!("{:.3} mm", ctx.grid_size_mm))
+                        .size(11)
+                        .color(primary),
+                ],
+            ]
+            .spacing(4)
+            .padding(8);
+
+            if !ctx.selection_info.is_empty() {
+                pcb_col = pcb_col.push(Space::new().height(8.0));
+                pcb_col = pcb_col.push(text("Selection").size(11).color(primary));
+                for (k, v) in &ctx.selection_info {
+                    pcb_col = pcb_col.push(row![
+                        text(format!("{k}:")).size(11).color(muted),
+                        Space::new().width(Length::Fill),
+                        text(v.clone()).size(11).color(primary),
+                    ]);
+                }
+            }
+
+            return container(pcb_col).width(Length::Fill).into();
+        }
         return container(
             column![
                 text("Properties").size(12).color(primary),
                 Space::new().height(12.0),
-                text(hint).size(11).color(muted),
+                text("Open a project").size(11).color(muted),
             ]
             .spacing(4)
             .padding(8),
