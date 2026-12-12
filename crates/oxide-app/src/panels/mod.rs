@@ -212,7 +212,43 @@ impl PanelKind {
 
     /// Whether this panel requires a PCB document to be open.
     pub fn needs_pcb(self) -> bool {
-        matches!(self, PanelKind::LayerStack | PanelKind::NetClasses)
+        matches!(
+            self,
+            PanelKind::Drc | PanelKind::LayerStack | PanelKind::NetClasses
+        )
+    }
+
+    /// Whether this panel is relevant given the currently open document types.
+    pub fn is_visible_for(self, has_schematic: bool, has_pcb: bool) -> bool {
+        match self {
+            PanelKind::Navigator
+            | PanelKind::Erc
+            | PanelKind::SchFilter
+            | PanelKind::SchList
+            | PanelKind::Snippets => has_schematic,
+            PanelKind::Drc | PanelKind::LayerStack | PanelKind::NetClasses => has_pcb,
+            PanelKind::Properties
+            | PanelKind::Filter
+            | PanelKind::Signal
+            | PanelKind::BomStudio
+            | PanelKind::Variants
+            | PanelKind::OutputJobs
+            | PanelKind::Copilot
+            | PanelKind::AiDiff
+            | PanelKind::Waveform
+            | PanelKind::Telecom
+            | PanelKind::McuConsole => has_schematic || has_pcb,
+            PanelKind::Projects
+            | PanelKind::Components
+            | PanelKind::Library
+            | PanelKind::Messages
+            | PanelKind::Favorites
+            | PanelKind::Todo
+            | PanelKind::Wiki
+            | PanelKind::SchLibrary
+            | PanelKind::FootprintLibrary
+            | PanelKind::History => true,
+        }
     }
 
     pub fn label(self) -> &'static str {

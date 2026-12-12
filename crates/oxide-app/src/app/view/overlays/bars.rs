@@ -787,7 +787,7 @@ impl Oxide {
         };
         let panel_items: Vec<Element<'_, Message>> = crate::panels::ALL_PANELS
             .iter()
-            .filter(|&&kind| (!kind.needs_schematic() || has_sch) && (!kind.needs_pcb() || has_pcb))
+            .filter(|&&kind| kind.is_visible_for(has_sch, has_pcb))
             .map(|&kind| {
                 // Altium parity: a leading ✓ column marks open panels
                 // so the user can see at a glance which ones are
@@ -831,7 +831,7 @@ impl Oxide {
         let (ww, wh) = ui.window_size;
         let visible_rows = crate::panels::ALL_PANELS
             .iter()
-            .filter(|&&k| (!k.needs_schematic() || has_sch) && (!k.needs_pcb() || has_pcb))
+            .filter(|&&k| k.is_visible_for(has_sch, has_pcb))
             .count() as f32;
         let popup_w = 210.0_f32;
         let popup_h = visible_rows * 22.0 + 12.0;

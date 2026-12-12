@@ -8,6 +8,29 @@ use iced::widget::{button, container};
 use iced::{Background, Border, Color, Theme};
 use oxide_types::theme::ThemeTokens;
 
+// ─── Measured Design DNA Palette (AD24–AD26 Reference) ────────
+// Pixel-sampled from ./refernces/refrence-pics/ (AD24_10, AD25_4, AD26_4, AD26_9).
+pub mod dna {
+    use iced::Color;
+
+    pub const CHROME_BAR: Color = Color::from_rgb(0x40 as f32 / 255.0, 0x40 as f32 / 255.0, 0x40 as f32 / 255.0);
+    pub const SURFACE_PANEL: Color = Color::from_rgb(0x3B as f32 / 255.0, 0x3B as f32 / 255.0, 0x3B as f32 / 255.0);
+    pub const SURFACE_ELEVATED: Color = Color::from_rgb(0x48 as f32 / 255.0, 0x48 as f32 / 255.0, 0x48 as f32 / 255.0);
+    pub const SURFACE_SUNKEN: Color = Color::from_rgb(0x35 as f32 / 255.0, 0x35 as f32 / 255.0, 0x35 as f32 / 255.0);
+    pub const BORDER_HAIRLINE: Color = Color::from_rgb(0x22 as f32 / 255.0, 0x22 as f32 / 255.0, 0x22 as f32 / 255.0);
+    pub const BORDER_CONTROL: Color = Color::from_rgb(0x54 as f32 / 255.0, 0x54 as f32 / 255.0, 0x54 as f32 / 255.0);
+    pub const ACCENT_SELECTION: Color = Color::from_rgb(0x62 as f32 / 255.0, 0x83 as f32 / 255.0, 0xA2 as f32 / 255.0);
+    pub const STATUS_PASS: Color = Color::from_rgb(0x73 as f32 / 255.0, 0x91 as f32 / 255.0, 0x55 as f32 / 255.0);
+    pub const STATUS_WARN: Color = Color::from_rgb(0x9B as f32 / 255.0, 0x65 as f32 / 255.0, 0x48 as f32 / 255.0);
+    pub const PCB_CANVAS_BG: Color = Color::BLACK;
+    pub const PCB_TOP_CU: Color = Color::from_rgb(1.0, 0.0, 0.0);
+    pub const PCB_BOT_CU: Color = Color::from_rgb(0.0, 0.0, 0xFD as f32 / 255.0);
+    pub const PCB_TOP_OVERLAY: Color = Color::from_rgb(1.0, 1.0, 0.0);
+    pub const PCB_MULTI_PAD: Color = Color::from_rgb(0xC0 as f32 / 255.0, 0xC0 as f32 / 255.0, 0xC0 as f32 / 255.0);
+    pub const PCB_HOLE_TEAL: Color = Color::from_rgb(0.0, 0x91 as f32 / 255.0, 0x90 as f32 / 255.0);
+    pub const PCB_DRC_VIOLATION: Color = Color::from_rgb(0.0, 1.0, 0.0);
+}
+
 // ─── Color conversion ─────────────────────────────────────────
 
 /// Convert a oxide-types Color to an iced Color.
