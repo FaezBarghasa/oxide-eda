@@ -59,6 +59,20 @@ impl AltiumRecord {
         }
     }
 
+    /// Convert Altium schematic DXP coordinate (10-mil units -> mm).
+    pub fn get_sch_coord_mm(&self, key: &str) -> Option<f64> {
+        let val_str = self.get(key)?.trim();
+        if let Some(s) = val_str.strip_suffix("mm") {
+            s.trim().parse::<f64>().ok()
+        } else if let Some(s) = val_str.strip_suffix("mil") {
+            s.trim().parse::<f64>().ok().map(|v| v * 0.0254)
+        } else if let Some(s) = val_str.strip_suffix("in") {
+            s.trim().parse::<f64>().ok().map(|v| v * 25.4)
+        } else {
+            val_str.parse::<f64>().ok().map(|val| val * 0.254)
+        }
+    }
+
     /// Parse a single pipe-delimited string (e.g. `|RECORD=1|LOCATION.X=100|...`) into an [`AltiumRecord`].
     pub fn from_pipe_str(s: &str) -> Self {
         let mut properties = HashMap::new();

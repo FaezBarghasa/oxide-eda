@@ -284,15 +284,44 @@ fn project_root_node(project: &ProjectPanelInfo) -> TreeNode {
 pub fn view_projects<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     if ctx.project_tree.is_empty() {
         let muted = theme_ext::text_secondary(&ctx.tokens);
-        column![
-            text("No project open").size(11).color(muted),
-            text("").size(4),
-            text("File > Open to begin").size(10).color(muted),
-        ]
-        .spacing(2)
-        .padding(6)
-        .width(Length::Fill)
-        .into()
+        let primary = theme_ext::text_primary(&ctx.tokens);
+        if ctx.has_pcb || ctx.has_schematic {
+            let doc_kind = if ctx.has_pcb && ctx.has_schematic {
+                "Schematic + PCB Session"
+            } else if ctx.has_pcb {
+                "Standalone PCB Session"
+            } else {
+                "Standalone Schematic Session"
+            };
+            column![
+                text(doc_kind).size(11).color(primary),
+                text(ctx.paper_size.clone()).size(10).color(muted),
+                text("").size(4),
+                text(format!("Components / Footprints: {}", ctx.sym_count))
+                    .size(10)
+                    .color(muted),
+                text(format!("Wires / Tracks: {}", ctx.wire_count))
+                    .size(10)
+                    .color(muted),
+                text(format!("Vias / Junctions: {}", ctx.junction_count))
+                    .size(10)
+                    .color(muted),
+            ]
+            .spacing(2)
+            .padding(6)
+            .width(Length::Fill)
+            .into()
+        } else {
+            column![
+                text("No project open").size(11).color(muted),
+                text("").size(4),
+                text("File > Open to begin").size(10).color(muted),
+            ]
+            .spacing(2)
+            .padding(6)
+            .width(Length::Fill)
+            .into()
+        }
     } else {
         // Render the persistent tree — toggle state is preserved.
         // Wrap in a container with a small top inset so the tree's

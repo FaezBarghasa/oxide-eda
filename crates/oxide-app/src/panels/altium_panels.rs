@@ -330,54 +330,82 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(section_title("Output Jobs (.snxoutjob)", &ctx.tokens));
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text("Execute manufacturing exports & design sign-off via oxide-output:")
-            .size(10)
-            .color(muted),
+        row![
+            text("Outputs").size(10).color(crate::styles::dna::ACCENT_SELECTION),
+            Space::new().width(Length::Fill),
+            text("Container").size(10).color(crate::styles::dna::ACCENT_SELECTION),
+        ]
+        .align_y(iced::Alignment::Center),
     );
 
-    let actions: [(&str, &str, PanelMsg); 8] = [
+    let actions: [(&str, &str, &str, PanelMsg); 9] = [
         (
-            "Export Gerber RS-274X",
-            "CAM",
+            "Fabrication: Gerber RS-274X",
+            "Folder Structure",
+            "1",
             PanelMsg::OutputJobsRunBatch("gerber".to_string()),
         ),
         (
-            "Export Excellon NC Drill",
-            "CAM",
+            "Fabrication: NC Drill (Excellon)",
+            "Folder Structure",
+            "2",
             PanelMsg::OutputJobsRunBatch("drill".to_string()),
         ),
         (
-            "Export IPC-2581C",
-            "CAM",
+            "Fabrication: IPC-2581C",
+            "Folder Structure",
+            "3",
             PanelMsg::OutputJobsRunBatch("ipc2581".to_string()),
         ),
         (
-            "Export ODB++ Package",
-            "CAM",
+            "Fabrication: ODB++ v8.1",
+            "Folder Structure",
+            "4",
             PanelMsg::OutputJobsRunBatch("odbpp".to_string()),
         ),
         (
-            "Variant BOM Export",
-            "ActiveBOM",
+            "Documentation: Draftsman PDF",
+            "PDF Container",
+            "5",
+            PanelMsg::OutputJobsRunBatch("draftsman".to_string()),
+        ),
+        (
+            "Assembly: Variant BOM",
+            "Folder Structure",
+            "6",
             PanelMsg::VariantExportBom,
         ),
         (
-            "Electrical Rules Check (ERC)",
-            "Schematic",
+            "Validation: ERC",
+            "Report",
+            "7",
             PanelMsg::RunErc,
         ),
-        ("Design Rule Check (DRC)", "PCB", PanelMsg::RunDrc),
-        ("SPICE / RF Sweep", "Simulation", PanelMsg::RunSimulation),
+        (
+            "Validation: DRC",
+            "Report",
+            "8",
+            PanelMsg::RunDrc,
+        ),
+        (
+            "Simulator: SPICE / RF Sweep",
+            "Report",
+            "9",
+            PanelMsg::RunSimulation,
+        ),
     ];
 
-    for (label, tag, msg) in actions {
+    for (label, container_name, idx, msg) in actions {
         col = col.push(
             button(
                 row![
-                    text(label).size(11).color(primary),
+                    text(idx).size(9).color(crate::styles::dna::STATUS_PASS),
+                    text("→").size(9).color(crate::styles::dna::STATUS_PASS),
+                    text(label).size(10).color(primary),
                     Space::new().width(Length::Fill),
-                    text(tag).size(10).color(muted),
+                    text(container_name).size(9).color(muted),
                 ]
+                .spacing(4)
                 .align_y(iced::Alignment::Center),
             )
             .padding([5, 8])
@@ -389,7 +417,7 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
     if let Some(status) = &ctx.outjob_last_status {
         col = col.push(separator(&ctx.tokens));
-        col = col.push(text(status).size(10).color(theme_ext::accent(&ctx.tokens)));
+        col = col.push(text(status).size(10).color(crate::styles::dna::STATUS_PASS));
     }
 
     col.into()
@@ -445,7 +473,8 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     } else {
         col = col.push(
             row![
-                text("Qty").size(10).color(muted).width(Length::Fixed(28.0)),
+                text("#").size(10).color(muted).width(Length::Fixed(20.0)),
+                text("Qty").size(10).color(muted).width(Length::Fixed(26.0)),
                 text("Value")
                     .size(10)
                     .color(muted)
@@ -454,20 +483,31 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                     .size(10)
                     .color(muted)
                     .width(Length::FillPortion(3)),
+                text("St").size(10).color(muted).width(Length::Fixed(18.0)),
             ]
             .spacing(4),
         );
-        for ((val, fp), refs) in grouped.into_iter().take(60) {
+        for (line_idx, ((val, fp), refs)) in grouped.into_iter().take(60).enumerate() {
             let mut sorted_refs = refs;
             sorted_refs.sort();
             let refs_str = sorted_refs.join(", ");
+            let has_fp = !fp.trim().is_empty();
             let label = if val.is_empty() { fp } else { val };
+            let (st_glyph, st_color) = if has_fp {
+                ("✓", crate::styles::dna::STATUS_PASS)
+            } else {
+                ("!", crate::styles::dna::STATUS_WARN)
+            };
             col = col.push(
                 row![
+                    text((line_idx + 1).to_string())
+                        .size(10)
+                        .color(muted)
+                        .width(Length::Fixed(20.0)),
                     text(sorted_refs.len().to_string())
                         .size(11)
                         .color(primary)
-                        .width(Length::Fixed(28.0)),
+                        .width(Length::Fixed(26.0)),
                     text(if label.is_empty() {
                         "—".to_string()
                     } else {
@@ -480,6 +520,10 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                         .size(10)
                         .color(muted)
                         .width(Length::FillPortion(3)),
+                    text(st_glyph)
+                        .size(11)
+                        .color(st_color)
+                        .width(Length::Fixed(18.0)),
                 ]
                 .spacing(4),
             );

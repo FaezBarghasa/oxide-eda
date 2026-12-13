@@ -138,7 +138,7 @@ impl Oxide {
                 Color::WHITE,
             ),
         ]
-        .align_y(Alignment::Center);
+        .align_y(iced::Alignment::Center);
 
         // Left-pad the menu row so the wordmark doesn't sit flush against
         // the window edge; controls stay flush-right so their hover boxes
@@ -244,7 +244,7 @@ impl Oxide {
         // to the drag zones below and the whole strip stays draggable.
         let strip = row![menu_padded, drag_zone(), drag_zone(), controls]
             .width(Length::Fill)
-            .align_y(Alignment::Center);
+            .align_y(iced::Alignment::Center);
         // Positioned by left padding rather than centre alignment so it
         // lands on exactly the `x` the geometry helper reports — the
         // dropdown anchors to that same `x`, and the helper stops

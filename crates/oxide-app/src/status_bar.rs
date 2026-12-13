@@ -229,10 +229,12 @@ pub fn view_pcb_layer_strip<'a>(
         }
     }
 
-    let current = active_layer.unwrap_or(layer_names.first().map(String::as_str).unwrap_or(""));
+    let current = active_layer
+        .map(str::to_string)
+        .unwrap_or_else(|| layer_names.first().cloned().unwrap_or_default());
 
     for name in layer_names {
-        let is_active = name.eq_ignore_ascii_case(current);
+        let is_active = name.eq_ignore_ascii_case(&current);
         let swatch = swatch_for(&name);
         let swatch_box = container(iced::widget::Space::new())
             .width(Length::Fixed(8.0))

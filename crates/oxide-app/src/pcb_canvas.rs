@@ -112,6 +112,10 @@ pub struct PcbCanvas {
     pub routing_net: std::cell::Cell<u32>,
     /// Mirrors `State::view_mode_3d` so `view()` can skip the 2D GPU shader in 3D mode.
     pub view_mode_3d_mirror: std::cell::Cell<bool>,
+    /// Mirrors `State::active_layer` for the bottom layer-tabs strip.
+    pub active_layer_mirror: std::cell::RefCell<Option<String>>,
+    /// Pending active layer pushed from the bottom layer-tabs strip into `State`.
+    pub pending_active_layer: std::cell::RefCell<Option<String>>,
     /// Runtime-staged GLB models (from STEP/VRML/glTF/GLB via `oxide_renderer::pcb3d`) keyed by refdes.
     pub staged_3d_models: std::collections::HashMap<String, oxide_renderer::pcb3d::RuntimeGlbModel>,
 }
@@ -154,6 +158,8 @@ impl PcbCanvas {
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
             routing_net: std::cell::Cell::new(0),
             view_mode_3d_mirror: std::cell::Cell::new(false),
+            active_layer_mirror: std::cell::RefCell::new(None),
+            pending_active_layer: std::cell::RefCell::new(None),
             staged_3d_models: std::collections::HashMap::new(),
         }
     }

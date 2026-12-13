@@ -41,6 +41,7 @@ mod status;
 mod symbol_context;
 pub mod telecom;
 pub mod variants;
+pub mod view_config;
 pub mod waveform;
 mod widgets;
 
@@ -111,6 +112,7 @@ pub enum PanelKind {
     Signal,
     Drc,
     LayerStack,
+    ViewConfig,
     NetClasses,
     Variants,
     OutputJobs,
@@ -167,6 +169,7 @@ pub const ALL_PANELS: &[PanelKind] = &[
     PanelKind::Signal,
     PanelKind::Drc,
     PanelKind::LayerStack,
+    PanelKind::ViewConfig,
     PanelKind::Copilot,
     PanelKind::AiDiff,
     PanelKind::Waveform,
@@ -226,7 +229,7 @@ impl PanelKind {
             | PanelKind::SchFilter
             | PanelKind::SchList
             | PanelKind::Snippets => has_schematic,
-            PanelKind::Drc | PanelKind::LayerStack | PanelKind::NetClasses => has_pcb,
+            PanelKind::Drc | PanelKind::LayerStack | PanelKind::ViewConfig | PanelKind::NetClasses => has_pcb,
             PanelKind::Properties
             | PanelKind::Filter
             | PanelKind::Signal
@@ -263,6 +266,7 @@ impl PanelKind {
             PanelKind::Signal => "Signal",
             PanelKind::Drc => "DRC",
             PanelKind::LayerStack => "Layer Stack",
+            PanelKind::ViewConfig => "View Configuration",
             PanelKind::Copilot => "AI Copilot",
             PanelKind::AiDiff => "AI Diff Review",
             PanelKind::Waveform => "Waveforms",
@@ -316,6 +320,7 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
         PanelKind::Signal => altium_panels::view_signal_panel(ctx),
         PanelKind::Drc => drc::view_drc(ctx),
         PanelKind::LayerStack => layer_stack::view_layer_stack(ctx),
+        PanelKind::ViewConfig => view_config::view_view_config(ctx),
         PanelKind::Copilot => copilot::view_copilot(ctx),
         PanelKind::AiDiff => ai_diff::view_ai_diff(ctx),
         PanelKind::Waveform => return waveform::view_waveform(ctx),

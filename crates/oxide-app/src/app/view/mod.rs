@@ -359,12 +359,14 @@ impl Oxide {
             .push(bottom);
         if let Some(board) = self.active_pcb() {
             let layer_names: Vec<String> = board.layers.iter().map(|l| l.name.clone()).collect();
+            let active_layer_ref = interaction.pcb_canvas.active_layer_mirror.borrow();
             let layer_strip = status_bar::view_pcb_layer_strip(
                 &layer_names,
-                interaction.pcb_canvas.active_layer.as_deref(),
+                active_layer_ref.as_deref(),
                 &document.panel_ctx.tokens,
             )
-            .map(|msg| Message::Ui(msg));
+            .map(Message::Ui);
+            drop(active_layer_ref);
             main = main.push(layer_strip);
         }
         let main = main.push(status);
@@ -696,17 +698,60 @@ impl Oxide {
                     format!("Open a project with File > Open or {open_shortcut}"),
                 )
             };
+            let primary_c = crate::styles::ti(self.document_state.panel_ctx.tokens.text);
+            let muted_c = crate::styles::ti(self.document_state.panel_ctx.tokens.text_secondary);
+            let card_bg = crate::styles::dna::SURFACE_PANEL;
+            let border_c = crate::styles::dna::BORDER_CONTROL;
             container(
-                column![
-                    iced::widget::text(title).size(14).color(crate::styles::ti(
-                        self.document_state.panel_ctx.tokens.text_secondary
-                    )),
-                    iced::widget::text(hint).size(11).color(crate::styles::ti(
-                        self.document_state.panel_ctx.tokens.text_secondary
-                    )),
-                ]
-                .spacing(8)
-                .align_x(iced::Alignment::Center),
+                container(
+                    column![
+                        iced::widget::text(title).size(16).color(primary_c),
+                        iced::widget::text(hint).size(11).color(muted_c),
+                        iced::widget::Space::new().height(8.0),
+                        iced::widget::row![
+                            iced::widget::button(
+                                iced::widget::text("Open File / Project")
+                                    .size(11)
+                                    .color(primary_c)
+                            )
+                            .padding([6, 12])
+                            .style(crate::styles::menu_item(
+                                &self.document_state.panel_ctx.tokens
+                            ))
+                            .on_press(Message::Menu(MenuMessage::OpenProject)),
+                            iced::widget::button(
+                                iced::widget::text("New Project").size(11).color(primary_c)
+                            )
+                            .padding([6, 12])
+                            .style(crate::styles::menu_item(
+                                &self.document_state.panel_ctx.tokens
+                            ))
+                            .on_press(Message::Menu(MenuMessage::NewProject)),
+                            iced::widget::button(
+                                iced::widget::text("Preferences").size(11).color(primary_c)
+                            )
+                            .padding([6, 12])
+                            .style(crate::styles::menu_item(
+                                &self.document_state.panel_ctx.tokens
+                            ))
+                            .on_press(Message::Menu(MenuMessage::OpenPreferences)),
+                        ]
+                        .spacing(8)
+                        .align_y(iced::Alignment::Center),
+                    ]
+                    .spacing(8)
+                    .align_x(iced::Alignment::Center),
+                )
+                .padding(24)
+                .style(move |_: &iced::Theme| iced::widget::container::Style {
+                    background: Some(iced::Background::Color(card_bg)),
+                    border: iced::Border {
+                        color: border_c,
+                        width: 1.0,
+                        radius: 6.0.into(),
+                    },
+                    ..Default::default()
+                }),
             )
             .center(Length::Fill)
             .style(crate::styles::panel_region(

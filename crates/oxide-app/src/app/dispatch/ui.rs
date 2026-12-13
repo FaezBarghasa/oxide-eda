@@ -12,7 +12,10 @@ impl Oxide {
                 self.finish_update()
             }
             UiMsg::SetActivePcbLayer(layer) => {
-                self.interaction_state.pcb_canvas.active_layer = Some(layer);
+                *self.interaction_state.pcb_canvas.active_layer_mirror.borrow_mut() =
+                    Some(layer.clone());
+                *self.interaction_state.pcb_canvas.pending_active_layer.borrow_mut() = Some(layer);
+                self.interaction_state.pcb_canvas.clear_content_cache();
                 self.interaction_state.pcb_canvas.clear_bg_cache();
                 self.finish_update()
             }

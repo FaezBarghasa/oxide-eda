@@ -70,8 +70,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
 
             // RECORD=1: Component instance
             1 => {
-                let x = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let lib_ref = rec.get("LIBREFERENCE").unwrap_or("").to_string();
                 let designator = rec.get("DESIGNATOR").unwrap_or("").to_string();
                 let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
@@ -123,18 +123,18 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         let x_key = format!("X{i}");
                         let y_key = format!("Y{i}");
                         if let (Some(x), Some(y)) =
-                            (rec.get_coord_mm(&x_key), rec.get_coord_mm(&y_key))
+                            (rec.get_sch_coord_mm(&x_key), rec.get_sch_coord_mm(&y_key))
                         {
-                            points.push(Point::new(x, y));
+                            points.push(Point::new(x, 210.0 - y));
                         }
                     }
                 }
 
                 if points.len() < 2 {
-                    let x1 = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                    let y1 = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
-                    let x2 = rec.get_coord_mm("CORNER.X").unwrap_or(x1 + 10.0);
-                    let y2 = rec.get_coord_mm("CORNER.Y").unwrap_or(y1);
+                    let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                    let y1 = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1 + 10.0);
+                    let y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
                     points = vec![Point::new(x1, y1), Point::new(x2, y2)];
                 }
 
@@ -150,8 +150,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
 
             // RECORD=29: Junction
             29 => {
-                let x = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 sheet.junctions.push(Junction {
                     uuid: Uuid::now_v7(),
                     position: Point::new(x, y),
@@ -163,8 +163,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=4: Net Label
             4 => {
                 let text = rec.get("TEXT").unwrap_or("").to_string();
-                let x = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
 
                 sheet.labels.push(Label {
@@ -183,8 +183,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=17: Power Port (mapped to Power label in Oxide)
             17 => {
                 let text = rec.get("TEXT").unwrap_or("GND").to_string();
-                let x = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
 
                 sheet.labels.push(Label {
@@ -207,9 +207,10 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 for i in 1..=count {
                     let x_key = format!("X{i}");
                     let y_key = format!("Y{i}");
-                    if let (Some(x), Some(y)) = (rec.get_coord_mm(&x_key), rec.get_coord_mm(&y_key))
+                    if let (Some(x), Some(y)) =
+                        (rec.get_sch_coord_mm(&x_key), rec.get_sch_coord_mm(&y_key))
                     {
-                        points.push(Point::new(x, y));
+                        points.push(Point::new(x, 210.0 - y));
                     }
                 }
                 for w in points.windows(2) {
@@ -223,10 +224,10 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
 
             // RECORD=25: Bus Entry
             25 => {
-                let x = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
-                let cx = rec.get_coord_mm("CORNER.X").unwrap_or(x + 2.54);
-                let cy = rec.get_coord_mm("CORNER.Y").unwrap_or(y + 2.54);
+                let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let cx = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x + 2.54);
+                let cy = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y + 2.54);
 
                 sheet.bus_entries.push(BusEntry {
                     uuid: Uuid::now_v7(),
@@ -239,10 +240,10 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             14 => {
                 let sheet_name = rec.get("SHEETNAME").unwrap_or("").to_string();
                 let file_name = rec.get("FILENAME").unwrap_or("").to_string();
-                let x = rec.get_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = rec.get_coord_mm("LOCATION.Y").unwrap_or(0.0);
-                let xs = rec.get_coord_mm("XSIZE").unwrap_or(50.0);
-                let ys = rec.get_coord_mm("YSIZE").unwrap_or(30.0);
+                let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let xs = rec.get_sch_coord_mm("XSIZE").unwrap_or(50.0);
+                let ys = rec.get_sch_coord_mm("YSIZE").unwrap_or(30.0);
 
                 sheet.child_sheets.push(ChildSheet {
                     uuid: Uuid::now_v7(),

@@ -35,6 +35,7 @@ impl PanelPosition {
             | PanelKind::SchList
             | PanelKind::Drc
             | PanelKind::LayerStack
+            | PanelKind::ViewConfig
             | PanelKind::NetClasses
             | PanelKind::Variants
             | PanelKind::OutputJobs
