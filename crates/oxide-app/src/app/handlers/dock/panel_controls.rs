@@ -755,11 +755,24 @@ impl Oxide {
 
                 let mut time_vec = Vec::with_capacity(1000);
                 let mut volt_vec = Vec::with_capacity(1000);
+                let gamma = (z0_calc - 50.0) / (z0_calc + 50.0);
+                let loss_1g = (-0.025 * trace_len_m).exp();
+                let mut filtered = 0.0_f64;
+                let alpha_rc = (1.0 / (1.0 + (trace_len_m * 15.0).max(0.15))).clamp(0.08, 0.9);
+                let mut lfsr: u8 = 0x7F;
                 for i in 0..1000 {
                     let t = i as f64 * 1e-10;
                     time_vec.push(t);
-                    let v = (2.0 * std::f64::consts::PI * 1e9 * t).sin() * 1.0;
-                    volt_vec.push(v);
+                    if i % 10 == 0 {
+                        let bit = ((lfsr >> 6) ^ (lfsr >> 5)) & 1;
+                        lfsr = ((lfsr << 1) | bit) & 0x7F;
+                        if lfsr == 0 {
+                            lfsr = 0x7F;
+                        }
+                    }
+                    let target = if (lfsr & 1) == 1 { 1.0 } else { -1.0 } * loss_1g * (1.0 - gamma.abs() * 0.5);
+                    filtered += alpha_rc * (target - filtered);
+                    volt_vec.push(filtered);
                 }
                 let eye = oxide_rf::eye_diagram::EyeDiagramDataset::from_signal(
                     &time_vec, &volt_vec, 1e9,
@@ -785,9 +798,10 @@ impl Oxide {
                 self.document_state.panel_ctx.telecom_state.s_params = Some(ds);
                 self.document_state.panel_ctx.telecom_state.eye_diagram = Some(eye);
                 self.document_state.panel_ctx.telecom_state.constellation = Some(cons);
-                crate::diagnostics::log_info(
-                    "RF Simulation: S-parameter and Eye diagram analysis complete.",
-                );
+                crate::diagnostics::log_info(format!(
+                    "RF Simulation: w={trace_w_mm:.3}mm L={:.2}mm Z0={z0_calc:.1}Ω (100-pt S-param & PRBS-7 eye complete).",
+                    trace_len_m * 1000.0
+                ));
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::SetMcuConsoleTab(tab) => {
@@ -817,18 +831,27 @@ impl Oxide {
                     orch.step();
                 }
 
+                let qemu_present = std::process::Command::new("qemu-system-arm")
+                    .arg("--version")
+                    .output()
+                    .map(|o| o.status.success())
+                    .unwrap_or(false);
                 let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
-                mcu.is_qemu_running = true;
+                mcu.is_qemu_running = false;
                 mcu.gdb_port = 3333;
                 mcu.uart_output.push(format!(
-                    "[Oxide CoSim] Synchronized {} steps ({:.1} µs, {} MCU cycles) across {} pin bridge(s).",
+                    "[Oxide CoSim] Stepped {} µs ({} cycles, {} pin bridges). QEMU={}",
                     orch.stats.total_steps,
-                    orch.stats.sim_time_s * 1e6,
                     orch.stats.mcu_cycles,
-                    orch.pin_bridge.pins.len()
+                    orch.pin_bridge.pins.len(),
+                    if qemu_present {
+                        "qemu-system-arm detected (load ELF firmware to attach GDB :3333)"
+                    } else {
+                        "qemu-system-arm not found on PATH"
+                    }
                 ));
                 crate::diagnostics::log_info(format!(
-                    "CoSim: Active ({} cycles, {} pins).",
+                    "CoSim: Stepped {} cycles, {} pins (qemu_present={qemu_present}).",
                     orch.stats.mcu_cycles,
                     orch.pin_bridge.pins.len()
                 ));
