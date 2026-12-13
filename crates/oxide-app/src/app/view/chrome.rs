@@ -88,7 +88,37 @@ impl Oxide {
             .into()
         };
 
+        let qa_btn = |label: &'static str, msg: MenuMessage| -> Element<'static, Message> {
+            button(iced::widget::text(label).size(10).color(text_c))
+                .padding([3, 6])
+                .on_press(Message::Menu(msg))
+                .style(move |_: &iced::Theme, status: button::Status| {
+                    let hovered =
+                        matches!(status, button::Status::Hovered | button::Status::Pressed);
+                    button::Style {
+                        background: if hovered {
+                            Some(Background::Color(hover_c))
+                        } else {
+                            None
+                        },
+                        text_color: text_c,
+                        border: Border {
+                            color: Color::TRANSPARENT,
+                            width: 0.0,
+                            radius: 3.0.into(),
+                        },
+                        ..Default::default()
+                    }
+                })
+                .into()
+        };
+
         let controls = row![
+            qa_btn("Open", MenuMessage::OpenProject),
+            qa_btn("Save", MenuMessage::Save),
+            qa_btn("Undo", MenuMessage::Undo),
+            qa_btn("Redo", MenuMessage::Redo),
+            qa_btn("Prefs", MenuMessage::OpenPreferences),
             chrome_btn(
                 h_min.clone(),
                 Message::Window(WindowMsg::MinimizeMainWindow),
@@ -107,7 +137,8 @@ impl Oxide {
                 close_hover,
                 Color::WHITE,
             ),
-        ];
+        ]
+        .align_y(Alignment::Center);
 
         // Left-pad the menu row so the wordmark doesn't sit flush against
         // the window edge; controls stay flush-right so their hover boxes

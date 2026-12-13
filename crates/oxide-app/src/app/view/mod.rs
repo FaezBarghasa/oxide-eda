@@ -353,11 +353,21 @@ impl Oxide {
                 .style(crate::styles::toolbar_strip(&document.panel_ctx.tokens));
             main = main.push(placeholder);
         }
-        let main = main
+        let mut main = main
             .push(center_row)
             .push(bottom_handle)
-            .push(bottom)
-            .push(status);
+            .push(bottom);
+        if let Some(board) = self.active_pcb() {
+            let layer_names: Vec<String> = board.layers.iter().map(|l| l.name.clone()).collect();
+            let layer_strip = status_bar::view_pcb_layer_strip(
+                &layer_names,
+                interaction.pcb_canvas.active_layer.as_deref(),
+                &document.panel_ctx.tokens,
+            )
+            .map(|msg| Message::Ui(msg));
+            main = main.push(layer_strip);
+        }
+        let main = main.push(status);
 
         // Borderless window needs its own edge-resize hit zones — the OS
         // frame would normally handle this, but `decorations: false`

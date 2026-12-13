@@ -11,6 +11,16 @@ impl Oxide {
                 crate::fonts::write_theme_pref(id);
                 self.finish_update()
             }
+            UiMsg::SetActivePcbLayer(layer) => {
+                self.interaction_state.pcb_canvas.active_layer = Some(layer);
+                self.interaction_state.pcb_canvas.clear_bg_cache();
+                self.finish_update()
+            }
+            UiMsg::ToggleLayerStackPanel => {
+                self.dispatch_overlay_message(OverlayMsg::OpenPanel(
+                    crate::panels::PanelKind::LayerStack,
+                ))
+            }
             UiMsg::UnitCycled | UiMsg::StatusBar(StatusBarRequest::CycleUnit) => {
                 self.handle_unit_cycle_request();
                 self.finish_update()

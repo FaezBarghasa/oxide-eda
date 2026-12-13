@@ -236,6 +236,10 @@ pub enum UiMsg {
     /// Status-bar request (unit / grid / snap toggles, panel list,
     /// properties). Kept as its own sub-enum in `StatusBarRequest`.
     StatusBar(StatusBarRequest),
+    /// Switch active PCB routing/display layer from the bottom layer-tabs strip.
+    SetActivePcbLayer(String),
+    /// Open or focus the Layer Stackup Manager panel from the `[LS]` button.
+    ToggleLayerStackPanel,
     /// Toggle electrical-hotspot snapping (the keymap's
     /// `toggle_electrical_grid` command). Namespaced here rather than as
     /// a flat root variant, per ADR-0001 D3.
