@@ -82,9 +82,11 @@ impl UiCatalog {
     /// The JSON is a map of `.rcs` file name to list of command objects, which
     /// deserializes directly to `HashMap<String, Vec<UiCommand>>`.
     pub fn load() -> Self {
-        let json =
-            include_str!("../../../../refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
-        let files: std::collections::HashMap<String, Vec<UiCommand>> = serde_json::from_str(json)
+        let json = std::fs::read_to_string(
+            "refernces/AltiumDesigner/decompiled/altium_ui_catalog.json",
+        )
+        .unwrap_or_else(|_| "{}".to_string());
+        let files: std::collections::HashMap<String, Vec<UiCommand>> = serde_json::from_str(&json)
             .unwrap_or_else(|e| panic!("failed to parse embedded Altium UI catalog: {e}"));
         Self { files }
     }

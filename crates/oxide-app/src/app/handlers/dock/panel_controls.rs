@@ -837,7 +837,7 @@ impl Oxide {
                     .map(|o| o.status.success())
                     .unwrap_or(false);
                 let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
-                mcu.is_qemu_running = false;
+                mcu.is_qemu_running = qemu_present;
                 mcu.gdb_port = 3333;
                 mcu.uart_output.push(format!(
                     "[Oxide CoSim] Stepped {} µs ({} cycles, {} pin bridges). QEMU={}",

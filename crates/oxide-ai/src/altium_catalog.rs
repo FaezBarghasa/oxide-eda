@@ -72,9 +72,11 @@ impl AltiumCatalog {
     }
 
     fn load() -> Self {
-        let json =
-            include_str!("../../../refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
-        let raw: HashMap<String, Vec<AltiumUiCommand>> = serde_json::from_str(json)
+        let json = std::fs::read_to_string(
+            "refernces/AltiumDesigner/decompiled/altium_ui_catalog.json",
+        )
+        .unwrap_or_else(|_| "{}".to_string());
+        let raw: HashMap<String, Vec<AltiumUiCommand>> = serde_json::from_str(&json)
             .unwrap_or_else(|e| panic!("failed to parse altium_ui_catalog.json: {e}"));
 
         let mut entries = Vec::new();
