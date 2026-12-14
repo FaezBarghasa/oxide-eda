@@ -13,15 +13,20 @@ fn swatch_row<'a>(
     name: &'static str,
     kind: &'static str,
     color: Color,
+    hidden: bool,
     tokens: &oxide_types::theme::ThemeTokens,
 ) -> Element<'a, PanelMsg> {
-    let text_c = theme_ext::text_primary(tokens);
-    let muted_c = theme_ext::text_secondary(tokens);
+    let text_c = if hidden {
+        dna::TEXT_MUTED_AA
+    } else {
+        theme_ext::text_primary(tokens)
+    };
+    let muted_c = dna::TEXT_MUTED_AA;
     let swatch = container(Space::new())
         .width(Length::Fixed(10.0))
         .height(Length::Fixed(10.0))
         .style(move |_: &iced::Theme| container::Style {
-            background: Some(Background::Color(color)),
+            background: Some(Background::Color(if hidden { dna::SURFACE_SUNKEN } else { color })),
             border: Border {
                 color: dna::BORDER_HAIRLINE,
                 width: 1.0,
@@ -30,9 +35,17 @@ fn swatch_row<'a>(
             ..Default::default()
         });
 
+    let eye_svg = iced::widget::svg::Handle::from_memory(
+        if hidden {
+            br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><line x1="2" y1="2" x2="14" y2="14" stroke="#ADADAD" stroke-width="1.6"/></svg>"##.as_slice()
+        } else {
+            br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="#739155"/></svg>"##.as_slice()
+        },
+    );
+
     button(
         row![
-            text("•").size(10).color(dna::STATUS_PASS),
+            iced::widget::svg(eye_svg).width(12).height(12),
             swatch,
             text(name).size(10).color(text_c),
             Space::new().width(Length::Fill),
@@ -62,11 +75,18 @@ pub fn view_view_config<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             .size(10)
             .color(dna::ACCENT_SELECTION),
     );
-    body = body.push(swatch_row("[1] Top Layer (T)", "Signal", dna::PCB_TOP_CU, &ctx.tokens));
+    body = body.push(swatch_row(
+        "[1] Top Layer (T)",
+        "Signal",
+        dna::PCB_TOP_CU,
+        ctx.collapsed_sections.contains("layer:[1] Top Layer (T)"),
+        &ctx.tokens,
+    ));
     body = body.push(swatch_row(
         "[2] Bottom Layer (B)",
         "Signal",
         dna::PCB_BOT_CU,
+        ctx.collapsed_sections.contains("layer:[2] Bottom Layer (B)"),
         &ctx.tokens,
     ));
 
@@ -120,12 +140,14 @@ pub fn view_view_config<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         "Keep-Out Layer",
         "Keepout",
         Color::from_rgb8(0xFF, 0x00, 0xFF),
+        ctx.collapsed_sections.contains("layer:Keep-Out Layer"),
         &ctx.tokens,
     ));
     body = body.push(swatch_row(
         "Multi-Layer",
         "Pads/Vias",
         dna::PCB_MULTI_PAD,
+        ctx.collapsed_sections.contains("layer:Multi-Layer"),
         &ctx.tokens,
     ));
 

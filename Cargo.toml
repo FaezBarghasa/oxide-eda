@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/oxide-app",
+    "crates/pcb-geom",
     "crates/oxide-engine",
     "crates/oxide-bom",
     "crates/oxide-types",
@@ -39,6 +40,7 @@ members = [
 # still built explicitly with `-p oxide-library-server` / `-p chrome-catalog`.
 default-members = [
     "crates/oxide-app",
+    "crates/pcb-geom",
     "crates/oxide-engine",
     "crates/oxide-types",
     "crates/oxide-erc",

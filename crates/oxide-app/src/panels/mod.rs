@@ -11,11 +11,18 @@ use oxide_widgets::theme_ext;
 use oxide_widgets::tree_view::{TreeIcon, TreeMsg, TreeNode, TreeView};
 use std::sync::OnceLock;
 
+pub mod active_bom_panel;
 pub mod components_panel;
 mod element_properties;
 mod footprint_editor_properties;
 pub mod history;
+pub mod project_options_panel;
 mod properties_parameters;
+pub mod releaser_panel;
+pub mod routing_hud_overlay;
+pub mod routing_hud_overlay;
+pub mod rules_wizard;
+pub mod rules_wizard;
 mod symbol_editor_properties;
 
 // v0.14.x -- domain modules split out of the former single-file panels module.
@@ -229,7 +236,10 @@ impl PanelKind {
             | PanelKind::SchFilter
             | PanelKind::SchList
             | PanelKind::Snippets => has_schematic,
-            PanelKind::Drc | PanelKind::LayerStack | PanelKind::ViewConfig | PanelKind::NetClasses => has_pcb,
+            PanelKind::Drc
+            | PanelKind::LayerStack
+            | PanelKind::ViewConfig
+            | PanelKind::NetClasses => has_pcb,
             PanelKind::Properties
             | PanelKind::Filter
             | PanelKind::Signal

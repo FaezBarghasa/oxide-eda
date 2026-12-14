@@ -88,11 +88,15 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         }
     }
 
-    // 3. Process Vias stream
-    if let Ok(vias_data) = cfb.get_stream("Vias").or_else(|_| cfb.get_stream("Vias6"))
-        && let Ok(records) = parse_record_stream(&vias_data)
-    {
-        parse_vias(&records, &mut board);
+    // 3. Process Vias stream (text records or binary Vias6 records)
+    if let Ok(vias_data) = cfb.get_stream("Vias").or_else(|_| cfb.get_stream("Vias6")) {
+        if let Ok(records) = parse_record_stream(&vias_data)
+            && !records.is_empty()
+        {
+            parse_vias(&records, &mut board);
+        } else if vias_data.len() >= 31 {
+            parse_binary_vias(&vias_data, &mut board);
+        }
     }
 
     // 4. Process Components & Pads stream
@@ -518,6 +522,38 @@ fn parse_all_pcb_records(records: &[AltiumRecord], board: &mut PcbBoard) {
                 via_span: None,
             });
         }
+    }
+}
+
+fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
+    // Altium PCB6 binary Via record: 1-byte type (0x03) + 4-byte record length + payload.
+    let mut off = 0usize;
+    while off + 5 <= data.len() {
+        let rec_type = data[off];
+        let rec_len = u32::from_le_bytes([data[off + 1], data[off + 2], data[off + 3], data[off + 4]]) as usize;
+        off += 5;
+        if rec_len == 0 || off + rec_len > data.len() {
+            break;
+        }
+        if rec_type == 3 && rec_len >= 29 {
+            let p = &data[off..off + rec_len];
+            let x_raw = i32::from_le_bytes([p[13], p[14], p[15], p[16]]);
+            let y_raw = i32::from_le_bytes([p[17], p[18], p[19], p[20]]);
+            let diam_raw = i32::from_le_bytes([p[21], p[22], p[23], p[24]]);
+            let hole_raw = i32::from_le_bytes([p[25], p[26], p[27], p[28]]);
+            const UNITS_PER_MM: f64 = 10_000.0 / 0.0254;
+            board.vias.push(Via {
+                uuid: Uuid::now_v7(),
+                position: Point::new(x_raw as f64 / UNITS_PER_MM, y_raw as f64 / UNITS_PER_MM),
+                diameter: (diam_raw as f64 / UNITS_PER_MM).max(0.4),
+                drill: (hole_raw as f64 / UNITS_PER_MM).max(0.2),
+                layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
+                net: 0,
+                via_type: ViaType::Through,
+                via_span: None,
+            });
+        }
+        off += rec_len;
     }
 }
 
