@@ -1,7 +1,7 @@
 //! Visual Diff Review panel implementation for Oxide EDA.
 //! Side-by-side visual comparison and explicit engineer approval for Git/AI-proposed changes.
 
-use iced::widget::{Column, Space, button, container, row, scrollable, text};
+use iced::widget::{Column, button, container, row, scrollable, text};
 use iced::{Element, Length};
 use oxide_widgets::theme_ext;
 
@@ -14,44 +14,51 @@ pub fn view_ai_diff<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let mut col: Column<'a, PanelMsg> = Column::new().spacing(4).padding(6).width(Length::Fill);
 
     col = col.push(
-        row![
-            section_title("Visual Diff & Revision Merge Review", &ctx.tokens),
-            Space::new().width(Length::Fill).height(Length::Shrink),
-            button(
-                text("Accept & Apply Merge")
-                    .size(11)
-                    .color(theme_ext::text_primary(&ctx.tokens)),
-            )
-            .padding([6, 14])
-            .on_press(PanelMsg::AcceptAiProposal)
-            .style(crate::styles::menu_item(&ctx.tokens)),
-            Space::new().width(6).height(Length::Shrink),
-            button(
-                text("Discard Proposal")
-                    .size(11)
-                    .color(theme_ext::text_secondary(&ctx.tokens)),
-            )
-            .padding([6, 14])
-            .on_press(PanelMsg::DiscardAiProposal)
-            .style(crate::styles::menu_item(&ctx.tokens)),
-        ]
-        .align_y(iced::Alignment::Center),
+        Column::new()
+            .spacing(4)
+            .width(Length::Fill)
+            .push(section_title("Visual Diff & Merge Review", &ctx.tokens))
+            .push(
+                row![
+                    button(
+                        text("Accept & Apply Merge")
+                            .size(11)
+                            .color(theme_ext::text_primary(&ctx.tokens)),
+                    )
+                    .padding([4, 8])
+                    .on_press(PanelMsg::AcceptAiProposal)
+                    .style(crate::styles::menu_item(&ctx.tokens)),
+                    button(
+                        text("Discard Proposal")
+                            .size(11)
+                            .color(theme_ext::text_secondary(&ctx.tokens)),
+                    )
+                    .padding([4, 8])
+                    .on_press(PanelMsg::DiscardAiProposal)
+                    .style(crate::styles::menu_item(&ctx.tokens)),
+                ]
+                .spacing(6)
+                .align_y(iced::Alignment::Center),
+            ),
     );
 
     col = col.push(separator(&ctx.tokens));
 
-    // Proposed changes table header
+    // Proposed changes table header (stacked so 240px docks never clip)
     col = col.push(
-        row![
-            text("Classified Geometric & Topological Changes")
-                .size(10)
-                .color(theme_ext::text_secondary(&ctx.tokens)),
-            Space::new().width(Length::Fill).height(Length::Shrink),
-            text("Fail-Closed Release Gate: Active | Mode: Unified Overlay")
-                .size(10)
-                .color(theme_ext::accent(&ctx.tokens)),
-        ]
-        .align_y(iced::Alignment::Center),
+        Column::new()
+            .spacing(2)
+            .width(Length::Fill)
+            .push(
+                text("Classified Geometric & Topological Changes")
+                    .size(10)
+                    .color(theme_ext::text_secondary(&ctx.tokens)),
+            )
+            .push(
+                text("Release Gate: Active | Unified Overlay")
+                    .size(10)
+                    .color(theme_ext::accent(&ctx.tokens)),
+            ),
     );
 
     let mut diff_col = Column::new().spacing(4);

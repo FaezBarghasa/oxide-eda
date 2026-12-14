@@ -7,9 +7,7 @@
 //! the on-screen 96×31 logical size. Regenerate via
 //! `python installer/build-wordmark.py`.
 
-use std::sync::LazyLock;
-
-use iced::widget::{button, container, image, row, text};
+use iced::widget::{button, container, row, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 use iced_aw::menu::{DrawPath, Item, Menu, MenuBar};
 use iced_aw::style::menu_bar as menu_style;

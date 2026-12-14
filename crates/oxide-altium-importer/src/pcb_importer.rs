@@ -116,6 +116,15 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         }
     }
 
+    // 5. Process Polygons / Polygons6 stream
+    if let Ok(poly_data) = cfb
+        .get_stream("Polygons")
+        .or_else(|_| cfb.get_stream("Polygons6"))
+        && let Ok(records) = parse_record_stream(&poly_data)
+    {
+        parse_polygons(&records, &mut board);
+    }
+
     // 5. Check FileHeader stream for all records combined
     if let Ok(header_data) = cfb
         .get_stream("FileHeader")
@@ -509,5 +518,42 @@ fn parse_all_pcb_records(records: &[AltiumRecord], board: &mut PcbBoard) {
                 via_span: None,
             });
         }
+    }
+}
+
+fn parse_polygons(records: &[AltiumRecord], board: &mut PcbBoard) {
+    for rec in records {
+        let mut pts = Vec::new();
+        let mut idx = 0usize;
+        while let (Some(x), Some(y)) = (
+            rec.get_coord_mm(&format!("VX{idx}")),
+            rec.get_coord_mm(&format!("VY{idx}")),
+        ) {
+            pts.push(Point::new(x, y));
+            idx += 1;
+        }
+        if pts.len() < 3 {
+            continue;
+        }
+        let layer = rec
+            .get("LAYER")
+            .unwrap_or("Top Layer")
+            .to_string();
+        let net = rec.get_i64("NET").unwrap_or(0) as u32;
+        let name = rec.get("NAME").unwrap_or("Polygon").to_string();
+        board.zones.push(oxide_types::pcb::Zone {
+            uuid: Uuid::now_v7(),
+            net,
+            net_name: name,
+            layer,
+            outline: pts,
+            clearance: rec.get_coord_mm("TRACKWIDTH").unwrap_or(0.2),
+            min_thickness: 0.2,
+            fill_type: Default::default(),
+            priority: rec.get_i64("POURINDEX").unwrap_or(0) as u32,
+            thermal_relief: true,
+            thermal_gap: 0.3,
+            thermal_width: 0.3,
+        });
     }
 }
