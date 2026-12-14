@@ -22,41 +22,7 @@ use crate::styles;
 /// 1× / 2× / 3× the on-screen 96×31 logical size. Picked at view-time by
 /// window scale factor so the lockup renders 1:1 with device pixels —
 /// which is the only way to get crisp path-text at a size this small
-/// (resvg's path rasterization has no font hinting, so a single SVG
-/// stretched across DPI tiers aliases at the stems). Regenerate with
-/// `python installer/build-wordmark.py` after editing the source SVGs.
-static BRAND_WORDMARK_WHITE_1X: LazyLock<image::Handle> = LazyLock::new(|| {
-    image::Handle::from_bytes(
-        include_bytes!("../../assets/brand/generated/wordmark-white-1x.png").as_slice(),
-    )
-});
-static BRAND_WORDMARK_WHITE_2X: LazyLock<image::Handle> = LazyLock::new(|| {
-    image::Handle::from_bytes(
-        include_bytes!("../../assets/brand/generated/wordmark-white-2x.png").as_slice(),
-    )
-});
-static BRAND_WORDMARK_WHITE_3X: LazyLock<image::Handle> = LazyLock::new(|| {
-    image::Handle::from_bytes(
-        include_bytes!("../../assets/brand/generated/wordmark-white-3x.png").as_slice(),
-    )
-});
-static BRAND_WORDMARK_BLACK_1X: LazyLock<image::Handle> = LazyLock::new(|| {
-    image::Handle::from_bytes(
-        include_bytes!("../../assets/brand/generated/wordmark-black-1x.png").as_slice(),
-    )
-});
-static BRAND_WORDMARK_BLACK_2X: LazyLock<image::Handle> = LazyLock::new(|| {
-    image::Handle::from_bytes(
-        include_bytes!("../../assets/brand/generated/wordmark-black-2x.png").as_slice(),
-    )
-});
-static BRAND_WORDMARK_BLACK_3X: LazyLock<image::Handle> = LazyLock::new(|| {
-    image::Handle::from_bytes(
-        include_bytes!("../../assets/brand/generated/wordmark-black-3x.png").as_slice(),
-    )
-});
-
-/// Logical on-screen size of the wordmark (matches the SVG aspect of
+/// Logical on-screen size of the wordmark.
 /// 1600:520 → ~3.08:1). Changing this requires regenerating the PNGs at
 /// matching multiples via `build-wordmark.py`. Stored as `f32` because
 /// `iced::widget::Image::{width,height}` take `impl Into<Length>` and

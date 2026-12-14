@@ -711,18 +711,33 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     // is Linear so fractional in-between scales (e.g. 1.5×) downsample
     // cleanly from the 2× asset rather than hard-pixelating.
     let dark = is_dark_surface(tokens.toolbar_bg);
-    let handle = match (dark, wordmark_tier(ctx.scale_factor)) {
-        (true, 1) => (*BRAND_WORDMARK_WHITE_1X).clone(),
-        (true, 2) => (*BRAND_WORDMARK_WHITE_2X).clone(),
-        (true, _) => (*BRAND_WORDMARK_WHITE_3X).clone(),
-        (false, 1) => (*BRAND_WORDMARK_BLACK_1X).clone(),
-        (false, 2) => (*BRAND_WORDMARK_BLACK_2X).clone(),
-        (false, _) => (*BRAND_WORDMARK_BLACK_3X).clone(),
+    let _ = wordmark_tier(ctx.scale_factor);
+    let text_color = if dark {
+        crate::styles::dna::TEXT_PRIMARY
+    } else {
+        iced::Color::from_rgb8(0x1E, 0x1E, 0x1E)
     };
-    let wordmark = image(handle)
-        .width(WORDMARK_LOGICAL_W)
-        .height(WORDMARK_LOGICAL_H)
-        .filter_method(image::FilterMethod::Linear);
+    let mark_svg = iced::widget::svg::Handle::from_memory(
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="none" stroke="#E8912D" stroke-width="2.2"/><circle cx="12" cy="12" r="3.5" fill="#E8912D"/></svg>"##
+            .as_slice(),
+    );
+    let wordmark = container(
+        row![
+            iced::widget::svg(mark_svg).width(16).height(16),
+            text("Oxide")
+                .size(14)
+                .color(text_color)
+                .font(iced::Font {
+                    weight: iced::font::Weight::Bold,
+                    ..iced::Font::DEFAULT
+                }),
+        ]
+        .spacing(6)
+        .align_y(iced::Alignment::Center),
+    )
+    .width(WORDMARK_LOGICAL_W)
+    .height(WORDMARK_LOGICAL_H)
+    .align_y(iced::alignment::Vertical::Center);
 
     // Just the wordmark + menu roots. The caller decides how to wrap this
     // (plain strip on secondary windows, draggable chrome with window

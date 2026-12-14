@@ -22,6 +22,12 @@ pub mod dna {
     pub const ACCENT_SELECTION: Color = Color::from_rgb(0x62 as f32 / 255.0, 0x83 as f32 / 255.0, 0xA2 as f32 / 255.0);
     pub const STATUS_PASS: Color = Color::from_rgb(0x73 as f32 / 255.0, 0x91 as f32 / 255.0, 0x55 as f32 / 255.0);
     pub const STATUS_WARN: Color = Color::from_rgb(0x9B as f32 / 255.0, 0x65 as f32 / 255.0, 0x48 as f32 / 255.0);
+    pub const TEXT_PRIMARY: Color = Color::from_rgb(0xDC as f32 / 255.0, 0xDC as f32 / 255.0, 0xDC as f32 / 255.0);
+    /// WCAG AA (>= 4.5:1) muted text on `SURFACE_PANEL` (#3B3B3B) and `CHROME_BAR` (#404040).
+    pub const TEXT_MUTED_AA: Color = Color::from_rgb(0xAD as f32 / 255.0, 0xAD as f32 / 255.0, 0xAD as f32 / 255.0);
+    pub const ACCENT_OXIDE: Color = Color::from_rgb(0xE8 as f32 / 255.0, 0x91 as f32 / 255.0, 0x2D as f32 / 255.0);
+    /// WCAG AA (>= 4.5:1) oxide accent for text on `SURFACE_ELEVATED` (#484848).
+    pub const ACCENT_OXIDE_ELEVATED: Color = Color::from_rgb(0xF5 as f32 / 255.0, 0xA6 as f32 / 255.0, 0x42 as f32 / 255.0);
     pub const PCB_CANVAS_BG: Color = Color::BLACK;
     pub const PCB_TOP_CU: Color = Color::from_rgb(1.0, 0.0, 0.0);
     pub const PCB_BOT_CU: Color = Color::from_rgb(0.0, 0.0, 0xFD as f32 / 255.0);
@@ -467,5 +473,56 @@ pub fn menu_item(
             text_color: text,
             ..button::Style::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dna;
+    use iced::Color;
+
+    fn relative_luminance(c: Color) -> f32 {
+        fn channel(v: f32) -> f32 {
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+    }
+
+    fn contrast_ratio(a: Color, b: Color) -> f32 {
+        let la = relative_luminance(a);
+        let lb = relative_luminance(b);
+        let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn dna_text_pairs_meet_wcag_aa() {
+        let surfaces = [
+            ("SURFACE_PANEL", dna::SURFACE_PANEL),
+            ("CHROME_BAR", dna::CHROME_BAR),
+            ("SURFACE_SUNKEN", dna::SURFACE_SUNKEN),
+            ("SURFACE_ELEVATED", dna::SURFACE_ELEVATED),
+        ];
+        for (name, bg) in surfaces {
+            let primary = contrast_ratio(dna::TEXT_PRIMARY, bg);
+            assert!(primary >= 4.5, "TEXT_PRIMARY on {name} = {primary:.2}:1 < 4.5:1");
+        }
+        for (name, bg) in [
+            ("SURFACE_PANEL", dna::SURFACE_PANEL),
+            ("CHROME_BAR", dna::CHROME_BAR),
+            ("SURFACE_SUNKEN", dna::SURFACE_SUNKEN),
+        ] {
+            let muted = contrast_ratio(dna::TEXT_MUTED_AA, bg);
+            assert!(muted >= 4.5, "TEXT_MUTED_AA on {name} = {muted:.2}:1 < 4.5:1");
+        }
+        let accent_elevated = contrast_ratio(dna::ACCENT_OXIDE_ELEVATED, dna::SURFACE_ELEVATED);
+        assert!(
+            accent_elevated >= 4.5,
+            "ACCENT_OXIDE_ELEVATED on SURFACE_ELEVATED = {accent_elevated:.2}:1 < 4.5:1"
+        );
     }
 }
