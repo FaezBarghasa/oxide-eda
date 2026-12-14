@@ -400,7 +400,7 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             button(
                 row![
                     text(idx).size(9).color(crate::styles::dna::STATUS_PASS),
-                    text("→").size(9).color(crate::styles::dna::STATUS_PASS),
+                    iced::widget::svg(crate::styles::dna::svg_check()).width(10).height(10),
                     text(label).size(10).color(primary),
                     Space::new().width(Length::Fill),
                     text(container_name).size(9).color(muted),
@@ -494,7 +494,7 @@ pub fn view_bom_studio<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             let has_fp = !fp.trim().is_empty();
             let label = if val.is_empty() { fp } else { val };
             let (st_glyph, st_color) = if has_fp {
-                ("✓", crate::styles::dna::STATUS_PASS)
+                ("OK", crate::styles::dna::STATUS_PASS)
             } else {
                 ("!", crate::styles::dna::STATUS_WARN)
             };
@@ -771,7 +771,14 @@ pub fn view_snippets_favorites<'a>(
         );
     } else {
         for name in ctx.lib_symbol_names.iter().take(25) {
-            col = col.push(text(format!("• {name}")).size(11).color(primary));
+            col = col.push(
+                row![
+                    iced::widget::svg(crate::styles::dna::svg_check()).width(10).height(10),
+                    text(name).size(11).color(primary),
+                ]
+                .spacing(4)
+                .align_y(iced::Alignment::Center),
+            );
         }
     }
 

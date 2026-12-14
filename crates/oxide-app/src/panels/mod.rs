@@ -334,12 +334,40 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
         PanelKind::Waveform => return waveform::view_waveform(ctx),
         PanelKind::Telecom => return telecom::view_telecom(ctx),
         PanelKind::McuConsole => return mcu_console::view_mcu_console(ctx),
-        PanelKind::NetClasses => altium_panels::view_net_classes(ctx),
+        PanelKind::NetClasses => Column::new()
+            .spacing(6)
+            .push(altium_panels::view_net_classes(ctx))
+            .push(rules_wizard::view_rules_wizard(
+                ctx,
+                &[],
+                oxide_types::rules_constraints::DirectionSpherePreset::Iso,
+            ))
+            .into(),
         PanelKind::Variants => variants::view(&ctx.variant_state, &ctx.tokens),
-        PanelKind::OutputJobs => altium_panels::view_output_jobs(ctx),
+        PanelKind::OutputJobs => Column::new()
+            .spacing(6)
+            .push(altium_panels::view_output_jobs(ctx))
+            .push(releaser_panel::view_project_releaser(
+                ctx,
+                &oxide_types::project_releaser::ProjectReleaser {
+                    version_tag: "v1.5.0".into(),
+                    erc_errors: 0,
+                    drc_errors: 0,
+                    outjob_artifacts: vec!["GerberX2".into(), "NCDrill".into()],
+                },
+            ))
+            .into(),
         PanelKind::SchFilter => altium_panels::view_selection_filter(ctx, true),
         PanelKind::SchList => altium_panels::view_sch_list(ctx),
-        PanelKind::BomStudio => altium_panels::view_bom_studio(ctx),
+        PanelKind::BomStudio => Column::new()
+            .spacing(6)
+            .push(altium_panels::view_bom_studio(ctx))
+            .push(active_bom_panel::view_active_bom(
+                ctx,
+                &[],
+                oxide_types::active_bom::CompactMode { enabled: false },
+            ))
+            .into(),
         PanelKind::Favorites => altium_panels::view_snippets_favorites(ctx, true),
         PanelKind::Snippets => altium_panels::view_snippets_favorites(ctx, false),
         PanelKind::Todo => altium_panels::view_todo_panel(ctx),
