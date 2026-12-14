@@ -8,6 +8,7 @@ pub mod eco;
 pub mod format;
 pub mod layer;
 pub mod markup;
+pub mod multiboard_mcad;
 pub mod net;
 pub mod pad_outline;
 pub mod pcb;
