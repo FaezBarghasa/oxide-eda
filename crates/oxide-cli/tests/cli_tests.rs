@@ -333,6 +333,6 @@ fn test_cli_mcp_and_utcp_rich_surfaces() {
         .expect("run altium-catalog stats");
     assert!(cat_stats.status.success());
     let stats_json: serde_json::Value = serde_json::from_slice(&cat_stats.stdout).unwrap();
-    assert_eq!(stats_json["total_entries"], 3004);
-    assert_eq!(stats_json["unique_commands"], 1190);
+    assert_eq!(stats_json["total_entries"], 3017);
+    assert_eq!(stats_json["unique_commands"], 1202);
 }

@@ -77,15 +77,20 @@ pub struct UiCatalog {
 }
 
 impl UiCatalog {
-    /// Load the embedded Altium UI catalog (3004 commands across 39 `.rcs` files).
+    /// Load the embedded Altium UI catalog (3017 command entries across the
+    /// 34 `.rcs` files that define commands).
     ///
     /// The JSON is a map of `.rcs` file name to list of command objects, which
-    /// deserializes directly to `HashMap<String, Vec<UiCommand>>`.
+    /// deserializes directly to `HashMap<String, Vec<UiCommand>>`. It is read
+    /// from the path relative to this crate's manifest first (so tests and
+    /// binaries work from any cwd), falling back to a cwd-relative path.
     pub fn load() -> Self {
-        let json = std::fs::read_to_string(
-            "refernces/AltiumDesigner/decompiled/altium_ui_catalog.json",
-        )
-        .unwrap_or_else(|_| "{}".to_string());
+        let from_manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
+        let from_cwd = std::path::PathBuf::from("refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
+        let json = std::fs::read_to_string(&from_manifest)
+            .or_else(|_| std::fs::read_to_string(&from_cwd))
+            .unwrap_or_else(|_| "{}".to_string());
         let files: std::collections::HashMap<String, Vec<UiCommand>> = serde_json::from_str(&json)
             .unwrap_or_else(|e| panic!("failed to parse embedded Altium UI catalog: {e}"));
         Self { files }
@@ -96,7 +101,7 @@ impl UiCatalog {
         self.files.values().flatten()
     }
 
-    /// Total number of command entries (3004).
+    /// Total number of command entries (3017 in the AD26 corpus).
     pub fn count(&self) -> usize {
         self.all_commands().count()
     }
@@ -129,11 +134,11 @@ mod tests {
     #[test]
     fn catalog_loads_all_commands() {
         let cat = UiCatalog::load();
-        assert_eq!(cat.count(), 3004, "expected 3004 command entries");
+        assert_eq!(cat.count(), 3017, "expected 3017 command entries");
         assert_eq!(
             cat.unique_command_count(),
-            1190,
-            "expected 1190 unique names"
+            1202,
+            "expected 1202 unique names"
         );
         assert!(!cat.file_names().is_empty());
     }

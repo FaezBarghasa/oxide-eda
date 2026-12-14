@@ -7,7 +7,7 @@
 //!
 //! ## Layout
 //! - [`catalog`] — the `UiCommand` / `UiCatalog` data types loaded from the
-//!   embedded JSON (3004 commands across 39 `.rcs` files).
+//!   embedded JSON (3017 commands across 34 `.rcs` files).
 //! - [`registry`] — the `CommandRegistry` that dispatches any command by
 //!   name to a registered handler.
 
@@ -24,11 +24,11 @@ mod tests {
     use super::*;
 
     /// Phase-0 exit criterion: the command registry can dispatch any of the
-    /// 3004 commands by name (never panicking).
+    /// 3017 commands by name (never panicking).
     #[test]
     fn phase0_exit_criterion_registry_dispatches_all_commands_by_name() {
         let reg = CommandRegistry::new();
-        assert_eq!(reg.catalog_count(), 3004);
+        assert_eq!(reg.catalog_count(), 3017);
         // Every distinct command name must dispatch without error.
         let (ok, not_impl, err) = reg.dispatch_all();
         assert_eq!(err, 0, "every command must be dispatchable without error");

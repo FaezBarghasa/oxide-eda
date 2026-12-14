@@ -17,7 +17,7 @@ of the Altium binaries is in progress. This plan turns that foundation into a fu
 | UI skeleton | **Exists** in `oxide-app`: canvas (camera/grid/input/draw), menu_bar, panels, keymap/catalog, dock, active_bar, app/{contracts,runtime,command,state,handlers,view,bootstrap,dispatch} |
 | Altium file import | **Exists** in `oxide-altium-importer` (CFB/OLE2 + pipe-delimited records) for `.schdoc`, `.pcbdoc`, `.schlib`, `.pcblib`, `.intlib` |
 | Engine crates | `oxide-engine`, `oxide-router`, `oxide-rules`, `oxide-sim`, `oxide-bom`, `oxide-output`, `oxide-gfx`, `oxide-renderer`, `oxide-widgets` |
-| Reverse-engineered assets | **UI command catalog (3004 commands)** from `.rcs` files; Ghidra projects for X2.EXE, AltiumMS.exe, and core engine DLLs |
+| Reverse-engineered assets | **UI command catalog (3017 commands)** from `.rcs` files; Ghidra projects for X2.EXE, AltiumMS.exe, and core engine DLLs |
 
 The plan below is organized so every phase ships a working, demoable artifact and the
 reverse-engineered assets (UI catalog + decompiled code) directly drive the work.
@@ -54,7 +54,7 @@ app/{contracts,runtime,command,state,handlers,view,bootstrap,dispatch}
 - Tests: `importer_tests.rs`, `altium_parity_tests.rs`, `real_corpus_test.rs`
 
 ### 1.3 Reverse-engineered assets (this work)
-- **UI command catalog** → `refernces/AltiumDesigner/decompiled/altium_ui_catalog.json` (3004 commands)
+- **UI command catalog** → `refernces/AltiumDesigner/decompiled/altium_ui_catalog.json` (3017 commands)
 - **Ghidra projects** → `/home/jrad/tools/ghidra_projects/{altium_main, altium_ms, altium_analysis}`
   - `altium_main`: X2.EXE (main editor, 41 MB)
   - `altium_ms`: AltiumMS.exe (shell/manager, 10 MB)
@@ -79,12 +79,12 @@ Fields: `Command` (namespace:action), `Caption` (display text, `&` = mnemonic),
 | `.rcs` file | Commands | Scope |
 |---|---|---|
 | AdvPcb.rcs | 959 | PCB editor |
-| advsch.rcs | 677 | Schematic editor |
-| WorkspaceManager.rcs | 524 | Project/workspace management |
+| advsch.rcs | 684 | Schematic editor |
+| WorkspaceManager.rcs | 526 | Project/workspace management |
 | CAMTASTIC.rcs | 274 | CAM/DFM |
 | MultiBoardAssembly.rcs | 42 | Multi-board |
 | + ~30 more (DRC, simulation, 3D, version control, …) | — | — |
-| **Total** | **3004** | — |
+| **Total** | **3017** | — |
 
 **Command namespaces observed:** `PCB:*`, `@PLSCH:*` (interactive), `InteractiveProperties:*`,
 `ExtensionManager:*`, `PCB:Import/Export`, etc.
@@ -157,7 +157,7 @@ Each phase ends with a working, demoable artifact + an exit criterion.
 - [ ] Generate a Rust `ui_catalog` module from `altium_ui_catalog.json` (commands → `#[derive]` structs + registry).
 - [ ] Build the **command registry** prototype: `CommandRegistry` with namespaced commands + params.
 
-*Exit:* iced app opens; command registry can dispatch any of the 3004 commands by name; decompiled C for X2.EXE/AltiumMS.exe is available.
+*Exit:* iced app opens; command registry can dispatch any of the 3017 commands by name; decompiled C for X2.EXE/AltiumMS.exe is available.
 
 ### Phase 1 — Data model & file I/O *(Weeks 4–10)*
 **Goal:** Complete import + add export round-trip.
@@ -179,7 +179,7 @@ Each phase ends with a working, demoable artifact + an exit criterion.
 *Exit:* Load a PCB; pan/zoom/select/move/undo — smooth.
 
 ### Phase 3 — Schematic editor *(Weeks 21–35)*
-**Goal:** Full schematic capture (from `advsch.rcs`, 677 commands).
+**Goal:** Full schematic capture (from `advsch.rcs`, 684 commands).
 - [ ] Symbol placement + rotation + pin editing (`@PLSCH:Interactive*` commands).
 - [ ] Net connection: wires, net labels, power nets, ports.
 - [ ] Page management (multi-page, page-to-page refs).
@@ -256,7 +256,7 @@ Each phase ends with a working, demoable artifact + an exit criterion.
 
 | Milestone | Deliverable |
 |---|---|
-| **M0** (Wk 3) | iced app opens; command registry dispatches all 3004 commands; X2.EXE/AltiumMS.exe decompiled C exported |
+| **M0** (Wk 3) | iced app opens; command registry dispatches all 3017 commands; X2.EXE/AltiumMS.exe decompiled C exported |
 | **M1** (Wk 10) | Open a real Altium project; round-trip save works |
 | **M2** (Wk 20) | Load + pan/zoom/select/move a PCB, undo/redo, smooth |
 | **M3** (Wk 35) | Multi-page schematic with nets/labels/annotations |

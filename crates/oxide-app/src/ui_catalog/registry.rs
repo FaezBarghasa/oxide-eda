@@ -1,5 +1,5 @@
 //! The command registry: loads the full Altium UI catalog and dispatches any
-//! of its 3004 commands by name to a registered handler.
+//! of its 3017 commands by name to a registered handler.
 //!
 //! This is the Phase-0 deliverable that makes 1:1 UI parity tractable. Every
 //! command in `altium_ui_catalog.json` is loadable and dispatchable by its
@@ -156,12 +156,12 @@ impl CommandRegistry {
         }
     }
 
-    /// Number of commands in the catalog (3004).
+    /// Number of commands in the catalog (3017).
     pub fn catalog_count(&self) -> usize {
         self.catalog.count()
     }
 
-    /// Number of distinct command names (1190).
+    /// Number of distinct command names (1202).
     pub fn unique_command_count(&self) -> usize {
         self.catalog.unique_command_count()
     }
@@ -319,8 +319,8 @@ mod tests {
     #[test]
     fn registry_loads_full_catalog() {
         let reg = CommandRegistry::new();
-        assert_eq!(reg.catalog_count(), 3004);
-        assert_eq!(reg.unique_command_count(), 1190);
+        assert_eq!(reg.catalog_count(), 3017);
+        assert_eq!(reg.unique_command_count(), 1202);
     }
 
     #[test]

@@ -72,10 +72,12 @@ impl AltiumCatalog {
     }
 
     fn load() -> Self {
-        let json = std::fs::read_to_string(
-            "refernces/AltiumDesigner/decompiled/altium_ui_catalog.json",
-        )
-        .unwrap_or_else(|_| "{}".to_string());
+        let from_manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
+        let from_cwd = std::path::PathBuf::from("refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
+        let json = std::fs::read_to_string(&from_manifest)
+            .or_else(|_| std::fs::read_to_string(&from_cwd))
+            .unwrap_or_else(|_| "{}".to_string());
         let raw: HashMap<String, Vec<AltiumUiCommand>> = serde_json::from_str(&json)
             .unwrap_or_else(|e| panic!("failed to parse altium_ui_catalog.json: {e}"));
 
