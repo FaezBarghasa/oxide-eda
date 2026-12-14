@@ -28,6 +28,12 @@ pub mod dna {
     pub const ACCENT_OXIDE: Color = Color::from_rgb(0xE8 as f32 / 255.0, 0x91 as f32 / 255.0, 0x2D as f32 / 255.0);
     /// WCAG AA (>= 4.5:1) oxide accent for text on `SURFACE_ELEVATED` (#484848).
     pub const ACCENT_OXIDE_ELEVATED: Color = Color::from_rgb(0xF5 as f32 / 255.0, 0xA6 as f32 / 255.0, 0x42 as f32 / 255.0);
+    pub const SPACE_XS: f32 = 4.0;
+    pub const SPACE_SM: f32 = 8.0;
+    pub const SPACE_MD: f32 = 12.0;
+    pub const TEXT_XS: f32 = 10.0;
+    pub const TEXT_SM: f32 = 11.0;
+    pub const TEXT_MD: f32 = 12.0;
     pub const PCB_CANVAS_BG: Color = Color::BLACK;
     pub const PCB_TOP_CU: Color = Color::from_rgb(1.0, 0.0, 0.0);
     pub const PCB_BOT_CU: Color = Color::from_rgb(0.0, 0.0, 0xFD as f32 / 255.0);

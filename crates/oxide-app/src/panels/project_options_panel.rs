@@ -1,6 +1,6 @@
 //! Project Options (ConnectionMatrix, NetIdentifierScope) & ECO Execution Panel.
 
-use iced::widget::{Column, Space, container, row, text};
+use iced::widget::{Column, Space, button, row, text};
 use iced::{Background, Border, Color, Element, Length};
 use oxide_types::project_options::{ErrorLevel, PinElectricalType, ProjectOptions};
 
@@ -43,17 +43,22 @@ pub fn view_project_options<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> 
         let mut r = row![text(label_a).size(9).color(dna::TEXT_PRIMARY).width(Length::Fixed(26.0))]
             .spacing(2)
             .align_y(iced::Alignment::Center);
-        for (_, b) in pin_types {
-            let lvl = opts.connection_matrix.get(a, b);
+        for (col_idx, (_, b)) in pin_types.iter().enumerate() {
+            let lvl = opts.connection_matrix.get(a, *b);
             let c = level_color(lvl);
             r = r.push(
-                container(Space::new())
-                    .width(Length::Fixed(14.0))
-                    .height(Length::Fixed(14.0))
-                    .style(move |_: &iced::Theme| container::Style {
+                button(Space::new().width(Length::Fill).height(Length::Fill))
+                    .width(Length::Fixed(24.0))
+                    .height(Length::Fixed(24.0))
+                    .on_press(PanelMsg::ToggleSection(format!("matrix:{label_a}:{col_idx}")))
+                    .style(move |_: &iced::Theme, status| button::Style {
                         background: Some(Background::Color(c)),
                         border: Border {
-                            color: dna::BORDER_HAIRLINE,
+                            color: if matches!(status, button::Status::Hovered) {
+                                dna::TEXT_PRIMARY
+                            } else {
+                                dna::BORDER_HAIRLINE
+                            },
                             width: 1.0,
                             radius: 2.0.into(),
                         },

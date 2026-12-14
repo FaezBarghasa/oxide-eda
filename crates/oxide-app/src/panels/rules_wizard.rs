@@ -1,6 +1,6 @@
 //! Rules & Constraints Wizard + 3D DirectionSphere camera preset strip.
 
-use iced::widget::{Column, container, row, text};
+use iced::widget::{Column, button, row, text};
 use iced::{Background, Border, Element, Length};
 use oxide_types::rules_constraints::{DesignRule, DirectionSpherePreset, RuleCategory};
 
@@ -27,10 +27,16 @@ pub fn view_rules_wizard<'a>(
     let mut cat_row = row![].spacing(4);
     for cat in categories {
         cat_row = cat_row.push(
-            container(text(format!("{cat:?}")).size(9).color(dna::TEXT_PRIMARY))
-                .padding([2, 6])
-                .style(|_: &iced::Theme| container::Style {
-                    background: Some(Background::Color(dna::SURFACE_ELEVATED)),
+            button(text(format!("{cat:?}")).size(dna::TEXT_XS).color(dna::TEXT_PRIMARY))
+                .padding([4, 8])
+                .height(Length::Fixed(24.0))
+                .on_press(PanelMsg::ToggleSection(format!("rule_cat:{cat:?}")))
+                .style(|_: &iced::Theme, status| button::Style {
+                    background: Some(Background::Color(if matches!(status, button::Status::Hovered) {
+                        dna::ACCENT_SELECTION
+                    } else {
+                        dna::SURFACE_ELEVATED
+                    })),
                     border: Border {
                         color: dna::BORDER_CONTROL,
                         width: 1.0,
