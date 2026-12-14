@@ -352,3 +352,66 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
 
     scrollable(content).width(Length::Fill).into()
 }
+
+#[cfg(test)]
+mod new_panel_tests {
+    use super::*;
+    use oxide_types::active_bom::{BomLineItem, CompactMode, PartChoice, PartRank};
+    use oxide_types::project_releaser::ProjectReleaser;
+    use oxide_types::routing_hud::{RoutingHudState, RoutingMode};
+    use oxide_types::rules_constraints::{DesignRule, DirectionSpherePreset, RuleCategory};
+
+    #[test]
+    fn all_new_ad26_panels_render_without_panic() {
+        let (app, _) = crate::app::Oxide::new();
+        let ctx = &app.document_state.panel_ctx;
+        let _ = project_options_panel::view_project_options(ctx);
+        let _ = routing_hud_overlay::view_routing_hud(&RoutingHudState {
+            active_net: "VCC_3V3".into(),
+            layer: "F.Cu".into(),
+            track_width_mm: 0.25,
+            via_diameter_mm: 0.6,
+            via_hole_mm: 0.3,
+            clearance_mm: 0.2,
+            routed_length_mm: 12.5,
+            mode: RoutingMode::PushAndShove,
+        });
+        let _ = rules_wizard::view_rules_wizard(
+            ctx,
+            &[DesignRule {
+                name: "Clearance".into(),
+                category: RuleCategory::Electrical,
+                priority: 1,
+                scope_query: "All".into(),
+                min_value_mm: 0.2,
+                enabled: true,
+            }],
+            DirectionSpherePreset::Iso,
+        );
+        let _ = active_bom_panel::view_active_bom(
+            ctx,
+            &[BomLineItem {
+                designator: "R1".into(),
+                quantity: 1,
+                choices: vec![PartChoice {
+                    mpn: "RC0805FR-0710KL".into(),
+                    manufacturer: "Yageo".into(),
+                    supplier: "LocalCache".into(),
+                    stock: 100,
+                    unit_price_usd: 0.02,
+                    rank: PartRank::Primary,
+                }],
+            }],
+            CompactMode { enabled: false },
+        );
+        let _ = releaser_panel::view_project_releaser(
+            ctx,
+            &ProjectReleaser {
+                version_tag: "v1.0.0".into(),
+                erc_errors: 0,
+                drc_errors: 0,
+                outjob_artifacts: vec!["gerbers.zip".into()],
+            },
+        );
+    }
+}

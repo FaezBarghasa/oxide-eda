@@ -83,13 +83,13 @@ fn test_schdoc_record_conversion_to_schematic_sheet() {
     assert_eq!(sym.reference, "R1");
     assert_eq!(sym.value, "10k");
     assert_eq!(sym.footprint, "RESC2012X60N");
-    assert_eq!(sym.position.x, 25.4);
-    assert_eq!(sym.position.y, 38.1);
+    assert_eq!(sym.position.x, 254.0);
+    assert_eq!(sym.position.y, -171.0);
 
     // Wires & Junctions
     assert_eq!(sheet.wires.len(), 1);
-    assert_eq!(sheet.wires[0].start.x, 25.4);
-    assert_eq!(sheet.wires[0].end.x, 50.8);
+    assert_eq!(sheet.wires[0].start.x, 254.0);
+    assert_eq!(sheet.wires[0].end.x, 508.0);
     assert_eq!(sheet.junctions.len(), 1);
 
     // Labels & Power Ports

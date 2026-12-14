@@ -1,5 +1,8 @@
 //! Pure 2D/3D PCB geometry, clearance queries, and LookAhead routing solver (zero iced dependency).
 
+pub mod rtree;
+pub mod unigraph;
+
 use oxide_types::routing_hud::{LookAheadSegment, compute_lookahead_45};
 use oxide_types::schematic::Point;
 

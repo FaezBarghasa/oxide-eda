@@ -41,6 +41,18 @@ pub mod dna {
     pub const PCB_MULTI_PAD: Color = Color::from_rgb(0xC0 as f32 / 255.0, 0xC0 as f32 / 255.0, 0xC0 as f32 / 255.0);
     pub const PCB_HOLE_TEAL: Color = Color::from_rgb(0.0, 0x91 as f32 / 255.0, 0x90 as f32 / 255.0);
     pub const PCB_DRC_VIOLATION: Color = Color::from_rgb(0.0, 1.0, 0.0);
+
+    pub fn svg_check() -> iced::widget::svg::Handle {
+        iced::widget::svg::Handle::from_memory(
+            br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><polyline points="3,8.5 6.5,12 13,4.5" fill="none" stroke="#739155" stroke-width="2"/></svg>"##.as_slice(),
+        )
+    }
+
+    pub fn svg_warn() -> iced::widget::svg::Handle {
+        iced::widget::svg::Handle::from_memory(
+            br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><polygon points="8,2 14.5,13.5 1.5,13.5" fill="none" stroke="#E8912D" stroke-width="1.6"/><line x1="8" y1="6.5" x2="8" y2="9.8" stroke="#E8912D" stroke-width="1.6"/><circle cx="8" cy="11.8" r="0.9" fill="#E8912D"/></svg>"##.as_slice(),
+        )
+    }
 }
 
 // ─── Color conversion ─────────────────────────────────────────

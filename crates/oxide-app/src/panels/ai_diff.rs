@@ -105,22 +105,22 @@ pub fn view_ai_diff<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                         .color(theme_ext::text_primary(&ctx.tokens))
                         .width(Length::FillPortion(3)),
                     button(
-                        text("✓")
-                            .size(10)
-                            .color(iced::Color::from_rgb(0.2, 0.9, 0.3))
+                        iced::widget::svg(crate::styles::dna::svg_check())
+                            .width(12)
+                            .height(12),
                     )
-                    .padding([2, 6])
+                    .padding([4, 6])
                     .on_press(PanelMsg::CherryPickDiffItem {
                         item_index: idx,
                         accept: true,
                     })
                     .style(crate::styles::menu_item(&ctx.tokens)),
                     button(
-                        text("✕")
-                            .size(10)
-                            .color(iced::Color::from_rgb(0.9, 0.3, 0.3))
+                        iced::widget::svg(crate::styles::dna::svg_warn())
+                            .width(12)
+                            .height(12),
                     )
-                    .padding([2, 6])
+                    .padding([4, 6])
                     .on_press(PanelMsg::CherryPickDiffItem {
                         item_index: idx,
                         accept: false,
