@@ -79,6 +79,13 @@ impl Oxide {
             }
             crate::panels::PanelMsg::ToggleSection(key) => {
                 let key = key.clone();
+                if let Some(layer) = key.strip_prefix("layer:") {
+                    let layer_name = layer.to_string();
+                    if !self.interaction_state.pcb_canvas.hidden_layers.remove(&layer_name) {
+                        self.interaction_state.pcb_canvas.hidden_layers.insert(layer_name);
+                    }
+                    self.interaction_state.pcb_canvas.clear_content_cache();
+                }
                 if !self
                     .document_state
                     .panel_ctx

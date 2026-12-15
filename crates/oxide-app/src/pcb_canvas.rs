@@ -116,6 +116,7 @@ pub struct PcbCanvas {
     pub active_layer_mirror: std::cell::RefCell<Option<String>>,
     /// Pending active layer pushed from the bottom layer-tabs strip into `State`.
     pub pending_active_layer: std::cell::RefCell<Option<String>>,
+    pub hidden_layers: std::collections::HashSet<String>,
     /// Runtime-staged GLB models (from STEP/VRML/glTF/GLB via `oxide_renderer::pcb3d`) keyed by refdes.
     pub staged_3d_models: std::collections::HashMap<String, oxide_renderer::pcb3d::RuntimeGlbModel>,
 }
@@ -127,6 +128,14 @@ impl Default for PcbCanvas {
 }
 
 impl PcbCanvas {
+    pub fn is_layer_hidden(&self, layer_name: &str) -> bool {
+        let lower = layer_name.to_ascii_lowercase();
+        self.hidden_layers.iter().any(|h| {
+            let hl = h.to_ascii_lowercase();
+            hl.contains(&lower) || lower.contains(&hl)
+        })
+    }
+
     pub fn new() -> Self {
         let colors = oxide_types::theme::canvas_colors(oxide_types::theme::ThemeId::Oxide);
         Self {
@@ -160,6 +169,7 @@ impl PcbCanvas {
             view_mode_3d_mirror: std::cell::Cell::new(false),
             active_layer_mirror: std::cell::RefCell::new(None),
             pending_active_layer: std::cell::RefCell::new(None),
+            hidden_layers: std::collections::HashSet::new(),
             staged_3d_models: std::collections::HashMap::new(),
         }
     }
@@ -1380,8 +1390,9 @@ impl canvas::Program<Message> for PcbCanvas {
                 // Bottom copper layer traces/pads (under substrate)
                 let bot_copper_color = Color::from_rgba(0.25, 0.55, 0.90, 0.78);
                 for trace in &snapshot.traces {
-                    if trace.layer_name.eq_ignore_ascii_case("b.cu")
-                        || trace.layer_name.to_ascii_lowercase().contains("bottom")
+                    if !self.is_layer_hidden(&trace.layer_name)
+                        && (trace.layer_name.eq_ignore_ascii_case("b.cu")
+                            || trace.layer_name.to_ascii_lowercase().contains("bottom"))
                     {
                         let pt0 = project_3d(trace.p0[0], trace.p0[1], -thickness - 0.02);
                         let pt1 = project_3d(trace.p1[0], trace.p1[1], -thickness - 0.02);
@@ -1440,8 +1451,9 @@ impl canvas::Program<Message> for PcbCanvas {
 
                 let copper_color = Color::from_rgba(0.85, 0.58, 0.22, 0.9);
                 for trace in &snapshot.traces {
-                    if !(trace.layer_name.eq_ignore_ascii_case("b.cu")
-                        || trace.layer_name.to_ascii_lowercase().contains("bottom"))
+                    if !self.is_layer_hidden(&trace.layer_name)
+                        && !(trace.layer_name.eq_ignore_ascii_case("b.cu")
+                            || trace.layer_name.to_ascii_lowercase().contains("bottom"))
                     {
                         let pt0 = project_3d(trace.p0[0], trace.p0[1], 0.02);
                         let pt1 = project_3d(trace.p1[0], trace.p1[1], 0.02);

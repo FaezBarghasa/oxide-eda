@@ -1,5 +1,6 @@
 //! Pure 2D/3D PCB geometry, clearance queries, and LookAhead routing solver (zero iced dependency).
 
+pub mod gloss;
 pub mod pctf;
 pub mod ratsnest;
 pub mod rtree;
