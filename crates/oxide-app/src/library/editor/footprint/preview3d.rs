@@ -227,9 +227,12 @@ impl<'a> canvas::Program<LibraryMessage> for Preview3D<'a> {
             }
         }
 
-        // Hint label.
+        // Hint label. The wgpu mesh pipeline ships as `oxide-cli render`
+        // (Phase 1.6); this canvas preview stays a CPU iso approximation
+        // until the interactive app-side 3D view lands (Phase 1.2/1.3).
         frame.fill_text(canvas::Text {
-            content: "3D preview (iso) — TODO(v2.x): wgpu pipeline".to_string(),
+            content: "3D preview (iso) — CPU approximation; wgpu pipeline: `oxide-cli render`"
+                .to_string(),
             position: Point::new(8.0, 8.0),
             size: 10.0.into(),
             color: Color::from_rgba(0.85, 0.88, 0.92, 0.55),

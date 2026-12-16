@@ -64,18 +64,20 @@ pub const PCB_FP_TEXT_OFFSET_MM: f64 = 2.0;
 // Pad / Via enums
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PadType {
+    #[default]
     Thru,
     Smd,
     Connect,
     NpThru,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PadShape {
+    #[default]
     Circle,
     Rect,
     Oval,
@@ -84,9 +86,10 @@ pub enum PadShape {
     Custom,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ViaType {
+    #[default]
     Through,
     Blind,
     Buried,
@@ -179,7 +182,7 @@ pub struct PadNet {
 // Pad
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Pad {
     pub uuid: Uuid,
     #[serde(default)]
@@ -231,7 +234,7 @@ pub struct FpGraphic {
 // Footprint
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Footprint {
     pub uuid: Uuid,
     #[serde(default)]
@@ -259,7 +262,7 @@ pub struct Footprint {
 // Traces / routing
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Segment {
     pub uuid: Uuid,
     pub start: Point,
@@ -272,7 +275,7 @@ pub struct Segment {
     pub net: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Via {
     pub uuid: Uuid,
     pub position: Point,

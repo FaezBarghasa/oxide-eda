@@ -10,6 +10,9 @@ license.workspace = true
 name = "oxide-cli"
 path = "src/main.rs"
 
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
 [dependencies]
 clap = { version = "4.5", features = ["derive", "env"] }
 oxide-types = { path = "../oxide-types" }
@@ -21,6 +24,12 @@ oxide-bom = { path = "../oxide-bom" }
 oxide-erc = { path = "../oxide-erc" }
 oxide-altium-importer = { path = "../oxide-altium-importer" }
 oxide-ai = { path = "../oxide-ai" }
+# `oxide-cli render` — headless 3D board render (PLAN Phase 1.6).
+oxide-gfx = { path = "../oxide-gfx" }
+oxide-renderer = { path = "../oxide-renderer" }
+wgpu = "27"
+glam = "0.33.7"
+image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

@@ -245,9 +245,11 @@ impl fmt::Display for RuntimeModelBridgeError {
 
 impl std::error::Error for RuntimeModelBridgeError {}
 
+mod board_mesh;
 mod glb;
 mod projection;
 
+pub use board_mesh::*;
 pub use glb::*;
 pub use projection::*;
 

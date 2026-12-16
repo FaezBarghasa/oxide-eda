@@ -1,6 +1,7 @@
 //! Headless CLI binary for Oxide EDA CI/CD and automation.
 
 mod protocol_cli;
+mod render_cli;
 
 use clap::{Parser, Subcommand};
 use oxide_output::{
@@ -13,6 +14,7 @@ use protocol_cli::{
     AltiumCatalogArgs, McpArgs, UtcpArgs, run_altium_catalog_command, run_mcp_command,
     run_utcp_command,
 };
+use render_cli::RenderArgs;
 use std::path::{Path, PathBuf};
 
 fn load_board(path: &Path) -> Result<PcbBoard, Box<dyn std::error::Error>> {
@@ -153,6 +155,8 @@ enum Commands {
     /// Search, inspect, and audit the 3,017-entry Altium Designer .rcs UI catalog
     #[command(alias = "altium")]
     AltiumCatalog(AltiumCatalogArgs),
+    /// Headless 3D board render to PNG (KiCad `pcb render` parity subset)
+    Render(RenderArgs),
 }
 
 #[tokio::main]
@@ -686,6 +690,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Commands::AltiumCatalog(args) => {
             run_altium_catalog_command(args)?;
+        }
+        Commands::Render(args) => {
+            render_cli::run_render_command(args).await?;
         }
     }
 

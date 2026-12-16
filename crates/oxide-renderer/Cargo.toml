@@ -10,6 +10,9 @@ repository.workspace = true
 oxide-gfx = { workspace = true }
 oxide-types = { workspace = true }
 oxide-3d-model-importer = { workspace = true }
+# Concave-safe polygon fill for substrate/outline slabs — the same
+# authoritative ear-clip triangulator oxide-gfx's polygon pipeline uses.
+oxide-sketch = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
