@@ -128,6 +128,10 @@ pub struct PcbSnapshot {
     pub drc_markers: Vec<DrcMarkerInput>,
     pub active_layer: Option<String>,
     pub single_layer_mode: bool,
+    /// v0.16 (Phase 1.3 enabler) — the board's layer definitions, so
+    /// consumers like the interactive 3D viewport can build a real
+    /// stackup Z-map instead of guessing layer order from trace names.
+    pub layers: Vec<oxide_types::pcb::LayerDef>,
 }
 
 impl PcbSnapshot {
@@ -290,6 +294,7 @@ impl PcbSnapshot {
             zones,
             rule_areas,
             graphics,
+            layers: board.layers.clone(),
             texts,
             footprint_bodies,
             net_names,
