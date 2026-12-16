@@ -33,7 +33,12 @@ pub fn point_to_segment_distance(p: Point, a: Point, b: Point) -> f64 {
     ((p.x - proj_x).powi(2) + (p.y - proj_y).powi(2)).sqrt()
 }
 
-pub fn solve_lookahead_45(start: Point, cursor: Point, width_mm: f64, layer: &str) -> LookAheadSegment {
+pub fn solve_lookahead_45(
+    start: Point,
+    cursor: Point,
+    width_mm: f64,
+    layer: &str,
+) -> LookAheadSegment {
     compute_lookahead_45(start, cursor, width_mm, layer)
 }
 

@@ -36,7 +36,10 @@ impl ProjectReleaser {
             message: if clean {
                 "0 ERC / 0 DRC errors".into()
             } else {
-                format!("Blocked: {} ERC, {} DRC errors", self.erc_errors, self.drc_errors)
+                format!(
+                    "Blocked: {} ERC, {} DRC errors",
+                    self.erc_errors, self.drc_errors
+                )
             },
         });
         if !clean {

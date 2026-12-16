@@ -11,7 +11,12 @@ pub struct IBox {
 
 impl IBox {
     pub fn new(min_x: i32, min_y: i32, max_x: i32, max_y: i32) -> Self {
-        Self { min_x, min_y, max_x, max_y }
+        Self {
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+        }
     }
 
     /// Touching-edge (`<=`) intersection predicate matching AD26 `rtree.dll`.

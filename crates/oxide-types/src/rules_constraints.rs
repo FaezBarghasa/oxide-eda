@@ -27,7 +27,10 @@ pub struct DesignRule {
 }
 
 /// Resolves the highest-priority (lowest `priority` number) enabled rule matching `net_name`.
-pub fn resolve_clearance_rule<'a>(rules: &'a [DesignRule], net_name: &str) -> Option<&'a DesignRule> {
+pub fn resolve_clearance_rule<'a>(
+    rules: &'a [DesignRule],
+    net_name: &str,
+) -> Option<&'a DesignRule> {
     rules
         .iter()
         .filter(|r| r.enabled && (r.scope_query == "All" || r.scope_query.contains(net_name)))
