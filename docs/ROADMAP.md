@@ -45,12 +45,12 @@ Two of them placed different features at v1.4 and v1.5. A fourth axis
 Honesty first, because the previous revision of this document did not
 have this section and drifted six versions away from reality as a result.
 
-| Fact | State (2026-09-22) |
+| Fact | State (2026-12-16) |
 |------|--------------------|
-| Latest tagged release | **v0.16.0** |
-| `workspace.package.version` | **0.16.0** |
-| Latest CHANGELOG section | **0.16.0** — shipped |
-| Current work | Enterprise Altium & OrCAD PSpice Parity: MNA Sparse Solver, 12-State Mixed-Signal Co-Sim, Topological Router, Draftsman GD&T, Rigid-Flex Kinematics, PDN Solver |
+| Latest tagged release | **v26.12.0** (2026-12-09) — releases are calendar-versioned `v26.x` |
+| `workspace.package.version` | **1.5.0** (package axis, distinct from the release-tag axis) |
+| Latest CHANGELOG section | **0.15.0** — shipped; `v26.11`/`v26.12` release sections pending (changelog debt) |
+| Current work | `reference/PLAN.md` Phase 0 (Truth Sprint): importer vias/zones ✅, Active Bar inert-row ratchet ✅, version axis reconciled ✅, red gates green ✅ |
 
 Phases 0–6 below (the original v0.1 → v0.8 schematic-editor plan) are
 **shipped**. The work since v0.9 — the Apache-clean native-format

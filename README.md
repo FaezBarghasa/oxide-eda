@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/alplabai/oxide/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
-  <a href="https://github.com/alplabai/oxide/releases/tag/v1.5.0"><img src="https://img.shields.io/badge/version-v1.5.0-green.svg" alt="Version"></a>
+  <a href="https://github.com/alplabai/oxide/releases/tag/v26.12.0"><img src="https://img.shields.io/badge/version-v26.12.0-green.svg" alt="Version"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.88%2B-orange.svg" alt="Rust"></a>
   <a href="https://github.com/alplabai/oxide/wiki"><img src="https://img.shields.io/badge/wiki-user%20guide-blueviolet.svg" alt="Wiki"></a>
   <a href="https://github.com/alplabai/oxide/discussions"><img src="https://img.shields.io/badge/discussions-join-brightgreen.svg" alt="Discussions"></a>
@@ -28,8 +28,10 @@
 ---
 
 Oxide is open-source EDA tooling built in Rust with GPU-accelerated
-rendering and an Altium Designer-quality UI — schematic + PCB editor,
-3D viewer, simulation, plugin system. Native file formats (`.snxsch`,
+rendering and an Altium Designer-quality UI — schematic + PCB editor
+with interactive routing, DRC, and CAM output shipping today; 3D
+viewer, simulation UI, and the plugin system are tracked in
+`reference/PLAN.md` (Phases 1, 3, 8). Native file formats (`.snxsch`,
 `.snxpcb`) are line-diffable in git and ~5× smaller than the equivalent
 JSON.
 
@@ -42,11 +44,13 @@ formats one-way. Run it once against your project; open the resulting
 **Two editions from one codebase:**
 
 - **Oxide Community** (Apache-2.0, free forever) — full schematic + PCB
-  editor, 3D viewer, simulation, plugin system
+  editor, routing, DRC, CAM output; 3D viewer (Phase 1), simulation UI
+  (Phase 3), and plugin system (Phase 8) land in later releases
 - **Oxide Pro** (subscription) — adds Signal AI (Claude-powered design
   copilot), real-time collaboration, and Oxide 365 cloud PLM
 
-> **Status:** Active development — **v1.5.0** (workspace aligned with `Cargo.toml`) — the **Footprint
+> **Status:** Active development — **v26.12.0** (2026-12-09, the latest
+> tag; releases are calendar-versioned `v26.x`) — the **Footprint
 > Editor** milestone. The `.snxfpt` pad + parametric-sketch editor is
 > now enabled: place pads, draw a parametric sketch driven by an
 > Apache-clean Newton-LM constraint solver (19 constraint kinds), and
