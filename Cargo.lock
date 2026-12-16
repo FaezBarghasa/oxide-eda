@@ -5975,13 +5975,17 @@ name = "oxide-cli"
 version = "1.5.0"
 dependencies = [
  "clap",
+ "glam 0.33.7",
+ "image",
  "oxide-ai",
  "oxide-altium-importer",
  "oxide-bom",
  "oxide-erc",
+ "oxide-gfx",
  "oxide-net",
  "oxide-output",
  "oxide-physics",
+ "oxide-renderer",
  "oxide-rules",
  "oxide-types",
  "serde",
@@ -5989,6 +5993,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "uuid",
+ "wgpu",
 ]
 
 [[package]]
@@ -6217,6 +6222,7 @@ version = "1.5.0"
 dependencies = [
  "oxide-3d-model-importer",
  "oxide-gfx",
+ "oxide-sketch",
  "oxide-types",
  "regex",
  "serde",
