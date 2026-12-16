@@ -450,3 +450,58 @@ fn test_v4_pcb_via_polygon_repour_rotate_sexpr_and_undo() {
     drop(app.update(Message::Menu(MenuMessage::Undo)));
     assert!((app.active_pcb().unwrap().footprints[0].position.x - 20.0).abs() < 1e-6);
 }
+
+/// v0.16 — Active Bar inert-row ratchet (PLAN Phase 0.6).
+///
+/// The menus' zero-`leaf_stub` assertion above covers the menu bar; this
+/// test covers the Active Bars, where "coming soon" rows used to live:
+///
+/// 1. **Wired rows never regress to stubs** — the symbol editor's
+///    "All filters" chip, its four Snap-target rows, and "Rotate
+///    Selection" are real actions now (`ToggleAllSelectionFilters`,
+///    `ToggleSnapTarget`, `RotateSelected`).
+/// 2. **Dead closures stay dead** — the pads-mode Active Bar's unused
+///    `_stub`/`_stub_svg` "coming soon" closures were removed.
+/// 3. **Ratchet** — the remaining documented stub rows (Drag, Move
+///    Selection, Flip Selection, the Select-overlapped family, pin
+///    electrical types, shape kinds) must not grow. Each carries a
+///    reason comment; the counts below are the ceiling.
+#[test]
+fn test_active_bar_zero_inert_rows_ratchet() {
+    let symbol_dropdowns = include_str!("../src/library/editor/symbol/active_bar/dropdowns.rs");
+
+    // 1. Wired rows must not regress to ActiveBarStub.
+    assert!(
+        !symbol_dropdowns.contains("ActiveBarStub(\"All filters\")"),
+        "'All filters' chip must stay wired to ToggleAllSelectionFilters"
+    );
+    assert!(
+        !symbol_dropdowns.contains("Snap →"),
+        "Snap-target rows must stay wired to ToggleSnapTarget"
+    );
+    assert!(
+        !symbol_dropdowns.contains("ActiveBarStub(\"Rotate Selection\")"),
+        "'Rotate Selection' must stay wired to RotateSelected"
+    );
+
+    // 2. Pads-mode Active Bar: dead "coming soon" closures stay removed.
+    let pads_bar = include_str!("../src/library/editor/footprint/pads_active_bar.rs");
+    assert!(
+        !pads_bar.contains("_stub"),
+        "pads Active Bar must not resurrect dead _stub closures"
+    );
+
+    // 3. Stub-row ratchet: plain and icon stub rows must not grow.
+    let plain_stubs = symbol_dropdowns.matches("Item(stub(").count();
+    let icon_stubs = symbol_dropdowns.matches("Item(stub_with_icon(").count();
+    assert!(
+        plain_stubs <= 13,
+        "symbol Active Bar plain stub-row ratchet: {plain_stubs} > 13 \
+         (wire a row to a real message or update the ceiling deliberately)"
+    );
+    assert!(
+        icon_stubs <= 19,
+        "symbol Active Bar icon stub-row ratchet: {icon_stubs} > 19 \
+         (wire a row to a real message or update the ceiling deliberately)"
+    );
+}

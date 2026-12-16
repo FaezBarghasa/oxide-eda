@@ -196,10 +196,16 @@ fn is_glb_path(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// A triangulated mesh: each triangle is three `[x, y, z]` vertices in mm.
+type Triangles = Vec<[[f32; 3]; 3]>;
+
+/// Validated GLB payload staged for upload: metadata, mesh staging, triangles.
+type StagedGlbPayload = (RuntimeGlbMetadata, RuntimeMeshStaging, Triangles);
+
 fn validate_and_stage_glb_payload(
     model_id: &str,
     bytes: &[u8],
-) -> Result<(RuntimeGlbMetadata, RuntimeMeshStaging, Vec<[[f32; 3]; 3]>), RuntimeGlbIngestError> {
+) -> Result<StagedGlbPayload, RuntimeGlbIngestError> {
     if bytes.len() < GLB_HEADER_LEN {
         return Err(invalid_glb(model_id, "payload shorter than GLB header"));
     }

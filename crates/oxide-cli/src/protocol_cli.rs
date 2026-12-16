@@ -1,5 +1,5 @@
 //! Rich CLI surfaces for MCP (Model Context Protocol), UTCP (Universal Tool
-//! Call Protocol), and the 3,004-command Altium Designer `.rcs` UI catalog.
+//! Call Protocol), and the 3,017-entry (1,202 unique) Altium Designer `.rcs` UI catalog.
 
 use std::path::{Path, PathBuf};
 
@@ -207,7 +207,7 @@ pub struct AltiumCatalogArgs {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum AltiumCatalogSubcommand {
-    /// Show catalog statistics (3,004 commands across 39 .rcs files and namespaces)
+    /// Show catalog statistics (3,017 entries / 1,202 unique commands across 34 .rcs files)
     Stats {
         #[arg(long, value_enum, default_value_t = OutputFormat::Table)]
         format: OutputFormat,
