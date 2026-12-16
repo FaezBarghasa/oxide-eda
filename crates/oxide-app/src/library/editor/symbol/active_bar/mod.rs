@@ -82,6 +82,7 @@ pub fn dropdown_overlay<'a>(
     let entries = dropdowns::entries(
         menu,
         editor.selection_filter,
+        editor.snap_targets,
         editor.tool,
         editor.path.clone(),
         theme_id,

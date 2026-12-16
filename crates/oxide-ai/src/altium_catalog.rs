@@ -1,4 +1,4 @@
-//! Shared Altium Designer `.rcs` UI catalog index (3,004 commands across 39 `.rcs` files).
+//! Shared Altium Designer `.rcs` UI catalog index (3,017 entries / 1,202 unique commands across 34 `.rcs` files).
 //!
 //! Exposes fast search, namespace statistics, and command inspection for both
 //! the MCP/UTCP server (`oxide-ai`) and the rich CLI (`oxide-cli`).
@@ -73,8 +73,9 @@ impl AltiumCatalog {
 
     fn load() -> Self {
         let from_manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
-        let from_cwd = std::path::PathBuf::from("refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
+            .join("../../reference/altium_linux/data/altium_ui_catalog.json");
+        let from_cwd =
+            std::path::PathBuf::from("reference/altium_linux/data/altium_ui_catalog.json");
         let json = std::fs::read_to_string(&from_manifest)
             .or_else(|_| std::fs::read_to_string(&from_cwd))
             .unwrap_or_else(|_| "{}".to_string());

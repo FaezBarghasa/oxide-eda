@@ -53,13 +53,14 @@ fn stub_with_icon(
 pub fn entries(
     menu: SymActiveBarMenu,
     selection_filter: SymbolSelectionFilter,
+    snap_targets: crate::library::editor::symbol::state::SymbolSnapTargets,
     active_tool: SymbolTool,
     path: PathBuf,
     tid: ThemeId,
 ) -> Vec<DropdownEntry<LibraryMessage>> {
     match menu {
         SymActiveBarMenu::Filter => filter_entries(selection_filter, path),
-        SymActiveBarMenu::Snap => snap_entries(path),
+        SymActiveBarMenu::Snap => snap_entries(snap_targets, path),
         SymActiveBarMenu::Place => place_entries(path, tid),
         SymActiveBarMenu::Select => select_entries(path, tid),
         SymActiveBarMenu::Align => align_entries(path, tid),
@@ -95,7 +96,7 @@ fn filter_entries(f: SymbolSelectionFilter, path: PathBuf) -> Vec<DropdownEntry<
         if all_on { "All - On" } else { "All - Off" },
         LibraryMessage::PrimitiveEditorEvent {
             path: path.clone(),
-            msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ActiveBarStub("All filters")),
+            msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ToggleAllSelectionFilters),
         },
         all_on,
         chip_border,
@@ -131,40 +132,44 @@ fn filter_entries(f: SymbolSelectionFilter, path: PathBuf) -> Vec<DropdownEntry<
     vec![DropdownEntry::Custom(layout.into())]
 }
 
-fn snap_entries(path: PathBuf) -> Vec<DropdownEntry<LibraryMessage>> {
-    let _ = path;
-    // SchLib snap surface is simpler than footprint — pin tips, line
-    // endpoints, arc centres, text origins. All stubs until the
-    // SchLib snap subsystem ships.
+fn snap_entries(
+    snap_targets: crate::library::editor::symbol::state::SymbolSnapTargets,
+    path: PathBuf,
+) -> Vec<DropdownEntry<LibraryMessage>> {
+    // v0.16 — real snap-target toggles (Altium "Snap To Object" parity).
+    // Each row flips one target class in `editor.snap_targets`; the
+    // MoveSelected handler snaps the moved anchor to the nearest enabled
+    // feature within the snap radius. `checked` reflects live state.
+    let snap_row = |label: &'static str,
+                    kind: crate::library::editor::symbol::state::SymbolSnapTargetKind,
+                    checked: bool| {
+        DropdownItem::new(
+            label,
+            LibraryMessage::PrimitiveEditorEvent {
+                path: path.clone(),
+                msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ToggleSnapTarget(kind)),
+            },
+        )
+        .checked(checked)
+    };
+    use crate::library::editor::symbol::state::SymbolSnapTargetKind as S;
     vec![
         DropdownEntry::Header("Snap targets".into()),
-        DropdownEntry::Item(DropdownItem::new(
-            "Pin Tips",
-            LibraryMessage::PrimitiveEditorEvent {
-                path: PathBuf::new(),
-                msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ActiveBarStub("Snap → Pin Tips")),
-            },
-        )),
-        DropdownEntry::Item(DropdownItem::new(
+        DropdownEntry::Item(snap_row("Pin Tips", S::PinTips, snap_targets.pin_tips)),
+        DropdownEntry::Item(snap_row(
             "Line Endpoints",
-            LibraryMessage::PrimitiveEditorEvent {
-                path: PathBuf::new(),
-                msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ActiveBarStub("Snap → Line Endpoints")),
-            },
+            S::LineEndpoints,
+            snap_targets.line_endpoints,
         )),
-        DropdownEntry::Item(DropdownItem::new(
+        DropdownEntry::Item(snap_row(
             "Arc Centres",
-            LibraryMessage::PrimitiveEditorEvent {
-                path: PathBuf::new(),
-                msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ActiveBarStub("Snap → Arc Centres")),
-            },
+            S::ArcCentres,
+            snap_targets.arc_centres,
         )),
-        DropdownEntry::Item(DropdownItem::new(
+        DropdownEntry::Item(snap_row(
             "Text Origins",
-            LibraryMessage::PrimitiveEditorEvent {
-                path: PathBuf::new(),
-                msg: PrimitiveEdit::Symbol(SymbolEditorMsg::ActiveBarStub("Snap → Text Origins")),
-            },
+            S::TextOrigins,
+            snap_targets.text_origins,
         )),
     ]
 }
@@ -202,11 +207,22 @@ fn place_entries(path: PathBuf, tid: ThemeId) -> Vec<DropdownEntry<LibraryMessag
             path.clone(),
             ic::icon_dd_move_xy(tid),
         )),
-        DropdownEntry::Item(stub_with_icon(
-            "Rotate Selection",
-            path.clone(),
-            ic::icon_dd_rotate(tid),
-        )),
+        DropdownEntry::Item(
+            DropdownItem::new(
+                "Rotate Selection",
+                sym(
+                    path.clone(),
+                    SymbolEditorMsg::RotateSelected {
+                        clockwise: true,
+                        pivot: crate::library::messages::SymbolRotatePivotMsg::GeometryCenter,
+                    },
+                ),
+            )
+            .icon(ic::icon_dd_rotate(tid)),
+        ),
+        // "Flip Selection" stays a stub until the SchLib canvas renders
+        // `Symbol.mirrored` (the field exists; the draw path ignores it —
+        // a toggle nobody can see is not a real action yet).
         DropdownEntry::Item(stub_with_icon(
             "Flip Selection",
             path,

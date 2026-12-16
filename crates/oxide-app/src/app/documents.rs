@@ -264,6 +264,10 @@ pub struct SymbolEditorState {
     /// gate which entities the canvas hit-tester considers. Mirrors
     /// the footprint editor's `selection_filter`.
     pub selection_filter: crate::library::editor::symbol::state::SymbolSelectionFilter,
+    /// v0.16 — Object-snap targets (Altium "Snap To Object" parity).
+    /// When a target class is enabled, moving a primitive snaps its
+    /// anchor to the nearest enabled feature within the snap radius.
+    pub snap_targets: crate::library::editor::symbol::state::SymbolSnapTargets,
     /// v0.13 — Open active-bar dropdown menu. `None` = no menu open.
     pub active_bar_menu: Option<crate::library::editor::symbol::state::SymActiveBarMenu>,
     /// v0.13 — Pause flag for placement (TAB during Place Pin / etc.).
@@ -341,6 +345,7 @@ impl SymbolEditorState {
             camera: crate::canvas::Camera::default(),
             cursor_mm: None,
             selection_filter: Default::default(),
+            snap_targets: Default::default(),
             active_bar_menu: None,
             placement_paused: false,
             undo_snapshots: Vec::new(),

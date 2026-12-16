@@ -941,3 +941,74 @@ fn arc_endpoint_handle_drag_survives_save_reload() {
         "sweep must survive save/reload: {in_session} rad in-session vs {after} rad reloaded"
     );
 }
+
+#[test]
+fn snap_anchor_to_targets_snaps_to_nearest_enabled_feature() {
+    let mut s = Symbol::empty("snap-test");
+    add_pin(&mut s, 10.0, 10.0, 1);
+    s.graphics.push(oxide_library::SymbolGraphic {
+        kind: SymbolGraphicKind::Line {
+            from: [0.0, 0.0],
+            to: [20.0, 20.0],
+        },
+        stroke_width: 0.0,
+        fill: None,
+        part_number: 0,
+    });
+
+    // No targets enabled → fast-path passthrough.
+    let none = SymbolSnapTargets::default();
+    assert!(!none.any());
+    assert_eq!(snap_anchor_to_targets(&s, none, 10.3, 10.1), (10.3, 10.1));
+
+    // Pin tips enabled → snap to the pin connection point in range.
+    let pin_only = SymbolSnapTargets {
+        pin_tips: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        snap_anchor_to_targets(&s, pin_only, 10.3, 10.1),
+        (10.0, 10.0)
+    );
+
+    // Line endpoints only: (20,20) is 14.2 mm away → out of radius → passthrough.
+    let line_only = SymbolSnapTargets {
+        line_endpoints: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        snap_anchor_to_targets(&s, line_only, 10.3, 10.1),
+        (10.3, 10.1)
+    );
+    // …but near the endpoint it snaps there.
+    assert_eq!(
+        snap_anchor_to_targets(&s, line_only, 20.2, 19.9),
+        (20.0, 20.0)
+    );
+
+    // Nearest enabled feature wins across classes.
+    s.graphics.push(oxide_library::SymbolGraphic {
+        kind: SymbolGraphicKind::Text {
+            position: [5.0, 5.0],
+            content: "U1".to_string(),
+            size: 1.27,
+        },
+        stroke_width: 0.0,
+        fill: None,
+        part_number: 0,
+    });
+    let all = SymbolSnapTargets {
+        pin_tips: true,
+        text_origins: true,
+        ..Default::default()
+    };
+    assert_eq!(snap_anchor_to_targets(&s, all, 5.1, 4.9), (5.0, 5.0));
+
+    // toggle() flips exactly one class.
+    let mut t = SymbolSnapTargets::default();
+    t.toggle(SymbolSnapTargetKind::ArcCentres);
+    assert!(t.arc_centres);
+    assert!(!t.pin_tips && !t.line_endpoints && !t.text_origins);
+    t.toggle(SymbolSnapTargetKind::ArcCentres);
+    assert!(!t.any());
+}

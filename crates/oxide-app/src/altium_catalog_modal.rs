@@ -1,4 +1,4 @@
-//! Tools ▸ Altium Command Explorer modal — searchable browser over all 3,004
+//! Tools ▸ Altium Command Explorer modal — searchable browser over all 3,017
 //! Altium Designer `.rcs` UI catalog entries (1,190 unique commands across 39 modules).
 
 use iced::widget::{Space, button, column, container, row, scrollable, text, text_input};
@@ -74,7 +74,7 @@ pub fn view<'a>(
     .style(styles::modal_header_strip(tokens));
 
     let search_bar = text_input(
-        "Filter 3,004 Altium commands (e.g. PCB:Autoroute, Sch:PlaceWire, Undo, Gerber)...",
+        "Filter 3,017 Altium catalog entries (e.g. PCB:Autoroute, Sch:PlaceWire, Undo, Gerber)...",
         &state.query,
     )
     .on_input(|q| Message::Overlay(OverlayMsg::AltiumCatalogQuery(q)))

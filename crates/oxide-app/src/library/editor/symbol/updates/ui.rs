@@ -54,6 +54,17 @@ pub(super) fn apply_symbol_ui(editor: &mut SymEditor, msg: SymbolEditorMsg) {
             editor.selection_filter.toggle(kind);
             editor.canvas_cache.clear();
         }
+        SymbolEditorMsg::ToggleAllSelectionFilters => {
+            let all_on = crate::library::editor::symbol::state::SymbolFilterKind::ALTIUM_PILLS
+                .iter()
+                .all(|k| editor.selection_filter.get(*k));
+            editor.selection_filter.set_all(!all_on);
+            editor.canvas_cache.clear();
+        }
+        SymbolEditorMsg::ToggleSnapTarget(kind) => {
+            editor.snap_targets.toggle(kind);
+            editor.canvas_cache.clear();
+        }
         _ => {}
     }
 }

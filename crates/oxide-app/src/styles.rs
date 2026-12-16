@@ -13,21 +13,73 @@ use oxide_types::theme::ThemeTokens;
 pub mod dna {
     use iced::Color;
 
-    pub const CHROME_BAR: Color = Color::from_rgb(0x40 as f32 / 255.0, 0x40 as f32 / 255.0, 0x40 as f32 / 255.0);
-    pub const SURFACE_PANEL: Color = Color::from_rgb(0x3B as f32 / 255.0, 0x3B as f32 / 255.0, 0x3B as f32 / 255.0);
-    pub const SURFACE_ELEVATED: Color = Color::from_rgb(0x48 as f32 / 255.0, 0x48 as f32 / 255.0, 0x48 as f32 / 255.0);
-    pub const SURFACE_SUNKEN: Color = Color::from_rgb(0x35 as f32 / 255.0, 0x35 as f32 / 255.0, 0x35 as f32 / 255.0);
-    pub const BORDER_HAIRLINE: Color = Color::from_rgb(0x22 as f32 / 255.0, 0x22 as f32 / 255.0, 0x22 as f32 / 255.0);
-    pub const BORDER_CONTROL: Color = Color::from_rgb(0x54 as f32 / 255.0, 0x54 as f32 / 255.0, 0x54 as f32 / 255.0);
-    pub const ACCENT_SELECTION: Color = Color::from_rgb(0x62 as f32 / 255.0, 0x83 as f32 / 255.0, 0xA2 as f32 / 255.0);
-    pub const STATUS_PASS: Color = Color::from_rgb(0x73 as f32 / 255.0, 0x91 as f32 / 255.0, 0x55 as f32 / 255.0);
-    pub const STATUS_WARN: Color = Color::from_rgb(0x9B as f32 / 255.0, 0x65 as f32 / 255.0, 0x48 as f32 / 255.0);
-    pub const TEXT_PRIMARY: Color = Color::from_rgb(0xDC as f32 / 255.0, 0xDC as f32 / 255.0, 0xDC as f32 / 255.0);
+    pub const CHROME_BAR: Color = Color::from_rgb(
+        0x40 as f32 / 255.0,
+        0x40 as f32 / 255.0,
+        0x40 as f32 / 255.0,
+    );
+    pub const SURFACE_PANEL: Color = Color::from_rgb(
+        0x3B as f32 / 255.0,
+        0x3B as f32 / 255.0,
+        0x3B as f32 / 255.0,
+    );
+    pub const SURFACE_ELEVATED: Color = Color::from_rgb(
+        0x48 as f32 / 255.0,
+        0x48 as f32 / 255.0,
+        0x48 as f32 / 255.0,
+    );
+    pub const SURFACE_SUNKEN: Color = Color::from_rgb(
+        0x35 as f32 / 255.0,
+        0x35 as f32 / 255.0,
+        0x35 as f32 / 255.0,
+    );
+    pub const BORDER_HAIRLINE: Color = Color::from_rgb(
+        0x22 as f32 / 255.0,
+        0x22 as f32 / 255.0,
+        0x22 as f32 / 255.0,
+    );
+    pub const BORDER_CONTROL: Color = Color::from_rgb(
+        0x54 as f32 / 255.0,
+        0x54 as f32 / 255.0,
+        0x54 as f32 / 255.0,
+    );
+    pub const ACCENT_SELECTION: Color = Color::from_rgb(
+        0x62 as f32 / 255.0,
+        0x83 as f32 / 255.0,
+        0xA2 as f32 / 255.0,
+    );
+    pub const STATUS_PASS: Color = Color::from_rgb(
+        0x73 as f32 / 255.0,
+        0x91 as f32 / 255.0,
+        0x55 as f32 / 255.0,
+    );
+    pub const STATUS_WARN: Color = Color::from_rgb(
+        0x9B as f32 / 255.0,
+        0x65 as f32 / 255.0,
+        0x48 as f32 / 255.0,
+    );
+    pub const TEXT_PRIMARY: Color = Color::from_rgb(
+        0xDC as f32 / 255.0,
+        0xDC as f32 / 255.0,
+        0xDC as f32 / 255.0,
+    );
     /// WCAG AA (>= 4.5:1) muted text on `SURFACE_PANEL` (#3B3B3B) and `CHROME_BAR` (#404040).
-    pub const TEXT_MUTED_AA: Color = Color::from_rgb(0xAD as f32 / 255.0, 0xAD as f32 / 255.0, 0xAD as f32 / 255.0);
-    pub const ACCENT_OXIDE: Color = Color::from_rgb(0xE8 as f32 / 255.0, 0x91 as f32 / 255.0, 0x2D as f32 / 255.0);
+    pub const TEXT_MUTED_AA: Color = Color::from_rgb(
+        0xAD as f32 / 255.0,
+        0xAD as f32 / 255.0,
+        0xAD as f32 / 255.0,
+    );
+    pub const ACCENT_OXIDE: Color = Color::from_rgb(
+        0xE8 as f32 / 255.0,
+        0x91 as f32 / 255.0,
+        0x2D as f32 / 255.0,
+    );
     /// WCAG AA (>= 4.5:1) oxide accent for text on `SURFACE_ELEVATED` (#484848).
-    pub const ACCENT_OXIDE_ELEVATED: Color = Color::from_rgb(0xF5 as f32 / 255.0, 0xA6 as f32 / 255.0, 0x42 as f32 / 255.0);
+    pub const ACCENT_OXIDE_ELEVATED: Color = Color::from_rgb(
+        0xF5 as f32 / 255.0,
+        0xA6 as f32 / 255.0,
+        0x42 as f32 / 255.0,
+    );
     pub const SPACE_XS: f32 = 4.0;
     pub const SPACE_SM: f32 = 8.0;
     pub const SPACE_MD: f32 = 12.0;
@@ -38,7 +90,11 @@ pub mod dna {
     pub const PCB_TOP_CU: Color = Color::from_rgb(1.0, 0.0, 0.0);
     pub const PCB_BOT_CU: Color = Color::from_rgb(0.0, 0.0, 0xFD as f32 / 255.0);
     pub const PCB_TOP_OVERLAY: Color = Color::from_rgb(1.0, 1.0, 0.0);
-    pub const PCB_MULTI_PAD: Color = Color::from_rgb(0xC0 as f32 / 255.0, 0xC0 as f32 / 255.0, 0xC0 as f32 / 255.0);
+    pub const PCB_MULTI_PAD: Color = Color::from_rgb(
+        0xC0 as f32 / 255.0,
+        0xC0 as f32 / 255.0,
+        0xC0 as f32 / 255.0,
+    );
     pub const PCB_HOLE_TEAL: Color = Color::from_rgb(0.0, 0x91 as f32 / 255.0, 0x90 as f32 / 255.0);
     pub const PCB_DRC_VIOLATION: Color = Color::from_rgb(0.0, 1.0, 0.0);
 
@@ -527,7 +583,10 @@ mod tests {
         ];
         for (name, bg) in surfaces {
             let primary = contrast_ratio(dna::TEXT_PRIMARY, bg);
-            assert!(primary >= 4.5, "TEXT_PRIMARY on {name} = {primary:.2}:1 < 4.5:1");
+            assert!(
+                primary >= 4.5,
+                "TEXT_PRIMARY on {name} = {primary:.2}:1 < 4.5:1"
+            );
         }
         for (name, bg) in [
             ("SURFACE_PANEL", dna::SURFACE_PANEL),
@@ -535,7 +594,10 @@ mod tests {
             ("SURFACE_SUNKEN", dna::SURFACE_SUNKEN),
         ] {
             let muted = contrast_ratio(dna::TEXT_MUTED_AA, bg);
-            assert!(muted >= 4.5, "TEXT_MUTED_AA on {name} = {muted:.2}:1 < 4.5:1");
+            assert!(
+                muted >= 4.5,
+                "TEXT_MUTED_AA on {name} = {muted:.2}:1 < 4.5:1"
+            );
         }
         let accent_elevated = contrast_ratio(dna::ACCENT_OXIDE_ELEVATED, dna::SURFACE_ELEVATED);
         assert!(

@@ -20,12 +20,18 @@ fn level_color(level: ErrorLevel) -> Color {
 pub fn view_project_options<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let opts = ProjectOptions::default();
     let mut col = Column::new().spacing(4).padding(6).width(Length::Fill);
-    col = col.push(section_title("Project Options & Connection Matrix", &ctx.tokens));
+    col = col.push(section_title(
+        "Project Options & Connection Matrix",
+        &ctx.tokens,
+    ));
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text(format!("Net Identifier Scope: {:?}", opts.net_identifier_scope))
-            .size(10)
-            .color(dna::TEXT_MUTED_AA),
+        text(format!(
+            "Net Identifier Scope: {:?}",
+            opts.net_identifier_scope
+        ))
+        .size(10)
+        .color(dna::TEXT_MUTED_AA),
     );
 
     let pin_types = [
@@ -40,9 +46,14 @@ pub fn view_project_options<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> 
     ];
 
     for (label_a, a) in pin_types {
-        let mut r = row![text(label_a).size(9).color(dna::TEXT_PRIMARY).width(Length::Fixed(26.0))]
-            .spacing(2)
-            .align_y(iced::Alignment::Center);
+        let mut r = row![
+            text(label_a)
+                .size(9)
+                .color(dna::TEXT_PRIMARY)
+                .width(Length::Fixed(26.0))
+        ]
+        .spacing(2)
+        .align_y(iced::Alignment::Center);
         for (col_idx, (_, b)) in pin_types.iter().enumerate() {
             let lvl = opts.connection_matrix.get(a, *b);
             let c = level_color(lvl);
@@ -50,7 +61,9 @@ pub fn view_project_options<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> 
                 button(Space::new().width(Length::Fill).height(Length::Fill))
                     .width(Length::Fixed(24.0))
                     .height(Length::Fixed(24.0))
-                    .on_press(PanelMsg::ToggleSection(format!("matrix:{label_a}:{col_idx}")))
+                    .on_press(PanelMsg::ToggleSection(format!(
+                        "matrix:{label_a}:{col_idx}"
+                    )))
                     .style(move |_: &iced::Theme, status| button::Style {
                         background: Some(Background::Color(c)),
                         border: Border {

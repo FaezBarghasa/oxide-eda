@@ -353,10 +353,7 @@ impl Oxide {
                 .style(crate::styles::toolbar_strip(&document.panel_ctx.tokens));
             main = main.push(placeholder);
         }
-        let mut main = main
-            .push(center_row)
-            .push(bottom_handle)
-            .push(bottom);
+        let mut main = main.push(center_row).push(bottom_handle).push(bottom);
         if let Some(board) = self.active_pcb() {
             let layer_names: Vec<String> = board.layers.iter().map(|l| l.name.clone()).collect();
             let active_layer_ref = interaction.pcb_canvas.active_layer_mirror.borrow();

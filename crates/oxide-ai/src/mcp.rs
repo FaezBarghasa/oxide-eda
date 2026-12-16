@@ -1,7 +1,7 @@
 //! Oxide Model Context Protocol (MCP) Server Surface.
 //!
 //! Exposes structured EDA queries, ERC/DRC validation, routing, ECO, Altium import,
-//! manufacturing CAM export, physics calculations, and the 3,004-command Altium UI
+//! manufacturing CAM export, physics calculations, and the 3,017-entry Altium UI
 //! catalog over standard JSON-RPC 2.0 / MCP for automated agent and CLI interaction.
 
 use std::collections::HashMap;
@@ -426,7 +426,7 @@ impl McpServer {
             },
             McpToolInfo {
                 name: "altium_catalog_search".to_string(),
-                description: "Search the 3,004-command Altium Designer .rcs UI catalog by keyword, namespace, or file".to_string(),
+                description: "Search the 3,017-entry Altium Designer .rcs UI catalog by keyword, namespace, or file".to_string(),
                 category: "altium".to_string(),
                 input_schema: json!({
                     "type": "object",

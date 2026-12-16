@@ -252,28 +252,6 @@ pub fn items(
 ) -> Vec<ActiveBarItem<LibraryMessage>> {
     let path: PathBuf = editor.path.clone();
 
-    let _stub = |label: &str, glyph: &'static str| -> ActiveBarItem<LibraryMessage> {
-        ActiveBarItem::Button(ActiveBarButton {
-            icon: ActiveBarIcon::Glyph(glyph),
-            tooltip: format!("{label} (coming soon)"),
-            enabled: false,
-            selected: false,
-            on_press: None,
-            ..ActiveBarButton::default()
-        })
-    };
-
-    let _stub_svg = |label: &str, icon: ActiveBarIcon| -> ActiveBarItem<LibraryMessage> {
-        ActiveBarItem::Button(ActiveBarButton {
-            icon,
-            tooltip: format!("{label} (coming soon)"),
-            enabled: false,
-            selected: false,
-            on_press: None,
-            ..ActiveBarButton::default()
-        })
-    };
-
     // v0.15 — Pads-mode tool state machine. Select is the default;
     // PlacePad makes empty-canvas clicks drop a pad at the cursor.
     let pads_tool = editor.state.pads_tool;

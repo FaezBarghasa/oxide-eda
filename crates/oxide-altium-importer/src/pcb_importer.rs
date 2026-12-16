@@ -64,6 +64,15 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         && let Ok(records) = parse_record_stream(&board_data)
     {
         parse_board_metadata(&records, &mut board)?;
+        // Pour/polygon primitives live inside the Board stream's pipe records
+        // (`POLYGONTYPE=Polygon` + `VX{n}`/`VY{n}` vertex keys), not in the
+        // (often empty) Polygons6 stream — parse them here so zones survive.
+        parse_polygons(&records, &mut board);
+    }
+
+    // 1c. Process BoardRegions (binary cutout / keepout / layer-stack regions)
+    if let Ok(regions_data) = cfb.get_stream("BoardRegions") {
+        parse_board_regions(&regions_data, &mut board);
     }
 
     // 1b. Process Nets stream if available
@@ -160,6 +169,78 @@ fn parse_board_metadata(
         }
     }
     Ok(())
+}
+
+/// Altium internal coordinate unit: 1e-7 inch, expressed in mm.
+const ALTIVIUM_INTERNAL_UNIT_MM: f64 = 2.54e-6;
+
+/// Parse the `BoardRegions` stream: binary records carrying board cutout,
+/// keepout, and layer-stack regions.
+///
+/// Record layout (observed on `LcdKey2V1.PcbDoc`, Altium 21-era files):
+/// `[binary header][pipe-delimited text][NUL][i32 vertex count]`
+/// `[count × 2 f64 vertices in internal units (1e-7 inch)]`.
+///
+/// Each region with ≥3 vertices becomes a `Zone` so cutouts and stack
+/// regions survive the import instead of vanishing into an unread stream.
+fn parse_board_regions(data: &[u8], board: &mut PcbBoard) {
+    // Text payloads in this format start with a `V7_`-prefixed key; scan for
+    // them rather than trusting a fixed header length.
+    let mut cursor = 0usize;
+    while cursor < data.len() {
+        let Some(rel) = data[cursor..].windows(3).position(|w| w == b"V7_") else {
+            break;
+        };
+        let text_start = cursor + rel;
+        let Some(text_end) = data[text_start..].iter().position(|&b| b == 0) else {
+            break;
+        };
+        let text = String::from_utf8_lossy(&data[text_start..text_start + text_end]).to_string();
+        cursor = text_start + text_end + 1;
+
+        let is_cutout = text.contains("ISBOARDCUTOUT=TRUE");
+        let name = text
+            .split('|')
+            .find_map(|kv| kv.strip_prefix("NAME="))
+            .unwrap_or("Board region")
+            .to_string();
+
+        if cursor + 4 > data.len() {
+            break;
+        }
+        let count = u32::from_le_bytes(data[cursor..cursor + 4].try_into().unwrap()) as usize;
+        cursor += 4;
+
+        let mut pts = Vec::new();
+        for _ in 0..count {
+            if cursor + 16 > data.len() {
+                break;
+            }
+            let x = f64::from_le_bytes(data[cursor..cursor + 8].try_into().unwrap())
+                * ALTIVIUM_INTERNAL_UNIT_MM;
+            let y = f64::from_le_bytes(data[cursor + 8..cursor + 16].try_into().unwrap())
+                * ALTIVIUM_INTERNAL_UNIT_MM;
+            pts.push(Point::new(x, y));
+            cursor += 16;
+        }
+
+        if pts.len() >= 3 {
+            board.zones.push(oxide_types::pcb::Zone {
+                uuid: Uuid::now_v7(),
+                net: 0,
+                net_name: name,
+                layer: if is_cutout { "Board" } else { "Top Layer" }.to_string(),
+                outline: pts,
+                clearance: 0.2,
+                min_thickness: 0.2,
+                fill_type: Default::default(),
+                priority: 0,
+                thermal_relief: true,
+                thermal_gap: 0.3,
+                thermal_width: 0.3,
+            });
+        }
+    }
 }
 
 fn parse_tracks(records: &[AltiumRecord], board: &mut PcbBoard) {
@@ -530,7 +611,9 @@ fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
     let mut off = 0usize;
     while off + 5 <= data.len() {
         let rec_type = data[off];
-        let rec_len = u32::from_le_bytes([data[off + 1], data[off + 2], data[off + 3], data[off + 4]]) as usize;
+        let rec_len =
+            u32::from_le_bytes([data[off + 1], data[off + 2], data[off + 3], data[off + 4]])
+                as usize;
         off += 5;
         if rec_len == 0 || off + rec_len > data.len() {
             break;
@@ -571,10 +654,7 @@ fn parse_polygons(records: &[AltiumRecord], board: &mut PcbBoard) {
         if pts.len() < 3 {
             continue;
         }
-        let layer = rec
-            .get("LAYER")
-            .unwrap_or("Top Layer")
-            .to_string();
+        let layer = rec.get("LAYER").unwrap_or("Top Layer").to_string();
         let net = rec.get_i64("NET").unwrap_or(0) as u32;
         let name = rec.get("NAME").unwrap_or("Polygon").to_string();
         board.zones.push(oxide_types::pcb::Zone {

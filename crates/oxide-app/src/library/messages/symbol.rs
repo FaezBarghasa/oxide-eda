@@ -224,6 +224,15 @@ pub enum SymbolEditorMsg {
     /// Toggle a kind on the symbol-editor selection filter.
     ToggleSelectionFilter(crate::library::editor::symbol::state::SymbolFilterKind),
 
+    /// Toggle every selection-filter kind at once — the Active Bar's
+    /// "All - On / All - Off" chip (footprint `toggle_all_filters` parity).
+    ToggleAllSelectionFilters,
+
+    /// Flip one object-snap target class (Altium "Snap To Object" rows).
+    /// The moved primitive's anchor snaps to the nearest enabled
+    /// feature within the snap radius.
+    ToggleSnapTarget(crate::library::editor::symbol::state::SymbolSnapTargetKind),
+
     // ── Right-click context menu ─────────────────────────────
     /// Right-release-without-pan opens the context menu at
     /// window-absolute `(x, y)`; `target` is what the cursor was

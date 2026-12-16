@@ -57,11 +57,13 @@ fn test_corpus_import_lcd_key_pcbdoc() {
         AltiumImportResult::Pcb(board) => {
             let total_pads: usize = board.footprints.iter().map(|f| f.pads.len()).sum();
             println!(
-                "[Corpus Report] LcdKey2V1.PcbDoc: {} footprints, {} pads, {} tracks, {} nets, {} copper layers",
+                "[Corpus Report] LcdKey2V1.PcbDoc: {} footprints, {} pads, {} tracks, {} nets, {} zones, {} vias, {} copper layers",
                 board.footprints.len(),
                 total_pads,
                 board.segments.len(),
                 board.nets.len(),
+                board.zones.len(),
+                board.vias.len(),
                 board.layers.len()
             );
             assert!(
@@ -83,6 +85,21 @@ fn test_corpus_import_lcd_key_pcbdoc() {
                 board.nets.len() >= 20,
                 "Real PcbDoc must contain imported nets (found {})",
                 board.nets.len()
+            );
+            // Ground truth, cross-checked against Altium's own primitive index
+            // (UniqueIDPrimitiveInformation: 101 Pads, 0 Vias) and KiCad 10's
+            // import of the same file (0 `(via` entries): this board has NO free
+            // vias — they live as THT pads inside footprints. Zones come from the
+            // Board6 pour records and BoardRegions cutout regions.
+            assert!(
+                !board.zones.is_empty(),
+                "Board6 pour records / BoardRegions cutouts must yield zones (found {})",
+                board.zones.len()
+            );
+            assert_eq!(
+                board.vias.len(),
+                0,
+                "Ground truth: Vias6 stream is empty in this file (0 free vias)"
             );
         }
         _ => panic!("Expected AltiumImportResult::Pcb"),

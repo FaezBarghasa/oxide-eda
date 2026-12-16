@@ -87,7 +87,8 @@ impl UiCatalog {
     pub fn load() -> Self {
         let from_manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
-        let from_cwd = std::path::PathBuf::from("refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
+        let from_cwd =
+            std::path::PathBuf::from("refernces/AltiumDesigner/decompiled/altium_ui_catalog.json");
         let json = std::fs::read_to_string(&from_manifest)
             .or_else(|_| std::fs::read_to_string(&from_cwd))
             .unwrap_or_else(|_| "{}".to_string());

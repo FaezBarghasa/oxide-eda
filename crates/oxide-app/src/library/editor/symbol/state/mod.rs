@@ -266,6 +266,109 @@ impl SymbolSelectionFilter {
             SymbolFilterKind::Other => self.other = !self.other,
         }
     }
+
+    /// Set every filter kind to the same state — the Active Bar's
+    /// "All - On / All - Off" chip (footprint editor `toggle_all_filters`
+    /// parity).
+    pub fn set_all(&mut self, on: bool) {
+        self.pins = on;
+        self.drawings = on;
+        self.texts = on;
+        self.designators = on;
+        self.values = on;
+        self.parameters = on;
+        self.other = on;
+    }
+}
+
+/// v0.16 — Object-snap targets for the SchLib editor (Altium's
+/// "Snap To Object" dropdown parity). Each target is a user-toggled
+/// feature class; when enabled, a moved primitive's anchor snaps to the
+/// nearest enabled feature within [`SNAP_RADIUS_MM`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SymbolSnapTargets {
+    pub pin_tips: bool,
+    pub line_endpoints: bool,
+    pub arc_centres: bool,
+    pub text_origins: bool,
+}
+
+impl SymbolSnapTargets {
+    /// `true` when at least one snap target is enabled — the fast path
+    /// that skips the feature scan entirely.
+    pub fn any(&self) -> bool {
+        self.pin_tips || self.line_endpoints || self.arc_centres || self.text_origins
+    }
+
+    /// Flip one target class.
+    pub fn toggle(&mut self, kind: SymbolSnapTargetKind) {
+        match kind {
+            SymbolSnapTargetKind::PinTips => self.pin_tips = !self.pin_tips,
+            SymbolSnapTargetKind::LineEndpoints => self.line_endpoints = !self.line_endpoints,
+            SymbolSnapTargetKind::ArcCentres => self.arc_centres = !self.arc_centres,
+            SymbolSnapTargetKind::TextOrigins => self.text_origins = !self.text_origins,
+        }
+    }
+}
+
+/// One toggleable object-snap target class (Altium "Snap To Object" rows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SymbolSnapTargetKind {
+    PinTips,
+    LineEndpoints,
+    ArcCentres,
+    TextOrigins,
+}
+
+/// Object-snap grab radius in mm — Altium's default snap-to-object radius.
+pub const SNAP_RADIUS_MM: f64 = 0.5;
+
+/// Snap `(x, y)` to the nearest enabled feature within [`SNAP_RADIUS_MM`],
+/// or return `(x, y)` unchanged when no enabled target is in range.
+///
+/// Feature classes mirror the Altium dropdown: pin connection points
+/// (tips), line/rectangle endpoints, arc centres, and text origins.
+pub fn snap_anchor_to_targets(
+    sym: &Symbol,
+    targets: SymbolSnapTargets,
+    x: f64,
+    y: f64,
+) -> (f64, f64) {
+    if !targets.any() {
+        return (x, y);
+    }
+    let mut best: Option<(f64, f64)> = None;
+    let mut best_dist = SNAP_RADIUS_MM;
+    let consider = |cand: [f64; 2], best: &mut Option<(f64, f64)>, best_dist: &mut f64| {
+        let d = ((cand[0] - x).powi(2) + (cand[1] - y).powi(2)).sqrt();
+        if d < *best_dist {
+            *best_dist = d;
+            *best = Some((cand[0], cand[1]));
+        }
+    };
+    if targets.pin_tips {
+        for pin in &sym.pins {
+            consider(pin.position, &mut best, &mut best_dist);
+        }
+    }
+    for graphic in &sym.graphics {
+        match &graphic.kind {
+            SymbolGraphicKind::Line { from, to } | SymbolGraphicKind::Rectangle { from, to }
+                if targets.line_endpoints =>
+            {
+                consider(*from, &mut best, &mut best_dist);
+                consider(*to, &mut best, &mut best_dist);
+            }
+            SymbolGraphicKind::Arc { center, .. } if targets.arc_centres => {
+                consider(*center, &mut best, &mut best_dist);
+            }
+            SymbolGraphicKind::Text { position, .. } if targets.text_origins => {
+                consider(*position, &mut best, &mut best_dist);
+            }
+            _ => {}
+        }
+    }
+    best.unwrap_or((x, y))
 }
 
 /// Highest declared part number across every pin on `sym`, reconciled

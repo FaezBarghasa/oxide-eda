@@ -302,7 +302,9 @@ pub(crate) fn apply_symbol_primitive_edit(
         | SymbolEditorMsg::ToggleActiveBarMenu(_)
         | SymbolEditorMsg::CloseActiveBarMenu
         | SymbolEditorMsg::ActiveBarStub(_)
-        | SymbolEditorMsg::ToggleSelectionFilter(_) => apply_symbol_ui(editor, msg),
+        | SymbolEditorMsg::ToggleSelectionFilter(_)
+        | SymbolEditorMsg::ToggleAllSelectionFilters
+        | SymbolEditorMsg::ToggleSnapTarget(_) => apply_symbol_ui(editor, msg),
 
         // ── Graphics placement ───────────────────────────────────
         SymbolEditorMsg::AddPin { x, y } => {

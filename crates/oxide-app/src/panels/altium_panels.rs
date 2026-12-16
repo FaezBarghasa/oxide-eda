@@ -331,9 +331,13 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(separator(&ctx.tokens));
     col = col.push(
         row![
-            text("Outputs").size(10).color(crate::styles::dna::ACCENT_SELECTION),
+            text("Outputs")
+                .size(10)
+                .color(crate::styles::dna::ACCENT_SELECTION),
             Space::new().width(Length::Fill),
-            text("Container").size(10).color(crate::styles::dna::ACCENT_SELECTION),
+            text("Container")
+                .size(10)
+                .color(crate::styles::dna::ACCENT_SELECTION),
         ]
         .align_y(iced::Alignment::Center),
     );
@@ -375,18 +379,8 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             "6",
             PanelMsg::VariantExportBom,
         ),
-        (
-            "Validation: ERC",
-            "Report",
-            "7",
-            PanelMsg::RunErc,
-        ),
-        (
-            "Validation: DRC",
-            "Report",
-            "8",
-            PanelMsg::RunDrc,
-        ),
+        ("Validation: ERC", "Report", "7", PanelMsg::RunErc),
+        ("Validation: DRC", "Report", "8", PanelMsg::RunDrc),
         (
             "Simulator: SPICE / RF Sweep",
             "Report",
@@ -400,7 +394,9 @@ pub fn view_output_jobs<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             button(
                 row![
                     text(idx).size(9).color(crate::styles::dna::STATUS_PASS),
-                    iced::widget::svg(crate::styles::dna::svg_check()).width(10).height(10),
+                    iced::widget::svg(crate::styles::dna::svg_check())
+                        .width(10)
+                        .height(10),
                     text(label).size(10).color(primary),
                     Space::new().width(Length::Fill),
                     text(container_name).size(9).color(muted),
@@ -773,7 +769,9 @@ pub fn view_snippets_favorites<'a>(
         for name in ctx.lib_symbol_names.iter().take(25) {
             col = col.push(
                 row![
-                    iced::widget::svg(crate::styles::dna::svg_check()).width(10).height(10),
+                    iced::widget::svg(crate::styles::dna::svg_check())
+                        .width(10)
+                        .height(10),
                     text(name).size(11).color(primary),
                 ]
                 .spacing(4)
@@ -860,7 +858,10 @@ pub fn view_wiki_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         ("Tab", "Pause & edit properties"),
         ("G / Ctrl+Q", "Cycle Snap Grid / Toggle mm-mil"),
         ("F8 / F9", "Run ERC / AutoFocus"),
-        ("Ctrl+Shift+P", "Command Palette + 3,004 Altium cmds"),
+        (
+            "Ctrl+Shift+P",
+            "Command Palette + 3,017 Altium catalog entries",
+        ),
     ];
 
     for (k, v) in shortcuts {
@@ -869,7 +870,7 @@ pub fn view_wiki_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text("Tools ▸ Altium Command Explorer browses all 3,004 .rcs commands across 39 modules.")
+        text("Tools ▸ Altium Command Explorer browses all 3,017 .rcs catalog entries across 34 modules.")
             .size(10)
             .color(muted),
     );

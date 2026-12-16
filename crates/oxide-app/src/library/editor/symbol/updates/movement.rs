@@ -9,6 +9,15 @@ pub(super) fn apply_symbol_move(editor: &mut SymEditor, msg: SymbolEditorMsg) {
     match msg {
         SymbolEditorMsg::MoveSelected { x, y } => {
             let selected = editor.selected.clone();
+            // v0.16 — object snap (Altium "Snap To Object" parity): when
+            // any snap target is enabled, the move anchor snaps to the
+            // nearest enabled feature within the snap radius.
+            let (x, y) = crate::library::editor::symbol::state::snap_anchor_to_targets(
+                editor.primitive(),
+                editor.snap_targets,
+                x,
+                y,
+            );
             crate::library::editor::symbol::state::move_selected(
                 editor.primitive_mut(),
                 selected,

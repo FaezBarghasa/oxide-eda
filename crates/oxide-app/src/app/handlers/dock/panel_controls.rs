@@ -81,8 +81,16 @@ impl Oxide {
                 let key = key.clone();
                 if let Some(layer) = key.strip_prefix("layer:") {
                     let layer_name = layer.to_string();
-                    if !self.interaction_state.pcb_canvas.hidden_layers.remove(&layer_name) {
-                        self.interaction_state.pcb_canvas.hidden_layers.insert(layer_name);
+                    if !self
+                        .interaction_state
+                        .pcb_canvas
+                        .hidden_layers
+                        .remove(&layer_name)
+                    {
+                        self.interaction_state
+                            .pcb_canvas
+                            .hidden_layers
+                            .insert(layer_name);
                     }
                     self.interaction_state.pcb_canvas.clear_content_cache();
                 }
@@ -777,7 +785,9 @@ impl Oxide {
                             lfsr = 0x7F;
                         }
                     }
-                    let target = if (lfsr & 1) == 1 { 1.0 } else { -1.0 } * loss_1g * (1.0 - gamma.abs() * 0.5);
+                    let target = if (lfsr & 1) == 1 { 1.0 } else { -1.0 }
+                        * loss_1g
+                        * (1.0 - gamma.abs() * 0.5);
                     filtered += alpha_rc * (target - filtered);
                     volt_vec.push(filtered);
                 }

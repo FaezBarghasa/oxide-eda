@@ -26,7 +26,11 @@ fn swatch_row<'a>(
         .width(Length::Fixed(10.0))
         .height(Length::Fixed(10.0))
         .style(move |_: &iced::Theme| container::Style {
-            background: Some(Background::Color(if hidden { dna::SURFACE_SUNKEN } else { color })),
+            background: Some(Background::Color(if hidden {
+                dna::SURFACE_SUNKEN
+            } else {
+                color
+            })),
             border: Border {
                 color: dna::BORDER_HAIRLINE,
                 width: 1.0,
@@ -35,13 +39,11 @@ fn swatch_row<'a>(
             ..Default::default()
         });
 
-    let eye_svg = iced::widget::svg::Handle::from_memory(
-        if hidden {
-            br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><line x1="2" y1="2" x2="14" y2="14" stroke="#ADADAD" stroke-width="1.6"/></svg>"##.as_slice()
-        } else {
-            br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="#739155"/></svg>"##.as_slice()
-        },
-    );
+    let eye_svg = iced::widget::svg::Handle::from_memory(if hidden {
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><line x1="2" y1="2" x2="14" y2="14" stroke="#ADADAD" stroke-width="1.6"/></svg>"##.as_slice()
+    } else {
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="#739155"/></svg>"##.as_slice()
+    });
 
     button(
         row![
@@ -86,7 +88,8 @@ pub fn view_view_config<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         "[2] Bottom Layer (B)",
         "Signal",
         dna::PCB_BOT_CU,
-        ctx.collapsed_sections.contains("layer:[2] Bottom Layer (B)"),
+        ctx.collapsed_sections
+            .contains("layer:[2] Bottom Layer (B)"),
         &ctx.tokens,
     ));
 
@@ -97,12 +100,36 @@ pub fn view_view_config<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             .color(dna::ACCENT_SELECTION),
     );
     for (pair_name, top_c, bot_c) in [
-        ("3D Body", Color::from_rgb8(0xFF, 0x00, 0xFF), Color::from_rgb8(0x00, 0x80, 0x00)),
-        ("Assembly", Color::from_rgb8(0xFF, 0x00, 0xFF), Color::from_rgb8(0x80, 0x80, 0x00)),
-        ("Courtyard", Color::from_rgb8(0x00, 0x80, 0x00), Color::from_rgb8(0xFF, 0x00, 0xFF)),
-        ("Overlay", dna::PCB_TOP_OVERLAY, Color::from_rgb8(0x80, 0x80, 0x00)),
-        ("Paste", dna::PCB_MULTI_PAD, Color::from_rgb8(0x80, 0x00, 0x00)),
-        ("Solder", Color::from_rgb8(0x80, 0x00, 0x80), Color::from_rgb8(0xFF, 0x00, 0xFF)),
+        (
+            "3D Body",
+            Color::from_rgb8(0xFF, 0x00, 0xFF),
+            Color::from_rgb8(0x00, 0x80, 0x00),
+        ),
+        (
+            "Assembly",
+            Color::from_rgb8(0xFF, 0x00, 0xFF),
+            Color::from_rgb8(0x80, 0x80, 0x00),
+        ),
+        (
+            "Courtyard",
+            Color::from_rgb8(0x00, 0x80, 0x00),
+            Color::from_rgb8(0xFF, 0x00, 0xFF),
+        ),
+        (
+            "Overlay",
+            dna::PCB_TOP_OVERLAY,
+            Color::from_rgb8(0x80, 0x80, 0x00),
+        ),
+        (
+            "Paste",
+            dna::PCB_MULTI_PAD,
+            Color::from_rgb8(0x80, 0x00, 0x00),
+        ),
+        (
+            "Solder",
+            Color::from_rgb8(0x80, 0x00, 0x80),
+            Color::from_rgb8(0xFF, 0x00, 0xFF),
+        ),
     ] {
         let top_box = container(Space::new())
             .width(Length::Fixed(9.0))
@@ -135,7 +162,11 @@ pub fn view_view_config<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     }
 
     body = body.push(Space::new().height(6.0));
-    body = body.push(text("Other Layers (O)").size(10).color(dna::ACCENT_SELECTION));
+    body = body.push(
+        text("Other Layers (O)")
+            .size(10)
+            .color(dna::ACCENT_SELECTION),
+    );
     body = body.push(swatch_row(
         "Keep-Out Layer",
         "Keepout",

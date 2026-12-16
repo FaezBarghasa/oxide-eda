@@ -27,23 +27,29 @@ pub fn view_rules_wizard<'a>(
     let mut cat_row = row![].spacing(4);
     for cat in categories {
         cat_row = cat_row.push(
-            button(text(format!("{cat:?}")).size(dna::TEXT_XS).color(dna::TEXT_PRIMARY))
-                .padding([4, 8])
-                .height(Length::Fixed(24.0))
-                .on_press(PanelMsg::ToggleSection(format!("rule_cat:{cat:?}")))
-                .style(|_: &iced::Theme, status| button::Style {
-                    background: Some(Background::Color(if matches!(status, button::Status::Hovered) {
+            button(
+                text(format!("{cat:?}"))
+                    .size(dna::TEXT_XS)
+                    .color(dna::TEXT_PRIMARY),
+            )
+            .padding([4, 8])
+            .height(Length::Fixed(24.0))
+            .on_press(PanelMsg::ToggleSection(format!("rule_cat:{cat:?}")))
+            .style(|_: &iced::Theme, status| button::Style {
+                background: Some(Background::Color(
+                    if matches!(status, button::Status::Hovered) {
                         dna::ACCENT_SELECTION
                     } else {
                         dna::SURFACE_ELEVATED
-                    })),
-                    border: Border {
-                        color: dna::BORDER_CONTROL,
-                        width: 1.0,
-                        radius: 2.0.into(),
                     },
-                    ..Default::default()
-                }),
+                )),
+                border: Border {
+                    color: dna::BORDER_CONTROL,
+                    width: 1.0,
+                    radius: 2.0.into(),
+                },
+                ..Default::default()
+            }),
         );
     }
     col = col.push(cat_row);

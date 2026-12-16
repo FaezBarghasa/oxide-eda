@@ -724,13 +724,10 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     let wordmark = container(
         row![
             iced::widget::svg(mark_svg).width(16).height(16),
-            text("Oxide")
-                .size(14)
-                .color(text_color)
-                .font(iced::Font {
-                    weight: iced::font::Weight::Bold,
-                    ..iced::Font::DEFAULT
-                }),
+            text("Oxide").size(14).color(text_color).font(iced::Font {
+                weight: iced::font::Weight::Bold,
+                ..iced::Font::DEFAULT
+            }),
         ]
         .spacing(6)
         .align_y(iced::Alignment::Center),
