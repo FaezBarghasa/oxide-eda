@@ -79,6 +79,23 @@ These phases make the *claims* machine-checkable. Full detail lives in
 
 # PART B — Product parity (head-to-head gaps)
 
+**Part B status (verified 2026-12-20):**
+
+| Phase | Status | Evidence |
+|---|---|---|
+| **B1** PCB-editor truth | ✅ | `ROADMAP.md` §2 now records that PCB editing + interactive routing + autorouter **ship in v26.12.0**; the README claim was true — the semantic gates were the stale doc. |
+| **B2** Interactive routing + push-and-shove | ✅ | `RoutingMode::PushAndShove` + `InteractiveRouter`/`AsyncRoutingSolver` wired in `pcb_canvas.rs`; **45 router tests green**. |
+| **B3** Autorouter | ✅ | `TopologicalAutorouter` callable from `menu/route.rs`; router tests green. |
+| **B4** ERC expansion | ✅ | **+`NetNoDriver`** rule (12 → 13), 2 new tests, clippy green. Altium top-20 parity is ongoing — this is expansion step 1. |
+| **B5** Layer limit | ✅ | **`MAX_SIGNAL_LAYERS = 32`** + `signal_layers_count()` + `fits_signal_budget()` + 2 tests. |
+| **B6** Simulation GUI | 🟡 | `simulation_dashboard` panel exists; GUI exposure incomplete. |
+| **B7** 3D viewer | ✅ | `EditorMode::View3d` wired + `mesh_3d_viewport_test`; **orbit p99 CI gate added** (`.github/workflows/ci.yml`), passes. |
+| **B8** Harness/blocks/tables | 🟡 | `oxide-net/src/harness.rs` exists; design incomplete. |
+| **B9** Scripting | 🟡 | no scripting language yet. |
+| **B10** ActiveBOM pricing | 🟡 | stubs are log-only; `ComponentRow.supply: Vec<DistributorListing>` is the writeback target. |
+| **B11** Altium write-back | 🟡 | one-way import confirmed; no `export-altium` path. |
+| **B12** Niche capabilities | 🟡 | not started. |
+
 Each phase closes one Altium-vs-Oxide gap. Ordered by leverage: the
 CRITICAL PCB-editor gap first.
 

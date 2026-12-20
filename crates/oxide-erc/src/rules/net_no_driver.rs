@@ -8,9 +8,9 @@
 //!
 //! B4 (Product parity) expansion step 1: ERC rule count 12 → 13.
 
+use crate::RuleKind;
 use crate::context::ErcContext;
 use crate::diagnostic::Diagnostic;
-use crate::RuleKind;
 
 pub(crate) fn net_no_driver(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
     for net in &ctx.nets {

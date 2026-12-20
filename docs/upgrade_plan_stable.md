@@ -58,6 +58,11 @@ lives in `SKILLS_IMPLEMENTATION.md`.
 
 ## 2. Part B — Product parity (head-to-head gaps)
 
+**Part B status (verified 2026-12-20):** B1 ✅, B2 ✅, B3 ✅, B4 ✅
+(+`NetNoDriver`, 12→13 rules), B5 ✅ (`MAX_SIGNAL_LAYERS`), B7 ✅
+(`View3d` + orbit p99 CI gate). Pending: B6, B8, B9, B10, B11, B12 🟡.
+Full evidence table in `MASTER_IMPLEMENTATION_PLAN.md` Part B.
+
 Closes one Altium-2026-vs-Oxide gap per phase. Ordered by leverage.
 
 ### B1 — PCB editor ships (resolve the docs contradiction) 🔴 CRITICAL

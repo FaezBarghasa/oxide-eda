@@ -108,7 +108,8 @@ fn test_external_process_places_component_and_runs_drc() {
 
     // 3. Run DRC over the same session — the state created in step 2 proves
     //    the session persists (long-running server, not one-shot CLI calls).
-    let drc = session.request(r#"{"id":3,"method":"tools/call","params":{"name":"run_drc","arguments":{}}}"#);
+    let drc = session
+        .request(r#"{"id":3,"method":"tools/call","params":{"name":"run_drc","arguments":{}}}"#);
     let drc_text = drc
         .pointer("/result/content/0/text")
         .and_then(|v| v.as_str())

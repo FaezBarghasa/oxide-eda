@@ -415,7 +415,7 @@ mod tests {
         let mut layers = Vec::new();
         for i in 0..(MAX_SIGNAL_LAYERS + 1) {
             layers.push(LayerDefinition::new_signal(
-                &format!("Sig {i}"),
+                format!("Sig {i}"),
                 COPPER_1OZ_MICRONS,
             ));
         }
