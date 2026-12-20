@@ -6,7 +6,7 @@
 //! `Oxide` view impl, split across sibling files.
 
 use super::*;
-use iced::widget::{Space, button, column, container, row, scrollable, text};
+use iced::widget::{Space, button, column, container, row, scrollable, svg, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 
 use crate::app::state::AnnotateOrder;
@@ -431,10 +431,17 @@ impl Oxide {
                 } else {
                     entry.proposed.clone()
                 };
-                let lock_tick = if is_locked { "\u{2713}" } else { "" };
+                let lock_tick: Element<'_, Message> = if is_locked {
+                    svg(crate::styles::glyph::check(text_c))
+                        .width(11)
+                        .height(11)
+                        .into()
+                } else {
+                    Space::new().width(11).height(11).into()
+                };
                 let uuid = entry.uuid;
                 let lock_btn: Element<'_, Message> = button(
-                    container(text(lock_tick.to_string()).size(11).color(text_c))
+                    container(lock_tick)
                         .width(22)
                         .height(16)
                         .align_x(iced::alignment::Horizontal::Center)

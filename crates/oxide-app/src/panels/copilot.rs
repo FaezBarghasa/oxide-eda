@@ -56,6 +56,83 @@ pub fn view_copilot<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         .style(crate::styles::panel_card(&ctx.tokens)),
     );
 
+    col = col.push(separator(&ctx.tokens));
+
+    // I4 generative placement (H2H-PLAN §I) — the local connectivity
+    // force layout proposes a pull for every footprint of the active
+    // board. Accept-flow only: the AI proposes, `ApplyPlacementProposals`
+    // mutates through the gateway (hard invariant: never direct).
+    col = col.push(
+        container(
+            Column::new()
+                .spacing(3)
+                .push(
+                    text("Generative Placement (local)")
+                        .size(10)
+                        .color(theme_ext::accent(&ctx.tokens)),
+                )
+                .push(if ctx.placement_proposals.is_empty() {
+                    text("Open a PCB tab and the force layout proposes connectivity-driven placement — offline, no cloud.")
+                        .size(9)
+                        .color(theme_ext::text_secondary(&ctx.tokens))
+                } else {
+                    text(format!(
+                        "{} placement suggestion(s) ready — pull each component toward its connected neighbours.",
+                        ctx.placement_proposals.len()
+                    ))
+                    .size(9)
+                    .color(theme_ext::text_secondary(&ctx.tokens))
+                })
+                .push(
+                    button(text("Apply Placement Proposals").size(10))
+                        .padding([3, 10])
+                        .on_press(PanelMsg::ApplyPlacementProposals)
+                        .style(crate::styles::menu_item(&ctx.tokens)),
+                ),
+        )
+        .padding(6)
+        .style(crate::styles::panel_card(&ctx.tokens)),
+    );
+
+    col = col.push(separator(&ctx.tokens));
+
+    // I5 critical-net via planning (H2H-PLAN §I) — the ViaPlanner
+    // advises every net whose pads span more than one copper layer.
+    // Accept-flow only: the AI proposes, the gateway mutates.
+    col = col.push(
+        container(
+            Column::new()
+                .spacing(3)
+                .push(
+                    text("Critical-Net Via Planning (local)")
+                        .size(10)
+                        .color(theme_ext::accent(&ctx.tokens)),
+                )
+                .push(if ctx.via_advice.is_empty() {
+                    text("Open a PCB tab and the via planner flags every multi-layer net — offline, no cloud.")
+                        .size(9)
+                        .color(theme_ext::text_secondary(&ctx.tokens))
+                } else {
+                    text(format!(
+                        "{} multi-layer net(s) flagged for layer transitions.",
+                        ctx.via_advice.len()
+                    ))
+                    .size(9)
+                    .color(theme_ext::text_secondary(&ctx.tokens))
+                })
+                .push(
+                    button(text("Apply Via Planning").size(10))
+                        .padding([3, 10])
+                        .on_press(PanelMsg::ApplyViaAdvice)
+                        .style(crate::styles::menu_item(&ctx.tokens)),
+                ),
+        )
+        .padding(6)
+        .style(crate::styles::panel_card(&ctx.tokens)),
+    );
+
+    col = col.push(separator(&ctx.tokens));
+
     // Chat history area
     let mut chat_col = Column::new().spacing(6);
 

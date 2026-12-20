@@ -123,6 +123,23 @@ pub struct LayerDef {
     pub layer_type: String,
 }
 
+/// Rigid-flex substack (OrCAD `Manage Bends`, H2H-PLAN B3): a group
+/// of layers that flex together in a flex region, with its IPC-2223
+/// bend parameters. The bend solver is `oxide_physics::kinematics`;
+/// the 3D folding renderer is `oxide_renderer::rigid_flex`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FlexSubstack {
+    pub name: String,
+    /// Layer names (matching `PcbBoard::layers`) that flex together.
+    pub layers: Vec<String>,
+    /// Minimum bend radius in mm (IPC-2223: static R/t ≥ 10, dynamic
+    /// R/t ≥ 20 — `is_dynamic` picks the rule in the solver).
+    pub min_bend_radius_mm: f64,
+    /// True when the region flexes in service (dynamic) rather than
+    /// once at assembly (static).
+    pub is_dynamic: bool,
+}
+
 // ---------------------------------------------------------------------------
 // PCB setup
 // ---------------------------------------------------------------------------
@@ -256,6 +273,12 @@ pub struct Footprint {
     pub graphics: Vec<FpGraphic>,
     #[serde(default)]
     pub properties: Vec<PcbProperty>,
+    /// 3D body objects (H2H-PLAN B3) — the library's `Body3D` carried
+    /// onto the board footprint so the 3D viewport and `oxide-cli
+    /// render` extrude what the library says. Empty = pad-derived
+    /// fallback body (the pre-B3 behaviour).
+    #[serde(default)]
+    pub bodies: Vec<crate::bodies::Body3D>,
 }
 
 // ---------------------------------------------------------------------------
@@ -263,6 +286,7 @@ pub struct Footprint {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[repr(align(64))]
 pub struct Segment {
     pub uuid: Uuid,
     pub start: Point,
@@ -395,6 +419,15 @@ pub struct PcbBoard {
     pub graphics: Vec<BoardGraphic>,
     #[serde(default)]
     pub texts: Vec<BoardText>,
+    /// Rigid-flex substacks (H2H-PLAN B3) — layer groups that flex
+    /// together, with their IPC-2223 bend parameters.
+    #[serde(default)]
+    pub flex_substacks: Vec<FlexSubstack>,
+    /// Flex fabrication notes (H2H-PLAN B3) — fab-facing strings
+    /// (bend radius, adhesive tail, coverlay) carried onto the
+    /// manufacturing outputs.
+    #[serde(default)]
+    pub flex_notes: Vec<String>,
 }
 
 impl Default for PcbBoard {
@@ -414,6 +447,55 @@ impl Default for PcbBoard {
             zones: Vec::new(),
             graphics: Vec::new(),
             texts: Vec::new(),
+            flex_substacks: Vec::new(),
+            flex_notes: Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// K6 (H2H-PLAN §K, HFT injection): the segment store is
+    /// cache-line aligned. Every `Segment` starts on a 64-byte
+    /// boundary, so a sequential DRC/render scan never splits one
+    /// entity across two cache lines at the stride level.
+    #[test]
+    fn segment_store_is_cache_line_aligned() {
+        assert!(
+            align_of::<Segment>() >= 64,
+            "Segment alignment {} < 64 — the HFT cache-line injection regressed",
+            align_of::<Segment>()
+        );
+        assert_eq!(
+            size_of::<Segment>() % 64,
+            0,
+            "Segment size {} is not a multiple of the cache line",
+            size_of::<Segment>()
+        );
+        // The Vec allocation honours the element alignment: the base
+        // pointer is 64-byte aligned, and every element stride keeps
+        // subsequent elements line-aligned.
+        let store: Vec<Segment> = (0..4)
+            .map(|_| Segment {
+                uuid: Uuid::new_v4(),
+                start: Point::new(0.0, 0.0),
+                end: Point::new(1.0, 1.0),
+                width: 0.2,
+                layer: "TopLayer".to_string(),
+                net: 1,
+            })
+            .collect();
+        let base = store.as_ptr() as usize;
+        assert_eq!(base % 64, 0, "store base {base} is not cache-line aligned");
+        for (i, seg) in store.iter().enumerate() {
+            let ptr = seg as *const Segment as usize;
+            assert_eq!(
+                ptr % 64,
+                0,
+                "element {i} at {ptr} breaks the cache-line stride"
+            );
         }
     }
 }

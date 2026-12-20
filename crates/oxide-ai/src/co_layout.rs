@@ -173,6 +173,7 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                 },
             ],
             graphics: Vec::new(),
+            bodies: Vec::new(),
         };
         operations.push(CoLayoutOp::AddFootprint(cap_fp));
         operations.push(CoLayoutOp::AddVia(Via {
@@ -279,6 +280,7 @@ mod tests {
                 roundrect_ratio: 0.0,
             }],
             graphics: vec![],
+            bodies: Vec::new(),
         });
 
         let fanout = plan_operation("Fanout BGA U1 with 0.2mm tracks", &board);

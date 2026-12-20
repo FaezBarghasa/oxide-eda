@@ -137,10 +137,19 @@ pub(super) fn view_footprint_editor_properties<'a>(
             let pad_idx = pad.idx;
             col = col.push(
                 container(
-                    iced::widget::button(text("Edit in Sketch ▸").size(10).color(primary))
-                        .padding([4, 10])
-                        .on_press(PanelMsg::FpEditorEditPadInSketch { pad_idx })
-                        .style(iced::widget::button::primary),
+                    iced::widget::button(
+                        row![
+                            text("Edit in Sketch").size(10).color(primary),
+                            iced::widget::Space::new().width(4),
+                            iced::widget::svg(crate::styles::glyph::caret_right(primary))
+                                .width(9)
+                                .height(9),
+                        ]
+                        .align_y(iced::Alignment::Center),
+                    )
+                    .padding([4, 10])
+                    .on_press(PanelMsg::FpEditorEditPadInSketch { pad_idx })
+                    .style(iced::widget::button::primary),
                 )
                 .padding([6, 8])
                 .width(Length::Fill),

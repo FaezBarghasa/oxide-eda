@@ -225,4 +225,41 @@ mod tests {
         assert_eq!(report.succeeded, 2);
         assert_eq!(report.failed, 0);
     }
+
+    /// The user's standing preference: **UTCP is the preferred surface,
+    /// but both ship.** This test pins the parity — the UTCP manifest
+    /// is derived from the MCP tool table, so every MCP tool must also
+    /// be (a) listed in the manifest and (b) dispatchable through
+    /// `execute_utcp_call`. One tool table, two transports; a tool that
+    /// lands on one surface only fails here.
+    #[test]
+    fn utcp_mirrors_every_mcp_tool() {
+        let manifest = utcp_manifest();
+        let listed: std::collections::BTreeSet<String> = manifest["tools"]
+            .as_array()
+            .expect("manifest tools array")
+            .iter()
+            .filter_map(|t| t["name"].as_str().map(str::to_string))
+            .collect();
+        let mut ctx = McpContext::default();
+        for tool in McpServer::list_tools() {
+            assert!(
+                listed.contains(&tool.name),
+                "UTCP manifest is missing the MCP tool `{}` — both surfaces must ship every tool",
+                tool.name
+            );
+            // Dispatchable through the UTCP call path (an unknown-tool
+            // error would mean the call table diverged from the listing).
+            let response = execute_utcp_call(&tool.name, json!({}), &mut ctx);
+            assert!(
+                !response
+                    .error
+                    .as_deref()
+                    .is_some_and(|e| e.starts_with("[-32601]")),
+                "UTCP call table is missing `{}`: {}",
+                tool.name,
+                response.error.unwrap_or_default()
+            );
+        }
+    }
 }

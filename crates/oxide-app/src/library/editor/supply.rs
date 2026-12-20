@@ -574,32 +574,37 @@ fn remove_button<'a>(
     border: iced::Color,
     address: &EditorAddress,
 ) -> Element<'a, LibraryMessage> {
-    button(container(text("\u{00D7}".to_string()).size(13).color(text_c)).padding([0, 8]))
-        .on_press(LibraryMessage::EditorEvent {
-            library_path: address.library_path.clone(),
-            table: address.table.clone(),
-            row_id: address.row_id,
-            msg,
-        })
-        .style(move |_: &Theme, status: iced::widget::button::Status| {
-            let bg = match status {
-                iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                    iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
-                )),
-                _ => Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.04,
-                ))),
-            };
-            iced::widget::button::Style {
-                background: bg,
-                text_color: text_c,
-                border: Border {
-                    width: 1.0,
-                    radius: 3.0.into(),
-                    color: border,
-                },
-                ..iced::widget::button::Style::default()
-            }
-        })
-        .into()
+    button(
+        iced::widget::svg(crate::styles::glyph::close(text_c))
+            .width(13)
+            .height(13),
+    )
+    .padding([0, 8])
+    .on_press(LibraryMessage::EditorEvent {
+        library_path: address.library_path.clone(),
+        table: address.table.clone(),
+        row_id: address.row_id,
+        msg,
+    })
+    .style(move |_: &Theme, status: iced::widget::button::Status| {
+        let bg = match status {
+            iced::widget::button::Status::Hovered => Some(iced::Background::Color(
+                iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            )),
+            _ => Some(iced::Background::Color(iced::Color::from_rgba(
+                1.0, 1.0, 1.0, 0.04,
+            ))),
+        };
+        iced::widget::button::Style {
+            background: bg,
+            text_color: text_c,
+            border: Border {
+                width: 1.0,
+                radius: 3.0.into(),
+                color: border,
+            },
+            ..iced::widget::button::Style::default()
+        }
+    })
+    .into()
 }

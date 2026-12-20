@@ -55,6 +55,10 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         zones: Vec::new(),
         graphics: Vec::new(),
         texts: Vec::new(),
+        // Flex import (substacks + fab notes) is a later slice — the
+        // spine-board import path carries neither today.
+        flex_substacks: Vec::new(),
+        flex_notes: Vec::new(),
     };
 
     // 1. Process Board stream if available (outline, layers, nets)
@@ -345,6 +349,7 @@ fn parse_components(records: &[AltiumRecord], board: &mut PcbBoard) {
                 pads: Vec::new(),
                 graphics: Vec::new(),
                 properties: Vec::new(),
+                bodies: Vec::new(),
             });
         }
     }

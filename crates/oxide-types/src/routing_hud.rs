@@ -13,6 +13,107 @@ pub enum RoutingMode {
     IgnoreObstacles,
 }
 
+/// OrCAD X 26.1 customizable RoutingHUD color schemes (H2H-PLAN C4).
+///
+/// Each scheme is a (surface, accent, text) triple the HUD overlay
+/// renders with. The schemes are fixed names — users pick one, they do
+/// not author arbitrary palettes — matching OrCAD's named-scheme model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum HudColorScheme {
+    /// Dark elevated surface, oxide-orange accent (default; matches
+    /// the pre-C4 hardcoded HUD colors).
+    #[default]
+    DarkOxide,
+    /// Light surface, dark text — for bright-room / print-review work.
+    LightContrast,
+    /// High-contrast safety scheme: black surface, amber accent.
+    HighContrast,
+    /// Colorblind-safe scheme (blue/orange pair, OKabe-Ito derived).
+    ColorblindSafe,
+}
+
+impl HudColorScheme {
+    /// All scheme ids in display order (for the prefs selector).
+    pub const ALL: &'static [HudColorScheme] = &[
+        HudColorScheme::DarkOxide,
+        HudColorScheme::LightContrast,
+        HudColorScheme::HighContrast,
+        HudColorScheme::ColorblindSafe,
+    ];
+
+    /// Human-readable name shown in the selector.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::DarkOxide => "Dark (Oxide)",
+            Self::LightContrast => "Light contrast",
+            Self::HighContrast => "High contrast",
+            Self::ColorblindSafe => "Colorblind-safe",
+        }
+    }
+
+    /// The scheme's (surface, accent, text, muted-text) palette as
+    /// RGB triples in 0.0–1.0 — headless so `oxide-types` keeps its
+    /// zero-iced dependency; the iced overlay maps these to `Color`s.
+    ///
+    /// `DarkOxide` reproduces the pre-C4 hardcoded HUD colors exactly
+    /// (`dna::SURFACE_ELEVATED` / `ACCENT_OXIDE_ELEVATED` /
+    /// `TEXT_PRIMARY` / `TEXT_MUTED_AA`), so boards saved before C4
+    /// render byte-identically.
+    pub fn colors(self) -> HudPalette {
+        match self {
+            Self::DarkOxide => HudPalette {
+                // dna::SURFACE_ELEVATED #484848 / ACCENT_OXIDE_ELEVATED
+                // #F5A642 / TEXT_PRIMARY #DCDCDC / TEXT_MUTED_AA #ADADAD
+                // — the pre-C4 hardcoded HUD colors, byte-identical.
+                surface: [0x48 as f64 / 255.0; 3],
+                accent: [
+                    0xF5 as f64 / 255.0,
+                    0xA6 as f64 / 255.0,
+                    0x42 as f64 / 255.0,
+                ],
+                text: [0xDC as f64 / 255.0; 3],
+                muted: [0xAD as f64 / 255.0; 3],
+            },
+            Self::LightContrast => HudPalette {
+                surface: [0.973, 0.973, 0.961],
+                accent: [0.722, 0.404, 0.110],
+                text: [0.118, 0.125, 0.145],
+                muted: [0.420, 0.439, 0.470],
+            },
+            Self::HighContrast => HudPalette {
+                surface: [0.039, 0.039, 0.043],
+                accent: [1.000, 0.753, 0.000],
+                text: [1.000, 1.000, 1.000],
+                muted: [0.820, 0.820, 0.820],
+            },
+            Self::ColorblindSafe => HudPalette {
+                surface: [0.125, 0.141, 0.180],
+                accent: [0.337, 0.706, 0.914],
+                text: [0.925, 0.933, 0.945],
+                muted: [0.659, 0.690, 0.741],
+            },
+        }
+    }
+}
+
+/// One HUD color scheme's four roles, as RGB triples in 0.0–1.0.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HudPalette {
+    pub surface: [f64; 3],
+    pub accent: [f64; 3],
+    pub text: [f64; 3],
+    pub muted: [f64; 3],
+}
+
+/// `pick_list` renders options through `ToString` — use the scheme's
+/// human label.
+impl std::fmt::Display for HudColorScheme {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.label())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LookAheadSegment {
     pub start: Point,
@@ -40,6 +141,10 @@ pub struct RoutingHudState {
     pub clearance_mm: f64,
     pub routed_length_mm: f64,
     pub mode: RoutingMode,
+    /// OrCAD X 26.1 HUD color scheme (H2H-PLAN C4). `#[serde(default)]`
+    /// keeps boards saved before C4 loading unchanged.
+    #[serde(default)]
+    pub scheme: HudColorScheme,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

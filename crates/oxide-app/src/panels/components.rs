@@ -171,7 +171,7 @@ pub fn view_components<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             .map(|entry| entry.symbol_name.as_str())
             .unwrap_or(comp_id.as_str());
         detail_col = detail_col.push(section_hdr(
-            &format!("\u{25BC} Details  {comp_name}"),
+            &format!("Details  {comp_name}"),
             primary,
             border_c,
         ));
@@ -204,7 +204,7 @@ pub fn view_components<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
         // Symbol preview canvas
         detail_col = detail_col.push(Space::new().height(4.0));
-        detail_col = detail_col.push(section_hdr("\u{25BC} Models", primary, border_c));
+        detail_col = detail_col.push(section_hdr("Models", primary, border_c));
         if let Some(lib_sym) = &ctx.selected_lib_symbol {
             // Symbol preview
             detail_col = detail_col.push(
@@ -249,11 +249,7 @@ pub fn view_components<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
         for section in &["References", "Part Choices", "Where Used"] {
             detail_col = detail_col.push(Space::new().height(2.0));
-            detail_col = detail_col.push(section_hdr(
-                &format!("\u{25BC} {section}"),
-                primary,
-                border_c,
-            ));
+            detail_col = detail_col.push(section_hdr(section, primary, border_c));
         }
     } else {
         detail_col = detail_col.push(

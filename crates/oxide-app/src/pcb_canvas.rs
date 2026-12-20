@@ -43,6 +43,13 @@ pub struct PcbCanvasState {
     pub view_mode_3d: bool,
     pub camera_3d_pitch: f32,
     pub camera_3d_yaw: f32,
+    /// Wheel zoom distance factor (H2H-PLAN B1 orbit/pan/zoom). 0 or
+    /// negative means "unset" — the view treats it as 1.0, mirroring the
+    /// yaw/pitch 0.0-sentinel convention above.
+    pub camera_3d_zoom: f32,
+    /// Shift+drag pan offset in mm (B1 orbit/pan/zoom), applied to the
+    /// camera centre in the board plane.
+    pub camera_3d_pan: [f32; 2],
     // --- Git-Native Visual Diff-Merge Viewport ---
     pub visual_diff: Option<crate::diff::PcbVisualDiff>,
     pub diff_mode: crate::diff::VisualDiffMode,
@@ -99,6 +106,10 @@ pub struct PcbCanvas {
     pub renderer_snapshot: Option<PcbSnapshot>,
     pub visible_grid_mm: f64,
     pub show_pdn_heatmap: bool,
+    /// E2 trace-impedance overlay: tints each trace by its calculated
+    /// Z0 against the 50 Ω target band (green in-band, amber near,
+    /// red out). Toggled from the Simulation Dashboard.
+    pub show_impedance_overlay: bool,
     pub pdn_mesh_cache: std::cell::RefCell<Option<oxide_gfx::pdn_heatmap::PdnMeshGrid>>,
     // Dynamic Interactive Push-and-Shove Router Dispatch Channels
     pub pending_start_router: std::cell::RefCell<Option<(InteractiveRouter, u8, u32)>>,
@@ -108,10 +119,35 @@ pub struct PcbCanvas {
     pub pending_net_name: std::cell::RefCell<String>,
     pub pending_corner_mode: std::cell::Cell<Option<oxide_router::CornerMode>>,
     pub pending_length_tuning: std::cell::Cell<Option<(i64, i64)>>,
+    /// OrCAD X 26.1 retained measurements mirror (H2H-PLAN C11):
+    /// (retained, in-progress points, armed mode) synced from
+    /// UiState by `sync_measure_mirror` for the canvas draw path.
+    pub measure_mirror: std::cell::RefCell<(
+        Vec<oxide_types::measure::RetainedMeasurement>,
+        Vec<oxide_types::schematic::Point>,
+        Option<oxide_types::measure::MeasureMode>,
+    )>,
     pub live_preview_cache: std::cell::RefCell<(Vec<RouteSegment>, Vec<ViaPlacement>)>,
     pub routing_net: std::cell::Cell<u32>,
     /// Mirrors `State::view_mode_3d` so `view()` can skip the 2D GPU shader in 3D mode.
     pub view_mode_3d_mirror: std::cell::Cell<bool>,
+    /// `(yaw, pitch, zoom, pan_x, pan_y)` mirror of the canvas `State`'s
+    /// 3D camera — the app view reads it to rebuild the wgpu 3D viewport
+    /// shader's `Camera3d` each frame (same mirror pattern as
+    /// `view_mode_3d_mirror`: the canvas `view()` writes it, the app
+    /// view reads it one frame later).
+    pub camera_3d_state_mirror: std::cell::RefCell<(f32, f32, f32, f32, f32)>,
+    /// Cached extruded board mesh for the wgpu 3D viewport (B1). Same
+    /// invalidation contract as `scene_cache`: cleared by
+    /// `set_renderer_snapshot` and `clear_content_cache`, rebuilt on the
+    /// next view by `gpu_mesh`. `RefCell` for the `&self`-in-`view()`
+    /// reason; `Arc` so the cache hand-off and the shader primitive share
+    /// the geometry by refcount bump. The second slot is the collision
+    /// key (B3 3D MID DRC): the cached mesh is only valid while the
+    /// colliding-reference set is unchanged, so a MID-DRC state change
+    /// rebuilds instead of handing back an untinted mesh.
+    mesh_cache:
+        std::cell::RefCell<Option<(std::sync::Arc<oxide_gfx::pipeline::mesh::MeshData>, u64)>>,
     /// Mirrors `State::active_layer` for the bottom layer-tabs strip.
     pub active_layer_mirror: std::cell::RefCell<Option<String>>,
     /// Pending active layer pushed from the bottom layer-tabs strip into `State`.
@@ -154,6 +190,7 @@ impl PcbCanvas {
             renderer_snapshot: None,
             visible_grid_mm: 2.54,
             show_pdn_heatmap: false,
+            show_impedance_overlay: false,
             pdn_mesh_cache: std::cell::RefCell::new(None),
             pending_start_router: std::cell::RefCell::new(None),
             pending_cancel_router: std::cell::Cell::new(false),
@@ -164,9 +201,12 @@ impl PcbCanvas {
             pending_net_name: std::cell::RefCell::new(String::new()),
             pending_corner_mode: std::cell::Cell::new(None),
             pending_length_tuning: std::cell::Cell::new(None),
+            measure_mirror: std::cell::RefCell::new((Vec::new(), Vec::new(), None)),
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
             routing_net: std::cell::Cell::new(0),
             view_mode_3d_mirror: std::cell::Cell::new(false),
+            camera_3d_state_mirror: std::cell::RefCell::new((0.0, 0.0, 0.0, 0.0, 0.0)),
+            mesh_cache: std::cell::RefCell::new(None),
             active_layer_mirror: std::cell::RefCell::new(None),
             pending_active_layer: std::cell::RefCell::new(None),
             hidden_layers: std::collections::HashSet::new(),
@@ -245,6 +285,8 @@ impl PcbCanvas {
         // The board changed — the cached GPU scene no longer matches.
         *self.scene_cache.get_mut() = None;
         *self.scene_generation.get_mut() += 1;
+        // …and neither does the cached 3D mesh (B1).
+        *self.mesh_cache.borrow_mut() = None;
     }
 
     pub fn clear_bg_cache(&mut self) {
@@ -256,6 +298,8 @@ impl PcbCanvas {
         // GPU scene shares this content-changed signal (theme + geometry).
         *self.scene_cache.get_mut() = None;
         *self.scene_generation.get_mut() += 1;
+        // The 3D mesh shares it too (B1).
+        *self.mesh_cache.borrow_mut() = None;
     }
 
     pub fn fit_to_board(&mut self) {
@@ -428,6 +472,52 @@ impl PcbCanvas {
             *self.pdn_mesh_cache.borrow_mut() = Some(grid);
         }
 
+        // Component 5b: trace-impedance overlay (E2, OrCAD In-Design
+        // Analysis style). Tints each trace by its calculated Z0
+        // against the 50 Ω target band: green in-band (45–55 Ω),
+        // amber near (35–45 / 55–70 Ω), red out. Z0 uses the documented
+        // microstrip defaults (200 µm dielectric, 35 µm copper,
+        // εr 4.4) — the same fallback the routing HUD uses.
+        if self.show_impedance_overlay {
+            for trace in &snapshot.traces {
+                let z0 = oxide_physics::ImpedanceCalculator::calculate_microstrip(
+                    (trace.width_mm * 1000.0) as i64,
+                    200,
+                    35,
+                    4.4,
+                );
+                let (r, g, b) = if (45.0..=55.0).contains(&z0) {
+                    (0.18f32, 0.80f32, 0.44f32) // in band — green
+                } else if (35.0..45.0).contains(&z0) || (55.0..70.0).contains(&z0) {
+                    (0.95f32, 0.77f32, 0.06f32) // near band — amber
+                } else {
+                    (0.91f32, 0.30f32, 0.24f32) // out — red
+                };
+                // Thin quad along the trace centreline (perpendicular
+                // half-width offset), screen-blended like the PDN cells.
+                let dx = trace.p1[0] - trace.p0[0];
+                let dy = trace.p1[1] - trace.p0[1];
+                let len = (dx * dx + dy * dy).sqrt();
+                if len < 1e-6 {
+                    continue;
+                }
+                let half = trace.width_mm * 0.5;
+                let nx = -dy / len * half;
+                let ny = dx / len * half;
+                scene.overlay_polygons.push(GpuPolygon {
+                    vertices: vec![
+                        [trace.p0[0] + nx, trace.p0[1] + ny],
+                        [trace.p1[0] + nx, trace.p1[1] + ny],
+                        [trace.p1[0] - nx, trace.p1[1] - ny],
+                        [trace.p0[0] - nx, trace.p0[1] - ny],
+                    ],
+                    fill_color: [r, g, b, 0.55],
+                    stroke_color: Some([r, g, b, 0.75]),
+                    stroke_width: 0.08,
+                });
+            }
+        }
+
         scene
     }
 
@@ -461,6 +551,38 @@ impl PcbCanvas {
     pub fn scene_generation(&self) -> u64 {
         self.scene_generation.get()
     }
+
+    /// Cached extruded board mesh for the wgpu 3D viewport (H2H-PLAN
+    /// B1). Built with the same stackup extrusion `oxide-cli render`
+    /// uses (`build_board_mesh`); the cache survives orbit/pan/zoom
+    /// frames and is invalidated by the same two sites as `scene_cache`
+    /// (`set_renderer_snapshot` / `clear_content_cache`). The shader
+    /// skips re-uploading when the generation it carries matches the
+    /// resident one — see [`Self::scene_generation`].
+    pub fn gpu_mesh(
+        &self,
+        board: &oxide_types::pcb::PcbBoard,
+        colliding: &std::collections::HashSet<String>,
+    ) -> Option<std::sync::Arc<oxide_gfx::pipeline::mesh::MeshData>> {
+        // Fast path: hand back the cached mesh (an `Arc` refcount bump)
+        // when the collision set is unchanged.
+        let key = mid_drc_cache_key(colliding);
+        if let Some((mesh, cached_key)) = self.mesh_cache.borrow().as_ref()
+            && *cached_key == key
+        {
+            return Some(std::sync::Arc::clone(mesh));
+        }
+        let options = oxide_renderer::pcb3d::BoardMeshOptions {
+            colliding: colliding.clone(),
+            ..Default::default()
+        };
+        let mesh = std::sync::Arc::new(oxide_renderer::pcb3d::build_board_mesh(board, &options));
+        if mesh.is_empty() {
+            return None;
+        }
+        *self.mesh_cache.borrow_mut() = Some((std::sync::Arc::clone(&mesh), key));
+        Some(mesh)
+    }
 }
 
 fn color_from_rgba(rgba: [f32; 4]) -> Color {
@@ -486,6 +608,31 @@ fn include_world_span(bounds: &mut Option<(f32, f32, f32, f32)>, x: f32, y: f32,
     let r = radius.max(0.0);
     include_world_point(bounds, x - r, y - r);
     include_world_point(bounds, x + r, y + r);
+}
+
+/// Order-independent hash of a colliding-reference set — the
+/// [`PcbCanvas::gpu_mesh`] cache key. Sorted so two callers with the
+/// same set (any iteration order) share the cached mesh.
+fn mid_drc_cache_key(colliding: &std::collections::HashSet<String>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut sorted: Vec<&str> = colliding.iter().map(|s| s.as_str()).collect();
+    sorted.sort_unstable();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    sorted.len().hash(&mut h);
+    for s in sorted {
+        s.hash(&mut h);
+    }
+    h.finish()
+}
+
+/// 3D MID DRC (Altium `3DMID_DRC1..3_AD26`, H2H-PLAN B3): the
+/// footprint references whose extruded bodies collide in 3D — the
+/// collision set the wgpu 3D viewport tints red and the `3DMID_DRC`
+/// golden snapshots. Home is `oxide_physics::clearance_3d` (both the
+/// GUI and `oxide-cli render --mid-drc` consume it); this wrapper
+/// keeps the app-side call site short.
+pub fn mid_drc_collisions(board: &oxide_types::pcb::PcbBoard) -> std::collections::HashSet<String> {
+    oxide_physics::clearance_3d::board_mid_drc_collisions(board)
 }
 
 fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
@@ -804,6 +951,16 @@ impl canvas::Program<Message> for PcbCanvas {
                     mouse::ScrollDelta::Lines { y, .. } => *y,
                     mouse::ScrollDelta::Pixels { y, .. } => *y / 50.0,
                 };
+                // H2H-PLAN B1 — in 3D viewport mode the wheel zooms the
+                // orbit distance, not the 2D camera.
+                if state.view_mode_3d {
+                    let factor = if scroll_y > 0.0 { 1.0 / 1.1 } else { 1.1 };
+                    state.camera_3d_zoom = (state.camera_3d_zoom.max(0.1) * factor).clamp(0.3, 3.0);
+                    return Some(
+                        canvas::Action::publish(Message::CanvasEvent(CanvasEvent::CursorMoved))
+                            .and_capture(),
+                    );
+                }
                 if let Some(cursor_pos) = cursor.position_in(bounds)
                     && self
                         .camera
@@ -1184,9 +1341,16 @@ impl canvas::Program<Message> for PcbCanvas {
                             if state.camera_3d_pitch == 0.0 {
                                 state.camera_3d_pitch = 0.615;
                             }
-                            state.camera_3d_yaw += dx * 0.008;
-                            state.camera_3d_pitch =
-                                (state.camera_3d_pitch + dy * 0.008).clamp(0.15, 1.45);
+                            if state.shift_held {
+                                // H2H-PLAN B1 — Shift+drag pans the 3D
+                                // camera centre in the board plane.
+                                state.camera_3d_pan[0] += dx;
+                                state.camera_3d_pan[1] += dy;
+                            } else {
+                                state.camera_3d_yaw += dx * 0.008;
+                                state.camera_3d_pitch =
+                                    (state.camera_3d_pitch + dy * 0.008).clamp(0.15, 1.45);
+                            }
                         } else {
                             self.camera.borrow_mut().pan(dx, dy);
                         }
@@ -1302,12 +1466,49 @@ impl canvas::Program<Message> for PcbCanvas {
         // Interactive 3D Board Viewport (Altium/KiCad '3' Hotkey Mode)
         self.view_mode_3d_mirror.set(state.view_mode_3d);
         if state.view_mode_3d {
+            // Mirror the orbit camera for the app view's wgpu 3D viewport
+            // shader (H2H-PLAN B1) — same mirror pattern as
+            // `view_mode_3d_mirror` (the canvas `view()`/`draw` writes,
+            // the app view reads a frame later). The 0.0 sentinels
+            // resolve HERE so the shader never sees them.
+            let yaw = if state.camera_3d_yaw == 0.0 {
+                std::f32::consts::FRAC_PI_4
+            } else {
+                state.camera_3d_yaw
+            };
+            let pitch = if state.camera_3d_pitch == 0.0 {
+                0.615
+            } else {
+                state.camera_3d_pitch
+            };
+            let zoom = if state.camera_3d_zoom <= 0.0 {
+                1.0
+            } else {
+                state.camera_3d_zoom
+            };
+            *self.camera_3d_state_mirror.borrow_mut() = (
+                yaw,
+                pitch,
+                zoom,
+                state.camera_3d_pan[0],
+                state.camera_3d_pan[1],
+            );
+
             let mut frame3d = canvas::Frame::new(renderer, bounds.size());
             frame3d.fill_rectangle(
                 iced::Point::ORIGIN,
                 bounds.size(),
                 Color::from_rgb(0.03, 0.04, 0.07),
             );
+            if self.gpu_render {
+                // The app view stacks the wgpu mesh shader above this
+                // canvas (and the badge above the shader) — the CPU
+                // projection below would be hidden by the opaque mesh,
+                // so paint only the background and hand off. The CPU 3D
+                // path below stays as the `gpu_render == false`
+                // fallback (software rendering).
+                return vec![frame3d.into_geometry()];
+            }
 
             let badge_pos = iced::Point::new(20.0, 20.0);
             let badge_size = iced::Size::new(420.0, 68.0);
@@ -2051,6 +2252,53 @@ impl canvas::Program<Message> for PcbCanvas {
                 );
             }
 
+            // OrCAD X 26.1 retained P2P measurements (H2H-PLAN C11):
+            // completed measurements stay on the canvas (points,
+            // chain, length label) until cleared; the in-progress
+            // chain draws dashed while the tool is armed.
+            {
+                let (retained, in_progress, armed_mode) = self.measure_mirror.borrow().clone();
+                let to_screen = |p: oxide_types::schematic::Point| {
+                    world_to_screen(&camera, bounds, [p.x as f32, p.y as f32])
+                };
+                for m in &retained {
+                    let stroke = canvas::Stroke::default()
+                        .with_color(Color::from_rgba(0.95, 0.75, 0.25, 0.95))
+                        .with_width(1.5);
+                    for w in m.points.windows(2) {
+                        let path = canvas::Path::line(to_screen(w[0]), to_screen(w[1]));
+                        overlay_frame.stroke(&path, stroke);
+                    }
+                    for p in &m.points {
+                        let c = to_screen(*p);
+                        let dot = canvas::Path::circle(c, 3.0);
+                        overlay_frame.fill(&dot, Color::from_rgb(0.95, 0.75, 0.25));
+                    }
+                    if let (Some(first), Some(last)) = (m.points.first(), m.points.last()) {
+                        let mid = to_screen(oxide_types::schematic::Point::new(
+                            (first.x + last.x) * 0.5,
+                            (first.y + last.y) * 0.5,
+                        ));
+                        overlay_frame.fill_text(canvas::Text {
+                            content: format!("{} {:.3} mm", m.mode.label(), m.length_mm),
+                            position: iced::Point::new(mid.x + 6.0, mid.y - 6.0),
+                            color: Color::from_rgb(0.95, 0.85, 0.4),
+                            size: 11.0.into(),
+                            ..Default::default()
+                        });
+                    }
+                }
+                if armed_mode.is_some() && in_progress.len() >= 2 {
+                    let stroke = canvas::Stroke::default()
+                        .with_color(Color::from_rgba(0.95, 0.75, 0.25, 0.6))
+                        .with_width(1.0);
+                    for w in in_progress.windows(2) {
+                        let path = canvas::Path::line(to_screen(w[0]), to_screen(w[1]));
+                        overlay_frame.stroke(&path, stroke);
+                    }
+                }
+            }
+
             // Floating On-Cursor Length, Impedance & Routing Telemetry HUD badge
             if (state.active_router.is_some() || !state.live_route_preview.is_empty())
                 && let Some(cursor_pos) = cursor.position_in(bounds).or(state.crosshair_pos)
@@ -2264,7 +2512,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 );
                 overlay_frame.fill(&handle_rect, Color::from_rgba(0.0, 0.8, 0.9, 0.9));
                 overlay_frame.fill_text(canvas::Text {
-                    content: "◄ ►".to_string(),
+                    content: "< >".to_string(),
                     position: iced::Point::new(swipe_x - 10.0, bounds.height / 2.0 - 6.0),
                     color: Color::BLACK,
                     size: 10.0.into(),
@@ -2745,6 +2993,8 @@ mod tests {
             zones: Vec::new(),
             graphics: Vec::new(),
             texts: Vec::new(),
+            flex_substacks: Vec::new(),
+            flex_notes: Vec::new(),
         };
         let spatial = std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
         let mut router = oxide_router::interactive::InteractiveRouter::new(rules, spatial);
@@ -2891,6 +3141,7 @@ mod tests {
             pads: Vec::new(),
             graphics: Vec::new(),
             properties: Vec::new(),
+            bodies: Vec::new(),
         };
         board_a.footprints.push(r1.clone());
 

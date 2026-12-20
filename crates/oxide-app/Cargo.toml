@@ -27,6 +27,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 git2 = { workspace = true }
 uuid = { workspace = true }
+wasmtime = { version = "51", default-features = false, features = ["std", "runtime", "cranelift"] }
 anyhow = { workspace = true }
 oxide-widgets = { workspace = true }
 oxide-erc = { workspace = true }
@@ -99,10 +100,18 @@ tempfile = "3"
 # cover all four resolvers in #440.
 test-prefs-redirect = []
 
+# Launches the app with the `iced_tester` recorder attached
+# (`iced/tester`): a tester UI in the window records interactions into
+# `.ice` scenario files for `tests/ice_scenario_test.rs` to replay.
+# Off by default — the shipping binary never pays for the recorder.
+record-scenarios = ["iced/tester"]
+
 [dev-dependencies]
 oxide-app = { path = ".", features = ["test-prefs-redirect"] }
 wiremock = "0.6"
 iced_test = "0.14"
+iced_tester = "0.14"
+wat = "1"
 
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"

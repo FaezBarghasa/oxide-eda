@@ -182,6 +182,15 @@ fn view_symbol_toolbar<'a>(
             })
             .style(symbol_tool_button_style(false, border))
     };
+    let icon_btn = |icon: iced::widget::svg::Handle, msg: PrimitiveEdit| {
+        button(iced::widget::svg(icon).width(11).height(11))
+            .padding([4, 10])
+            .on_press(LibraryMessage::PrimitiveEditorEvent {
+                path: path.clone(),
+                msg,
+            })
+            .style(symbol_tool_button_style(false, border))
+    };
 
     let max_part = crate::library::editor::symbol::state::max_part_number(editor.primitive());
     let active_part = editor.active_part;
@@ -192,11 +201,17 @@ fn view_symbol_toolbar<'a>(
         row![
             btn("Fit", PrimitiveEdit::Symbol(SymbolEditorMsg::Fit)),
             Space::new().width(Length::Fill),
-            btn("\u{2190}", PrimitiveEdit::Symbol(SymbolEditorMsg::PrevPart)),
+            icon_btn(
+                crate::styles::glyph::arrow_left(text_c),
+                PrimitiveEdit::Symbol(SymbolEditorMsg::PrevPart)
+            ),
             text(format!("Part {active_part} / {max_part}"))
                 .size(11)
                 .color(text_c),
-            btn("\u{2192}", PrimitiveEdit::Symbol(SymbolEditorMsg::NextPart)),
+            icon_btn(
+                crate::styles::glyph::arrow_right(text_c),
+                PrimitiveEdit::Symbol(SymbolEditorMsg::NextPart)
+            ),
             Space::new().width(6),
             // Add-unit (+) / remove-unit (−), wired to NewPart /
             // RemovePart, which add a part and call `delete_unit`

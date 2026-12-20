@@ -107,6 +107,7 @@ fn make_smd_0402(
         properties: Vec::new(),
         pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     }
 }
 
@@ -381,6 +382,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         properties: Vec::new(),
         pads: soc_pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     });
 
     // U2: LPDDR5 16-bit RAM Chip 0 (8x8 BGA @ 0.65mm pitch) at (20.0, 28.0)
@@ -424,6 +426,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         properties: Vec::new(),
         pads: ram_pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     });
 
     // U4: PMIC (QFN-32 with thermal pad) at (42.5, 8.0)
@@ -476,6 +479,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         properties: Vec::new(),
         pads: pmic_pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     });
 
     // NT1: Star-Ground Net-Tie (exempts AGND and GND from DRC clearance) at (12.0, 48.0)
@@ -524,6 +528,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         ],
         pads: net_tie_pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     });
 
     // Decoupling Capacitors Matrix (C1..C8 around SoC & PMIC)

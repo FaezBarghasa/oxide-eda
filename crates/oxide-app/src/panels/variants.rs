@@ -136,7 +136,11 @@ pub fn view<'a>(state: &'a VariantManagerState, tokens: &ThemeTokens) -> Element
                 .color(styles::ti(tokens.text_secondary)),
         );
     } else {
-        let refs: Vec<&String> = state.active_variant().dnp_refs.iter().collect();
+        let mut refs: Vec<&String> = state.active_variant().dnp_refs.iter().collect();
+        // Deterministic display order — `dnp_refs` is a `HashSet`, so
+        // unsorted iteration would make the widget-tree text and the
+        // visual golden flake between runs.
+        refs.sort();
         dnp_list = dnp_list.push(
             text(format!(
                 "DNP List: {}",

@@ -286,10 +286,7 @@ fn render_entry_row<'a>(
 ) -> Element<'a, LibraryMessage> {
     // Warning glyph for major bumps — leaves room for users to back
     // out before the click. Patch / minor get a neutral dot.
-    let prefix = match entry.bump_kind {
-        BumpKind::Major => "\u{26A0} ",
-        _ => "  ",
-    };
+
     let badge_color = match entry.bump_kind {
         BumpKind::Major => iced::Color::from_rgb(0.86, 0.40, 0.36),
         BumpKind::Minor => iced::Color::from_rgb(0.93, 0.65, 0.30),
@@ -306,11 +303,21 @@ fn render_entry_row<'a>(
         row![
             cb,
             Space::new().width(8),
-            container(
-                text(format!("{}{}", prefix, entry.ref_des))
-                    .size(12)
-                    .color(text_c)
-            )
+            container({
+                let mut def_row = row![].align_y(iced::Alignment::Center);
+                if matches!(entry.bump_kind, BumpKind::Major) {
+                    def_row = def_row
+                        .push(
+                            iced::widget::svg(crate::styles::glyph::warn(iced::Color::from_rgb(
+                                0.86, 0.40, 0.36,
+                            )))
+                            .width(11)
+                            .height(11),
+                        )
+                        .push(Space::new().width(3));
+                }
+                def_row.push(text(&entry.ref_des).size(12).color(text_c))
+            })
             .width(Length::Fixed(96.0)),
             container(text(&entry.library_name).size(11).color(muted)).width(Length::Fixed(160.0)),
             container(

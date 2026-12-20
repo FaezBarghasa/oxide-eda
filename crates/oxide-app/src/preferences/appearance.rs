@@ -7,10 +7,12 @@
 use super::*;
 use crate::fonts;
 use crate::render_config::{
-    GridStyle, LabelStyle, MultisheetStyle, PinSelectionMode, PowerPortStyle,
+    CursorAngle, CursorColor, CursorStyle, GridStyle, LabelStyle, MultisheetStyle,
+    PinSelectionMode, PowerPortStyle,
 };
 use iced::widget::{Space, button, column, container, row, text};
 use iced::{Background, Border, Element, Length, Theme};
+use oxide_types::routing_hud::HudColorScheme;
 use oxide_types::theme::ThemeId;
 
 pub(super) fn content_appearance<'a>(v: PrefsView<'a>) -> Element<'a, PrefMsg> {
@@ -21,6 +23,11 @@ pub(super) fn content_appearance<'a>(v: PrefsView<'a>) -> Element<'a, PrefMsg> {
         draft_label_style,
         draft_multisheet_style,
         draft_grid_style,
+        draft_hud_color_scheme,
+        draft_cursor_style,
+        draft_cursor_color,
+        draft_cursor_angle,
+        draft_snap_preset,
         draft_pcb_gpu_render,
         draft_symbol_grid_size_mm,
         draft_symbol_grid_style,
@@ -72,11 +79,7 @@ pub(super) fn content_appearance<'a>(v: PrefsView<'a>) -> Element<'a, PrefMsg> {
         .map(|&(id, name, desc)| (id, name.to_string(), desc))
         .collect();
     if let Some(name) = custom_name {
-        entries.push((
-            ThemeId::Custom,
-            format!("\u{2728} {name}"),
-            "Custom imported theme",
-        ));
+        entries.push((ThemeId::Custom, name.to_string(), "Custom imported theme"));
     }
 
     // Rows of 2
@@ -220,6 +223,136 @@ pub(super) fn content_appearance<'a>(v: PrefsView<'a>) -> Element<'a, PrefMsg> {
             iced::widget::checkbox(draft_pcb_gpu_render)
                 .size(16)
                 .on_toggle(PrefMsg::DraftPcbGpuRender),
+        ]
+        .align_y(iced::Alignment::Center),
+    );
+    col = col.push(Space::new().height(20));
+
+    // ── Section: Routing HUD ──
+    // OrCAD X 26.1 customizable HUD color schemes (H2H-PLAN C4).
+    col = col.push(h_sep());
+    col = col.push(Space::new().height(16));
+    col = col.push(section_title("Routing HUD"));
+    col = col.push(Space::new().height(10));
+    col = col.push(
+        row![
+            column![
+                text("Color Scheme").size(12).style(text_primary),
+                text("Palette of the cursor-anchored routing HUD shown while routing. Applies on Save.")
+                    .size(10)
+                    .style(text_muted),
+            ]
+            .spacing(3)
+            .width(200),
+            Space::new().width(Length::Fill),
+            iced::widget::pick_list(
+                HudColorScheme::ALL,
+                Some(draft_hud_color_scheme),
+                PrefMsg::DraftHudColorScheme,
+            )
+            .text_size(12)
+            .width(200),
+        ]
+        .align_y(iced::Alignment::Center),
+    );
+    col = col.push(Space::new().height(20));
+
+    // ── Section: Snapping ──
+    // Altium SnapGrid*/SnappingOptions (H2H-PLAN C13).
+    col = col.push(section_title("Snapping"));
+    col = col.push(Space::new().height(10));
+    col = col.push(
+        row![
+            column![
+                text("Snap Targets").size(12).style(text_primary),
+                text("What clicks snap to: grid only, plus wire/track endpoints, plus midpoints and component centres. Applies on Save.")
+                    .size(10)
+                    .style(text_muted),
+            ]
+            .spacing(3)
+            .width(200),
+            Space::new().width(Length::Fill),
+            iced::widget::pick_list(
+                oxide_types::snap::SnapPreset::ALL,
+                Some(draft_snap_preset),
+                PrefMsg::DraftSnapPreset,
+            )
+            .text_size(12)
+            .width(200),
+        ]
+        .align_y(iced::Alignment::Center),
+    );
+    col = col.push(Space::new().height(20));
+
+    // ── Section: Canvas Cursor ──
+    // OrCAD X 26.1 cursor customization (H2H-PLAN C5): Cross /
+    // InfiniteCross / Octal, colours, angles — persisted.
+    col = col.push(h_sep());
+    col = col.push(Space::new().height(16));
+    col = col.push(section_title("Canvas Cursor"));
+    col = col.push(Space::new().height(10));
+    col = col.push(
+        row![
+            column![
+                text("Cursor Style").size(12).style(text_primary),
+                text("Glyph shape drawn at the cursor while a placement tool is active. Applies on Save.")
+                    .size(10)
+                    .style(text_muted),
+            ]
+            .spacing(3)
+            .width(200),
+            Space::new().width(Length::Fill),
+            iced::widget::pick_list(
+                CursorStyle::ALL,
+                Some(draft_cursor_style),
+                PrefMsg::DraftCursorStyle,
+            )
+            .text_size(12)
+            .width(200),
+        ]
+        .align_y(iced::Alignment::Center),
+    );
+    col = col.push(Space::new().height(10));
+    col = col.push(
+        row![
+            column![
+                text("Cursor Colour").size(12).style(text_primary),
+                text("Colour of the cursor glyph. Applies on Save.")
+                    .size(10)
+                    .style(text_muted),
+            ]
+            .spacing(3)
+            .width(200),
+            Space::new().width(Length::Fill),
+            iced::widget::pick_list(
+                CursorColor::ALL,
+                Some(draft_cursor_color),
+                PrefMsg::DraftCursorColor,
+            )
+            .text_size(12)
+            .width(200),
+        ]
+        .align_y(iced::Alignment::Center),
+    );
+    col = col.push(Space::new().height(10));
+    col = col.push(
+        row![
+            column![
+                text("Cursor Angle").size(12).style(text_primary),
+                text("Rotation of the whole cursor glyph. Applies on Save.")
+                    .size(10)
+                    .style(text_muted),
+            ]
+            .spacing(3)
+            .width(200),
+            Space::new().width(Length::Fill),
+            iced::widget::pick_list(
+                CursorAngle::ALL,
+                Some(draft_cursor_angle),
+                PrefMsg::DraftCursorAngle,
+            )
+            .text_size(12)
+            .width(200),
         ]
         .align_y(iced::Alignment::Center),
     );
@@ -401,7 +534,6 @@ fn theme_card<'a>(
     current: ThemeId,
 ) -> Element<'a, PrefMsg> {
     let is_active = id == current;
-    let label = format!("{}{name}", if is_active { "✓ " } else { "" });
     let msg = PrefMsg::DraftTheme(id);
 
     // Card title / description resolve their colour against the card's own
@@ -423,10 +555,40 @@ fn theme_card<'a>(
         }),
     };
 
+    let glyph_style = move |theme: &Theme, _| iced::widget::svg::Style {
+        color: Some(if is_active {
+            theme.extended_palette().primary.weak.text
+        } else {
+            theme.extended_palette().background.base.text
+        }),
+    };
+    let mut title_row = row![].align_y(iced::Alignment::Center);
+    if is_active {
+        title_row = title_row
+            .push(
+                iced::widget::svg(crate::styles::glyph::check(iced::Color::WHITE))
+                    .width(12)
+                    .height(12)
+                    .style(glyph_style),
+            )
+            .push(Space::new().width(3));
+    }
+    if id == ThemeId::Custom {
+        title_row = title_row
+            .push(
+                iced::widget::svg(crate::styles::glyph::sparkle(iced::Color::WHITE))
+                    .width(12)
+                    .height(12)
+                    .style(glyph_style),
+            )
+            .push(Space::new().width(3));
+    }
+    title_row = title_row.push(text(name.to_owned()).size(12).style(title_style));
+
     button(
         container(
             column![
-                text(label).size(12).style(title_style),
+                title_row,
                 text(desc)
                     .size(10)
                     .style(desc_style)
@@ -467,17 +629,35 @@ fn theme_card<'a>(
 }
 
 fn import_btn<'a>() -> Element<'a, PrefMsg> {
-    button(text("⬆ Import Theme…").size(11))
-        .padding([5, 12])
-        .on_press(PrefMsg::ImportTheme)
-        .style(primary_button_style)
-        .into()
+    let glyph = iced::widget::svg(crate::styles::glyph::arrow_up(iced::Color::WHITE))
+        .width(10)
+        .height(10)
+        .style(|theme: &Theme, _| iced::widget::svg::Style {
+            color: Some(theme.extended_palette().primary.base.text),
+        });
+    button(
+        row![glyph, Space::new().width(4), text("Import Theme…").size(11)]
+            .align_y(iced::Alignment::Center),
+    )
+    .padding([5, 12])
+    .on_press(PrefMsg::ImportTheme)
+    .style(primary_button_style)
+    .into()
 }
 
 fn export_btn<'a>() -> Element<'a, PrefMsg> {
-    button(text("⬇ Export Theme…").size(11))
-        .padding([5, 12])
-        .on_press(PrefMsg::ExportTheme)
-        .style(primary_button_style)
-        .into()
+    let glyph = iced::widget::svg(crate::styles::glyph::arrow_down(iced::Color::WHITE))
+        .width(10)
+        .height(10)
+        .style(|theme: &Theme, _| iced::widget::svg::Style {
+            color: Some(theme.extended_palette().primary.base.text),
+        });
+    button(
+        row![glyph, Space::new().width(4), text("Export Theme…").size(11)]
+            .align_y(iced::Alignment::Center),
+    )
+    .padding([5, 12])
+    .on_press(PrefMsg::ExportTheme)
+    .style(primary_button_style)
+    .into()
 }

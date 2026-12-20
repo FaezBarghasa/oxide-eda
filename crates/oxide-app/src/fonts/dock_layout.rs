@@ -74,6 +74,7 @@ fn panel_kind_key(k: crate::panels::PanelKind) -> &'static str {
         Projects => "projects",
         Components => "components",
         Navigator => "navigator",
+        QuickNav => "quicknav",
         Properties => "properties",
         Filter => "filter",
         Erc => "erc",
@@ -101,6 +102,9 @@ fn panel_kind_key(k: crate::panels::PanelKind) -> &'static str {
         Waveform => "waveform",
         Telecom => "telecom",
         McuConsole => "mcu_console",
+        SimulationDashboard => "simulation_dashboard",
+        Harness => "harness",
+        Repl => "repl",
     }
 }
 
@@ -110,6 +114,7 @@ fn parse_panel_kind(s: &str) -> Option<crate::panels::PanelKind> {
         "projects" => Projects,
         "components" => Components,
         "navigator" => Navigator,
+        "quicknav" => QuickNav,
         "properties" => Properties,
         "filter" => Filter,
         "erc" => Erc,

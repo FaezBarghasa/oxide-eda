@@ -414,7 +414,7 @@ pub fn view_properties_parameters<'a>(
 ) -> Column<'a, PanelMsg> {
     let mut col: Column<'a, PanelMsg> = Column::new().spacing(0).width(Length::Fill);
 
-    col = col.push(section_hdr("\u{25BC} Parameters", primary, border_c));
+    col = col.push(section_hdr("Parameters", primary, border_c));
 
     // Sub-tabs: All | Parameters | Rules
     col = col.push(

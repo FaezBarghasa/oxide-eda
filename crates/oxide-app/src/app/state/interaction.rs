@@ -113,6 +113,9 @@ pub struct InteractionState {
     /// `SelectionFilter` (Task 6).
     pub footprint_filter_presets: Vec<crate::active_bar::FootprintFilterPreset>,
     pub selection_slots: [Vec<oxide_types::schematic::SelectedItem>; 8],
+    /// J4 — last slot recalled by the `selection_memory` command's
+    /// cycle-through-non-empty-slots action.
+    pub selection_memory_cursor: usize,
     pub last_tool: std::collections::HashMap<String, crate::active_bar::ActiveBarAction>,
     pub pending_power: Option<(String, String)>,
     pub pending_port: Option<(oxide_types::schematic::LabelType, String)>,

@@ -7,6 +7,7 @@ pub(super) fn build_renderer_snapshot(
     bounds: Rectangle,
     focus_set: Option<&HashSet<uuid::Uuid>>,
     wire_color_overrides: Option<&HashMap<uuid::Uuid, ThemeColor>>,
+    net_highlight: Option<&HashSet<uuid::Uuid>>,
 ) -> RendererSnapshot {
     let mut wires = Vec::new();
     let mut junctions = Vec::with_capacity(snapshot.junctions.len());
@@ -23,11 +24,15 @@ pub(super) fn build_renderer_snapshot(
             continue;
         }
 
-        let base_color = wire_color_overrides
-            .and_then(|map| map.get(&wire.uuid))
-            .map(to_iced)
-            .unwrap_or_else(|| to_iced(&colors.wire));
-        let color = focus_color(base_color, focus_set, wire.uuid);
+        let color = if net_highlight.is_some_and(|set| set.contains(&wire.uuid)) {
+            to_iced(&colors.selection)
+        } else {
+            let base_color = wire_color_overrides
+                .and_then(|map| map.get(&wire.uuid))
+                .map(to_iced)
+                .unwrap_or_else(|| to_iced(&colors.wire));
+            focus_color(base_color, focus_set, wire.uuid)
+        };
         wires.push(WireInput {
             id: renderer_id(wire.uuid),
             p0: [wire.start.x as f32, wire.start.y as f32],
@@ -106,11 +111,13 @@ pub(super) fn build_renderer_snapshot(
             radius_mm: (junction.diameter * 0.5)
                 .max(oxide_types::schematic::SCHEMATIC_RENDER_JUNCTION_MIN_RADIUS_MM)
                 as f32,
-            color: to_rgba(focus_color(
-                to_iced(&colors.junction),
-                focus_set,
-                junction.uuid,
-            )),
+            color: to_rgba(
+                if net_highlight.is_some_and(|set| set.contains(&junction.uuid)) {
+                    to_iced(&colors.selection)
+                } else {
+                    focus_color(to_iced(&colors.junction), focus_set, junction.uuid)
+                },
+            ),
         });
     }
 

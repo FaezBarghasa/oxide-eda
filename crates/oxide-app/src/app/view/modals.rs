@@ -132,35 +132,40 @@ impl Oxide {
 
     /// Compact X close button shared by the detached-modal bodies.
     fn view_close_x(&self, message: Message) -> Element<'_, Message> {
-        use iced::widget::{button, container, text};
+        use iced::widget::button;
         let tokens = &self.document_state.panel_ctx.tokens;
         let text_c = crate::styles::ti(tokens.text_secondary);
         let border = crate::styles::ti(tokens.border);
-        button(container(text("\u{00D7}".to_string()).size(14).color(text_c)).padding([0, 6]))
-            .on_press(message)
-            .style(
-                move |_: &iced::Theme, status: iced::widget::button::Status| {
-                    let bg = match status {
-                        iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                            iced::Color::from_rgba(1.0, 1.0, 1.0, 0.1),
-                        )),
-                        _ => Some(iced::Background::Color(iced::Color::from_rgba(
-                            1.0, 1.0, 1.0, 0.03,
-                        ))),
-                    };
-                    iced::widget::button::Style {
-                        background: bg,
-                        border: iced::Border {
-                            width: 1.0,
-                            radius: 3.0.into(),
-                            color: border,
-                        },
-                        text_color: text_c,
-                        ..iced::widget::button::Style::default()
-                    }
-                },
-            )
-            .into()
+        button(
+            iced::widget::svg(crate::styles::glyph::close(text_c))
+                .width(14)
+                .height(14),
+        )
+        .padding([0, 6])
+        .on_press(message)
+        .style(
+            move |_: &iced::Theme, status: iced::widget::button::Status| {
+                let bg = match status {
+                    iced::widget::button::Status::Hovered => Some(iced::Background::Color(
+                        iced::Color::from_rgba(1.0, 1.0, 1.0, 0.1),
+                    )),
+                    _ => Some(iced::Background::Color(iced::Color::from_rgba(
+                        1.0, 1.0, 1.0, 0.03,
+                    ))),
+                };
+                iced::widget::button::Style {
+                    background: bg,
+                    border: iced::Border {
+                        width: 1.0,
+                        radius: 3.0.into(),
+                        color: border,
+                    },
+                    text_color: text_c,
+                    ..iced::widget::button::Style::default()
+                }
+            },
+        )
+        .into()
     }
 
     /// Altium F5 Net Color palette — list of net labels with a per-net
@@ -278,12 +283,20 @@ impl Oxide {
                 // Clear-override button
                 let net_clear = net.clone();
                 swatches = swatches.push(
-                    button(container(text("×").size(10).color(text_c)).padding([0, 6]))
-                        .on_press(Message::NetColor(NetColorMsg::Set {
-                            net: net_clear,
-                            color: None,
-                        }))
-                        .style(move |_: &iced::Theme, _| iced::widget::button::Style {
+                    button(
+                        container(
+                            iced::widget::svg(crate::styles::glyph::close(text_c))
+                                .width(10)
+                                .height(10),
+                        )
+                        .padding([0, 6]),
+                    )
+                    .on_press(Message::NetColor(NetColorMsg::Set {
+                        net: net_clear,
+                        color: None,
+                    }))
+                    .style(move |_: &iced::Theme, _| {
+                        iced::widget::button::Style {
                             background: Some(iced::Background::Color(iced::Color::from_rgba(
                                 1.0, 1.0, 1.0, 0.04,
                             ))),
@@ -294,7 +307,8 @@ impl Oxide {
                             },
                             text_color: text_c,
                             ..iced::widget::button::Style::default()
-                        }),
+                        }
+                    }),
                 );
 
                 rows_col = rows_col.push(

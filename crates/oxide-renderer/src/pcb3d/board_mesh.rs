@@ -25,8 +25,9 @@
 //! and the two-sided Lambert light in `mesh.wgsl` agree.
 
 use oxide_gfx::pipeline::mesh::{MeshData, MeshVertex};
+use oxide_types::bodies::BodyShape;
 use oxide_types::pcb::{PadType, PcbBoard};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Render options for [`build_board_mesh`].
 #[derive(Clone, Debug)]
@@ -41,6 +42,24 @@ pub struct BoardMeshOptions {
     pub include_vias: bool,
     /// Via barrel radial segments (8 = cheap, 16 = smooth).
     pub via_segments: u32,
+    /// Floor plane beneath the board (H2H-PLAN B2 — KiCad `--floor`
+    /// parity). A large darkened slab just below the substrate; KiCad's
+    /// `--floor` also enables shadows and post-processing — Oxide ships
+    /// the floor geometry now, shadows land with the light rig (B2).
+    pub floor: bool,
+    /// Footprint bodies (component packages) — H2H-PLAN B1/B3 3D
+    /// bodies. Footprints carrying a library `Body3D` extrude it with
+    /// its own shape (Extrude/Cylinder/Dome) and face colours; the
+    /// rest fall back to the pad-derived box exactly like
+    /// `PcbSnapshot::from_board_with_selection` (pad-bbox × 0.72, min
+    /// 1.2 mm; height by pad count), so the 3D viewport and `oxide-cli
+    /// render` show the same packages the CPU 3D path drew.
+    pub include_bodies: bool,
+    /// Footprint references in 3D MID DRC collision (Altium
+    /// `3DMID_DRC1..3_AD26`, H2H-PLAN B3) — their bodies tint
+    /// `COLLISION_COLOR` in the mesh instead of their library colour.
+    /// Empty = no collisions (all bodies keep library/neutral colour).
+    pub colliding: HashSet<String>,
 }
 
 impl Default for BoardMeshOptions {
@@ -53,6 +72,9 @@ impl Default for BoardMeshOptions {
             copper_thickness_mm: 0.035,
             include_vias: true,
             via_segments: 12,
+            floor: false,
+            include_bodies: true,
+            colliding: HashSet::new(),
         }
     }
 }
@@ -134,6 +156,240 @@ fn push_box(
         [0.0, -1.0, 0.0],
         color,
     );
+}
+
+/// Box centred at `centre` (XY mm), spanning `z_span`, rotated
+/// `rot_rad` about Z. Same six-face winding discipline as [`push_box`]
+/// — a rotation preserves winding, and the side normals rotate with it.
+///
+/// Footprint bodies (component packages) need this: their rotation is
+/// arbitrary, and an axis-aligned body would visibly disagree with the
+/// footprint it packages.
+fn push_rotated_box(
+    mesh: &mut MeshData,
+    centre: [f32; 2],
+    z_span: (f32, f32),
+    half: [f32; 2],
+    rot_rad: f32,
+    top_color: [f32; 4],
+    side_color: [f32; 4],
+) {
+    let (cr, sr) = (rot_rad.cos(), rot_rad.sin());
+    let rot =
+        |x: f32, y: f32| -> [f32; 2] { [centre[0] + x * cr - y * sr, centre[1] + x * sr + y * cr] };
+    let [x0, y0] = rot(-half[0], -half[1]);
+    let [x1, y1] = rot(half[0], -half[1]);
+    let [x2, y2] = rot(half[0], half[1]);
+    let [x3, y3] = rot(-half[0], half[1]);
+    let (z0, z1) = z_span;
+    // +Z top (CCW seen from above)
+    push_quad(
+        mesh,
+        [[x0, y0, z1], [x1, y1, z1], [x2, y2, z1], [x3, y3, z1]],
+        [0.0, 0.0, 1.0],
+        top_color,
+    );
+    // -Z bottom (CCW seen from below)
+    push_quad(
+        mesh,
+        [[x0, y0, z0], [x3, y3, z0], [x2, y2, z0], [x1, y1, z0]],
+        [0.0, 0.0, -1.0],
+        side_color,
+    );
+    // +X side — normal rotates with the box.
+    push_quad(
+        mesh,
+        [[x1, y1, z0], [x2, y2, z0], [x2, y2, z1], [x1, y1, z1]],
+        [cr, sr, 0.0],
+        side_color,
+    );
+    // -X side
+    push_quad(
+        mesh,
+        [[x0, y0, z0], [x0, y0, z1], [x3, y3, z1], [x3, y3, z0]],
+        [-cr, -sr, 0.0],
+        side_color,
+    );
+    // +Y side
+    push_quad(
+        mesh,
+        [[x3, y3, z0], [x3, y3, z1], [x2, y2, z1], [x2, y2, z0]],
+        [-sr, cr, 0.0],
+        side_color,
+    );
+    // -Y side
+    push_quad(
+        mesh,
+        [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]],
+        [sr, -cr, 0.0],
+        side_color,
+    );
+}
+
+/// Cylindrical footprint body (H2H-PLAN B3 — electrolytics, crystals):
+/// a radial side strip plus flat caps. The lat/long ring maths mirrors
+/// sculta's `make_cone(radius, radius, height, segs)` (`reference/
+/// sculta/crates/sculta-core/src/primitives.rs`), adapted to the
+/// board's per-face normal convention: side quads carry the radial
+/// normal, caps the axial one. `side_color` shades the strip,
+/// `top_color` the caps.
+fn push_body_cylinder(
+    mesh: &mut MeshData,
+    centre: [f32; 2],
+    z_span: (f32, f32),
+    radius: f32,
+    segs: usize,
+    side_color: [f32; 4],
+    top_color: [f32; 4],
+) {
+    let segs = segs.clamp(3, 128);
+    let (z0, z1) = z_span;
+    if radius <= 1e-6 || (z1 - z0).abs() <= 1e-6 {
+        return;
+    }
+    let ring = |i: usize| -> [f32; 2] {
+        let th = 2.0 * std::f32::consts::PI * (i as f32) / (segs as f32);
+        [centre[0] + radius * th.cos(), centre[1] + radius * th.sin()]
+    };
+    // Side strip: one quad per segment, radial normal.
+    for i in 0..segs {
+        let j = (i + 1) % segs;
+        let [xi, yi] = ring(i);
+        let [xj, yj] = ring(j);
+        let th = 2.0 * std::f32::consts::PI * ((i as f32) + 0.5) / (segs as f32);
+        push_quad(
+            mesh,
+            [[xi, yi, z0], [xj, yj, z0], [xj, yj, z1], [xi, yi, z1]],
+            [th.cos(), th.sin(), 0.0],
+            side_color,
+        );
+    }
+    // Top cap — fan of degenerate quads (triangle + repeated vertex).
+    let c = [centre[0], centre[1], z1];
+    for i in 0..segs {
+        let j = (i + 1) % segs;
+        let [xi, yi] = ring(i);
+        let [xj, yj] = ring(j);
+        push_quad(
+            mesh,
+            [c, [xi, yi, z1], [xj, yj, z1], [xj, yj, z1]],
+            [0.0, 0.0, 1.0],
+            top_color,
+        );
+    }
+    // Bottom cap.
+    let cb = [centre[0], centre[1], z0];
+    for i in 0..segs {
+        let j = (i + 1) % segs;
+        let [xi, yi] = ring(i);
+        let [xj, yj] = ring(j);
+        push_quad(
+            mesh,
+            [cb, [xj, yj, z0], [xi, yi, z0], [xi, yi, z0]],
+            [0.0, 0.0, -1.0],
+            top_color,
+        );
+    }
+}
+
+/// Ellipsoidal-cap dome body (H2H-PLAN B3 — LEDs, TO-92): a base ring
+/// at `z_base` of radius `radius` rising to an apex `height` above it.
+/// The cap parameterisation mirrors sculta's `make_sphere` latitude
+/// rings (`phi = -π/2 + π·iv/v_segs`), cut to the upper hemisphere and
+/// stretched to the body's real height; per-face normals come from the
+/// quad's own winding (a sphere normal would shade a stretched cap
+/// wrong).
+fn push_body_dome(
+    mesh: &mut MeshData,
+    centre: [f32; 2],
+    z_base: f32,
+    height: f32,
+    radius: f32,
+    segs: usize,
+    color: [f32; 4],
+) {
+    let segs = segs.clamp(4, 96);
+    let rings = (segs / 2).clamp(3, 24); // latitude ring count
+    if radius <= 1e-6 || height <= 1e-6 {
+        return;
+    }
+    let ring_verts = |k: usize| -> Vec<[f32; 3]> {
+        // k = 0 is the base ring (φ = 0), rising to the apex.
+        let phi = (std::f32::consts::FRAC_PI_2) * (k as f32) / (rings as f32);
+        let (sp, cp) = (phi.sin(), phi.cos());
+        let rr = radius * cp;
+        let z = z_base + height * sp;
+        (0..segs)
+            .map(|i| {
+                let th = 2.0 * std::f32::consts::PI * (i as f32) / (segs as f32);
+                [centre[0] + rr * th.cos(), centre[1] + rr * th.sin(), z]
+            })
+            .collect()
+    };
+    let base = ring_verts(0);
+    // Intermediate rings: quad strips between consecutive rings.
+    for k in 1..rings {
+        let lower = if k == 1 {
+            base.clone()
+        } else {
+            ring_verts(k - 1)
+        };
+        let upper = ring_verts(k);
+        for i in 0..segs {
+            let j = (i + 1) % segs;
+            push_quad_auto(mesh, [lower[i], lower[j], upper[j], upper[i]], color);
+        }
+    }
+    // Apex fan.
+    let apex = [centre[0], centre[1], z_base + height];
+    let last = ring_verts(rings - 1);
+    for i in 0..segs {
+        let j = (i + 1) % segs;
+        push_quad_auto(mesh, [last[i], last[j], apex, apex], color);
+    }
+    // Flat base disc (the board-facing face) — CCW seen from below.
+    for i in 0..segs {
+        let j = (i + 1) % segs;
+        push_quad_auto(
+            mesh,
+            [
+                [centre[0], centre[1], z_base],
+                [base[j][0], base[j][1], z_base],
+                [base[i][0], base[i][1], z_base],
+                [base[i][0], base[i][1], z_base],
+            ],
+            color,
+        );
+    }
+}
+
+/// [`push_quad`] with the normal computed from the winding (first
+/// three vertices, right-hand rule) — for curved surfaces where an
+/// explicit per-face normal would be guesswork. Degenerate quads
+/// (apex fans) fall back to +Z when the cross product vanishes.
+fn push_quad_auto(mesh: &mut MeshData, verts: [[f32; 3]; 4], color: [f32; 4]) {
+    let e1 = [
+        verts[1][0] - verts[0][0],
+        verts[1][1] - verts[0][1],
+        verts[1][2] - verts[0][2],
+    ];
+    let e2 = [
+        verts[2][0] - verts[0][0],
+        verts[2][1] - verts[0][1],
+        verts[2][2] - verts[0][2],
+    ];
+    let n = [
+        e1[1] * e2[2] - e1[2] * e2[1],
+        e1[2] * e2[0] - e1[0] * e2[2],
+        e1[0] * e2[1] - e1[1] * e2[0],
+    ];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    let n = if len > 1e-9 {
+        [n[0] / len, n[1] / len, n[2] / len]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    push_quad(mesh, verts, n, color);
 }
 
 /// Oriented box along a segment direction (tracks): extrudes a width-`w`
@@ -472,6 +728,30 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         );
     }
 
+    // 1b. Floor plane (H2H-PLAN B2 — `--floor` parity with KiCad
+    //     `pcb render`): a large darkened slab below the substrate.
+    //     KiCad's --floor also enables shadows and post-processing;
+    //     Oxide ships the floor geometry now, shadows land with the
+    //     light rig (B2).
+    if options.floor
+        && let Some((x0, y0, x1, y1)) = board_bounds(board)
+    {
+        let extent = (((x1 - x0).max(y1 - y0)) as f32).max(1.0);
+        let cx = ((x0 + x1) / 2.0) as f32;
+        let cy = ((y0 + y1) / 2.0) as f32;
+        let half = extent * 1.5;
+        let z_top = -t / 2.0 - (extent as f64).max(1.0) * 0.05;
+        let s = options.substrate_color;
+        let floor_color = [s[0] * 0.5, s[1] * 0.5, s[2] * 0.5, 1.0];
+        let contour = [
+            [cx - half, cy - half],
+            [cx + half, cy - half],
+            [cx + half, cy + half],
+            [cx - half, cy + half],
+        ];
+        push_slab(&mut mesh, &contour, z_top - 0.05, z_top, floor_color);
+    }
+
     // 2. Copper pads per layer.
     for fp in &board.footprints {
         let a = fp.rotation.to_radians();
@@ -582,6 +862,122 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 options.via_segments,
                 options.copper_color,
             );
+        }
+    }
+
+    // 5. Footprint bodies (component packages — H2H-PLAN B1 3D
+    //    viewport / B3 3D bodies). Shape dispatch honours the
+    //    library `Body3D` (H2H-PLAN B3): `Extrude`/`Custom` → rotated
+    //    box, `Cylinder` → body cylinder (electrolytics, crystals),
+    //    `Dome` → ellipsoidal cap (LEDs, TO-92) — the same primitive
+    //    maths sculta's `make_sphere`/`make_cone` use, adapted to the
+    //    board's per-face normal convention. Footprints WITHOUT a
+    //    library body fall back to the pad-derived box exactly like
+    //    `PcbSnapshot::from_board_with_selection`: pad-bbox × 0.72
+    //    (min 1.2 mm per axis), or a 2.4×2.4 fallback body for padless
+    //    footprints; height 1.4 mm for ≥16-pad packages, else
+    //    0.85 mm. Top bodies sit 0.04 mm proud of the slab's +Z face,
+    //    bottom bodies flush under −Z — the CPU 3D path's conventions.
+    if options.include_bodies {
+        // Neutral package colour (the CPU 3D viewport's cap colour),
+        // used when the footprint carries no library body.
+        const BODY_COLOR: [f32; 4] = [0.16, 0.17, 0.20, 1.0];
+        // 3D MID DRC collision tint (Altium `3DMID_DRC1..3_AD26`):
+        // bodies whose reference is in `options.colliding` paint this
+        // instead of their library colour.
+        const COLLISION_COLOR: [f32; 4] = [0.90, 0.28, 0.22, 1.0];
+        for fp in &board.footprints {
+            let colliding = options.colliding.contains(fp.reference.as_str());
+            let is_bottom = fp.layer.to_ascii_lowercase().contains("bottom")
+                || fp.layer.eq_ignore_ascii_case("b.cu");
+            let (body_w, body_h) = if !fp.pads.is_empty() {
+                let mut min_x = f64::MAX;
+                let mut min_y = f64::MAX;
+                let mut max_x = f64::MIN;
+                let mut max_y = f64::MIN;
+                let a = fp.rotation.to_radians();
+                let (cos_a, sin_a) = (a.cos(), a.sin());
+                for pad in &fp.pads {
+                    let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                    let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                    let hx = pad.size.x.max(0.0) * 0.5;
+                    let hy = pad.size.y.max(0.0) * 0.5;
+                    min_x = min_x.min(wx - hx);
+                    min_y = min_y.min(wy - hy);
+                    max_x = max_x.max(wx + hx);
+                    max_y = max_y.max(wy + hy);
+                }
+                if max_x > min_x && max_y > min_y {
+                    (
+                        ((max_x - min_x) * 0.72).max(1.2),
+                        ((max_y - min_y) * 0.72).max(1.2),
+                    )
+                } else {
+                    (2.4, 2.4)
+                }
+            } else {
+                (2.4, 2.4)
+            };
+            // Library body (B3) wins over the pad-derived fallback:
+            // shape, height, and face colours all come from it.
+            let body = fp.bodies.first();
+            let height = body
+                .map(|b| b.height_mm as f64)
+                .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
+            let (top_color, side_color) = if colliding {
+                (COLLISION_COLOR, COLLISION_COLOR)
+            } else if let Some(b) = body {
+                (b.top_color, b.side_color)
+            } else {
+                (BODY_COLOR, BODY_COLOR)
+            };
+            let (z0, z1) = if is_bottom {
+                (-t / 2.0 - height, -t / 2.0)
+            } else {
+                (t / 2.0 + 0.04, t / 2.0 + 0.04 + height)
+            };
+            let shape = body.map(|b| b.shape).unwrap_or(BodyShape::Extrude);
+            match shape {
+                BodyShape::Cylinder => {
+                    // Cylinder radius: the smaller pad-bbox half-axis —
+                    // a cylindrical body inscribes its package.
+                    let r = ((body_w.min(body_h)) * 0.5) as f32;
+                    push_body_cylinder(
+                        &mut mesh,
+                        [fp.position.x as f32, fp.position.y as f32],
+                        (z0 as f32, z1 as f32),
+                        r,
+                        options.via_segments.max(8) as usize,
+                        side_color,
+                        top_color,
+                    );
+                }
+                BodyShape::Dome => {
+                    let r = ((body_w.min(body_h)) * 0.5) as f32;
+                    push_body_dome(
+                        &mut mesh,
+                        [fp.position.x as f32, fp.position.y as f32],
+                        z0 as f32,
+                        (z1 - z0) as f32,
+                        r,
+                        options.via_segments.max(8) as usize,
+                        top_color,
+                    );
+                }
+                // Extrude, Custom, and any future non-exhaustive
+                // variant fall through to the extruded box.
+                _ => {
+                    push_rotated_box(
+                        &mut mesh,
+                        [fp.position.x as f32, fp.position.y as f32],
+                        (z0 as f32, z1 as f32),
+                        [(body_w * 0.5) as f32, (body_h * 0.5) as f32],
+                        fp.rotation.to_radians() as f32,
+                        top_color,
+                        side_color,
+                    );
+                }
+            }
         }
     }
 

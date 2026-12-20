@@ -187,7 +187,7 @@ impl Oxide {
             SettingsMsg::MouserTestResult(result) => {
                 self.library.settings.mouser_in_flight = false;
                 self.library.settings.mouser_status = Some(match result {
-                    Ok(()) => "\u{2713} Connected & key saved to keyring.".to_string(),
+                    Ok(()) => "Connected & key saved to keyring.".to_string(),
                     Err(e) => format!("Failed: {e}"),
                 });
             }

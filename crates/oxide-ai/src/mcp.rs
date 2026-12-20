@@ -290,6 +290,115 @@ impl McpServer {
                 }),
             },
             McpToolInfo {
+                name: "mid_drc".to_string(),
+                description: "3D MID DRC (Altium 3DMID_DRC parity): the footprint bodies colliding in 3D — the collision set the wgpu 3D viewport tints red and `oxide-cli render --mid-drc` snapshots".to_string(),
+                category: "validation".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {}
+                }),
+            },
+            McpToolInfo {
+                name: "variant_bom".to_string(),
+                description: "Assembly-variant BOM (H2H-PLAN J2): the fitted-component BOM for one named variant, given the variant's DNP (not-fitted) reference set — the same diff the GUI Variant Manager applies before `Export Variant BOM`.".to_string(),
+                category: "export".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "required": ["variant"],
+                    "properties": {
+                        "variant": { "type": "string", "description": "Variant name (e.g. \"Low Cost\", \"Debug\"); echoed back in the report" },
+                        "dnp": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "Reference designators NOT fitted in this variant (omitted from the BOM rows)"
+                        }
+                    }
+                }),
+            },
+            McpToolInfo {
+                name: "quicknav".to_string(),
+                description: "Per-object-class navigation inventory (H2H-PLAN J3, Altium QuickNav parity): every object class of the active document (schematic wins when both are open) with its instances in document order — the same list the QuickNav panel renders and `oxide-cli quicknav` prints. Only uuid-bearing selectable classes are listed.".to_string(),
+                category: "design".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {}
+                }),
+            },
+            McpToolInfo {
+                name: "export_mcad".to_string(),
+                description: "MCAD co-design bridge (OrCAD parity, H2H-PLAN B4): the board as STEP AP242 B-Rep + AutoCAD DXF + OrCAD IDX V6 exchange. With `out_dir` the three artifacts are written there; otherwise they are returned inline.".to_string(),
+                category: "export".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "out_dir": { "type": "string", "description": "Directory to write board.step / board.dxf / board.idx into (optional; omit to return the artifacts inline)" }
+                    }
+                }),
+            },
+            McpToolInfo {
+                name: "parse_dru".to_string(),
+                description: "Parse a KiCad .kicad_dru custom-rules file (H2H-PLAN D1) and return its structured rule summary (name, severity, disallow, constraints). Malformed input returns a structured parse error, never a panic.".to_string(),
+                category: "validation".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "source": { "type": "string", "description": "Full .kicad_dru source text" }
+                    },
+                    "required": ["source"]
+                }),
+            },
+            McpToolInfo {
+                name: "export_sim_deck".to_string(),
+                description: "Build the PSpice simulation deck for the active schematic (H2H-PLAN E3); write to `out` or return inline".to_string(),
+                category: "simulation".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "out": { "type": "string", "description": "Output .cir deck path; omit to return the deck inline" }
+                    }
+                }),
+            },
+            McpToolInfo {
+                name: "measure_distance".to_string(),
+                description: "Point-to-point measurement with the GUI measure overlay's engine (H2H-PLAN C11): p2pss (straight first→last) or p2pms (chained sum of consecutive segments)".to_string(),
+                category: "design".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "mode": { "type": "string", "enum": ["p2pss", "p2pms"], "default": "p2pss" },
+                        "from": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in mm" },
+                        "to": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in mm" }
+                    },
+                    "required": ["from", "to"]
+                }),
+            },
+            McpToolInfo {
+                name: "harness_validate".to_string(),
+                description: "Validate a harness wiring-diagram design (H2H-PLAN F1): entries get connector/signal/gauge checks plus the manufacturing cut list".to_string(),
+                category: "design".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "entries": {
+                            "type": "array",
+                            "description": "Harness entries: {connector, signal, gauge_mm2, twist_pair?, shielded?}",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "connector": { "type": "string" },
+                                    "signal": { "type": "string" },
+                                    "gauge_mm2": { "type": "number" },
+                                    "twist_pair": { "type": "boolean" },
+                                    "shielded": { "type": "boolean" }
+                                },
+                                "required": ["connector", "signal", "gauge_mm2"]
+                            }
+                        }
+                    },
+                    "required": ["entries"]
+                }),
+            },
+            McpToolInfo {
                 name: "list_violations".to_string(),
                 description: "List all active ERC and DRC violations with geometric coordinates and severity".to_string(),
                 category: "validation".to_string(),
@@ -459,6 +568,17 @@ impl McpServer {
                     "properties": {
                         "board_out": { "type": "string" },
                         "schematic_out": { "type": "string" }
+                    }
+                }),
+            },
+            McpToolInfo {
+                name: "design_review".to_string(),
+                description: "Agent-swarm design review (H2H-PLAN I6, the AuraStack 'Level-5 agentic AI' counterpart): one call aggregates ERC, DRC and 3D MID-DRC into a single review verdict — the entry point a review swarm calls first. BOM health rides `export_bom`.".to_string(),
+                category: "design".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "limit": { "type": "integer", "description": "Max violations per check to return", "default": 20 }
                     }
                 }),
             },
@@ -673,6 +793,14 @@ impl McpServer {
             "query_design" => Self::tool_query_design(args, ctx),
             "run_erc" => Self::tool_run_erc(args, ctx),
             "run_drc" => Self::tool_run_drc(args, ctx),
+            "mid_drc" => Self::tool_mid_drc(args, ctx),
+            "variant_bom" => Self::tool_variant_bom(args, ctx),
+            "quicknav" => Self::tool_quicknav(args, ctx),
+            "export_mcad" => Self::tool_export_mcad(args, ctx),
+            "parse_dru" => Self::tool_parse_dru(args),
+            "export_sim_deck" => Self::tool_export_sim_deck(args, ctx),
+            "measure_distance" => Self::tool_measure_distance(args),
+            "harness_validate" => Self::tool_harness_validate(args),
             "list_violations" => Self::tool_list_violations(args, ctx),
             "place_component" => Self::tool_place_component(args, ctx),
             "route_net" => Self::tool_route_net(args, ctx),
@@ -686,6 +814,7 @@ impl McpServer {
             "altium_catalog_search" => Self::tool_altium_catalog_search(args),
             "altium_command_describe" => Self::tool_altium_command_describe(args),
             "save_design" => Self::tool_save_design(args, ctx),
+            "design_review" => Self::tool_design_review(args, ctx),
             _ => Err((-32601, format!("Unknown MCP tool: {tool_name}"))),
         }
     }
@@ -985,6 +1114,347 @@ impl McpServer {
         }))
     }
 
+    /// 3D MID DRC (Altium `3DMID_DRC1..3_AD26`, H2H-PLAN B3): the
+    /// footprint bodies colliding in 3D — the same collision set the
+    /// wgpu 3D viewport tints red and `oxide-cli render --mid-drc`
+    /// snapshots.
+    fn tool_mid_drc(_args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+        let Some(board) = &ctx.board else {
+            return Err((-32000, "No active PCB layout loaded".to_string()));
+        };
+        let colliding = oxide_physics::clearance_3d::board_mid_drc_collisions(board);
+        let mut refs: Vec<&str> = colliding.iter().map(|s| s.as_str()).collect();
+        refs.sort();
+        Ok(json!({
+            "colliding": refs,
+            "collision_count": refs.len(),
+            "pass": refs.is_empty(),
+        }))
+    }
+
+    /// Assembly-variant BOM (H2H-PLAN J2): the fitted-component BOM for
+    /// one named variant. The caller supplies the variant's DNP set —
+    /// the same source the GUI Variant Manager's `Export Variant BOM`
+    /// reads — and this returns the rows that survive it. Mirrors
+    /// `tool_export_bom`'s schematic-first / board-fallback source order.
+    fn tool_variant_bom(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+        let variant = args
+            .get("variant")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                (
+                    -32602,
+                    "variant_bom requires a non-empty `variant` name".to_string(),
+                )
+            })?
+            .to_string();
+        let dnp: std::collections::HashSet<String> = args
+            .get("dnp")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str())
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let mut rows: Vec<(String, String, String, bool)> = Vec::new();
+        if let Some(sheet) = &ctx.schematic {
+            for s in &sheet.symbols {
+                if s.is_power {
+                    continue;
+                }
+                let fitted = !dnp.contains(&s.reference);
+                rows.push((
+                    s.reference.clone(),
+                    s.value.clone(),
+                    s.footprint.clone(),
+                    !fitted,
+                ));
+            }
+        } else if let Some(board) = &ctx.board {
+            for fp in &board.footprints {
+                let fitted = !dnp.contains(&fp.reference);
+                rows.push((
+                    fp.reference.clone(),
+                    fp.value.clone(),
+                    fp.footprint_id.clone(),
+                    !fitted,
+                ));
+            }
+        } else {
+            return Err((
+                -32000,
+                "No schematic or PCB loaded for variant BOM".to_string(),
+            ));
+        }
+
+        let fitted_count = rows.iter().filter(|(_, _, _, dnp)| !*dnp).count();
+        let row_values: Vec<Value> = rows
+            .into_iter()
+            .map(|(reference, value, footprint, dnp)| {
+                json!({
+                    "reference": reference,
+                    "value": value,
+                    "footprint": footprint,
+                    "dnp": dnp,
+                })
+            })
+            .collect();
+        Ok(json!({
+            "variant": variant,
+            "dnp_count": dnp.len(),
+            "fitted_count": fitted_count,
+            "rows": row_values,
+        }))
+    }
+
+    /// Per-object-class navigation inventory (H2H-PLAN J3). The same
+    /// `oxide_types::quicknav::build_classes` derivation the QuickNav
+    /// panel renders and `oxide-cli quicknav` prints — one spec, three
+    /// surfaces. Schematic wins when both documents are loaded.
+    fn tool_quicknav(_args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+        let classes =
+            oxide_types::quicknav::build_classes(ctx.schematic.as_ref(), ctx.board.as_ref());
+        if classes.is_empty() {
+            return Ok(json!({
+                "classes": [],
+                "note": "no schematic or PCB loaded",
+            }));
+        }
+        let class_values: Vec<Value> = classes
+            .iter()
+            .map(|class| {
+                let instances: Vec<Value> = class
+                    .instances
+                    .iter()
+                    .map(|item| {
+                        json!({
+                            "uuid": item.uuid.to_string(),
+                            "label": item.label,
+                        })
+                    })
+                    .collect();
+                json!({
+                    "key": class.key,
+                    "label": class.label,
+                    "count": class.instances.len(),
+                    "instances": instances,
+                })
+            })
+            .collect();
+        Ok(json!({ "classes": class_values }))
+    }
+
+    /// MCAD co-design bridge (H2H-PLAN B4 — OrCAD parity): STEP +
+    /// DXF + IDX from the active board.
+    fn tool_export_mcad(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+        let Some(board) = &ctx.board else {
+            return Err((-32000, "No active PCB layout loaded".to_string()));
+        };
+        let artifacts = oxide_output::mcad_bundle::export_mcad_bundle(board)
+            .map_err(|e| (-32603, e.to_string()))?;
+        if let Some(out_dir) = args.get("out_dir").and_then(|v| v.as_str()) {
+            let dir = std::path::PathBuf::from(out_dir);
+            std::fs::create_dir_all(&dir).map_err(|e| (-32603, e.to_string()))?;
+            let step_path = dir.join("board.step");
+            let dxf_path = dir.join("board.dxf");
+            let idx_path = dir.join("board.idx");
+            std::fs::write(&step_path, &artifacts.step).map_err(|e| (-32603, e.to_string()))?;
+            std::fs::write(&dxf_path, &artifacts.dxf).map_err(|e| (-32603, e.to_string()))?;
+            std::fs::write(&idx_path, &artifacts.idx).map_err(|e| (-32603, e.to_string()))?;
+            return Ok(json!({
+                "step": step_path.display().to_string(),
+                "dxf": dxf_path.display().to_string(),
+                "idx": idx_path.display().to_string(),
+                "written": true,
+            }));
+        }
+        Ok(json!({
+            "step": artifacts.step,
+            "dxf": artifacts.dxf,
+            "idx": artifacts.idx,
+            "written": false,
+        }))
+    }
+
+    /// KiCad `.kicad_dru` parser surface (H2H-PLAN D1).
+    fn tool_parse_dru(args: &Value) -> Result<Value, (i32, String)> {
+        let source = args.get("source").and_then(|v| v.as_str()).ok_or((
+            -32602,
+            "parse_dru requires a string `source` argument".to_string(),
+        ))?;
+        let file = oxide_rules::dru::DruFile::parse(source)
+            .map_err(|e| (-32603, format!("dru parse error: {e}")))?;
+        let rules: Vec<Value> = file
+            .rules
+            .iter()
+            .map(|r| {
+                json!({
+                    "name": r.name,
+                    "severity": match r.severity {
+                        oxide_rules::dru::DruSeverity::Error => "error",
+                        oxide_rules::dru::DruSeverity::Warning => "warning",
+                        oxide_rules::dru::DruSeverity::Ignore => "ignore",
+                    },
+                    "disallow": r.disallow,
+                    "constraints": r.constraints.iter().map(|c| json!({
+                        "kind": c.kind,
+                        "min_um": c.min_um,
+                        "max_um": c.max_um,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        Ok(json!({
+            "version": file.version,
+            "rule_count": rules.len(),
+            "rules": rules,
+        }))
+    }
+
+    /// PSpice deck export (H2H-PLAN E3): build the simulation deck
+    /// from the active schematic. Writes to `out` when given, else
+    /// returns the deck inline.
+    fn tool_export_sim_deck(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+        let sheet = ctx
+            .schematic
+            .as_ref()
+            .ok_or((-32000, "No active schematic loaded".to_string()))?;
+        let netlist = oxide_net::build_netlist(sheet);
+        let models = std::collections::HashMap::new();
+        let config = oxide_types::sim::SimulationConfig::default();
+        let deck = oxide_sim::PSpiceDeckBuilder::new(
+            &netlist,
+            std::slice::from_ref(sheet),
+            &models,
+            &config,
+        )
+        .build();
+        if let Some(out) = args.get("out").and_then(|v| v.as_str()) {
+            let path = std::path::PathBuf::from(out);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| (-32603, e.to_string()))?;
+            }
+            std::fs::write(&path, &deck).map_err(|e| (-32603, e.to_string()))?;
+            return Ok(json!({
+                "out": path.display().to_string(),
+                "bytes": deck.len(),
+                "nets": netlist.nets.len(),
+                "written": true,
+            }));
+        }
+        Ok(json!({
+            "deck": deck,
+            "bytes": deck.len(),
+            "nets": netlist.nets.len(),
+            "written": false,
+        }))
+    }
+
+    /// Point-to-point measurement (H2H-PLAN C11): the same engine the
+    /// GUI measure overlay uses, headless.
+    fn tool_measure_distance(args: &Value) -> Result<Value, (i32, String)> {
+        let point = |key: &str| -> Result<(f64, f64), (i32, String)> {
+            let arr = args.get(key).and_then(|v| v.as_array()).ok_or((
+                -32602,
+                format!("measure_distance requires `{key}` as [x, y] in mm"),
+            ))?;
+            let x = arr
+                .first()
+                .and_then(|v| v.as_f64())
+                .ok_or((-32602, format!("`{key}` must be [x, y] numbers")))?;
+            let y = arr
+                .get(1)
+                .and_then(|v| v.as_f64())
+                .ok_or((-32602, format!("`{key}` must be [x, y] numbers")))?;
+            Ok((x, y))
+        };
+        let (fx, fy) = point("from")?;
+        let (tx, ty) = point("to")?;
+        let mode = args.get("mode").and_then(|v| v.as_str()).unwrap_or("p2pss");
+        let measure_mode = match mode {
+            "p2pms" | "manhattan" => oxide_types::measure::MeasureMode::P2pms,
+            _ => oxide_types::measure::MeasureMode::P2pss,
+        };
+        let length_mm = oxide_types::measure::measurement_length_mm(
+            measure_mode,
+            &[
+                oxide_types::schematic::Point::new(fx, fy),
+                oxide_types::schematic::Point::new(tx, ty),
+            ],
+        );
+        Ok(json!({
+            "mode": measure_mode.label(),
+            "length_mm": length_mm,
+            "from": [fx, fy],
+            "to": [tx, ty],
+        }))
+    }
+
+    /// Harness design validation (H2H-PLAN F1): the GUI harness
+    /// designer's engine, headless. Entries arrive as objects; the
+    /// verdict lists violations + the manufacturing cut list.
+    fn tool_harness_validate(args: &Value) -> Result<Value, (i32, String)> {
+        let entries_value = args.get("entries").and_then(|v| v.as_array()).ok_or((
+            -32602,
+            "harness_validate requires an `entries` array".to_string(),
+        ))?;
+        let mut entries = Vec::with_capacity(entries_value.len());
+        for (index, entry) in entries_value.iter().enumerate() {
+            let connector = entry
+                .get("connector")
+                .and_then(|v| v.as_str())
+                .ok_or((
+                    -32602,
+                    format!("entry {index}: `connector` string required"),
+                ))?
+                .to_string();
+            let signal = entry
+                .get("signal")
+                .and_then(|v| v.as_str())
+                .ok_or((-32602, format!("entry {index}: `signal` string required")))?
+                .to_string();
+            let gauge = entry.get("gauge_mm2").and_then(|v| v.as_f64()).ok_or((
+                -32602,
+                format!("entry {index}: `gauge_mm2` number required"),
+            ))?;
+            entries.push(oxide_types::harness::HarnessEntry {
+                connector,
+                signal,
+                wire_gauge_mm2: gauge,
+                twist_pair: entry
+                    .get("twist_pair")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
+                shielded: entry
+                    .get("shielded")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
+            });
+        }
+        let design = oxide_types::harness::HarnessDesign { entries };
+        let violations: Vec<Value> = design
+            .validate()
+            .iter()
+            .map(|v| json!({ "describe": v.describe() }))
+            .collect();
+        let cut_list: Vec<Value> = design
+            .cut_list()
+            .iter()
+            .map(|(gauge, count)| json!({ "gauge": gauge, "count": count }))
+            .collect();
+        Ok(json!({
+            "entry_count": design.entries.len(),
+            "valid": violations.is_empty(),
+            "violations": violations,
+            "cut_list": cut_list,
+        }))
+    }
+
     fn tool_run_drc(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
         let Some(board) = &ctx.board else {
             return Err((-32000, "No active PCB layout loaded".to_string()));
@@ -1134,6 +1604,7 @@ impl McpServer {
                     pads: Vec::new(),
                     graphics: Vec::new(),
                     properties: Vec::new(),
+                    bodies: Vec::new(),
                 });
                 ctx.dirty_board = true;
                 "placed"
@@ -1735,6 +2206,91 @@ impl McpServer {
             "saved_files": saved
         }))
     }
+
+    /// I6 agentic mode (H2H-PLAN §I, the AuraStack "Level-5
+    /// autonomous agentic AI" counterpart): the agent-swarm design
+    /// review entry point. One call aggregates ERC, DRC and 3D MID-DRC
+    /// into a single verdict — a review swarm calls this first, then
+    /// fans out to the per-check tools (`run_erc`, `run_drc`,
+    /// `mid_drc`, `fix_violation`) for the details.
+    fn tool_design_review(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+        let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+
+        // ERC verdict — needs a schematic.
+        let erc = match &ctx.schematic {
+            Some(sheet) => {
+                let violations = oxide_erc::run(sheet);
+                json!({
+                    "loaded": true,
+                    "violations": violations.len(),
+                    "pass": violations.is_empty(),
+                    "items": violations.iter().take(limit).map(|v| json!({
+                        "rule": format!("{:?}", v.rule),
+                        "severity": format!("{:?}", v.severity),
+                        "message": v.message,
+                    })).collect::<Vec<_>>(),
+                })
+            }
+            None => json!({ "loaded": false, "note": "no active schematic in context" }),
+        };
+
+        // DRC + MID-DRC verdicts — need a board.
+        let (drc, mid_drc) = match &ctx.board {
+            Some(board) => {
+                let cm = ctx.effective_rules(board);
+                let drc_violations = cm.run_drc_parallel(board);
+                let colliding = oxide_physics::clearance_3d::board_mid_drc_collisions(board);
+                let mut refs: Vec<&str> = colliding.iter().map(|s| s.as_str()).collect();
+                refs.sort();
+                (
+                    json!({
+                        "loaded": true,
+                        "violations": drc_violations.len(),
+                        "pass": drc_violations.is_empty(),
+                        "items": drc_violations.iter().take(limit).map(|v| json!({
+                            "type": format!("{:?}", v.violation_type),
+                            "message": v.message,
+                        })).collect::<Vec<_>>(),
+                    }),
+                    json!({
+                        "loaded": true,
+                        "collisions": refs.len(),
+                        "pass": refs.is_empty(),
+                        "colliding": refs,
+                    }),
+                )
+            }
+            None => (
+                json!({ "loaded": false, "note": "no active PCB layout in context" }),
+                json!({ "loaded": false, "note": "no active PCB layout in context" }),
+            ),
+        };
+
+        // The swarm's first-pass verdict: every loaded check passes.
+        let erc_pass = erc.get("pass").and_then(|v| v.as_bool()).unwrap_or(true);
+        let drc_pass = drc.get("pass").and_then(|v| v.as_bool()).unwrap_or(true);
+        let mid_pass = mid_drc
+            .get("pass")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+        let loaded_any =
+            erc["loaded"].as_bool().unwrap_or(false) || drc["loaded"].as_bool().unwrap_or(false);
+        let verdict = if !loaded_any {
+            "empty"
+        } else if erc_pass && drc_pass && mid_pass {
+            "pass"
+        } else {
+            "review"
+        };
+
+        Ok(json!({
+            "status": "ok",
+            "verdict": verdict,
+            "erc": erc,
+            "drc": drc,
+            "mid_drc": mid_drc,
+        }))
+    }
 }
 
 #[cfg(test)]
@@ -1744,10 +2300,192 @@ mod tests {
     #[test]
     fn test_list_tools() {
         let tools = McpServer::list_tools();
-        assert!(tools.len() >= 18);
+        // H3 judge ratchet: the MCP tool listing grows per phase —
+        // this floor RISES with every phase that adds tools (18 → 24
+        // by Phase G/H: mid_drc/export_mcad in B, parse_dru in D,
+        // export_sim_deck/measure_distance/harness_validate in E/F,
+        // design_review in I). Never lower it; raise it in the phase
+        // that adds the tool.
+        const MCP_TOOL_FLOOR: usize = 27;
+        assert!(
+            tools.len() >= MCP_TOOL_FLOOR,
+            "the MCP tool listing regressed below its ratchet floor: {} < {MCP_TOOL_FLOOR}",
+            tools.len()
+        );
         assert!(tools.iter().any(|t| t.name == "read_pcb"));
         assert!(tools.iter().any(|t| t.name == "place_component"));
         assert!(tools.iter().any(|t| t.name == "altium_catalog_search"));
+        assert!(
+            tools.iter().any(|t| t.name == "mid_drc"),
+            "the 3D MID DRC tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "variant_bom"),
+            "the J2 variant BOM tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "quicknav"),
+            "the J3 QuickNav tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "export_mcad"),
+            "the MCAD bridge tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "export_sim_deck"),
+            "the Phase E deck-export tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "measure_distance"),
+            "the C11 measure tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "harness_validate"),
+            "the F1 harness tool must be listed"
+        );
+        assert!(
+            tools.iter().any(|t| t.name == "design_review"),
+            "the I6 agentic design-review tool must be listed"
+        );
+    }
+
+    /// Two overlapping top-layer footprints — their pad-derived bodies
+    /// collide, so `mid_drc` must report both references.
+    fn collision_board() -> PcbBoard {
+        use oxide_types::pcb::{Footprint, Pad, PadNet, PadShape, PadType, Point};
+        let mut board = PcbBoard {
+            outline: vec![
+                Point::new(0.0, 0.0),
+                Point::new(40.0, 0.0),
+                Point::new(40.0, 30.0),
+                Point::new(0.0, 30.0),
+            ],
+            ..PcbBoard::default()
+        };
+        for (reference, x) in [("U1", 20.0), ("U2", 20.5)] {
+            board.footprints.push(Footprint {
+                uuid: Uuid::new_v4(),
+                reference: reference.to_string(),
+                value: "X".to_string(),
+                footprint_id: "Package_SO:SOIC-8".to_string(),
+                position: Point::new(x, 15.0),
+                rotation: 0.0,
+                layer: "TopCopper".to_string(),
+                locked: false,
+                properties: Vec::new(),
+                pads: vec![Pad {
+                    uuid: Uuid::new_v4(),
+                    number: "1".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::Rect,
+                    position: Point::new(0.0, 0.0),
+                    size: Point::new(1.0, 1.0),
+                    drill: None,
+                    layers: vec!["TopCopper".to_string()],
+                    net: Some(PadNet {
+                        number: 1,
+                        name: "GND".to_string(),
+                    }),
+                    roundrect_ratio: 0.0,
+                }],
+                graphics: Vec::new(),
+                bodies: Vec::new(),
+            });
+        }
+        board
+    }
+
+    #[test]
+    fn test_mcp_mid_drc_reports_colliding_bodies() {
+        let board = collision_board();
+        let req = McpRequest {
+            id: Value::Number(1.into()),
+            method: "tools/call".to_string(),
+            params: json!({ "name": "mid_drc", "arguments": {} }),
+        };
+        let res = McpServer::handle_request(&req, None, Some(&board));
+        assert!(res.error.is_none(), "mid_drc must succeed: {:?}", res.error);
+        let result = res.result.expect("result present");
+        assert_eq!(result["pass"], false, "overlapping bodies must collide");
+        let colliding = result["colliding"].as_array().expect("colliding list");
+        assert!(
+            colliding.len() >= 2,
+            "both bodies must be reported: {colliding:?}"
+        );
+    }
+
+    /// J2 — the variant BOM tool: DNP references drop out of the fitted
+    /// rows, the variant name is echoed, and a missing `variant` is a
+    /// structured -32602 (never a panic).
+    #[test]
+    fn test_mcp_variant_bom_omits_dnp_references() {
+        let board = collision_board();
+        let req = McpRequest {
+            id: Value::Number(1.into()),
+            method: "tools/call".to_string(),
+            params: json!({
+                "name": "variant_bom",
+                "arguments": { "variant": "Low Cost", "dnp": ["U1"] }
+            }),
+        };
+        let res = McpServer::handle_request(&req, None, Some(&board));
+        assert!(
+            res.error.is_none(),
+            "variant_bom must succeed: {:?}",
+            res.error
+        );
+        let result = res.result.expect("result present");
+        assert_eq!(result["variant"], "Low Cost");
+        assert_eq!(result["dnp_count"], 1);
+        let rows = result["rows"].as_array().expect("rows");
+        for row in rows {
+            if row["reference"] == "U1" {
+                assert_eq!(row["dnp"], true, "U1 is DNP in this variant");
+            }
+        }
+        let fitted = rows.iter().filter(|r| r["dnp"] == false).count();
+        assert_eq!(
+            result["fitted_count"], fitted,
+            "fitted_count must match the non-DNP rows"
+        );
+
+        // Missing `variant` → structured invalid-params, not a panic.
+        let bad = McpRequest {
+            id: Value::Number(2.into()),
+            method: "tools/call".to_string(),
+            params: json!({ "name": "variant_bom", "arguments": {} }),
+        };
+        let res = McpServer::handle_request(&bad, None, Some(&board));
+        let err = res.error.expect("a missing variant must report an error");
+        assert_eq!(err.code, -32602, "invalid params code: {err:?}");
+        assert!(
+            err.message.contains("variant"),
+            "the error must name the missing parameter: {err:?}"
+        );
+    }
+
+    #[test]
+    fn test_mcp_export_mcad_returns_all_three_artifacts() {
+        let board = collision_board();
+        let req = McpRequest {
+            id: Value::Number(1.into()),
+            method: "tools/call".to_string(),
+            params: json!({ "name": "export_mcad", "arguments": {} }),
+        };
+        let res = McpServer::handle_request(&req, None, Some(&board));
+        assert!(
+            res.error.is_none(),
+            "export_mcad must succeed: {:?}",
+            res.error
+        );
+        let result = res.result.expect("result present");
+        assert_eq!(result["written"], false);
+        let step = result["step"].as_str().expect("step artifact");
+        assert!(step.starts_with("ISO-10303-21;"), "STEP document");
+        let dxf = result["dxf"].as_str().expect("dxf artifact");
+        assert!(dxf.contains("SECTION"), "DXF sections");
+        let idx = result["idx"].as_str().expect("idx artifact");
+        assert!(idx.starts_with("*IDX6"), "IDX banner");
     }
 
     #[test]

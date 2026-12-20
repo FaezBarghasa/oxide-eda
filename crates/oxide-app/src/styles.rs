@@ -80,6 +80,21 @@ pub mod dna {
         0xA6 as f32 / 255.0,
         0x42 as f32 / 255.0,
     );
+    /// H2H-PLAN Phase A3 — keyboard focus-visible ring width (2px).
+    ///
+    /// iced 0.14 exposes **no focused state**: `button::Status` is
+    /// Active/Hovered/Pressed/Disabled only (`iced_widget-0.14.2/src/
+    /// button.rs:471`) and `Event` has no Focus/Blur variant
+    /// (`iced_core-0.14.0/src/event.rs`). Focus is therefore
+    /// app-tracked per surface, and every focused control renders its
+    /// ring through [`focus_ring`] / [`dna::FOCUS_RING_WIDTH`] — the
+    /// single place the ring is defined.
+    pub const FOCUS_RING_WIDTH: f32 = 2.0;
+    /// The focus ring colour on the Oxide chrome: `#E8912D`
+    /// (`ACCENT_OXIDE`). Themes override via their `accent` token;
+    /// the ratio against both chrome tones (≥3:1) is asserted by
+    /// `focus_visible_test`.
+    pub const FOCUS_RING: Color = ACCENT_OXIDE;
     pub const SPACE_XS: f32 = 4.0;
     pub const SPACE_SM: f32 = 8.0;
     pub const SPACE_MD: f32 = 12.0;
@@ -110,6 +125,10 @@ pub mod dna {
         )
     }
 }
+
+/// Colour-parameterised chrome glyphs live in `oxide-widgets` so the
+/// widget sandbox and chrome catalog share the exact same SVG set.
+pub use oxide_widgets::glyph;
 
 // ─── Color conversion ─────────────────────────────────────────
 
@@ -550,6 +569,30 @@ pub fn menu_item(
     }
 }
 
+/// Focus-visible ring for a keyboard-focused control (H2H-PLAN Phase A3).
+///
+/// A 2px border in the theme's accent (`#E8912D` on the Oxide chrome),
+/// ≥3:1 against both chrome tones — asserted by
+/// `dna_focus_ring_meets_wcag_non_text`. Callers compose this with their
+/// own background/text fields; the ring is the border, nothing else.
+///
+/// App-tracked because iced 0.14 exposes no focused state (see
+/// [`dna::FOCUS_RING_WIDTH`]): the view layer decides which control
+/// holds keyboard focus and hands it this style.
+pub fn focus_ring(
+    tokens: &ThemeTokens,
+) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    let accent = ti(tokens.accent);
+    move |_: &Theme, _status: button::Status| button::Style {
+        border: Border {
+            width: dna::FOCUS_RING_WIDTH,
+            radius: 3.0.into(),
+            color: accent,
+        },
+        ..button::Style::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::dna;
@@ -604,5 +647,23 @@ mod tests {
             accent_elevated >= 4.5,
             "ACCENT_OXIDE_ELEVATED on SURFACE_ELEVATED = {accent_elevated:.2}:1 < 4.5:1"
         );
+    }
+
+    /// H2H-PLAN Phase A3 — the focus ring is a *non-text* graphical
+    /// object, so WCAG 2.2 AA's 1.4.11 threshold (≥3:1) applies, not
+    /// 4.5:1. Both chrome tones the ring can sit on must clear it.
+    #[test]
+    fn dna_focus_ring_meets_wcag_non_text() {
+        for (name, bg) in [
+            ("CHROME_BAR", dna::CHROME_BAR),
+            ("SURFACE_PANEL", dna::SURFACE_PANEL),
+        ] {
+            let ratio = contrast_ratio(dna::FOCUS_RING, bg);
+            assert!(
+                ratio >= 3.0,
+                "FOCUS_RING on {name} = {ratio:.2}:1 < 3:1 (WCAG 1.4.11)"
+            );
+        }
+        assert_eq!(dna::FOCUS_RING_WIDTH, 2.0);
     }
 }

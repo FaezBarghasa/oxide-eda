@@ -58,6 +58,11 @@ impl Oxide {
         self.ui_state.preferences_draft_multisheet_style = self.ui_state.multisheet_style;
         self.ui_state.preferences_draft_component_classes = self.ui_state.component_classes.clone();
         self.ui_state.preferences_draft_grid_style = self.ui_state.grid_style;
+        self.ui_state.preferences_draft_hud_color_scheme = self.ui_state.hud_color_scheme;
+        self.ui_state.preferences_draft_cursor_style = self.ui_state.cursor_style;
+        self.ui_state.preferences_draft_cursor_color = self.ui_state.cursor_color;
+        self.ui_state.preferences_draft_cursor_angle_deg = self.ui_state.cursor_angle_deg;
+        self.ui_state.preferences_draft_snap_targets = self.ui_state.snap_targets;
         self.ui_state.preferences_draft_pcb_gpu_render = self.ui_state.pcb_gpu_render;
         // #629 — the three Symbol Editor settings. Before they had
         // committed fields there was nothing to seed them from, so a
@@ -220,6 +225,11 @@ impl Oxide {
                 self.ui_state.label_style = self.ui_state.preferences_draft_label_style;
                 self.ui_state.multisheet_style = self.ui_state.preferences_draft_multisheet_style;
                 self.ui_state.grid_style = self.ui_state.preferences_draft_grid_style;
+                self.ui_state.hud_color_scheme = self.ui_state.preferences_draft_hud_color_scheme;
+                self.ui_state.cursor_style = self.ui_state.preferences_draft_cursor_style;
+                self.ui_state.cursor_color = self.ui_state.preferences_draft_cursor_color;
+                self.ui_state.cursor_angle_deg = self.ui_state.preferences_draft_cursor_angle_deg;
+                self.ui_state.snap_targets = self.ui_state.preferences_draft_snap_targets;
                 self.ui_state.pcb_gpu_render = self.ui_state.preferences_draft_pcb_gpu_render;
                 // #629 — the three Symbol Editor settings commit here like
                 // every other appearance draft, instead of writing
@@ -253,6 +263,13 @@ impl Oxide {
                 crate::fonts::write_label_style_pref(self.ui_state.label_style);
                 crate::fonts::write_multisheet_style_pref(self.ui_state.multisheet_style);
                 crate::fonts::write_grid_style_pref(self.ui_state.grid_style);
+                crate::fonts::write_hud_color_scheme_pref(self.ui_state.hud_color_scheme);
+                crate::fonts::write_cursor_style_pref(self.ui_state.cursor_style);
+                crate::fonts::write_cursor_color_pref(self.ui_state.cursor_color);
+                crate::fonts::write_cursor_angle_pref(self.ui_state.cursor_angle_deg);
+                if let Some(preset) = self.ui_state.snap_targets.preset() {
+                    crate::fonts::write_snap_targets_pref(preset);
+                }
                 crate::fonts::write_pcb_gpu_render_pref(self.ui_state.pcb_gpu_render);
                 crate::fonts::write_theme_pref(self.ui_state.theme_id);
                 // #629 — moved here from the three `PrefMsg::DraftSymbol*`
@@ -428,6 +445,34 @@ impl Oxide {
                 self.ui_state.preferences_draft_grid_style = style;
                 // Live preview — `set_grid_style` also drops the bg cache
                 // on every window's canvas.
+                self.recompute_preferences_dirty();
+            }
+            PrefMsg::DraftHudColorScheme(scheme) => {
+                self.ui_state.preferences_draft_hud_color_scheme = scheme;
+                // Draft-only, exactly like `DraftPowerPortStyle`: the
+                // committed `hud_color_scheme` (what the routing HUD
+                // overlay renders with) changes on Save, and Discard
+                // reverts via `seed_preferences_drafts_from_live`. #629 —
+                // pushing the draft into the live field here would make
+                // Cancel a silent no-op.
+                self.recompute_preferences_dirty();
+            }
+            PrefMsg::DraftCursorStyle(style) => {
+                self.ui_state.preferences_draft_cursor_style = style;
+                // Draft-only (#629): committed on Save, canvas reads the
+                // committed fields via CanvasViewPrefs.
+                self.recompute_preferences_dirty();
+            }
+            PrefMsg::DraftCursorColor(color) => {
+                self.ui_state.preferences_draft_cursor_color = color;
+                self.recompute_preferences_dirty();
+            }
+            PrefMsg::DraftCursorAngle(angle) => {
+                self.ui_state.preferences_draft_cursor_angle_deg = angle.degrees();
+                self.recompute_preferences_dirty();
+            }
+            PrefMsg::DraftSnapPreset(preset) => {
+                self.ui_state.preferences_draft_snap_targets = preset.targets();
                 self.recompute_preferences_dirty();
             }
             PrefMsg::DraftPcbGpuRender(enabled) => {

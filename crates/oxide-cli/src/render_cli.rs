@@ -22,15 +22,36 @@ use oxide_renderer::pcb3d::{BoardMeshOptions, board_bounds, build_board_mesh};
 use oxide_types::pcb::PcbBoard;
 
 /// Render a board's 3D stackup to a PNG image, headless.
+///
+/// Flag surface = full parity with KiCad `pcb render` (H2H-PLAN B2):
+/// every KiCad flag has an Oxide counterpart (pinned by
+/// `render_flag_coverage_matches_kicad`). One deliberate difference:
+/// the input board is `--board` rather than a positional argument, so
+/// `oxide-cli render --board X --output Y` reads like every other
+/// Oxide subcommand. `--side` additionally accepts `iso` (the classic
+/// trimetric), which KiCad lacks.
 #[derive(Args)]
 pub struct RenderArgs {
-    /// Input board (`.snxpcb`, or JSON).
+    /// Input board (`.snxpcb`, or JSON). KiCad: positional INPUT_FILE.
     #[arg(short, long)]
     pub board: PathBuf,
 
-    /// Output PNG path.
+    /// Output PNG path. `${VAR}` expands from `--define-var`.
     #[arg(short, long, default_value = "render.png")]
     pub output: PathBuf,
+
+    /// KiCad `-D/--define-var` parity: override or add project
+    /// variables, `key=value`, repeatable. Variables expand in the
+    /// output path (`${key}`) and are reported when unused.
+    #[arg(short = 'D', long = "define-var")]
+    pub define_var: Vec<String>,
+
+    /// KiCad `--variant` parity: variant name(s), repeatable. The
+    /// `.snxpcb` format carries no variants yet (they live in the GUI
+    /// Assembly Variant panel) — rendering warns and draws the base
+    /// design. `${VARIANT}` in the output path expands to the first.
+    #[arg(long)]
+    pub variant: Vec<String>,
 
     /// Image width in pixels.
     #[arg(long, default_value_t = 1600)]
@@ -41,12 +62,44 @@ pub struct RenderArgs {
     pub height: u32,
 
     /// View side: top | bottom | left | right | front | back | iso.
+    /// (KiCad lacks `iso`; Oxide adds it.)
     #[arg(long, default_value = "iso")]
     pub side: String,
 
-    /// Background: transparent (alpha PNG) or opaque (chrome grey).
+    /// Background: transparent (alpha PNG), opaque (chrome grey), or
+    /// default (transparent for PNG, opaque for JPEG — KiCad rule).
     #[arg(long, default_value = "transparent")]
     pub background: String,
+
+    /// Render quality: basic | high | user | job_settings. Maps to via
+    /// barrel tessellation (basic 8, high 24 segments, user /
+    /// job_settings 12 — the KiCad default band).
+    #[arg(long, default_value = "basic")]
+    pub quality: String,
+
+    /// Appearance preset: follow_pcb_editor | follow_plot_settings |
+    /// user-defined name. Oxide ships one palette; the two known
+    /// presets select it, unknown names warn and fall back.
+    #[arg(long, default_value = "follow_plot_settings")]
+    pub preset: String,
+
+    /// Use colors defined in the board stackup instead of the preset.
+    /// The stackup format carries layer names but no per-layer colors
+    /// yet — parses, warns, and renders the preset palette.
+    #[arg(long)]
+    pub use_board_stackup_colors: bool,
+
+    /// Floor plane beneath the board (KiCad `--floor` parity: floor +
+    /// shadows + post-processing). Oxide ships the floor geometry;
+    /// shadows land with the light rig.
+    #[arg(long)]
+    pub floor: bool,
+
+    /// 3D MID DRC (Altium `3DMID_DRC1..3_AD26` parity): tint the
+    /// footprint bodies that collide in 3D red — the same collision set
+    /// the GUI's wgpu 3D viewport tints (`3DMID_DRC` golden).
+    #[arg(long)]
+    pub mid_drc: bool,
 
     /// Use perspective projection instead of orthographic.
     #[arg(long)]
@@ -56,6 +109,91 @@ pub struct RenderArgs {
     /// (KiCad `--zoom` parity: >1 pulls back, <1 zooms in).
     #[arg(long, default_value_t = 1.35)]
     pub zoom: f32,
+
+    /// Pan camera, format 'X,Y,Z' (KiCad units: cm), e.g. '3,0,0'.
+    #[arg(long, default_value = "")]
+    pub pan: String,
+
+    /// Pivot point relative to the board center in centimeters, format
+    /// 'X,Y,Z', e.g. '-10,2,0' — the `--rotate` rotation center.
+    #[arg(long, default_value = "")]
+    pub pivot: String,
+
+    /// Rotate board, format 'X,Y,Z' degrees, e.g. '-45,0,45' for an
+    /// isometric view. Applied around the `--pivot` point.
+    #[arg(long, default_value = "")]
+    pub rotate: String,
+
+    /// Top light intensity, format 'R,G,B' or a single number (0–1).
+    #[arg(long, default_value = "")]
+    pub light_top: String,
+
+    /// Bottom light intensity, format 'R,G,B' or a single number (0–1).
+    #[arg(long, default_value = "")]
+    pub light_bottom: String,
+
+    /// Side light intensity, format 'R,G,B' or a single number (0–1).
+    #[arg(long, default_value = "")]
+    pub light_side: String,
+
+    /// Camera light intensity, format 'R,G,B' or a single number (0–1).
+    #[arg(long, default_value = "")]
+    pub light_camera: String,
+
+    /// Side lights elevation angle in degrees (0–90, default 60).
+    #[arg(long, default_value_t = 60.0)]
+    pub light_side_elevation: f64,
+}
+
+/// KiCad light-intensity spec: `'R,G,B'` or a single number (grayscale,
+/// 0–1). Returns `[r, g, b, 1.0]`; `None` when the spec is empty or
+/// unparseable (the flag was not given).
+fn parse_light(spec: &str) -> Option<[f32; 4]> {
+    let s = spec.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if s.contains(',') {
+        let mut it = s.split(',');
+        let r: f32 = it.next()?.trim().parse().ok()?;
+        let g: f32 = it.next()?.trim().parse().ok()?;
+        let b: f32 = it.next()?.trim().parse().ok()?;
+        if it.next().is_some() {
+            return None; // more than 3 channels
+        }
+        Some([r, g, b, 1.0])
+    } else {
+        let n: f32 = s.parse().ok()?;
+        Some([n, n, n, 1.0])
+    }
+}
+
+/// `'X,Y,Z'` spec → `[x, y, z]` (raw units; callers scale cm → mm).
+/// `None` when empty (flag not given) or malformed.
+fn parse_vec3(spec: &str) -> Option<[f32; 3]> {
+    let s = spec.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let mut it = s.split(',');
+    let x: f32 = it.next()?.trim().parse().ok()?;
+    let y: f32 = it.next()?.trim().parse().ok()?;
+    let z: f32 = it.next()?.trim().parse().ok()?;
+    if it.next().is_some() {
+        return None;
+    }
+    Some([x, y, z])
+}
+
+/// Via barrel radial segments per KiCad `--quality` band.
+fn quality_segments(quality: &str) -> u32 {
+    match quality {
+        "basic" => 8,
+        "high" => 24,
+        // `user` / `job_settings` defer to the project's own quality
+        // settings; the format carries none, so the historical default.
+        _ => 12,
+    }
 }
 
 /// Eye direction per `--side`, board-centre relative. `iso` is the
@@ -85,9 +223,83 @@ fn pick_up(forward: glam::Vec3) -> glam::Vec3 {
 }
 
 pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
+    // ── KiCad `--define-var` parity: project variables ────────────────
+    let mut variables: std::collections::BTreeMap<String, String> =
+        std::collections::BTreeMap::new();
+    for spec in &args.define_var {
+        let Some((key, value)) = spec.split_once('=') else {
+            return Err(format!("--define-var '{spec}' is not 'key=value'"));
+        };
+        variables.insert(key.trim().to_string(), value.trim().to_string());
+    }
+    // `${VAR}` expansion in the output path (KiCad rule).
+    let mut output = args.output.to_string_lossy().to_string();
+    for (key, value) in &variables {
+        output = output.replace(&format!("${{{key}}}"), value);
+    }
+    let output = PathBuf::from(output);
+    if !args.define_var.is_empty() {
+        let used: Vec<&str> = variables
+            .keys()
+            .map(|k| k.as_str())
+            .filter(|k| args.output.to_string_lossy().contains(&format!("${{{k}}}")))
+            .collect();
+        if used.is_empty() {
+            eprintln!(
+                "[render] --define-var set {} variable(s) but the output path uses none \
+                 of them ({})",
+                variables.len(),
+                variables
+                    .keys()
+                    .map(|k| k.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+
+    // ── KiCad `--variant` parity: variants live in the GUI panel ──────
+    if !args.variant.is_empty() {
+        eprintln!(
+            "[render] --variant {}: the .snxpcb format carries no variants yet \
+             (Assembly Variant panel owns them) — rendering the base design",
+            args.variant.join(", ")
+        );
+    }
+
+    // ── KiCad `--preset` parity ────────────────────────────────────────
+    match args.preset.as_str() {
+        "follow_plot_settings" | "follow_pcb_editor" => {}
+        other => eprintln!(
+            "[render] unknown --preset '{other}' — Oxide ships one palette; \
+             using it (known: follow_plot_settings, follow_pcb_editor)"
+        ),
+    }
+
+    // ── KiCad `--use-board-stackup-colors` parity ──────────────────────
+    if args.use_board_stackup_colors {
+        eprintln!(
+            "[render] --use-board-stackup-colors: the stackup carries layer names \
+             but no per-layer colors yet — rendering the preset palette"
+        );
+    }
+
+    // ── KiCad `--quality` parity ───────────────────────────────────────
+    let segments = quality_segments(&args.quality);
     let board = load_render_board(&args.board)?;
-    let options = BoardMeshOptions::default();
-    let mesh = build_board_mesh(&board, &options);
+    let options = BoardMeshOptions {
+        via_segments: segments,
+        floor: args.floor,
+        // Altium `3DMID_DRC` parity: colliding bodies tint red.
+        colliding: if args.mid_drc {
+            oxide_physics::clearance_3d::board_mid_drc_collisions(&board)
+        } else {
+            std::collections::HashSet::new()
+        },
+        ..BoardMeshOptions::default()
+    };
+
+    let mut mesh = build_board_mesh(&board, &options);
     if mesh.is_empty() {
         return Err(format!(
             "board {} has no meshable geometry (no outline, footprints, tracks, or vias)",
@@ -95,10 +307,60 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
         ));
     }
 
-    // ── Camera framing ────────────────────────────────────────────────
-    let viewport = [args.width as f32, args.height as f32];
+    // ── KiCad `--rotate` / `--pivot` parity: mesh transform ────────────
     let (x0, y0, x1, y1) = board_bounds(&board).ok_or("board has no placed geometry to frame")?;
-    let centre = glam::vec3(((x0 + x1) / 2.0) as f32, ((y0 + y1) / 2.0) as f32, 0.0);
+    let mut centre = glam::vec3(((x0 + x1) / 2.0) as f32, ((y0 + y1) / 2.0) as f32, 0.0);
+    let mut pivot = centre;
+    if let Some([px, py, pz]) = parse_vec3(&args.pivot) {
+        // KiCad: pivot is relative to the board center, in centimeters.
+        pivot += glam::vec3(px, py, pz) * 10.0;
+    }
+    let rot_m: Option<glam::Mat3> = if let Some([rx, ry, rz]) = parse_vec3(&args.rotate) {
+        let (sx, cx) = (rx.to_radians().sin(), rx.to_radians().cos());
+        let (sy, cy) = (ry.to_radians().sin(), ry.to_radians().cos());
+        let (sz, cz) = (rz.to_radians().sin(), rz.to_radians().cos());
+        // Right-hand rotations, column-major (glam `from_cols_array`):
+        // R = Rz · Ry · Rx, i.e. X first, then Y, then Z — the KiCad
+        // `--rotate 'X,Y,Z'` order.
+        let rx_m = glam::Mat3::from_cols_array(&[
+            1.0, 0.0, 0.0, // prettier-ignore
+            0.0, cx, sx, // prettier-ignore
+            0.0, -sx, cx, // prettier-ignore
+        ]);
+        let ry_m = glam::Mat3::from_cols_array(&[
+            cy, 0.0, -sy, // prettier-ignore
+            0.0, 1.0, 0.0, // prettier-ignore
+            sy, 0.0, cy, // prettier-ignore
+        ]);
+        let rz_m = glam::Mat3::from_cols_array(&[
+            cz, sz, 0.0, // prettier-ignore
+            -sz, cz, 0.0, // prettier-ignore
+            0.0, 0.0, 1.0, // prettier-ignore
+        ]);
+        Some(rz_m * ry_m * rx_m)
+    } else {
+        None
+    };
+    if let Some(m) = rot_m {
+        for v in mesh.vertices.iter_mut() {
+            let p = glam::vec3(v.position[0], v.position[1], v.position[2]);
+            let rp = pivot + m * (p - pivot);
+            v.position = [rp.x, rp.y, rp.z];
+            let n = glam::vec3(v.normal[0], v.normal[1], v.normal[2]);
+            let rn = m * n;
+            v.normal = [rn.x, rn.y, rn.z];
+        }
+    }
+
+    // ── KiCad `--pan` parity: camera target offset (cm → mm) ───────────
+    if let Some([px, py, pz]) = parse_vec3(&args.pan) {
+        centre += glam::vec3(px, py, pz) * 10.0;
+    }
+
+    // ── Camera framing ────────────────────────────────────────────────
+    // `centre` already carries the `--pan` offset; `x0..y1` were bound
+    // above (rotation block) for the pivot/extent algebra.
+    let viewport = [args.width as f32, args.height as f32];
     let extent = (((x1 - x0).max(y1 - y0)).max(1.0)) as f32;
     let dir =
         side_direction(&args.side).ok_or_else(|| format!("unknown --side '{}'", args.side))?;
@@ -128,7 +390,14 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
                     -board.thickness.max(0.1) as f32 / 2.0,
                     board.thickness.max(0.1) as f32 / 2.0,
                 ] {
-                    let p = view.project_point3(glam::vec3(cx, cy, cz));
+                    let mut corner = glam::vec3(cx, cy, cz);
+                    // Frame the ROTATED board, not the stale bbox
+                    // (KiCad `--rotate` parity): same pivot transform
+                    // the mesh vertices got.
+                    if let Some(m) = rot_m {
+                        corner = pivot + m * (corner - pivot);
+                    }
+                    let p = view.project_point3(corner);
                     min_x = min_x.min(p.x);
                     max_x = max_x.max(p.x);
                     min_y = min_y.min(p.y);
@@ -227,6 +496,35 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
     let mut pipeline = MeshPipeline::new(&device, target_format, camera_gpu.bind_group_layout());
     pipeline.upload(&device, &queue, &mesh);
 
+    // ── KiCad `--light-*` parity: light rig ────────────────────────────
+    // Every light defaults to intensity 0 → base two-sided Lambert, so
+    // a render without light flags is byte-identical to the pre-B2 look.
+    let mut rig = oxide_gfx::pipeline::mesh::LightRig::default();
+    for (spec, slot) in [
+        (args.light_top.as_str(), &mut rig.top),
+        (args.light_bottom.as_str(), &mut rig.bottom),
+        (args.light_side.as_str(), &mut rig.side),
+        (args.light_camera.as_str(), &mut rig.cam),
+    ] {
+        match parse_light(spec) {
+            Some(light) => *slot = light,
+            None if spec.trim().is_empty() => {}
+            None => eprintln!("[render] unparseable light spec '{spec}' (want 'R,G,B' or 'n')"),
+        }
+    }
+    // `--light-side-elevation` (degrees, 0–90) orients the side light.
+    let el = args.light_side_elevation.clamp(0.0, 90.0).to_radians();
+    rig.side_dir = [el.cos() as f32, 0.0, el.sin() as f32, 0.0];
+    // The camera light sits at the eye.
+    rig.cam_pos = [eye.x, eye.y, eye.z, 0.0];
+    pipeline.set_light_rig(&queue, &rig);
+
+    // KiCad background rule: "default" = transparent for PNG, opaque
+    // for JPEG.
+    let is_jpeg = output
+        .extension()
+        .map(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"))
+        .unwrap_or(false);
     let clear = match args.background.as_str() {
         "opaque" => wgpu::Color {
             // Chrome token (#404040) — DESIGN.md's top-bar surface.
@@ -235,12 +533,29 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
             b: 0.251,
             a: 1.0,
         },
-        _ => wgpu::Color {
+        "transparent" => wgpu::Color {
             r: 0.0,
             g: 0.0,
             b: 0.0,
             a: 0.0,
         },
+        "default" if is_jpeg => wgpu::Color {
+            r: 0.251,
+            g: 0.251,
+            b: 0.251,
+            a: 1.0,
+        },
+        "default" => wgpu::Color {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 0.0,
+        },
+        other => {
+            return Err(format!(
+                "unknown --background '{other}' (want transparent | opaque | default)"
+            ));
+        }
     };
 
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -338,17 +653,17 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
     readback.unmap();
     let image = image::RgbaImage::from_raw(args.width, args.height, rgba)
         .ok_or("readback produced no image")?;
-    if let Some(parent) = args.output.parent().filter(|p| !p.as_os_str().is_empty()) {
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
         let _ = std::fs::create_dir_all(parent);
     }
     image
-        .save(&args.output)
+        .save(&output)
         .map_err(|e| format!("PNG save failed: {e}"))?;
 
     println!(
         "Rendered {} → {} ({}×{}, side={}, {} background, {} verts, {} tris)",
         args.board.display(),
-        args.output.display(),
+        output.display(),
         args.width,
         args.height,
         args.side,

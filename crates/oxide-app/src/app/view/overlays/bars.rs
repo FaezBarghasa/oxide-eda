@@ -144,7 +144,9 @@ impl Oxide {
         let border_c = crate::styles::ti(tokens.border);
         let card = container(
             column![
-                iced::widget::text("⏸").size(64).color(accent_c),
+                iced::widget::svg(crate::styles::glyph::pause(accent_c))
+                    .width(56)
+                    .height(56),
                 iced::widget::text("Placement Paused")
                     .size(16)
                     .color(text_c),
@@ -757,7 +759,6 @@ impl Oxide {
             return Vec::new();
         }
         let text_c = crate::styles::ti(document.panel_ctx.tokens.text);
-        let text_muted = crate::styles::ti(document.panel_ctx.tokens.text_secondary);
         let has_sch = document.panel_ctx.has_schematic;
         let has_pcb = document.panel_ctx.has_pcb;
         // Build a lookup of currently-open panel kinds so each row
@@ -789,19 +790,23 @@ impl Oxide {
             .iter()
             .filter(|&&kind| kind.is_visible_for(has_sch, has_pcb))
             .map(|&kind| {
-                // Altium parity: a leading ✓ column marks open panels
+                // Altium parity: a leading check column marks open panels
                 // so the user can see at a glance which ones are
                 // already somewhere on screen. Clicking an open panel
                 // still fires OpenPanel — the dock brings it forward.
-                let check = if is_open(kind) { "\u{2713}" } else { "" };
+                let check_mark: Element<'_, Message> = if is_open(kind) {
+                    iced::widget::svg(crate::icons::icon_check(self.ui_state.theme_id))
+                        .width(12)
+                        .height(12)
+                        .into()
+                } else {
+                    iced::widget::container(iced::widget::text(""))
+                        .width(Length::Fixed(12.0))
+                        .into()
+                };
                 iced::widget::button(
                     iced::widget::row![
-                        iced::widget::container(
-                            iced::widget::text(check.to_string())
-                                .size(11)
-                                .color(text_muted),
-                        )
-                        .width(Length::Fixed(16.0)),
+                        check_mark,
                         iced::widget::text(kind.label().to_string())
                             .size(11)
                             .color(text_c),

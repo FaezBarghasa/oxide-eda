@@ -70,14 +70,14 @@ pub fn view<'a>(state: &'a LibraryState, tokens: &'a ThemeTokens) -> Element<'a,
             if !needle.is_empty() && !lib.display_name.to_lowercase().contains(&needle) {
                 continue;
             }
-            let display_label = format!(
-                "▸  {}.snxlib  ({} rows)",
-                lib.display_name,
-                lib.total_rows()
-            );
+            let display_label = format!("{}.snxlib  ({} rows)", lib.display_name, lib.total_rows());
             let library_path = lib.root.clone();
             let open_msg = LibraryMessage::OpenLibraryBrowser(library_path);
             let label = row![
+                iced::widget::svg(crate::styles::glyph::caret_right(text_c))
+                    .width(10)
+                    .height(10),
+                Space::new().width(4),
                 text(display_label)
                     .size(LIB_PANEL_TEXT_SIZE)
                     .color(text_c)

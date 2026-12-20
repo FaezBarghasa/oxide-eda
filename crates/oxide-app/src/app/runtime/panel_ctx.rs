@@ -368,6 +368,13 @@ impl Oxide {
         let sheet_color = self.document_state.panel_ctx.sheet_color;
         let erc_diagnostics = self.build_erc_diagnostic_entries();
 
+        // J3 QuickNav — the per-object-class navigation list for the
+        // active document (schematic wins when both are open). Same
+        // derivation the MCP `quicknav` tool and `oxide-cli quicknav`
+        // read, so all three surfaces agree.
+        let quicknav_classes =
+            oxide_types::quicknav::build_classes(self.active_schematic(), self.active_pcb());
+
         self.document_state.panel_ctx = crate::panels::PanelContext {
             projects: projects_panel,
             sym_count: active_schematic_snapshot
@@ -397,6 +404,37 @@ impl Oxide {
                 .unwrap_or_default(),
             has_schematic: self.has_active_schematic(),
             has_pcb: self.has_active_pcb(),
+            // Local Burn inference (iced-ai-tools pillar 2): classify
+            // every net of the active board offline, most-certain first.
+            // Trains once per process behind a `OnceLock` in
+            // `oxide_ml::burn_nets`.
+            burn_net_proposals: active_pcb_snapshot
+                .map(oxide_ml::burn_nets::propose_net_classes)
+                .unwrap_or_default(),
+            // I4 generative placement (H2H-PLAN §I): the connectivity
+            // force layout proposes a pull toward connected neighbours
+            // for every footprint of the active board. Proposals only —
+            // the accept-flow applies them through the mutation
+            // gateway (hard invariant: AI never mutates directly).
+            placement_proposals: active_pcb_snapshot
+                .map(oxide_ml::placement::propose_placements)
+                .unwrap_or_default(),
+            // I5 critical-net via planning (H2H-PLAN §I): every net
+            // whose pads span more than one copper layer, with the
+            // ViaPlanner's layer-transition advice. Proposals only —
+            // the accept-flow applies them through the mutation
+            // gateway (hard invariant: AI never mutates directly).
+            via_advice: active_pcb_snapshot
+                .map(oxide_ml::propose_via_planning)
+                .unwrap_or_default(),
+            flex_substacks: self
+                .active_pcb()
+                .map(|b| b.flex_substacks.clone())
+                .unwrap_or_default(),
+            flex_notes: self
+                .active_pcb()
+                .map(|b| b.flex_notes.clone())
+                .unwrap_or_default(),
             paper_size: active_schematic_snapshot
                 .map(|snapshot| snapshot.paper_size.clone())
                 .or_else(|| {
@@ -441,6 +479,7 @@ impl Oxide {
                     })
                     .unwrap_or_default()
             },
+            quicknav: quicknav_classes,
             tokens: oxide_types::theme::theme_tokens(self.ui_state.theme_id),
             theme_id: self.ui_state.theme_id,
             unit: self.ui_state.unit,
@@ -512,6 +551,9 @@ impl Oxide {
             waveform_state: self.document_state.panel_ctx.waveform_state.clone(),
             telecom_state: self.document_state.panel_ctx.telecom_state.clone(),
             mcu_console_state: self.document_state.panel_ctx.mcu_console_state.clone(),
+            sim_dashboard_state: self.document_state.panel_ctx.sim_dashboard_state.clone(),
+            harness_state: self.document_state.panel_ctx.harness_state.clone(),
+            repl_state: self.document_state.panel_ctx.repl_state.clone(),
             drc_violations: self.document_state.panel_ctx.drc_violations.clone(),
             variant_state: self.document_state.panel_ctx.variant_state.clone(),
             footprint_wizard_state: self.document_state.panel_ctx.footprint_wizard_state.clone(),

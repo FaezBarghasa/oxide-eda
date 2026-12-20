@@ -8,7 +8,7 @@
 //! so the rendered modal is pixel-identical.
 
 use super::*;
-use iced::widget::{Space, column, container, row, text};
+use iced::widget::{Space, column, container, row, svg, text};
 use iced::{Element, Length};
 
 use super::widgets::{
@@ -109,7 +109,9 @@ impl Oxide {
                     Space::new().width(Length::Fill),
                     text(active_variant_label.clone()).size(11).color(text_c),
                     Space::new().width(Length::Fill),
-                    text("\u{25BE}").size(10).color(text_c),
+                    svg(crate::styles::glyph::caret_down(text_c))
+                        .width(10)
+                        .height(10),
                 ]
                 .align_y(iced::Alignment::Center),
             )

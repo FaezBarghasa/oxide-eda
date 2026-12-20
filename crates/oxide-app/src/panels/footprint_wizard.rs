@@ -197,3 +197,59 @@ pub fn view<'a>(state: &'a FootprintWizardState, tokens: &ThemeTokens) -> Elemen
         .style(styles::panel_card_elevated(tokens))
         .into()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// H7 judge: typed params → generated footprint, checkable before
+    /// commit. The default SOIC-8 state must generate a footprint with
+    /// 8 pads and the wizard's typed name.
+    #[test]
+    fn default_soic8_generates_a_real_footprint() {
+        let mut state = FootprintWizardState::default();
+        let fp = state.generate().expect("SOIC-8 generates");
+        assert_eq!(fp.name, "SOIC-8_IPC");
+        assert_eq!(fp.pads.len(), 8, "SOIC-8 has 8 pads: {:?}", fp.pads.len());
+        assert!(
+            state.status.contains("Generated 'SOIC-8_IPC'"),
+            "the status line reflects the edit: {}",
+            state.status
+        );
+        assert!(
+            state.last_generated.is_some(),
+            "the generated edit is retained"
+        );
+    }
+
+    /// Every package type generates — the wizard's contract is total
+    /// over `WizardPackageType::ALL`, not just the default.
+    #[test]
+    fn every_package_type_generates() {
+        for package in WizardPackageType::ALL {
+            let mut state = FootprintWizardState {
+                package_type: package,
+                ..FootprintWizardState::default()
+            };
+            let fp = state
+                .generate()
+                .unwrap_or_else(|e| panic!("{package:?} must generate: {e}"));
+            assert!(!fp.pads.is_empty(), "{package:?} generated no pads");
+            assert_eq!(fp.name, state.name, "the wizard names its output");
+        }
+    }
+
+    /// The widget-tree gate: the wizard mounts its typed controls.
+    #[test]
+    fn wizard_mounts_typed_controls() {
+        let state = FootprintWizardState::default();
+        let tokens = oxide_types::theme::theme_tokens(oxide_types::theme::ThemeId::BUILTINS[0]);
+        let mut sim = iced_test::simulator(view(&state, &tokens));
+        let theme = iced::Theme::Dark;
+        let _snap = sim.snapshot(&theme);
+        assert!(
+            sim.find("SOIC / SOP").is_ok(),
+            "the package-type control must render its label"
+        );
+    }
+}

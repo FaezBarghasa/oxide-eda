@@ -11,3 +11,12 @@ anyhow = { workspace = true }
 oxide-types = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
+
+# H2H-PLAN Phase K2 judge: `cargo bench -p oxide-sexpr-importer --
+# jetson_81mb_import` — the 81 MB-class import must stay < 1 s.
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "jetson_import"
+harness = false

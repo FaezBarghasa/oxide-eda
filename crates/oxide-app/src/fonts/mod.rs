@@ -22,9 +22,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use crate::render_config::{
-    GridStyle, LabelStyle, MultisheetStyle, PinSelectionMode, PowerPortStyle,
+    CursorColor, CursorStyle, GridStyle, LabelStyle, MultisheetStyle, PinSelectionMode,
+    PowerPortStyle,
 };
 use oxide_types::coord::Unit;
+use oxide_types::routing_hud::HudColorScheme;
 use oxide_types::theme::ThemeId;
 
 /// Default UI font family name. Used when no preference file is found.
@@ -468,6 +470,167 @@ pub fn write_power_port_style_pref_at(path: &Path, style: PowerPortStyle) {
         prefs.insert(
             "power_port_style".to_string(),
             serde_json::Value::String(token.to_string()),
+        );
+    })
+}
+
+/// Read `hud_color_scheme` from preferences file (OrCAD X 26.1
+/// customizable RoutingHUD color schemes, H2H-PLAN C4). Defaults to
+/// [`HudColorScheme::DarkOxide`] when missing or invalid.
+pub fn read_hud_color_scheme_pref() -> HudColorScheme {
+    read_hud_color_scheme_pref_at(&prefs_path())
+}
+
+pub fn read_hud_color_scheme_pref_at(path: &Path) -> HudColorScheme {
+    let raw = read_prefs_json(path)
+        .and_then(|j| j["hud_color_scheme"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    match raw.as_str() {
+        "light_contrast" => HudColorScheme::LightContrast,
+        "high_contrast" => HudColorScheme::HighContrast,
+        "colorblind_safe" => HudColorScheme::ColorblindSafe,
+        _ => HudColorScheme::DarkOxide,
+    }
+}
+
+/// Persist the HUD color scheme without clobbering other preference keys.
+pub fn write_hud_color_scheme_pref(scheme: HudColorScheme) {
+    write_hud_color_scheme_pref_at(&prefs_path(), scheme)
+}
+
+pub fn write_hud_color_scheme_pref_at(path: &Path, scheme: HudColorScheme) {
+    let token = match scheme {
+        HudColorScheme::DarkOxide => "dark_oxide",
+        HudColorScheme::LightContrast => "light_contrast",
+        HudColorScheme::HighContrast => "high_contrast",
+        HudColorScheme::ColorblindSafe => "colorblind_safe",
+    };
+    update_prefs_json(path, "hud_color_scheme", |prefs| {
+        prefs.insert(
+            "hud_color_scheme".to_string(),
+            serde_json::Value::String(token.to_string()),
+        );
+    })
+}
+
+/// Read the persisted simulation persona name (H2H-PLAN E5).
+pub fn read_sim_persona_pref() -> String {
+    read_sim_persona_pref_at(&prefs_path())
+}
+
+pub fn read_sim_persona_pref_at(path: &Path) -> String {
+    read_prefs_json(path)
+        .and_then(|j| j["sim_persona"].as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Persist the selected simulation persona without clobbering other
+/// preference keys.
+pub fn write_sim_persona_pref(persona: &str) {
+    write_sim_persona_pref_at(&prefs_path(), persona)
+}
+
+pub fn write_sim_persona_pref_at(path: &Path, persona: &str) {
+    update_prefs_json(path, "sim_persona", |prefs| {
+        prefs.insert(
+            "sim_persona".to_string(),
+            serde_json::Value::String(persona.to_string()),
+        );
+    })
+}
+
+/// Read the canvas cursor style (OrCAD X 26.1 cursor customization,
+/// H2H-PLAN C5). Defaults to [`CursorStyle::Cross`] when missing or
+/// invalid.
+pub fn read_cursor_style_pref() -> CursorStyle {
+    read_cursor_style_pref_at(&prefs_path())
+}
+
+pub fn read_cursor_style_pref_at(path: &Path) -> CursorStyle {
+    let raw = read_prefs_json(path)
+        .and_then(|j| j["cursor_style"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    match raw.as_str() {
+        "infinite_cross" => CursorStyle::InfiniteCross,
+        "octal" => CursorStyle::Octal,
+        _ => CursorStyle::Cross,
+    }
+}
+
+/// Read the canvas cursor colour preset (H2H-PLAN C5).
+pub fn read_cursor_color_pref() -> CursorColor {
+    read_cursor_color_pref_at(&prefs_path())
+}
+
+pub fn read_cursor_color_pref_at(path: &Path) -> CursorColor {
+    let raw = read_prefs_json(path)
+        .and_then(|j| j["cursor_color"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    CursorColor::from_token(&raw)
+}
+
+/// Read the canvas cursor angle in degrees (H2H-PLAN C5).
+pub fn read_cursor_angle_pref() -> f32 {
+    read_cursor_angle_pref_at(&prefs_path())
+}
+
+pub fn read_cursor_angle_pref_at(path: &Path) -> f32 {
+    read_prefs_json(path)
+        .and_then(|j| j["cursor_angle_deg"].as_f64())
+        .map(|v| v as f32)
+        .unwrap_or(0.0)
+}
+
+/// Persist the cursor style without clobbering other preference keys.
+pub fn write_cursor_style_pref(style: CursorStyle) {
+    let token = match style {
+        CursorStyle::Cross => "cross",
+        CursorStyle::InfiniteCross => "infinite_cross",
+        CursorStyle::Octal => "octal",
+    };
+    update_prefs_json(&prefs_path(), "cursor_style", |prefs| {
+        prefs.insert(
+            "cursor_style".to_string(),
+            serde_json::Value::String(token.to_string()),
+        );
+    })
+}
+
+/// Persist the cursor colour preset without clobbering other keys.
+pub fn write_cursor_color_pref(color: CursorColor) {
+    update_prefs_json(&prefs_path(), "cursor_color", |prefs| {
+        prefs.insert(
+            "cursor_color".to_string(),
+            serde_json::Value::String(color.token().to_string()),
+        );
+    })
+}
+
+/// Read the snap-target preset (Altium SnappingOptions, H2H-PLAN C13).
+/// Defaults to grid-only (the pre-C13 behaviour).
+pub fn read_snap_targets_pref() -> oxide_types::snap::SnapPreset {
+    let raw = read_prefs_json(&prefs_path())
+        .and_then(|j| j["snap_targets"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    oxide_types::snap::SnapPreset::from_token(&raw)
+}
+
+/// Persist the snap-target preset without clobbering other keys.
+pub fn write_snap_targets_pref(preset: oxide_types::snap::SnapPreset) {
+    update_prefs_json(&prefs_path(), "snap_targets", |prefs| {
+        prefs.insert(
+            "snap_targets".to_string(),
+            serde_json::Value::String(preset.token().to_string()),
+        );
+    })
+}
+
+/// Persist the cursor angle without clobbering other keys.
+pub fn write_cursor_angle_pref(angle_deg: f32) {
+    update_prefs_json(&prefs_path(), "cursor_angle_deg", |prefs| {
+        prefs.insert(
+            "cursor_angle_deg".to_string(),
+            serde_json::Value::from(angle_deg as f64),
         );
     })
 }

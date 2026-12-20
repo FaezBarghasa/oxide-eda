@@ -683,6 +683,81 @@ impl ClearanceEngine3d {
     }
 }
 
+/// 3D MID DRC (Altium `3DMID_DRC1..3_AD26`, H2H-PLAN B3): the
+/// footprint references whose extruded bodies collide in 3D — the
+/// collision set the wgpu 3D viewport tints red, `oxide-cli render
+/// --mid-drc` snapshots, and the `3DMID_DRC` golden pins.
+///
+/// Bodies derive exactly like `build_board_mesh` extrudes them (pad
+/// bbox × 0.72, min 1.2 mm per axis; 2.4×2.4 fallback for padless
+/// footprints; height 1.4 mm for ≥16-pad packages, else 0.85 mm; top
+/// bodies 0.04 mm proud of +Z, bottom bodies flush under −Z), so the
+/// tint lands on the volume the shader draws. The clearance query is
+/// [`ClearanceEngine3d`] at the CPU 3D path's 0.25 mm badge threshold.
+pub fn board_mid_drc_collisions(
+    board: &oxide_types::pcb::PcbBoard,
+) -> std::collections::HashSet<String> {
+    let mut bodies = Vec::new();
+    for fp in &board.footprints {
+        let (body_w, body_h) = if !fp.pads.is_empty() {
+            let mut min_x = f64::MAX;
+            let mut min_y = f64::MAX;
+            let mut max_x = f64::MIN;
+            let mut max_y = f64::MIN;
+            let a = fp.rotation.to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
+            for pad in &fp.pads {
+                let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                let hx = pad.size.x.max(0.0) * 0.5;
+                let hy = pad.size.y.max(0.0) * 0.5;
+                min_x = min_x.min(wx - hx);
+                min_y = min_y.min(wy - hy);
+                max_x = max_x.max(wx + hx);
+                max_y = max_y.max(wy + hy);
+            }
+            if max_x > min_x && max_y > min_y {
+                (
+                    ((max_x - min_x) * 0.72).max(1.2),
+                    ((max_y - min_y) * 0.72).max(1.2),
+                )
+            } else {
+                (2.4, 2.4)
+            }
+        } else {
+            (2.4, 2.4)
+        };
+        let height = if fp.pads.len() >= 16 { 1.4 } else { 0.85 };
+        let is_bottom = fp.layer.to_ascii_lowercase().contains("bottom")
+            || fp.layer.eq_ignore_ascii_case("b.cu");
+        let t = board.thickness.max(0.0);
+        let (z0, z1) = if is_bottom {
+            (-t / 2.0 - height, -t / 2.0)
+        } else {
+            (t / 2.0 + 0.04, t / 2.0 + 0.04 + height)
+        };
+        let hw = body_w * 0.5;
+        let hh = body_h * 0.5;
+        bodies.push(Body3d {
+            id: fp.uuid.to_string(),
+            reference: fp.reference.clone(),
+            aabb: Aabb3d::new(
+                Vec3::new(fp.position.x - hw, fp.position.y - hh, z0),
+                Vec3::new(fp.position.x + hw, fp.position.y + hh, z1),
+            ),
+            height_mm: height,
+            mesh: None,
+            bvh: None,
+        });
+    }
+
+    ClearanceEngine3d::check_clearances(&bodies, 0.25, None)
+        .into_iter()
+        .filter(|v| v.is_collision)
+        .flat_map(|v| [v.item_a, v.item_b])
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

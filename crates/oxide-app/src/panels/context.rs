@@ -14,12 +14,42 @@ pub struct PanelContext {
     pub child_sheets: Vec<String>,
     pub has_schematic: bool,
     pub has_pcb: bool,
+    /// Burn AI net-class proposals for the active PCB (see
+    /// [`oxide_ml::burn_nets`]) — the GUI surface for the local
+    /// inference stack. Synced on every update from the active PCB
+    /// snapshot; empty when no PCB tab is active. Rendered by the
+    /// NetClasses panel.
+    pub burn_net_proposals: Vec<oxide_ml::burn_nets::NetProposal>,
+    /// I4 generative placement (H2H-PLAN §I) — connectivity force
+    /// layout suggestions for every footprint of the active board.
+    /// Proposals only: the Copilot panel's accept-flow applies them
+    /// through the mutation gateway (hard invariant: AI never mutates
+    /// state directly). Empty when no PCB tab is active.
+    pub placement_proposals: Vec<oxide_ml::placement::PlacementSuggestion>,
+    /// I5 critical-net via planning (H2H-PLAN §I) — every net whose
+    /// pads span more than one copper layer, with the ViaPlanner's
+    /// layer-transition advice. Proposals only: the accept-flow
+    /// applies them through the mutation gateway. Empty when no PCB
+    /// tab is active.
+    pub via_advice: Vec<oxide_ml::ViaAdvice>,
+    /// Rigid-flex substacks of the active board (H2H-PLAN B3) — the
+    /// Layer Stackup Manager's Flex Substacks section renders them.
+    pub flex_substacks: Vec<oxide_types::pcb::FlexSubstack>,
+    /// Flex fabrication notes of the active board (H2H-PLAN B3).
+    pub flex_notes: Vec<String>,
     pub paper_size: String,
     pub lib_symbol_count: usize,
     /// Library symbol names for Components panel.
     pub lib_symbol_names: Vec<String>,
     /// Placed symbols: (reference, value, footprint, lib_id).
     pub placed_symbols: Vec<(String, String, String, String)>,
+    /// J3 QuickNav — per-object-class navigation list for the active
+    /// document, computed in `refresh_panel_ctx` via
+    /// `oxide_types::quicknav::build_classes`. Empty when neither a
+    /// schematic nor a PCB is active. The MCP `quicknav` tool and the
+    /// `oxide-cli quicknav` op derive the same list from the same
+    /// function (G5 rule: one spec → N surfaces).
+    pub quicknav: Vec<oxide_types::quicknav::QuickNavClass>,
     pub tokens: ThemeTokens,
     /// Active theme id. Feeds the icon registry so dock/panel SVGs tint
     /// to the theme's accent (see `crate::icons`).
@@ -194,6 +224,14 @@ pub struct PanelContext {
     pub telecom_state: super::telecom::TelecomPanelState,
     /// MCU & Protocol co-simulation console state.
     pub mcu_console_state: super::mcu_console::McuConsolePanelState,
+    /// Simulation Dashboard state (E4/E5): persona selection, analysis
+    /// summaries, and E2 canvas-overlay toggles.
+    pub sim_dashboard_state: super::simulation_dashboard::SimDashboardPanelState,
+    /// Harness Designer state (F1): the wiring-diagram design + draft
+    /// inputs.
+    pub harness_state: super::harness::HarnessPanelState,
+    /// REPL Console state (H2): input buffer, output log, history.
+    pub repl_state: super::repl::ReplPanelState,
     /// Active DRC rule violations for the Design Rule Check panel.
     pub drc_violations: Vec<oxide_rules::RuleViolation>,
     /// Assembly Variant and DNP manager state.

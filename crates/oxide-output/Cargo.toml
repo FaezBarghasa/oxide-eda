@@ -9,6 +9,8 @@ repository.workspace = true
 
 [dependencies]
 oxide-bom = { path = "../oxide-bom" }
+oxide-erc = { path = "../oxide-erc" }
+oxide-rules = { path = "../oxide-rules" }
 oxide-types = { path = "../oxide-types" }
 oxide-sim = { path = "../oxide-sim" }
 thiserror = { workspace = true }

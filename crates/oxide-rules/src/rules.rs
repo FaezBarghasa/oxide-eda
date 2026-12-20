@@ -257,6 +257,33 @@ impl CopperSliverRule {
     }
 }
 
+/// Altium AD26 wire-bonding ball/bump types
+/// (`Dlg_PCBRulesAndConstraintsEditor_WireBonding`, H2H-PLAN D5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BondBallType {
+    /// Spherical ball bond (thermosonic Au/Al ball).
+    Spherical,
+    /// Wedge bond (parallel-gap wedge).
+    Wedge,
+    /// Stud bump (Cu pillar / Au stud for flip-chip).
+    StudBump,
+}
+
+/// Wire-bonding rule domain (H2H-PLAN D5): bond wires are first-class
+/// rule objects with ball type, length window and pitch floor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireBondingRule {
+    pub scope: RuleScope,
+    pub ball_type: BondBallType,
+    /// Minimum bond-wire length, µm.
+    pub min_length_um: Microns,
+    /// Maximum bond-wire length, µm.
+    pub max_length_um: Microns,
+    /// Minimum pitch between adjacent bonds, µm.
+    pub min_pitch_um: Microns,
+}
+
 /// Top-level unified design rule variant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "rule_type", rename_all = "snake_case")]
@@ -279,4 +306,5 @@ pub enum DesignRule {
     RoomPlacement(RoomPlacementRule),
     AcidTrap(AcidTrapRule),
     CopperSliver(CopperSliverRule),
+    WireBonding(WireBondingRule),
 }

@@ -2,7 +2,8 @@
 
 use iced::widget::{Column, Space, row, text};
 use iced::{Element, Length};
-use oxide_types::active_bom::{BomLineItem, CompactMode};
+use oxide_types::active_bom::{BomHealth, BomLineItem, CompactMode};
+use oxide_widgets::theme_ext;
 
 use super::context::PanelContext;
 use super::messages::PanelMsg;
@@ -44,6 +45,16 @@ pub fn view_active_bom<'a>(
             }
             None => ("Unassigned", 0, 0.0, "Unranked".to_string()),
         };
+        // F4 health column: the verdict's label + semantic token
+        // colour — never colour alone (WCAG 1.4.1), never a unicode
+        // pictograph (A5 convention).
+        let health = item.health();
+        let health_color = match health {
+            BomHealth::Healthy => theme_ext::success_color(&ctx.tokens),
+            BomHealth::ReviewLifecycle => theme_ext::warning_color(&ctx.tokens),
+            BomHealth::NoStock => theme_ext::error_color(&ctx.tokens),
+            BomHealth::NoChoices => theme_ext::text_secondary(&ctx.tokens),
+        };
         col = col.push(
             row![
                 text(format!("{} (x{})", item.designator, item.quantity))
@@ -53,6 +64,8 @@ pub fn view_active_bom<'a>(
                 text(format!("{mpn} [{rank_label}] {stock}pcs ${price:.3}"))
                     .size(9)
                     .color(dna::TEXT_MUTED_AA),
+                Space::new().width(6).height(Length::Shrink),
+                text(health.label()).size(9).color(health_color),
             ]
             .spacing(4)
             .align_y(iced::Alignment::Center),

@@ -1,0 +1,18 @@
+[package]
+name = "oxide-skills"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dev-dependencies]
+proptest = "1"
+criterion = "0.5"
+
+[[bench]]
+name = "skills_bench"
+harness = false
+
+[lints]
+workspace = true

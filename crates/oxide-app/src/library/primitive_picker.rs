@@ -20,7 +20,7 @@
 //! └────────────────────────────────────────────────────┘
 //! ```
 
-use iced::widget::{Space, button, column, container, row, scrollable, text, text_input};
+use iced::widget::{Space, button, column, container, row, scrollable, svg, text, text_input};
 use iced::{Border, Element, Length, Theme};
 use oxide_library::{PrimitiveKind, PrimitiveRef, PrimitiveSummary};
 use oxide_types::theme::ThemeTokens;
@@ -99,13 +99,16 @@ pub fn view<'a>(
         // Library section header.
         list_col = list_col.push(
             container(
-                text(format!(
-                    "▼ {}.snxlib  ({})",
-                    lib.display_name,
-                    filtered.len()
-                ))
-                .size(11)
-                .color(muted),
+                row![
+                    svg(crate::styles::glyph::arrow_down(muted))
+                        .width(11)
+                        .height(11),
+                    Space::new().width(Length::Fixed(4.0)),
+                    text(format!("{}.snxlib  ({})", lib.display_name, filtered.len()))
+                        .size(11)
+                        .color(muted),
+                ]
+                .align_y(iced::Alignment::Center),
             )
             .padding([6, 8]),
         );
@@ -254,27 +257,32 @@ pub fn view<'a>(
 fn close_x<'a>(message: LibraryMessage, tokens: &ThemeTokens) -> Element<'a, LibraryMessage> {
     let text_c = theme_ext::text_secondary(tokens);
     let border = theme_ext::border_color(tokens);
-    button(container(text("\u{00D7}".to_string()).size(14).color(text_c)).padding([0, 6]))
-        .on_press(message)
-        .style(move |_: &Theme, status: iced::widget::button::Status| {
-            let bg = match status {
-                iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                    iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
-                )),
-                _ => Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.03,
-                ))),
-            };
-            iced::widget::button::Style {
-                background: bg,
-                border: Border {
-                    width: 1.0,
-                    radius: 3.0.into(),
-                    color: border,
-                },
-                text_color: text_c,
-                ..iced::widget::button::Style::default()
-            }
-        })
-        .into()
+    button(
+        iced::widget::svg(crate::styles::glyph::close(text_c))
+            .width(14)
+            .height(14),
+    )
+    .padding([0, 6])
+    .on_press(message)
+    .style(move |_: &Theme, status: iced::widget::button::Status| {
+        let bg = match status {
+            iced::widget::button::Status::Hovered => Some(iced::Background::Color(
+                iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            )),
+            _ => Some(iced::Background::Color(iced::Color::from_rgba(
+                1.0, 1.0, 1.0, 0.03,
+            ))),
+        };
+        iced::widget::button::Style {
+            background: bg,
+            border: Border {
+                width: 1.0,
+                radius: 3.0.into(),
+                color: border,
+            },
+            text_color: text_c,
+            ..iced::widget::button::Style::default()
+        }
+    })
+    .into()
 }

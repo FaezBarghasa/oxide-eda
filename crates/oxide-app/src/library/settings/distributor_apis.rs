@@ -90,6 +90,22 @@ pub fn view<'a>(
         .mouser_status
         .clone()
         .unwrap_or_else(|| "Not tested".to_string());
+    let mouser_status_el: iced::Element<'_, LibraryMessage> =
+        if mouser_test_status.starts_with("Connected") {
+            row![
+                iced::widget::svg(crate::styles::glyph::check(iced::Color::from_rgb(
+                    0.35, 0.72, 0.42
+                )))
+                .width(10)
+                .height(10),
+                Space::new().width(4),
+                text(mouser_test_status.clone()).size(10).color(muted),
+            ]
+            .align_y(iced::Alignment::Center)
+            .into()
+        } else {
+            text(mouser_test_status).size(10).color(muted).into()
+        };
     let mouser_section = column![
         section_title("Mouser"),
         Space::new().height(4),
@@ -108,7 +124,7 @@ pub fn view<'a>(
         ]
         .align_y(iced::Alignment::Center),
         Space::new().height(4),
-        text(mouser_test_status).size(10).color(muted),
+        mouser_status_el,
     ]
     .spacing(2);
 
@@ -128,37 +144,51 @@ pub fn view<'a>(
         let label = distributor_label(*src);
         let up_enabled = i > 0;
         let down_enabled = i + 1 < len;
-        let mut up_btn = button(container(text("▲").size(10).color(text_c)).padding([1, 6]))
-            .padding(0)
-            .style(move |_: &Theme, _| iced::widget::button::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.04,
-                ))),
-                text_color: text_c,
-                border: Border {
-                    width: 1.0,
-                    radius: 2.0.into(),
-                    color: border,
-                },
-                ..iced::widget::button::Style::default()
-            });
+        let mut up_btn = button(
+            container(
+                iced::widget::svg(crate::styles::glyph::arrow_up(text_c))
+                    .width(10)
+                    .height(10),
+            )
+            .padding([1, 6]),
+        )
+        .padding(0)
+        .style(move |_: &Theme, _| iced::widget::button::Style {
+            background: Some(iced::Background::Color(iced::Color::from_rgba(
+                1.0, 1.0, 1.0, 0.04,
+            ))),
+            text_color: text_c,
+            border: Border {
+                width: 1.0,
+                radius: 2.0.into(),
+                color: border,
+            },
+            ..iced::widget::button::Style::default()
+        });
         if up_enabled {
             up_btn = up_btn.on_press(LibraryMessage::Settings(SettingsMsg::PreferenceUp(*src)));
         }
-        let mut down_btn = button(container(text("▼").size(10).color(text_c)).padding([1, 6]))
-            .padding(0)
-            .style(move |_: &Theme, _| iced::widget::button::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.04,
-                ))),
-                text_color: text_c,
-                border: Border {
-                    width: 1.0,
-                    radius: 2.0.into(),
-                    color: border,
-                },
-                ..iced::widget::button::Style::default()
-            });
+        let mut down_btn = button(
+            container(
+                iced::widget::svg(crate::styles::glyph::arrow_down(text_c))
+                    .width(10)
+                    .height(10),
+            )
+            .padding([1, 6]),
+        )
+        .padding(0)
+        .style(move |_: &Theme, _| iced::widget::button::Style {
+            background: Some(iced::Background::Color(iced::Color::from_rgba(
+                1.0, 1.0, 1.0, 0.04,
+            ))),
+            text_color: text_c,
+            border: Border {
+                width: 1.0,
+                radius: 2.0.into(),
+                color: border,
+            },
+            ..iced::widget::button::Style::default()
+        });
         if down_enabled {
             down_btn =
                 down_btn.on_press(LibraryMessage::Settings(SettingsMsg::PreferenceDown(*src)));

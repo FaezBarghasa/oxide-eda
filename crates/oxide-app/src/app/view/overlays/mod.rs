@@ -208,7 +208,14 @@ impl Oxide {
                     button::Style {
                         background: bg,
                         border: Border {
-                            width: if is_active { 1.0 } else { 0.0 },
+                            // H2H-PLAN A3: the focused row carries the
+                            // focus-visible ring — 2px theme accent,
+                            // tokenised in styles::dna.
+                            width: if is_active {
+                                crate::styles::dna::FOCUS_RING_WIDTH
+                            } else {
+                                0.0
+                            },
                             radius: 3.0.into(),
                             color: if is_active {
                                 accent_c

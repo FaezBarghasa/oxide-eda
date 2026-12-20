@@ -5,7 +5,7 @@
 //! byte-for-byte, so the rendered table is pixel-identical.
 
 use super::super::*;
-use iced::widget::{Row, Space, column, container, row, scrollable, text};
+use iced::widget::{Row, Space, column, container, row, scrollable, svg, text};
 use iced::{Background, Color, Element, Length, Theme};
 
 /// First designator of a BOM row — the key the export pipeline orders rows by,
@@ -124,13 +124,12 @@ impl Oxide {
             36.0 + 1.0 + data_columns_width + dividers_width + resize_slots_width;
         // Headers: clickable + draggable. Click cycles sort; press
         // arms a drag, release on another header drops the source
-        // column at that index. Sort indicator (▲/▼) appears next to
-        // the active sort column.
-        let sort_arrow = |idx: usize| -> &'static str {
+        // column at that index. Sort indicator (SVG arrow) appears
+        // next to the active sort column.
+        let sort_dir = |idx: usize| -> Option<bool> {
             match preview.sort {
-                Some((c, true)) if c == idx => " ▲",
-                Some((c, false)) if c == idx => " ▼",
-                _ => "",
+                Some((c, desc)) if c == idx => Some(desc),
+                _ => None,
             }
         };
         // Row-number column (left) — Altium parity. No header label,
@@ -186,11 +185,21 @@ impl Oxide {
             // Header cell content: column name on the left, sort
             // arrow (when this column is the active sort) anchored
             // to the right via Space::Fill. Spreadsheet convention.
-            let arrow = sort_arrow(idx).trim();
+            let arrow_el: Element<'_, Message> = match sort_dir(idx) {
+                Some(desc) => {
+                    let handle = if desc {
+                        crate::styles::glyph::arrow_down(text_c)
+                    } else {
+                        crate::styles::glyph::arrow_up(text_c)
+                    };
+                    svg(handle).width(10).height(10).into()
+                }
+                None => Space::new().width(Length::Fixed(0.0)).into(),
+            };
             let cell_content = row![
                 text(c.header().to_string()).size(11).color(text_c),
                 Space::new().width(Length::Fill),
-                text(arrow.to_string()).size(11).color(text_c),
+                arrow_el,
             ]
             .align_y(iced::Alignment::Center);
             // All headers use Fixed widths — needed for the

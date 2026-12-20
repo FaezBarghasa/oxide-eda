@@ -44,7 +44,7 @@ pub(crate) fn apply_inline_edit(state: &mut ComponentPreviewState, msg: EditorMs
         EditorMsg::PinMapAutoMatchByNumber | EditorMsg::PinMapClearOverrides => {
             pin_map::clear_overrides(state)
         }
-        EditorMsg::PinMapAutoMatchByName => pin_map::warn_auto_match_by_name(),
+        EditorMsg::PinMapAutoMatchByName => pin_map::auto_match_by_name(state),
         EditorMsg::PinMapOpenOverrideEdit(pin) => pin_map::open_override_edit(state, pin),
         EditorMsg::PinMapOverrideBufChanged { pin, value } => {
             pin_map::set_override_buf(state, pin, value)

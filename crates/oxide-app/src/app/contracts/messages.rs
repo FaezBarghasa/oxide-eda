@@ -213,6 +213,27 @@ pub enum UiMsg {
     UnitCycled,
     /// Toggle grid visibility across every canvas.
     GridToggle,
+    /// 3D viewport fly-through (H2H-PLAN B6): flip the auto-orbit
+    /// animation. On: the ticker advances `flythrough_yaw` every frame
+    /// and re-arms itself; the 3D viewport reads the animated yaw.
+    ToggleFlythrough,
+    /// Fly-through ticker tick — advance the orbit yaw by one frame.
+    FlythroughTick,
+    /// OrCAD X 26.1 layer cycling (H2H-PLAN C6): step the active layer
+    /// through the board's visible layers (wrapping), saving the
+    /// pre-cycle layer + hidden-layer set for last-visibility recall.
+    CycleLayerForward,
+    CycleLayerBackward,
+    /// Restore the layer + hidden-layer set saved before the last cycle.
+    RecallLastLayerVisibility,
+    /// OrCAD X 26.1 measurement (H2H-PLAN C11): cycle the measure
+    /// tool off → P2PSS → P2PMS → off. Ctrl+M / `measure_distance`.
+    ToggleMeasure,
+    /// Finish the in-progress P2PMS measurement (double-click /
+    /// Enter) and retain it on the canvas.
+    FinishMeasure,
+    /// Clear all retained measurements from the canvas.
+    ClearMeasurements,
     /// Clear the active canvas background cache (grid density change).
     GridCycle,
     /// v0.18.10 — open the Altium-style grid picker popup at the

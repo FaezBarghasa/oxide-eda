@@ -50,6 +50,12 @@ pub struct OutputJobConfig {
     pub allow_stale_bom: bool,
     #[serde(default = "default_max_bom_stale_hours")]
     pub max_bom_stale_hours: u32,
+    /// J2 — assembly-variant wiring (H2H-PLAN J2): the variant whose
+    /// DNP set the job's BOM artefact respects. `None` = the base
+    /// (all-fitted) BOM. Carried in the `.snxoutjob` JSON so a release
+    /// job pins the same variant the designer was looking at.
+    #[serde(default)]
+    pub active_variant: Option<String>,
 }
 
 fn default_enforce_active_bom_gate() -> bool {
@@ -73,6 +79,7 @@ impl Default for OutputJobConfig {
             enforce_active_bom_gate: true,
             allow_stale_bom: false,
             max_bom_stale_hours: 24,
+            active_variant: None,
         }
     }
 }
@@ -151,6 +158,7 @@ impl OutputJobRunner {
             } else {
                 let bom_opts = BomOptions {
                     format: BomFormat::Csv,
+                    active_variant: config.active_variant.clone(),
                     ..Default::default()
                 };
                 let bom_ctx = crate::bom::build_bom_context(ctx, &bom_opts);
@@ -200,6 +208,7 @@ impl OutputJobRunner {
             let bom_exp = BomExporter;
             let bom_opts = BomOptions {
                 format: BomFormat::Csv,
+                active_variant: config.active_variant.clone(),
                 ..Default::default()
             };
             if let Ok(bom_output) = bom_exp.export(ctx, &bom_opts)
@@ -208,6 +217,13 @@ impl OutputJobRunner {
                 pkg.add_text_file("bom/bill_of_materials.csv", &content_str);
             }
         }
+
+        // 4b. Board statistics report (G5 — KiCad `stats` parity).
+        //     Every number derives from the board; none invented.
+        pkg.add_text_file(
+            "stats.txt",
+            &crate::stats::BoardStats::from_board(board).render(),
+        );
 
         // 5. Release Manifest
         let manifest = format!(
@@ -238,6 +254,130 @@ mod tests {
         };
         let board = PcbBoard::default();
         (ctx, board)
+    }
+
+    /// J2 — a sheet with R1 (fitted everywhere) and R2 (not-fitted in the
+    /// "Low Cost" variant via its `DNP@Low Cost` field).
+    fn variant_context() -> ExportContext {
+        use oxide_types::schematic::{Point, Symbol};
+        let symbol = |reference: &str, value: &str, dnp_low_cost: bool| Symbol {
+            uuid: uuid::Uuid::new_v4(),
+            lib_id: "Device:R".to_string(),
+            reference: reference.to_string(),
+            value: value.to_string(),
+            footprint: "R_0603".to_string(),
+            datasheet: String::new(),
+            position: Point { x: 0.0, y: 0.0 },
+            rotation: 0.0,
+            mirror_x: false,
+            mirror_y: false,
+            unit: 1,
+            is_power: false,
+            ref_text: None,
+            val_text: None,
+            fields_autoplaced: false,
+            fields_user_placed: false,
+            dnp: false,
+            in_bom: true,
+            on_board: true,
+            exclude_from_sim: false,
+            locked: false,
+            fields: {
+                let mut fields = std::collections::HashMap::new();
+                if dnp_low_cost {
+                    fields.insert("DNP@Low Cost".to_string(), "yes".to_string());
+                }
+                fields
+            },
+            custom_properties: Vec::new(),
+            pin_uuids: std::collections::HashMap::new(),
+            instances: Vec::new(),
+            library_id: None,
+            row_id: None,
+            library_version: String::new(),
+        };
+        let sheet = oxide_types::schematic::SchematicSheet {
+            uuid: uuid::Uuid::new_v4(),
+            version: 1,
+            generator: "oxide-test".to_string(),
+            generator_version: "0.0.0".to_string(),
+            paper_size: "A4".to_string(),
+            root_sheet_page: "1".to_string(),
+            symbols: vec![symbol("R1", "10k", false), symbol("R2", "22k", true)],
+            wires: Vec::new(),
+            junctions: Vec::new(),
+            labels: Vec::new(),
+            child_sheets: Vec::new(),
+            no_connects: Vec::new(),
+            text_notes: Vec::new(),
+            buses: Vec::new(),
+            bus_entries: Vec::new(),
+            drawings: Vec::new(),
+            no_erc_directives: Vec::new(),
+            title_block: std::collections::HashMap::new(),
+            lib_symbols: std::collections::HashMap::new(),
+        };
+        ExportContext {
+            sheets: vec![crate::SheetSnapshot {
+                path: std::path::PathBuf::from("variants.snxsch"),
+                sheet_name: "variants".to_string(),
+                sheet_number: 1,
+                sheet_count: 1,
+                schematic: sheet,
+            }],
+            metadata: ProjectMetadata::default(),
+            netlist: None,
+            netlist_sheets: Vec::new(),
+        }
+    }
+
+    /// J2 — the release job's BOM artefact respects `active_variant`:
+    /// with "Low Cost" active, R2's `DNP@Low Cost` field drops it from
+    /// the CSV; with no variant, both references ship.
+    #[test]
+    fn test_outjob_bom_respects_active_variant() {
+        let ctx = variant_context();
+        let board = PcbBoard::default();
+
+        let base_config = OutputJobConfig {
+            generate_gerber: false,
+            generate_drills: false,
+            generate_pick_and_place: false,
+            generate_bom: true,
+            generate_pdf: false,
+            enforce_active_bom_gate: false,
+            ..Default::default()
+        };
+
+        // No variant → the base BOM carries both references.
+        let pkg = OutputJobRunner::run_with_stock_audit(&base_config, &ctx, &board, None)
+            .expect("base BOM job runs");
+        let csv = pkg
+            .files
+            .iter()
+            .find(|(name, _)| name.ends_with("bill_of_materials.csv"))
+            .map(|(_, content)| String::from_utf8_lossy(content).to_string())
+            .expect("BOM artefact present");
+        assert!(csv.contains("R1") && csv.contains("R2"), "base BOM: {csv}");
+
+        // "Low Cost" active → R2 is not-fitted and drops out.
+        let variant_config = OutputJobConfig {
+            active_variant: Some("Low Cost".to_string()),
+            ..base_config.clone()
+        };
+        let pkg = OutputJobRunner::run_with_stock_audit(&variant_config, &ctx, &board, None)
+            .expect("variant BOM job runs");
+        let csv = pkg
+            .files
+            .iter()
+            .find(|(name, _)| name.ends_with("bill_of_materials.csv"))
+            .map(|(_, content)| String::from_utf8_lossy(content).to_string())
+            .expect("BOM artefact present");
+        assert!(csv.contains("R1"), "R1 stays fitted: {csv}");
+        assert!(
+            !csv.contains("R2"),
+            "R2 must drop out of the Low Cost BOM: {csv}"
+        );
     }
 
     #[test]

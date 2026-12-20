@@ -159,10 +159,12 @@ pub fn part_tree_row<'a>(
         row![
             // Tree-expander indent: 18 px gutter + a faint glyph so
             // the part rows visually nest under the symbol.
-            text("\u{2514}")
-                .size(10)
-                .color(muted)
-                .width(Length::Fixed(18.0)),
+            container(
+                iced::widget::svg(crate::styles::glyph::corner(muted))
+                    .width(10)
+                    .height(10),
+            )
+            .width(Length::Fixed(18.0)),
             text(label.to_string())
                 .size(10)
                 .color(label_color)

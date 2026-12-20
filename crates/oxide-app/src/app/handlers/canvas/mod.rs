@@ -257,6 +257,17 @@ impl Oxide {
                     self.update_selection_info();
                 }
             }
+            CanvasEvent::AltClicked { world_x, world_y } => {
+                // Alt+Click highlights the net under the click. The seed
+                // prefers a selected wire over the cursor, so point the
+                // cursor at the click first — that makes the flood match
+                // what the user clicked.
+                self.ui_state.cursor_x = world_x;
+                self.ui_state.cursor_y = world_y;
+                return self.handle_selection_request(
+                    crate::app::selection_request::SelectionRequest::HighlightRelatedNetObjects,
+                );
+            }
         }
 
         Task::none()

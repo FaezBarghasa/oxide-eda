@@ -36,6 +36,56 @@ mod units;
 #[cfg(test)]
 mod tests;
 
+// ─── mmap + zero-copy slice loading (Phase F niche injection) ─────
+
+/// The current `.snx*` format generation (H2H-PLAN H5). Files below
+/// it are migrated on load by the CLI `upgrade` op — the migration
+/// rules are a plug-in table, catalog-style: a future generation adds
+/// its rule here, never a per-file code path.
+pub const CURRENT_FORMAT_VERSION: u32 = 1;
+
+/// Migrate a parsed sheet to [`CURRENT_FORMAT_VERSION`]. Today v1 is
+/// the first generation, so the migration is the version stamp
+/// itself; future generations add their field rules here.
+pub fn migrate_sheet(sheet: &mut SchematicSheet) {
+    if sheet.version < CURRENT_FORMAT_VERSION {
+        sheet.version = CURRENT_FORMAT_VERSION;
+    }
+}
+
+/// Migrate a parsed board to [`CURRENT_FORMAT_VERSION`].
+pub fn migrate_board(board: &mut crate::pcb::PcbBoard) {
+    if board.version < CURRENT_FORMAT_VERSION {
+        board.version = CURRENT_FORMAT_VERSION;
+    }
+}
+
+/// Map a `.snx*` payload read-only into the page cache and hand the
+/// parser the mapped slice — no `read()` staging copy, so large
+/// boards stay page-lazy. The caller borrows `&mapped[..]` for the
+/// duration of the parse; nothing is copied until it needs an owned
+/// value.
+pub fn mmap_load_bytes(path: &std::path::Path) -> std::io::Result<memmap2::Mmap> {
+    let file = std::fs::File::open(path)?;
+    // SAFETY: read-only mapping of a file nobody else writes while
+    // the mapping is alive; the mapping is dropped before the next
+    // writer touches the path.
+    let mapped = unsafe { memmap2::Mmap::map(&file) }.map_err(std::io::Error::other)?;
+    Ok(mapped)
+}
+
+/// Convenience wrapper with the same contract as
+/// `fs::read_to_string` — but the read goes through the page-cache
+/// mapping and the UTF-8 validation slices it in place. Callers that
+/// only need to parse should prefer [`mmap_load_bytes`] and slice
+/// `&mapped[..]` directly (true zero-copy).
+pub fn mmap_load_str(path: &std::path::Path) -> std::io::Result<String> {
+    let mapped = mmap_load_bytes(path)?;
+    let text = std::str::from_utf8(&mapped)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    Ok(text.to_string())
+}
+
 // Public API re-exports — preserve the `format::…` import paths that
 // oxide-app / oxide-engine / oxide-output rely on.
 pub use pcb_rows::{PcbFootprintRow, PcbPadRow, PcbTrackRow, PcbViaRow};
@@ -610,6 +660,7 @@ impl SnxPcb {
                     pads: vec![pad],
                     graphics: Vec::new(),
                     properties: Vec::new(),
+                    bodies: Vec::new(),
                 });
             }
         }
@@ -653,6 +704,8 @@ impl SnxPcb {
             zones,
             graphics: board_extras.graphics,
             texts: board_extras.texts,
+            flex_substacks: Vec::new(),
+            flex_notes: Vec::new(),
         };
 
         Ok(SnxPcb {

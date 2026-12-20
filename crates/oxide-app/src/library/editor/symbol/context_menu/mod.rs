@@ -120,8 +120,12 @@ fn submenu_header_entry(
     } else {
         SymbolEditorMsg::ContextMenuOpenSubmenu(submenu_msg_for_id(id))
     };
-    let chevron = if is_open { "\u{25BE}" } else { "\u{25B8}" };
-    DropdownEntry::Item(DropdownItem::new(label, wrap(path, toggle)).shortcut(chevron))
+    let chevron = if is_open {
+        crate::styles::glyph::caret_down(iced::Color::WHITE)
+    } else {
+        crate::styles::glyph::caret_right(iced::Color::WHITE)
+    };
+    DropdownEntry::Item(DropdownItem::new(label, wrap(path, toggle)).trailing(chevron))
 }
 
 /// A real-action row — wraps `row.msg` in `ContextMenuAction` so the

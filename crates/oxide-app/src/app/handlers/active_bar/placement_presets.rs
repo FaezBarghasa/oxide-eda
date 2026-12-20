@@ -118,14 +118,16 @@ impl Oxide {
             ActiveBarAction::DrawBezier => {
                 follow = self.update(Message::Tool(ToolMessage::SelectTool(Tool::Line)));
             }
-            // Harness + signal integrity directives — not yet implemented.
-            // Log so the user sees the click registered and knows it's pending.
+            // F1: the Harness Designer is the first-class harness
+            // surface — the three placement commands open it (entry
+            // placement on the schematic canvas rides the panel's
+            // draft inputs until the canvas ghost ships).
             ActiveBarAction::PlaceSignalHarness
             | ActiveBarAction::PlaceHarnessConnector
             | ActiveBarAction::PlaceHarnessEntry => {
-                crate::diagnostics::log_info(
-                    "Harness tools are planned for v1.1 (Advanced Schematic)",
-                );
+                follow = self.update(Message::Overlay(OverlayMsg::OpenPanel(
+                    crate::panels::PanelKind::Harness,
+                )));
             }
             ActiveBarAction::PlaceParameterSet => {
                 // Parameter Set — attaches named params to a net. Arm a

@@ -103,17 +103,11 @@ pub enum PadShape {
     Custom(Polygon),
 }
 
-/// Closed polygon — points in mm. Used for courtyards, custom pads, etc.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Polygon {
-    pub points: Vec<[f64; 2]>,
-}
-
-impl Polygon {
-    pub fn new(points: Vec<[f64; 2]>) -> Self {
-        Self { points }
-    }
-}
+/// Closed polygon — points in mm. Used for courtyards, custom pads,
+/// etc. Home is `oxide-types::bodies` (B3: the board mesh needs it
+/// too); re-exported here so every existing `crate::primitive::
+/// footprint::Polygon` path keeps working.
+pub use oxide_types::bodies::Polygon;
 
 /// Drill specification for through-hole / mounting pads.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

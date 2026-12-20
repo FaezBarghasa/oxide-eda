@@ -459,12 +459,20 @@ fn item_submenu_header<'a>(
 ) -> Element<'a, LibraryMessage> {
     let text_c = ti(tokens.text);
     let hover_c = ti(tokens.hover);
-    let chev = if expanded { "▾" } else { "▸" };
+    let chev = if expanded {
+        iced::widget::svg(crate::styles::glyph::caret_down(text_c))
+            .width(11)
+            .height(11)
+    } else {
+        iced::widget::svg(crate::styles::glyph::caret_right(text_c))
+            .width(11)
+            .height(11)
+    };
     button(
         row![
             text(label.to_string()).size(FONT_SIZE).color(text_c),
             iced::widget::Space::new().width(Length::Fill),
-            text(chev.to_string()).size(11).color(text_c),
+            chev,
         ]
         .spacing(8)
         .align_y(iced::Alignment::Center)

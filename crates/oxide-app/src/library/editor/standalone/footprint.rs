@@ -202,12 +202,20 @@ fn view_footprint_top_strip<'a>(
 
     let auto_fit_path = editor.path.clone();
     let auto_fit_on = editor.state.auto_fit_courtyard;
-    let auto_fit_label = if auto_fit_on {
-        "Auto-fit Courtyard \u{2713}"
+    let auto_fit_content: Element<'static, LibraryMessage> = if auto_fit_on {
+        row![
+            iced::widget::svg(crate::styles::glyph::check(text_c))
+                .width(11)
+                .height(11),
+            Space::new().width(4),
+            text("Auto-fit Courtyard").size(11).color(text_c),
+        ]
+        .align_y(iced::Alignment::Center)
+        .into()
     } else {
-        "Auto-fit Courtyard"
+        text("Auto-fit Courtyard").size(11).color(text_c).into()
     };
-    let auto_fit_btn = button(text(auto_fit_label).size(11).color(text_c))
+    let auto_fit_btn = button(auto_fit_content)
         .padding([5, 12])
         .on_press(LibraryMessage::PrimitiveEditorEvent {
             path: auto_fit_path,
@@ -348,7 +356,9 @@ fn view_footprint_sketch_toolbar<'a>(
     let exit_path = editor.path.clone();
     let exit_btn = button(
         row![
-            text("\u{2715}").size(11).color(text_c),
+            iced::widget::svg(crate::styles::glyph::close(text_c))
+                .width(11)
+                .height(11),
             Space::new().width(4),
             text("Exit Sketch").size(11).color(text_c),
         ]
@@ -486,12 +496,20 @@ fn view_footprint_toolbar<'a>(
     }
 
     let auto_fit_path = editor.path.clone();
-    let auto_fit_label = if auto_fit_on {
-        "Auto-fit Courtyard \u{2713}"
+    let auto_fit_content: Element<'static, LibraryMessage> = if auto_fit_on {
+        row![
+            iced::widget::svg(crate::styles::glyph::check(text_c))
+                .width(11)
+                .height(11),
+            Space::new().width(4),
+            text("Auto-fit Courtyard").size(11).color(text_c),
+        ]
+        .align_y(iced::Alignment::Center)
+        .into()
     } else {
-        "Auto-fit Courtyard"
+        text("Auto-fit Courtyard").size(11).color(text_c).into()
     };
-    let auto_fit_btn = button(text(auto_fit_label).size(11).color(text_c))
+    let auto_fit_btn = button(auto_fit_content)
         .padding([3, 8])
         .on_press(LibraryMessage::PrimitiveEditorEvent {
             path: auto_fit_path,

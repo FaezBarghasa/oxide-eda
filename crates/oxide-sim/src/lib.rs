@@ -14,6 +14,7 @@ pub mod deck;
 pub mod engine;
 pub mod netlist_mna;
 pub mod parser;
+pub mod persona;
 pub mod simulator;
 
 pub use abm::{AbmExpr, LaplaceTransferFunction};
@@ -24,4 +25,5 @@ pub use engine::{
     MnaSolver, SparseMatrixCsc, StepTelemetry,
 };
 pub use parser::{parse_csdf, parse_spice_raw};
+pub use persona::{PersonaOverrides, PersonaSet, SimPersona, apply_overrides};
 pub use simulator::{NgSpiceSimulator, PSpiceCliSimulator, SimError, SimProgress, Simulator};

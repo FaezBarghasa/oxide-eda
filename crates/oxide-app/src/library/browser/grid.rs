@@ -6,7 +6,7 @@
 
 use super::columns::{ColumnKind, GridColumn, lifecycle_dot_color};
 use super::*;
-use iced::widget::column;
+use iced::widget::{column, svg};
 
 pub(super) fn view_grid<'a>(
     library_path: &'a std::path::Path,
@@ -28,21 +28,34 @@ pub(super) fn view_grid<'a>(
         let mut r = row![Space::new().width(Length::Fixed(LIFECYCLE_DOT_GUTTER))].spacing(0);
         let active_sort = browser.sort_by.as_ref();
         for c in columns {
-            // Indicate the active sort column with a "▲" / "▼" glyph
-            // appended to the label. Other columns render plain so the
+            // Indicate the active sort column with an SVG arrow
+            // beside the label. Other columns render plain so the
             // user can spot the sort target at a glance.
             let column_key = c.kind.sort_key();
-            let label_text = match active_sort {
+            let label_el: Element<'a, LibraryMessage> = match active_sort {
                 Some(s) if s.key == column_key => {
-                    let arrow = if s.descending { "▼" } else { "▲" };
-                    format!("{}  {arrow}", c.label)
+                    let arrow = if s.descending {
+                        crate::styles::glyph::arrow_down(muted)
+                    } else {
+                        crate::styles::glyph::arrow_up(muted)
+                    };
+                    row![
+                        text(c.label.clone()).size(BROWSER_HEADER_SIZE).color(muted),
+                        Space::new().width(Length::Fixed(4.0)),
+                        svg(arrow).width(9).height(9),
+                    ]
+                    .align_y(iced::Alignment::Center)
+                    .into()
                 }
-                _ => c.label.clone(),
+                _ => text(c.label.clone())
+                    .size(BROWSER_HEADER_SIZE)
+                    .color(muted)
+                    .into(),
             };
             // Wrap the header label in a borderless button so a click
             // toggles the sort. Stage 8 of `v0.9-snxlib-as-file-plan.md`.
             let library_for_sort = lib_pb.clone();
-            let header_btn = button(text(label_text).size(BROWSER_HEADER_SIZE).color(muted))
+            let header_btn = button(label_el)
                 .padding([4, 6])
                 .on_press(LibraryMessage::BrowserSortColumn {
                     library_path: library_for_sort,
@@ -135,11 +148,6 @@ pub(super) fn view_grid<'a>(
                 // path is the bump dialog (Team mode) or auto-bump
                 // on save (Personal mode), not inline grid editing.
                 if matches!(c.kind, ColumnKind::Rev) {
-                    let label = if r.released {
-                        format!("🔒 {row_value}")
-                    } else {
-                        row_value.clone()
-                    };
                     let color = if r.released {
                         // Released rows lock-icon-amber so the gate
                         // stands out at a glance.
@@ -147,8 +155,22 @@ pub(super) fn view_grid<'a>(
                     } else {
                         theme_ext::text_secondary(tokens)
                     };
+                    let lock_el: Element<'a, LibraryMessage> = if r.released {
+                        svg(crate::styles::glyph::lock(color))
+                            .width(11)
+                            .height(11)
+                            .into()
+                    } else {
+                        Space::new().width(Length::Fixed(11.0)).into()
+                    };
+                    let cell = row![
+                        lock_el,
+                        Space::new().width(Length::Fixed(if r.released { 3.0 } else { 0.0 })),
+                        text(row_value).size(BROWSER_TEXT_SIZE).color(color),
+                    ]
+                    .align_y(iced::Alignment::Center);
                     data_row = data_row.push(
-                        container(text(label).size(BROWSER_TEXT_SIZE).color(color))
+                        container(cell)
                             .padding([4, 6])
                             .width(Length::Fixed(c.width)),
                     );

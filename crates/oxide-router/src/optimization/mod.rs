@@ -10,7 +10,12 @@ pub mod glossing;
 pub mod length_tuning;
 pub mod loop_removal;
 pub mod retrace;
+pub mod scalpel;
+pub mod scribble;
 pub mod xsignals;
+
+pub use scalpel::{cut_path_at, point_along, split_segment_at};
+pub use scribble::{scribble_to_bus, scribble_to_path, simplify_scribble};
 
 pub use xsignals::{MatchedGroup, MatchedGroupStatus, XSignal};
 

@@ -22,9 +22,13 @@ pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
         row![
             text("Welcome to Oxide").size(13).color(text_primary),
             Space::new().width(Length::Fill),
-            button(text("✕").size(11).color(text_secondary))
-                .on_press(Message::Overlay(OverlayMsg::DismissFirstRunTour))
-                .style(styles::menu_item(tokens)),
+            button(
+                iced::widget::svg(crate::styles::glyph::close(text_secondary))
+                    .width(11)
+                    .height(11)
+            )
+            .on_press(Message::Overlay(OverlayMsg::DismissFirstRunTour))
+            .style(styles::menu_item(tokens)),
         ]
         .align_y(iced::Alignment::Center)
         .spacing(8),

@@ -130,6 +130,7 @@ impl Oxide {
                         .active_canvas_mut()
                         .clear_overlay_cache();
                     self.update_selection_info();
+                    self.mirror_cross_selection_from_schematic();
                 }
             }
             selection_request::SelectionRequest::StoreSlot { slot } => {
@@ -151,6 +152,7 @@ impl Oxide {
                         .active_canvas_mut()
                         .clear_overlay_cache();
                     self.update_selection_info();
+                    self.mirror_cross_selection_from_schematic();
                 }
             }
             selection_request::SelectionRequest::HitAt { world_x, world_y } => {
@@ -164,6 +166,7 @@ impl Oxide {
                         .active_canvas_mut()
                         .clear_overlay_cache();
                     self.update_selection_info();
+                    self.mirror_cross_selection_from_schematic();
                 }
             }
             selection_request::SelectionRequest::BoxSelect { x1, y1, x2, y2 } => {
@@ -182,6 +185,7 @@ impl Oxide {
                         .active_canvas_mut()
                         .clear_overlay_cache();
                     self.update_selection_info();
+                    self.mirror_cross_selection_from_schematic();
                 }
             }
             selection_request::SelectionRequest::SelectConnected { world_x, world_y } => {
@@ -195,6 +199,7 @@ impl Oxide {
                             .active_canvas_mut()
                             .clear_overlay_cache();
                         self.update_selection_info();
+                        self.mirror_cross_selection_from_schematic();
                     }
                 }
             }
@@ -207,10 +212,480 @@ impl Oxide {
                     "Active Bar 'Drag' is deferred — click a selected item to drag",
                 );
             }
+            selection_request::SelectionRequest::FindSimilar => {
+                // J4 — Altium Shift+F. The first selected item is the
+                // pivot; matching runs over the active sheet through the
+                // pure `oxide_types::find_similar` engine.
+                if let Some(snapshot) = self.active_render_snapshot() {
+                    let Some(pivot) = self
+                        .interaction_state
+                        .active_canvas()
+                        .selected
+                        .first()
+                        .copied()
+                    else {
+                        crate::diagnostics::log_info(
+                            "Find Similar Objects: select an object first",
+                        );
+                        return Task::none();
+                    };
+                    let criteria = oxide_types::find_similar::SimilarityCriteria::default();
+                    match oxide_types::find_similar::find_similar(snapshot, pivot, criteria) {
+                        Some(result) => {
+                            let count = result.matches.len();
+                            self.interaction_state.active_canvas_mut().selected = result.matches;
+                            self.interaction_state
+                                .active_canvas_mut()
+                                .clear_overlay_cache();
+                            self.update_selection_info();
+                            self.mirror_cross_selection_from_schematic();
+                            crate::diagnostics::log_info(format!(
+                                "Find Similar Objects: selected {count} matching object(s)"
+                            ));
+                        }
+                        None => {
+                            crate::diagnostics::log_info(
+                                "Find Similar Objects: the pivot is no longer on the active sheet",
+                            );
+                        }
+                    }
+                }
+            }
+            selection_request::SelectionRequest::CycleSelectionMemory => {
+                let non_empty: Vec<usize> = (0..self.interaction_state.selection_slots.len())
+                    .filter(|slot| {
+                        self.interaction_state
+                            .selection_slots
+                            .get(*slot)
+                            .is_some_and(|items| !items.is_empty())
+                    })
+                    .collect();
+                if non_empty.is_empty() {
+                    // Nothing stored yet: seed slot 1 with the current
+                    // selection so the next invocation recalls it.
+                    let selected = self.interaction_state.active_canvas().selected.clone();
+                    if let Some(slot) = self.interaction_state.selection_slots.first_mut() {
+                        *slot = selected;
+                    }
+                    self.interaction_state.selection_memory_cursor = 0;
+                    crate::diagnostics::log_info(
+                        "Selection memory: stored current selection in slot 1",
+                    );
+                } else {
+                    let next = non_empty
+                        .iter()
+                        .copied()
+                        .find(|slot| *slot > self.interaction_state.selection_memory_cursor)
+                        .unwrap_or(non_empty[0]);
+                    self.interaction_state.selection_memory_cursor = next;
+                    return self.handle_selection_request(
+                        selection_request::SelectionRequest::RecallSlot { slot: next },
+                    );
+                }
+            }
+            selection_request::SelectionRequest::HighlightNetUnderCursor => {
+                self.apply_net_highlight(false);
+            }
+            selection_request::SelectionRequest::HighlightRelatedNetObjects => {
+                self.apply_net_highlight(true);
+            }
+            selection_request::SelectionRequest::ClearNetHighlight => {
+                if self.ui_state.net_highlight.is_empty() {
+                    crate::diagnostics::log_info("Net highlight: nothing to clear");
+                } else {
+                    let count = self.ui_state.net_highlight.len();
+                    self.ui_state.net_highlight.clear();
+                    self.interaction_state
+                        .active_canvas_mut()
+                        .clear_content_cache();
+                    crate::diagnostics::log_info(format!(
+                        "Net highlight: cleared {count} highlighted item(s)"
+                    ));
+                }
+            }
+            selection_request::SelectionRequest::NextHighlightedNetItem => {
+                self.cycle_highlighted_net_item(true);
+            }
+            selection_request::SelectionRequest::PreviousHighlightedNetItem => {
+                self.cycle_highlighted_net_item(false);
+            }
+            selection_request::SelectionRequest::ToggleCrossSelectMode => {
+                self.ui_state.cross_select_mode = !self.ui_state.cross_select_mode;
+                if self.ui_state.cross_select_mode {
+                    crate::diagnostics::log_info(
+                        "Cross Select Mode: enabled — schematic and PCB selections mirror",
+                    );
+                    let active_is_pcb = matches!(
+                        self.document_state
+                            .tabs
+                            .get(self.document_state.active_tab)
+                            .map(|t| &t.kind),
+                        Some(crate::app::TabKind::Pcb)
+                    );
+                    if active_is_pcb {
+                        self.mirror_cross_selection_from_pcb();
+                    } else {
+                        self.mirror_cross_selection_from_schematic();
+                    }
+                } else {
+                    crate::diagnostics::log_info("Cross Select Mode: disabled");
+                }
+            }
         }
 
         Task::none()
     }
+
+    /// J5 net highlight. Seeds from the selected wire when there is one,
+    /// otherwise from the wire under the schematic cursor (strict
+    /// on-segment test, < 0.05 mm, like the Active-Bar net-colour
+    /// flood). Membership comes from `oxide_net::flood_net_elements` —
+    /// the same merged connectivity the netlist and ERC read — so the
+    /// highlight follows the real net including same-name labels.
+    fn apply_net_highlight(&mut self, select_items: bool) {
+        let selected_wire = self
+            .interaction_state
+            .active_canvas()
+            .selected
+            .iter()
+            .find(|item| item.kind == oxide_types::schematic::SelectedKind::Wire)
+            .map(|item| item.uuid);
+
+        let flooded = {
+            let Some(snapshot) = self.active_render_snapshot() else {
+                crate::diagnostics::log_info("Net highlight: no schematic document is active");
+                return;
+            };
+            let seed = selected_wire.or_else(|| {
+                let (x, y) = (self.ui_state.cursor_x, self.ui_state.cursor_y);
+                snapshot.wires.iter().find_map(|w| {
+                    point_on_segment(x, y, w.start.x, w.start.y, w.end.x, w.end.y).then_some(w.uuid)
+                })
+            });
+            let Some(seed_uuid) = seed else {
+                crate::diagnostics::log_info(
+                    "Net highlight: select a wire or place the cursor on one",
+                );
+                return;
+            };
+            match oxide_net::flood_net_elements(snapshot, seed_uuid) {
+                Some(f) => f,
+                None => {
+                    crate::diagnostics::log_info(
+                        "Net highlight: the seed wire is no longer on the active sheet",
+                    );
+                    return;
+                }
+            }
+        };
+
+        let wire_count = flooded.wires.len();
+        let junction_count = flooded.junctions.len();
+        let mut highlight: std::collections::HashSet<uuid::Uuid> =
+            flooded.wires.iter().copied().collect();
+        highlight.extend(flooded.junctions.iter().copied());
+        self.ui_state.net_highlight = highlight;
+
+        if select_items {
+            use oxide_types::schematic::{SelectedItem, SelectedKind};
+            let mut items: Vec<SelectedItem> = flooded
+                .wires
+                .into_iter()
+                .map(|uuid| SelectedItem::new(uuid, SelectedKind::Wire))
+                .collect();
+            items.extend(
+                flooded
+                    .junctions
+                    .into_iter()
+                    .map(|uuid| SelectedItem::new(uuid, SelectedKind::Junction)),
+            );
+            self.interaction_state.active_canvas_mut().selected = items;
+            self.interaction_state
+                .active_canvas_mut()
+                .clear_overlay_cache();
+            self.interaction_state
+                .active_canvas_mut()
+                .clear_content_cache();
+            self.update_selection_info();
+            self.mirror_cross_selection_from_schematic();
+        } else {
+            // The renderer content is a cached `canvas::Cache`; without
+            // invalidating it the previous highlight colours stay on screen.
+            self.interaction_state
+                .active_canvas_mut()
+                .clear_content_cache();
+        }
+
+        crate::diagnostics::log_info(format!(
+            "Net highlight: {wire_count} wire(s) + {junction_count} junction(s) highlighted"
+        ));
+    }
+
+    /// J5 `next/previous_highlighted_net_item`: step through the wires and
+    /// junctions on the highlighted net in sheet order, wrapping at the
+    /// ends. Honest scope: only the wires + junctions stored in
+    /// `net_highlight` are visited (symbols/pins are not part of the
+    /// temporary highlight set).
+    fn cycle_highlighted_net_item(&mut self, forward: bool) {
+        if self.ui_state.net_highlight.is_empty() {
+            crate::diagnostics::log_info("Net highlight: no highlighted net to cycle");
+            return;
+        }
+
+        let ordered: Vec<oxide_types::schematic::SelectedItem> = {
+            let Some(snapshot) = self.active_render_snapshot() else {
+                crate::diagnostics::log_info("Net highlight: no schematic document is active");
+                return;
+            };
+            use oxide_types::schematic::{SelectedItem, SelectedKind};
+            let mut items: Vec<SelectedItem> = snapshot
+                .wires
+                .iter()
+                .filter(|w| self.ui_state.net_highlight.contains(&w.uuid))
+                .map(|w| SelectedItem::new(w.uuid, SelectedKind::Wire))
+                .collect();
+            items.extend(
+                snapshot
+                    .junctions
+                    .iter()
+                    .filter(|j| self.ui_state.net_highlight.contains(&j.uuid))
+                    .map(|j| SelectedItem::new(j.uuid, SelectedKind::Junction)),
+            );
+            items
+        };
+
+        if ordered.is_empty() {
+            crate::diagnostics::log_info(
+                "Net highlight: the highlighted items are no longer on the active sheet",
+            );
+            return;
+        }
+
+        let current = self
+            .interaction_state
+            .active_canvas()
+            .selected
+            .first()
+            .map(|item| item.uuid);
+        let current_idx = current.and_then(|uuid| ordered.iter().position(|i| i.uuid == uuid));
+        let len = ordered.len();
+        let next_idx = match (current_idx, forward) {
+            (Some(i), true) => (i + 1) % len,
+            (Some(i), false) => (i + len - 1) % len,
+            (None, true) => 0,
+            (None, false) => len - 1,
+        };
+        let item = ordered[next_idx];
+        self.interaction_state.active_canvas_mut().selected = vec![item];
+        self.interaction_state
+            .active_canvas_mut()
+            .clear_overlay_cache();
+        self.update_selection_info();
+        crate::diagnostics::log_info(format!(
+            "Net highlight: selected item {}/{} on the highlighted net",
+            next_idx + 1,
+            len
+        ));
+    }
+
+    /// J5 Cross Select Mode (schematic → PCB): mirror the selected symbols'
+    /// reference designators into every open PCB engine's selection, by
+    /// matching `footprint.reference`. Does nothing unless the mode is on.
+    pub(crate) fn mirror_cross_selection_from_schematic(&mut self) {
+        if !self.ui_state.cross_select_mode {
+            return;
+        }
+        let refs: Vec<String> = {
+            let Some(snapshot) = self.active_render_snapshot() else {
+                return;
+            };
+            let selected: Vec<uuid::Uuid> = self
+                .interaction_state
+                .active_canvas()
+                .selected
+                .iter()
+                .filter(|item| item.kind == oxide_types::schematic::SelectedKind::Symbol)
+                .map(|item| item.uuid)
+                .collect();
+            if selected.is_empty() {
+                Vec::new()
+            } else {
+                snapshot
+                    .symbols
+                    .iter()
+                    .filter(|s| selected.contains(&s.uuid))
+                    .map(|s| s.reference.clone())
+                    .collect()
+            }
+        };
+
+        let mut changed = false;
+        for engine in self.document_state.pcb_engines.values_mut() {
+            let selected_items: Vec<oxide_engine::pcb::SelectedPcbItem> = engine
+                .board()
+                .footprints
+                .iter()
+                .filter(|f| refs.iter().any(|r| r.eq_ignore_ascii_case(&f.reference)))
+                .map(|f| oxide_engine::pcb::SelectedPcbItem {
+                    uuid: f.uuid,
+                    kind: oxide_engine::pcb::SelectedPcbKind::Footprint,
+                    name: Some(f.reference.clone()),
+                })
+                .collect();
+            let same = engine.selected_items().len() == selected_items.len()
+                && engine
+                    .selected_items()
+                    .iter()
+                    .zip(selected_items.iter())
+                    .all(|(a, b)| a.uuid == b.uuid);
+            if !same {
+                engine.set_selection(selected_items);
+                changed = true;
+            }
+        }
+        if changed {
+            self.interaction_state.pcb_canvas.clear_content_cache();
+        }
+    }
+
+    /// J5 Cross Select Mode (PCB → schematic): mirror the selected PCB
+    /// footprints' reference designators into the schematic selection.
+    pub(crate) fn mirror_cross_selection_from_pcb(&mut self) {
+        if !self.ui_state.cross_select_mode {
+            return;
+        }
+        let refs: Vec<String> = match self.active_pcb_engine() {
+            Some(engine) => {
+                let selected_uuids: Vec<uuid::Uuid> = engine
+                    .selected_items()
+                    .iter()
+                    .map(|item| item.uuid)
+                    .collect();
+                if selected_uuids.is_empty() {
+                    Vec::new()
+                } else {
+                    engine
+                        .board()
+                        .footprints
+                        .iter()
+                        .filter(|f| selected_uuids.contains(&f.uuid))
+                        .map(|f| f.reference.clone())
+                        .collect()
+                }
+            }
+            None => return,
+        };
+
+        // Schematic engines stay resident while a PCB tab is active (the
+        // canvas render cache is cleared then), so mirror by scanning the
+        // engine documents rather than the active render snapshot.
+        let mut matched: Vec<(String, oxide_types::schematic::SelectedItem)> = Vec::new();
+        for engine in self.document_state.engines.values() {
+            for symbol in &engine.document().symbols {
+                if refs
+                    .iter()
+                    .any(|r| r.eq_ignore_ascii_case(&symbol.reference))
+                {
+                    matched.push((
+                        symbol.reference.clone(),
+                        oxide_types::schematic::SelectedItem::new(
+                            symbol.uuid,
+                            oxide_types::schematic::SelectedKind::Symbol,
+                        ),
+                    ));
+                }
+            }
+        }
+        matched.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.uuid.cmp(&b.1.uuid)));
+        let mirrored: Vec<oxide_types::schematic::SelectedItem> =
+            matched.into_iter().map(|(_, item)| item).collect();
+
+        if self.interaction_state.canvas.selected != mirrored {
+            self.interaction_state.active_canvas_mut().selected = mirrored;
+            self.interaction_state
+                .active_canvas_mut()
+                .clear_overlay_cache();
+            self.update_selection_info();
+        }
+    }
+
+    /// J3 QuickNav — select the object a QuickNav instance row names.
+    ///
+    /// A schematic class key selects on the canvas (`SelectedItem` with
+    /// the mapped [`SelectedKind`](oxide_types::schematic::SelectedKind));
+    /// a PCB class key selects on the PCB engine (`SelectedPcbItem`).
+    /// Footprint selections also carry the reference as `name` so the
+    /// Variant Manager's selection-driven DNP toggle keeps working.
+    /// Camera focus is not auto-driven (honest scope: the canvas centres
+    /// on demand, like every other selection path).
+    pub(crate) fn handle_quicknav_select(&mut self, class_key: &str, uuid: uuid::Uuid) {
+        use oxide_types::schematic::SelectedItem;
+
+        if let Some(kind) = crate::panels::quicknav::schematic_selected_kind(class_key)
+            && self.has_active_schematic()
+        {
+            self.interaction_state.active_canvas_mut().selected =
+                vec![SelectedItem::new(uuid, kind)];
+            self.interaction_state
+                .active_canvas_mut()
+                .clear_overlay_cache();
+            self.update_selection_info();
+            self.mirror_cross_selection_from_schematic();
+            return;
+        }
+
+        if let Some(kind) = crate::panels::quicknav::pcb_selected_kind(class_key)
+            && let Some(engine) = self.active_pcb_engine_mut()
+        {
+            // Footprints carry their reference as `name` so the
+            // Variant Manager's `VariantToggleDnpSelected` (which
+            // reads `item.name`) works on QuickNav-selected pads.
+            let name = if kind == oxide_engine::pcb::SelectedPcbKind::Footprint {
+                engine
+                    .board()
+                    .footprints
+                    .iter()
+                    .find(|f| f.uuid == uuid)
+                    .map(|f| f.reference.clone())
+            } else {
+                None
+            };
+            engine.set_selection(vec![oxide_engine::pcb::SelectedPcbItem {
+                uuid,
+                kind,
+                name,
+            }]);
+            self.interaction_state.pcb_canvas.clear_content_cache();
+            self.mirror_cross_selection_from_pcb();
+            return;
+        }
+
+        crate::diagnostics::log_info(format!(
+            "QuickNav: no active document to select '{class_key}' {} in",
+            uuid
+        ));
+    }
+}
+
+/// Strict point-to-segment test used by the net-highlight seed (the general
+/// `hit_test` tolerance is 1.5 mm, which is too wide to pick one wire when
+/// parallel wires run on adjacent grid points). 0.05 mm matches the
+/// Active-Bar net-colour flood.
+fn point_on_segment(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64) -> bool {
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len2 = dx * dx + dy * dy;
+    if len2 == 0.0 {
+        let ddx = px - ax;
+        let ddy = py - ay;
+        return (ddx * ddx + ddy * ddy).sqrt() < 0.05;
+    }
+    let t = (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0);
+    let cx = ax + t * dx;
+    let cy = ay + t * dy;
+    let ddx = px - cx;
+    let ddy = py - cy;
+    (ddx * ddx + ddy * ddy).sqrt() < 0.05
 }
 
 /// Given a hit on a wire/bus/junction/label, return the full set of net-geom

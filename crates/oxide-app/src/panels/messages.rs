@@ -979,6 +979,16 @@ pub enum PanelMsg {
     AcceptAiProposal,
     /// Discard AI proposal
     DiscardAiProposal,
+    /// Accept the I4 generative-placement proposals (H2H-PLAN §I):
+    /// apply every connectivity force-layout suggestion through the
+    /// mutation gateway (`PcbCommand::MoveFootprint`) — the hard
+    /// invariant holds: AI proposes, the accept-flow mutates.
+    ApplyPlacementProposals,
+    /// Accept the I5 critical-net via planning (H2H-PLAN §I): place a
+    /// via for every multi-layer net the ViaPlanner flags, through the
+    /// mutation gateway (`PcbCommand::AddVia`) — AI proposes, the
+    /// accept-flow mutates.
+    ApplyViaAdvice,
     /// Run circuit simulation (F9)
     RunSimulation,
     /// Open simulation configuration dialog
@@ -987,6 +997,45 @@ pub enum PanelMsg {
     ClearWaveforms,
     /// Toggle visibility of a waveform trace
     ToggleWaveformTrace(String),
+    /// Async MNA transient result returning through the Task boundary
+    /// (Phase E hard invariant: simulation runs never block the canvas
+    /// thread — the run is a `spawn_blocking` task whose completion
+    /// arrives as this message).
+    SimulationFinished(Result<oxide_types::sim::WaveformDataset, String>),
+    /// Select the active simulation persona (E5, OrCAD-style predefined
+    /// simulator-option sets). Persisted to prefs.
+    SelectSimPersona(String),
+    /// Run a deterministic Monte Carlo yield sweep (E4 dashboard row).
+    RunMonteCarlo,
+    /// Run the smoke / SOA derating analysis (E4 dashboard row).
+    RunSmoke,
+    /// Export the PSpice deck for the active schematic (E3).
+    ExportSimDeck,
+    /// Toggle the PDN impedance heatmap overlay on the PCB canvas (E2).
+    TogglePdnHeatmap,
+    /// Toggle the trace-impedance overlay on the PCB canvas (E2).
+    ToggleImpedanceOverlay,
+    /// Harness Designer draft input (F1): connector designator.
+    SetHarnessDraftConnector(String),
+    /// Harness Designer draft input (F1): signal name.
+    SetHarnessDraftSignal(String),
+    /// Harness Designer draft input (F1): wire gauge string.
+    SetHarnessDraftGauge(String),
+    /// Commit the draft row into the harness design (F1).
+    AddHarnessEntry,
+    /// Remove a harness entry by index (F1).
+    RemoveHarnessEntry(usize),
+    /// Toggle the twist-pair flag on a harness entry (F1).
+    ToggleHarnessTwist(usize),
+    /// Toggle the shielded flag on a harness entry (F1).
+    ToggleHarnessShield(usize),
+    /// REPL console: live input buffer (every keystroke echoes).
+    SetReplInput(String),
+    /// REPL console: submit the current input line (Enter or Run).
+    ReplSubmit,
+    /// Re-run both live engines from the Properties panel's Health
+    /// Check section (F5, Altium `Pnl_Properties_Board_HCM_RunCheck`).
+    RunHealthCheck,
     /// Set sub-tab on the Telecom & RF panel
     SetTelecomTab(super::telecom::TelecomTab),
     /// Run RF and Telecommunication simulation (F10)
@@ -995,6 +1044,15 @@ pub enum PanelMsg {
     SetMcuConsoleTab(super::mcu_console::McuConsoleTab),
     /// Start QEMU MCU and Multi-Domain Co-Simulation
     RunCoSimulation,
+    /// Co-sim result returning through the Task boundary (E6): the
+    /// orchestrator steps and the qemu probe run off the canvas
+    /// thread; this carries the summary back.
+    CoSimulationFinished {
+        steps: u64,
+        cycles: u64,
+        pins: usize,
+        qemu: bool,
+    },
     /// Stop QEMU MCU Co-Simulation
     StopCoSimulation,
     /// Update UART user input buffer
@@ -1013,6 +1071,14 @@ pub enum PanelMsg {
     VariantExportBom,
     /// Select active assembly variant by index
     VariantSelect(usize),
+    /// J3 QuickNav — click an object-class instance row: select that
+    /// object in the canvas (schematic class) or the PCB engine (PCB
+    /// class). `class_key` is the stable QuickNav class key
+    /// (`oxide_types::quicknav`); `uuid` is the object's uuid.
+    QuickNavSelect {
+        class_key: String,
+        uuid: uuid::Uuid,
+    },
     /// Asynchronously loaded visual diff between git revisions
     DiffLoaded(Box<crate::diff::PcbVisualDiff>),
     /// Granularly cherry-pick or reject a specific visual diff change item

@@ -81,60 +81,12 @@ pub struct FpGraphic {
     pub filled: bool,
 }
 
-/// 3D body shape — drives the procedural render (no STEP required).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[non_exhaustive]
-pub enum BodyShape {
-    /// Extrude the fab outline (or `Body3D::outline` override) up by `height_mm`.
-    #[default]
-    Extrude,
-    /// Spherical-cap dome — common for LEDs / TO-92.
-    Dome,
-    /// Cylindrical body — through-hole electrolytics, crystals.
-    Cylinder,
-    /// Custom shape provided by the renderer (currently a stub).
-    Custom,
-}
-
-impl BodyShape {
-    pub const ALL: &'static [BodyShape] = &[
-        BodyShape::Extrude,
-        BodyShape::Dome,
-        BodyShape::Cylinder,
-        BodyShape::Custom,
-    ];
-}
-
-/// Embedded 3D body description. Lives on [`Footprint`] so two MPNs that share
-/// a footprint also share the same procedural 3D render.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Body3D {
-    pub shape: BodyShape,
-    pub height_mm: f32,
-    /// Body sits this far above the PCB surface.
-    pub offset_z_mm: f32,
-    /// RGBA top color (typically the body face).
-    pub top_color: [f32; 4],
-    /// RGBA side color.
-    pub side_color: [f32; 4],
-    /// Optional outline override; defaults to `fab_f` convex hull when `None`.
-    #[serde(default)]
-    pub outline: Option<Polygon>,
-}
-
-impl Default for Body3D {
-    fn default() -> Self {
-        Self {
-            shape: BodyShape::Extrude,
-            height_mm: 1.0,
-            offset_z_mm: 0.0,
-            // Mid-grey defaults so an empty body renders visibly.
-            top_color: [0.20, 0.20, 0.20, 1.0],
-            side_color: [0.30, 0.30, 0.30, 1.0],
-            outline: None,
-        }
-    }
-}
+/// 3D body shape + embedded body description. Home is
+/// `oxide-types::bodies` (H2H-PLAN B3: the board-side 3D viewport and
+/// `oxide-cli render` consume the same types the library mints);
+/// re-exported here so every existing `crate::primitive::
+/// footprint::{Body3D, BodyShape}` path keeps working.
+pub use oxide_types::bodies::{Body3D, BodyShape};
 
 /// Net reference — string for now, will become a UUID once nets are
 /// first-class library citizens (v0.16+). v0.14 introduces this as a

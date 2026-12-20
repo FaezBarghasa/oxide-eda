@@ -132,8 +132,8 @@ pub(super) fn render_grid_manager<'a>(
                     primary,
                     border_c,
                 ),
-                grid_manager_btn(
-                    "\u{1F5D1}",
+                grid_manager_icon_btn(
+                    crate::styles::glyph::trash(primary),
                     if fp.grids.len() > 1 {
                         Some(PanelMsg::FpEditorGridManagerDelete)
                     } else {
@@ -216,6 +216,21 @@ pub(super) fn grid_manager_btn<'a>(
     _border_c: Color,
 ) -> Element<'a, PanelMsg> {
     let mut btn = iced::widget::button(text(label).size(10).color(primary))
+        .padding([4, 10])
+        .style(iced::widget::button::primary);
+    if let Some(msg) = on_press {
+        btn = btn.on_press(msg);
+    }
+    btn.into()
+}
+
+pub(super) fn grid_manager_icon_btn<'a>(
+    icon: iced::widget::svg::Handle,
+    on_press: Option<PanelMsg>,
+    _primary: Color,
+    _border_c: Color,
+) -> Element<'a, PanelMsg> {
+    let mut btn = iced::widget::button(iced::widget::svg(icon).width(10).height(10))
         .padding([4, 10])
         .style(iced::widget::button::primary);
     if let Some(msg) = on_press {

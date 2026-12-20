@@ -225,7 +225,8 @@ oxide/
 **Design principles:**
 
 - **Native `.snx*` formats first.** `.snxsch` / `.snxpcb` / `.snxprj` are the canonical format (TOML envelope + TSV bulk blocks, line-diffable, ~5× smaller than JSON). One-way KiCad → Oxide import is an optional, independently-distributed companion tool.
-- **Elm architecture (MVU).** iced's `state → view → Message → update` cycle; `view` is pure, `update` is the only mutation site and never blocks — all IO returns as a `Task`. No process-global mutable state.
+- **Elm architecture (MVU).** iced's `state → view → Message → update` cycle; `view` is pure, `update` is the only mutation site and never blocks — all IO returns as a `Task`. No process-global mutable state. Enforced by `tests/elm_architecture_test.rs`, not just convention.
+- **Headless-first verification.** Every GUI surface is tested without a display server: widget-tree + keyboard/mouse simulation (`iced_test`), `.ice` scenario replay (`record-scenarios` feature), deterministic pixel snapshots (`tests/golden/snapshots/`), and in-process Burn local AI (`oxide-ml::burn_nets` — pure-Rust CPU, deterministic, no cloud).
 - **Domain logic in domain crates.** Types and engines below `oxide-app` carry zero `iced`/`wgpu` deps (Cargo-enforced); connectivity is derived once in `oxide-net` and read everywhere else, never re-derived.
 - **Multi-window by default.** Built on `iced::daemon`; every undocked tab gets its own engine + canvas keyed by window id, so two schematics can be edited in parallel without cross-talk.
 - **Nanometer coordinates.** `i64` nanometers internally; exact in both metric and imperial — no float `EPS` comparisons for "same point".

@@ -53,3 +53,52 @@ impl ViaPlanner {
         }
     }
 }
+
+/// I5 critical-net via advice (H2H-PLAN §I, the OrCAD "AI Copper /
+/// critical-net auto-routing" counterpart): one entry per net whose
+/// pads span more than one copper layer — the nets that *need* layer
+/// transitions, with the planner's advice.
+#[derive(Debug, Clone)]
+pub struct ViaAdvice {
+    pub net: String,
+    /// Distinct copper layers the net's pads sit on (>1 ⇒ vias needed).
+    pub layers_spanned: usize,
+    pub prediction: ViaPrediction,
+}
+
+/// Propose via planning for every multi-layer net of a live board —
+/// the GUI entry point mirroring [`crate::placement::propose_placements`].
+pub fn propose_via_planning(board: &oxide_types::pcb::PcbBoard) -> Vec<ViaAdvice> {
+    use std::collections::BTreeSet;
+
+    // net name → distinct layer names its pads sit on.
+    let mut net_layers: std::collections::BTreeMap<&str, BTreeSet<String>> =
+        std::collections::BTreeMap::new();
+    for footprint in &board.footprints {
+        for pad in &footprint.pads {
+            if let Some(net) = &pad.net {
+                let entry = net_layers.entry(&net.name).or_default();
+                for layer in &pad.layers {
+                    entry.insert(layer.clone());
+                }
+            }
+        }
+    }
+
+    let planner = ViaPlanner::new();
+    net_layers
+        .into_iter()
+        .filter(|(_, layers)| layers.len() > 1)
+        .map(|(net, layers)| {
+            // The planner advises the transition from the first layer
+            // the net touches; `blocked_ahead` is honest here — a
+            // multi-layer net *is* blocked on its first layer.
+            let first_layer = layers.iter().next().map(|_| 0).unwrap_or(0);
+            ViaAdvice {
+                net: net.to_string(),
+                layers_spanned: layers.len(),
+                prediction: planner.should_place_via(Point2D::new(0, 0), first_layer, 1, true),
+            }
+        })
+        .collect()
+}

@@ -186,6 +186,38 @@ pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             .spacing(4)
             .padding(8);
 
+            // F5 — Board Insight / Health Check (Altium
+            // `Pnl_Properties_Board_HCM_RunCheck`): the live verdict
+            // plus a re-run control. The ERC/DRC engines run live;
+            // this section reports the current verdict and re-runs
+            // both engines on click (one re-entrant update each —
+            // their existing handlers stay the single mutation site).
+            let drc_count = ctx.drc_violations.len();
+            let (verdict, verdict_color) = if drc_count == 0 {
+                (
+                    "PASS — 0 DRC violations".to_string(),
+                    oxide_widgets::theme_ext::success_color(&ctx.tokens),
+                )
+            } else {
+                (
+                    format!("{drc_count} DRC violation(s) — review"),
+                    oxide_widgets::theme_ext::warning_color(&ctx.tokens),
+                )
+            };
+            pcb_col = pcb_col.push(Space::new().height(8.0));
+            pcb_col = pcb_col.push(text("Health Check").size(11).color(primary));
+            pcb_col = pcb_col.push(
+                row![
+                    text(verdict).size(10).color(verdict_color),
+                    Space::new().width(Length::Fill),
+                    button(text("Run Check").size(10).color(primary))
+                        .padding([2, 8])
+                        .on_press(PanelMsg::RunHealthCheck)
+                        .style(crate::styles::menu_item(&ctx.tokens)),
+                ]
+                .align_y(iced::Alignment::Center),
+            );
+
             if !ctx.selection_info.is_empty() {
                 pcb_col = pcb_col.push(Space::new().height(8.0));
                 pcb_col = pcb_col.push(text("Selection").size(11).color(primary));

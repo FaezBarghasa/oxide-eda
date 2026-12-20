@@ -205,7 +205,11 @@ impl Oxide {
     /// `&self` on purpose: this is the testable heart. Build a `Oxide`,
     /// set state, feed an event, assert the message — none of which was
     /// possible while these branches lived in a subscription closure.
-    fn route_key(&self, window: iced::window::Id, event: &keyboard::Event) -> Option<Message> {
+    ///
+    /// `pub` for the integration keyboard suite
+    /// (`tests/keyboard_mouse_test.rs`) — same contract as the comment
+    /// above: state in, `Option<Message>` out, nothing else.
+    pub fn route_key(&self, window: iced::window::Id, event: &keyboard::Event) -> Option<Message> {
         let target = self.input_target(Some(window));
         for consumer in CLAIM_ORDER {
             match self.claim(consumer, target, window, event) {

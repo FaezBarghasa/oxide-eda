@@ -242,6 +242,15 @@ pub fn view_messages<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 .size(9)
                 .color(theme_ext::text_secondary(&ctx.tokens)),
         );
+        // H2H-PLAN Phase A4 — the latency brag: the empty Messages dock
+        // is also the dock's sales pitch. Numbers are the published
+        // benchmark (benchmark_results.json: DRC T1 oxide 3.5 ms-class
+        // vs KiCad 10 1.6–2.3 s), not invented.
+        col = col.push(
+            text("Engine idle — DRC on the 2-layer spine board: ~3.5 ms (KiCad 10: 1.6–2.3 s)")
+                .size(9)
+                .color(theme_ext::text_secondary(&ctx.tokens)),
+        );
     } else {
         // Table header — mirrors Altium's Messages panel with fixed
         // columns for id, level, source tag, and the message body.

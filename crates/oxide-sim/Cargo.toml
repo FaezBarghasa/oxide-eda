@@ -12,6 +12,7 @@ oxide-types = { workspace = true }
 oxide-library = { workspace = true }
 oxide-net = { workspace = true }
 serde = { workspace = true }
+toml = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }

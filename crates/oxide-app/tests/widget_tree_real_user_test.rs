@@ -65,6 +65,7 @@ fn sample_pcb_with_pads() -> PcbBoard {
             },
         ],
         graphics: Vec::new(),
+        bodies: Vec::new(),
     });
     board
 }
@@ -206,13 +207,26 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
 
     // 4. Verify unified 2D + 3D DRC and Co-Simulation execution
     drop(app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunDrc))));
-    drop(app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunCoSimulation))));
+    // Co-Sim is an async Task boundary (Phase E hard invariant): the
+    // orchestrator steps and the qemu probe run off the canvas thread.
+    // The dispatch returns a follow-up task; the completion lands
+    // through the synchronous `CoSimulationFinished` arm — assert the
+    // MCU console state machine on that arm.
+    let _cosim_task = app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunCoSimulation)));
+    drop(app.update(Message::Dock(DockMessage::Panel(
+        PanelMsg::CoSimulationFinished {
+            steps: 10,
+            cycles: 42,
+            pins: 1,
+            qemu: true,
+        },
+    ))));
     assert!(
         app.document_state
             .panel_ctx
             .mcu_console_state
             .is_qemu_running,
-        "CoSim must activate QEMU/MCU orchestrator"
+        "CoSim completion must activate QEMU/MCU orchestrator state"
     );
     assert_eq!(
         app.document_state.panel_ctx.mcu_console_state.gdb_port,

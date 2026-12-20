@@ -40,6 +40,62 @@ impl Oxide {
                 crate::fonts::write_grid_visible_pref(self.ui_state.grid_visible);
                 self.finish_update()
             }
+            UiMsg::ToggleFlythrough => {
+                self.ui_state.flythrough = !self.ui_state.flythrough;
+                if self.ui_state.flythrough {
+                    // Arm the first tick (16 ms ≈ 60 fps orbit) —
+                    // iced 0.14's delayed-task pattern is
+                    // `Task::perform` over `iced::executor::sleep`.
+                    Task::perform(
+                        async {
+                            tokio::time::sleep(std::time::Duration::from_millis(16)).await;
+                        },
+                        |_| Message::Ui(UiMsg::FlythroughTick),
+                    )
+                } else {
+                    self.finish_update()
+                }
+            }
+            UiMsg::FlythroughTick => {
+                if !self.ui_state.flythrough {
+                    return self.finish_update();
+                }
+                // One orbit frame: 0.03 rad ≈ 1.7°/frame — a full
+                // revolution in ~3.5 s at 60 fps.
+                self.ui_state.flythrough_yaw += 0.03;
+                Task::perform(
+                    async {
+                        tokio::time::sleep(std::time::Duration::from_millis(16)).await;
+                    },
+                    |_| Message::Ui(UiMsg::FlythroughTick),
+                )
+            }
+            UiMsg::CycleLayerForward => {
+                self.cycle_active_layer(1);
+                self.finish_update()
+            }
+            UiMsg::CycleLayerBackward => {
+                self.cycle_active_layer(-1);
+                self.finish_update()
+            }
+            UiMsg::RecallLastLayerVisibility => {
+                self.recall_last_layer_visibility();
+                self.finish_update()
+            }
+            UiMsg::ToggleMeasure => {
+                self.cycle_measure_mode();
+                self.finish_update()
+            }
+            UiMsg::FinishMeasure => {
+                self.finish_measure();
+                self.finish_update()
+            }
+            UiMsg::ClearMeasurements => {
+                self.ui_state.retained_measurements.clear();
+                self.ui_state.measure_points.clear();
+                self.sync_measure_mirror();
+                self.finish_update()
+            }
             UiMsg::DragStart(target) => {
                 self.handle_layout_drag_started(target);
                 self.finish_update()
@@ -453,5 +509,159 @@ impl Oxide {
             Ok(task) => task,
             Err(payload) => resume_unwind(payload),
         }
+    }
+}
+
+impl Oxide {
+    /// OrCAD X 26.1 layer cycling (H2H-PLAN C6): step the active layer
+    /// through the board's VISIBLE layers (wrapping). The pre-cycle
+    /// layer + hidden-layer set is saved for
+    /// [`Self::recall_last_layer_visibility`]. Applies through the same
+    /// mirror + pending-layer contract as `UiMsg::SetActivePcbLayer`.
+    pub(super) fn cycle_active_layer(&mut self, direction: i32) {
+        let Some(board) = self.active_pcb() else {
+            return;
+        };
+        let layers: Vec<String> = board
+            .layers
+            .iter()
+            .map(|l| l.name.clone())
+            .filter(|name| {
+                !self
+                    .interaction_state
+                    .pcb_canvas
+                    .hidden_layers
+                    .contains(name)
+            })
+            .collect();
+        if layers.is_empty() {
+            return;
+        }
+        let current = self
+            .interaction_state
+            .pcb_canvas
+            .active_layer_mirror
+            .borrow()
+            .clone();
+        // Save the recall state before moving.
+        self.ui_state.last_layer_state = Some((
+            current.clone(),
+            self.interaction_state.pcb_canvas.hidden_layers.clone(),
+        ));
+        let next = match current
+            .as_deref()
+            .and_then(|name| layers.iter().position(|l| l == name))
+        {
+            Some(i) => {
+                let n = layers.len() as i32;
+                ((i as i32 + direction).rem_euclid(n)) as usize
+            }
+            // No active layer yet: enter at the first (forward) or last
+            // (backward) visible layer.
+            None => {
+                if direction > 0 {
+                    0
+                } else {
+                    layers.len() - 1
+                }
+            }
+        };
+        self.apply_active_layer(&layers[next]);
+    }
+
+    /// OrCAD X 26.1 last-visibility recall (H2H-PLAN C6): restore the
+    /// layer + hidden-layer set saved before the last cycle. Consumes
+    /// the saved state (recall is one-shot).
+    pub(super) fn recall_last_layer_visibility(&mut self) {
+        if let Some((layer, hidden)) = self.ui_state.last_layer_state.take() {
+            self.interaction_state.pcb_canvas.hidden_layers = hidden;
+            if let Some(name) = layer {
+                self.apply_active_layer(&name);
+            }
+        }
+    }
+
+    /// OrCAD X 26.1 measurement cycling (H2H-PLAN C11):
+    /// off → P2PSS → P2PMS → off. Arming starts a fresh point chain;
+    /// completed measurements stay retained either way.
+    pub(crate) fn cycle_measure_mode(&mut self) {
+        use oxide_types::measure::MeasureMode;
+        self.ui_state.measure_mode = match self.ui_state.measure_mode {
+            None => Some(MeasureMode::P2pss),
+            Some(MeasureMode::P2pss) => Some(MeasureMode::P2pms),
+            Some(MeasureMode::P2pms) => None,
+        };
+        self.ui_state.measure_points.clear();
+        self.sync_measure_mirror();
+    }
+
+    /// Record one clicked (already-snapped) point into the armed
+    /// measurement. P2PSS completes + retains at the 2nd point and
+    /// keeps the tool armed for the next measurement; P2PMS waits
+    /// for [`Self::finish_measure`].
+    pub(crate) fn measure_click(&mut self, x: f64, y: f64) {
+        let Some(mode) = self.ui_state.measure_mode else {
+            return;
+        };
+        self.ui_state
+            .measure_points
+            .push(oxide_types::schematic::Point::new(x, y));
+        if mode.completes_at(self.ui_state.measure_points.len()) {
+            self.finish_measure();
+        } else {
+            self.sync_measure_mirror();
+        }
+    }
+
+    /// Complete the in-progress measurement (if it has enough
+    /// points) and retain it on the canvas.
+    pub(crate) fn finish_measure(&mut self) {
+        let Some(mode) = self.ui_state.measure_mode else {
+            return;
+        };
+        let points = std::mem::take(&mut self.ui_state.measure_points);
+        let id = self.ui_state.measure_next_id;
+        if let Some(done) = oxide_types::measure::complete_measurement(id, mode, points) {
+            self.ui_state.measure_next_id += 1;
+            crate::diagnostics::log_info(format!(
+                "{} measurement: {:.3} mm",
+                done.mode.label(),
+                done.length_mm
+            ));
+            self.ui_state.retained_measurements.push(done);
+        }
+        self.sync_measure_mirror();
+    }
+
+    /// Mirror retained + in-progress measurements into the PCB
+    /// canvas draw path (the canvas Program cannot read UiState).
+    pub(crate) fn sync_measure_mirror(&mut self) {
+        *self
+            .interaction_state
+            .pcb_canvas
+            .measure_mirror
+            .borrow_mut() = (
+            self.ui_state.retained_measurements.clone(),
+            self.ui_state.measure_points.clone(),
+            self.ui_state.measure_mode,
+        );
+        self.interaction_state.pcb_canvas.clear_content_cache();
+    }
+
+    /// Apply an active layer through the canvas mirror + pending-layer
+    /// contract (same path as `UiMsg::SetActivePcbLayer`).
+    fn apply_active_layer(&mut self, name: &str) {
+        *self
+            .interaction_state
+            .pcb_canvas
+            .active_layer_mirror
+            .borrow_mut() = Some(name.to_string());
+        *self
+            .interaction_state
+            .pcb_canvas
+            .pending_active_layer
+            .borrow_mut() = Some(name.to_string());
+        self.interaction_state.pcb_canvas.clear_content_cache();
+        self.interaction_state.pcb_canvas.clear_bg_cache();
     }
 }

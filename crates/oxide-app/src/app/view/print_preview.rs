@@ -40,7 +40,9 @@ impl Oxide {
 
         let body = column![
             row![
-                text("\u{26A0}").size(24).color(err_red),
+                iced::widget::svg(crate::styles::glyph::warn(err_red))
+                    .width(24)
+                    .height(24),
                 iced::widget::Space::new().width(10),
                 text(notice.title.clone()).size(14).color(text_c),
             ]
@@ -143,7 +145,9 @@ impl Oxide {
 
         let body = column![
             row![
-                text("\u{26A0}").size(24).color(warn),
+                iced::widget::svg(crate::styles::glyph::warn(warn))
+                    .width(24)
+                    .height(24),
                 iced::widget::Space::new().width(10),
                 text("Netlist is incomplete").size(14).color(text_c),
             ]

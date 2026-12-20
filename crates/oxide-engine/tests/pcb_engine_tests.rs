@@ -22,6 +22,7 @@ fn test_pcb_engine_footprint_lifecycle_and_undo() {
         properties: Vec::new(),
         pads: Vec::new(),
         graphics: Vec::new(),
+        bodies: Vec::new(),
     };
 
     // 1. Place footprint
@@ -139,6 +140,7 @@ fn test_pcb_engine_hit_test_and_move_selection() {
         properties: Vec::new(),
         pads: Vec::new(),
         graphics: Vec::new(),
+        bodies: Vec::new(),
     };
     engine
         .execute(PcbCommand::PlaceFootprint { footprint: fp })

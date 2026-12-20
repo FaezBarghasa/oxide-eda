@@ -271,7 +271,6 @@ const DROPDOWN_WIDTH: f32 = 240.0;
 /// scale — no `size(11)`/`size(12)`/`size(14)` sprinkled around.
 const MENU_LABEL_SIZE: f32 = 12.0;
 const MENU_SHORTCUT_SIZE: f32 = 11.0;
-const MENU_CHEVRON_SIZE: f32 = 18.0;
 
 /// Root menu labels rendered by `view`. Listed here so chrome
 /// layout code can estimate the menu bar's natural width without
@@ -447,9 +446,9 @@ fn submenu_item_btn(label: &str, mc: MenuColors) -> Element<'static, MenuMessage
     let r = row![
         text(label).size(MENU_LABEL_SIZE).color(mc.text),
         iced::widget::Space::new().width(Length::Fill),
-        text("›".to_string())
-            .size(MENU_CHEVRON_SIZE)
-            .color(mc.text_muted),
+        iced::widget::svg(crate::styles::glyph::caret_right(mc.text_muted))
+            .width(12)
+            .height(12),
     ]
     .spacing(8)
     .align_y(iced::Alignment::Center);

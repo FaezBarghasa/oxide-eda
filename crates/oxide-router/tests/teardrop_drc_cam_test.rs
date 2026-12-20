@@ -49,6 +49,7 @@ fn test_d11_teardrop_generation_drc_and_cam_export() {
         pads: vec![pad],
         graphics: Vec::new(),
         properties: Vec::new(),
+        bodies: Vec::new(),
     };
     board.footprints.push(fp);
 

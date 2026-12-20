@@ -9,6 +9,7 @@ impl SchematicCanvas<'_> {
     ) -> Option<canvas::Action<Message>> {
         state.ctrl_held = mods.command();
         state.shift_held = mods.shift();
+        state.alt_held = mods.alt();
         None
     }
 

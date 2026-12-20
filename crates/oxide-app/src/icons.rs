@@ -85,6 +85,7 @@ macro_rules! canonical_icon {
 // ─── Flat top-level (active-bar, dock, and shape_* shapes) ─────────
 
 canonical_icon!(icon_align, "align.svg");
+canonical_icon!(icon_check, "check.svg");
 canonical_icon!(icon_chevron_45, "chevron_45.svg");
 canonical_icon!(icon_close, "close.svg");
 canonical_icon!(icon_collapse_down, "collapse_down.svg");

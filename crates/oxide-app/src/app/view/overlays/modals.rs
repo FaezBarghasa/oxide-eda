@@ -33,6 +33,16 @@ impl Oxide {
             draft_label_style: ui.preferences_draft_label_style,
             draft_multisheet_style: ui.preferences_draft_multisheet_style,
             draft_grid_style: ui.preferences_draft_grid_style,
+            draft_hud_color_scheme: ui.preferences_draft_hud_color_scheme,
+            draft_cursor_style: ui.preferences_draft_cursor_style,
+            draft_cursor_color: ui.preferences_draft_cursor_color,
+            draft_cursor_angle: crate::render_config::CursorAngle::from_degrees(
+                ui.preferences_draft_cursor_angle_deg,
+            ),
+            draft_snap_preset: ui
+                .preferences_draft_snap_targets
+                .preset()
+                .unwrap_or_default(),
             draft_pcb_gpu_render: ui.preferences_draft_pcb_gpu_render,
             draft_symbol_grid_size_mm: ui.preferences_draft_symbol_grid_size_mm,
             draft_symbol_grid_style: ui.preferences_draft_symbol_grid_style,

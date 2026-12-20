@@ -121,5 +121,50 @@ pub fn view_layer_stack<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
     col = col.push(scrollable(layers_col).height(Length::Fill));
 
+    // Flex substacks (OrCAD `Manage Bends`, H2H-PLAN B3): the layer
+    // groups that flex together in rigid-flex boards, with their
+    // IPC-2223 bend parameters (static R/t ≥ 10, dynamic ≥ 20 — the
+    // solver is `oxide_physics::kinematics`, the fold renderer
+    // `oxide_renderer::rigid_flex`).
+    if !ctx.flex_substacks.is_empty() || !ctx.flex_notes.is_empty() {
+        col = col.push(separator(&ctx.tokens));
+    }
+    if !ctx.flex_substacks.is_empty() {
+        let mut flex_col = Column::new().spacing(4);
+        for sub in &ctx.flex_substacks {
+            let mode = if sub.is_dynamic { "dynamic" } else { "static" };
+            flex_col = flex_col.push(
+                container(
+                    row![
+                        text(format!("Flex substack: {}", sub.name))
+                            .size(10)
+                            .color(theme_ext::text_primary(&ctx.tokens))
+                            .width(Length::FillPortion(3)),
+                        text(format!("{} layer(s)", sub.layers.len()))
+                            .size(10)
+                            .color(theme_ext::text_secondary(&ctx.tokens))
+                            .width(Length::FillPortion(2)),
+                        text(format!("R ≥ {:.1} mm ({mode})", sub.min_bend_radius_mm))
+                            .size(10)
+                            .color(theme_ext::text_primary(&ctx.tokens))
+                            .width(Length::FillPortion(4)),
+                    ]
+                    .align_y(iced::Alignment::Center)
+                    .padding([4, 6]),
+                )
+                .style(crate::styles::panel_card(&ctx.tokens)),
+            );
+        }
+        col = col.push(scrollable(flex_col).height(Length::Shrink));
+    }
+    // Flex fabrication notes (H2H-PLAN B3) — fab-facing strings.
+    for note in &ctx.flex_notes {
+        col = col.push(
+            text(format!("Fab note: {note}"))
+                .size(10)
+                .color(theme_ext::text_secondary(&ctx.tokens)),
+        );
+    }
+
     col.into()
 }

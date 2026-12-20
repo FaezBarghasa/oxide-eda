@@ -104,6 +104,44 @@ your local `cargo fmt` output is identical to CI's — run it before you commit
 (or wire it into a local `pre-commit` hook) so the required `fmt · rustfmt`
 check stays green.
 
+### Headless Testing & Local AI
+
+The GUI is verified **without a display server** on four pillars (the
+`iced-ai-tools` contract); every one of them runs in CI:
+
+1. **Headless widget-tree + interaction simulation** — `iced_test::Simulator`
+   traverses the live `Oxide::view` tree and drives real events:
+   `tests/widget_tree_real_user_test.rs` (menus, zero-stub panels, PCB
+   Active Bar, AI co-layout), `tests/keyboard_mouse_test.rs` (mouse clicks
+   through the runtime, `route_key` chords, `Ctrl+Shift+P`, typewrite into
+   the chrome search bar, the two-layer keyboard contract). Remember:
+   **menu-open state and text-input focus live in the iced runtime, not in
+   app state** — click *and* type through the same `Simulator` instance.
+2. **`.ice` scenario replay** — `tests/ice_scenarios/*.ice` are recorded
+   end-to-end journeys replayed by `tests/ice_scenario_test.rs` against the
+   real daemon program in an `iced_test::Emulator`. Record new scenarios
+   with `cargo run -p oxide-app --features record-scenarios` (the
+   `iced/tester` feature attaches the recorder UI to `Daemon::run`).
+3. **Deterministic visual snapshots** — `tests/visual_snapshot_test.rs`
+   renders surfaces headlessly with the real font set at 1280×800 and
+   compares RGBA + SHA-256 against committed goldens
+   (`tests/golden/snapshots/*-wgpu.png` / `.sha256`). This is the
+   pixel-truth gate for the "Altium-quality look" claim: a redesign that
+   changes pixels fails CI until you re-baseline deliberately
+   (delete the golden, re-run, commit the new bytes).
+4. **Local AI execution (Burn)** — `oxide-ml/src/burn_nets.rs` runs a
+   pure-Rust MLP (8 features → 12 ReLU → 5 net-criticality classes) on the
+   Flex CPU device: no Python, no cloud, no GPU requirement, and no wgpu
+   duplication (AGENTS.md §1). Determinism is contractual: LCG-filled
+   weights (no RNG state), full-batch Adam, fixed epochs, `OnceLock`
+   memoisation. The NetClasses panel renders the proposals
+   (`tests/burn_panel_wiring_test.rs` proves the GUI surface).
+
+Plus the **Elm architecture contract** (`tests/elm_architecture_test.rs`):
+`view` is a pure projection of state (two renders → identical pixels),
+`update` is the only mutation site, and all async IO returns through
+`Task` — enforced by tests, not just by convention.
+
 ## Git Workflow
 
 ### Branches

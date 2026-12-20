@@ -183,6 +183,7 @@ shrink.
 | `place_harness_connector` | Place harness connector | place | — | — |
 | `place_harness_entry` | Place harness entry | place | — | — |
 | `place_hierarchical_label` | Place hierarchical label | place | — | `H` |
+| `place_ieee_symbol` | Place IEEE symbol | place | — | — |
 | `place_junction` | Place junction | place | — | `J` |
 | `place_local_net_label` | Place local net label | place | — | `L` |
 | `place_net_label` | Place net label | place | `P N` | — |
@@ -193,6 +194,7 @@ shrink.
 | `place_parameter_set` | Place parameter set | place | — | — |
 | `place_port` | Place port | place | — | — |
 | `place_power_symbol` | Place power symbol | place | — | `P` |
+| `place_probe` | Place simulation probe | place | — | — |
 | `place_reuse_block` | Place reuse block | place | — | — |
 | `place_sheet_entry` | Place sheet entry | place | — | — |
 | `place_sheet_symbol` | Place sheet symbol | place | — | — |
@@ -221,7 +223,17 @@ shrink.
 
 | command id | label | category | Altium | Classic |
 | --- | --- | --- | --- | --- |
+| `align_components` | Align… | modify | — | — |
+| `cycle_layer_backward` | Cycle Layer Backward | view | `Shift+PageDown` | `Shift+PageDown` |
+| `cycle_layer_forward` | Cycle Layer Forward | view | `Shift+PageUp` | `Shift+PageUp` |
+| `manage_bends` | Manage Bends… | modify | — | — |
+| `open_rules_wizard` | Rule wizard… | validation | — | — |
+| `recall_last_layer_visibility` | Recall Last Layer Visibility | view | `Ctrl+Shift+PageUp` | `Ctrl+Shift+PageUp` |
 | `run_drc` | Run design rule check | validation | `F9` | — |
+| `select_inside_area` | Select inside area | select | — | — |
+| `select_overlapped` | Select overlapped | select | `Shift+Tab` | — |
+| `selection_filter` | Selection filter | select | — | — |
+| `selection_memory` | Cycle selection memory | select | — | — |
 
 ## 3D
 

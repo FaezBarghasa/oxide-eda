@@ -10,6 +10,7 @@ repository.workspace = true
 tract-onnx = "0.23.7"
 tract-pulse = "0.23.7"
 ndarray = "0.17.2"
+burn.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
@@ -19,6 +20,9 @@ log = "0.4"
 oxide-types = { workspace = true }
 oxide-rules = { workspace = true }
 oxide-physics = { workspace = true }
+
+[dev-dependencies]
+uuid = { workspace = true }
 
 [lints]
 workspace = true

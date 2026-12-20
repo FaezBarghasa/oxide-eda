@@ -56,6 +56,7 @@ fn disabled_of(entries: &[DropdownEntry<Message>], label: &str) -> bool {
 fn shortcuts() -> CanvasShortcuts {
     CanvasShortcuts {
         find: "Ctrl+F".into(),
+        find_similar: "Shift+F".into(),
         cut: "Ctrl+X".into(),
         copy: "Ctrl+C".into(),
         paste: "Ctrl+V".into(),
@@ -212,4 +213,32 @@ fn place_menu_is_all_enabled_active_bar_rows() {
         DropdownEntry::Item(it) => !it.disabled,
         _ => true,
     }));
+}
+
+#[test]
+fn canvas_menu_find_similar_objects_is_live() {
+    // J4 — Shift+F / Find Similar Objects must not be a disabled stub.
+    let tokens = theme_tokens(TID);
+    let sc = shortcuts();
+    let entries = canvas_menu_entries(TID, &tokens, true, false, None, &sc);
+    let item = entries
+        .iter()
+        .find_map(|e| match e {
+            DropdownEntry::Item(it) if it.label == "Find Similar Objects..." => Some(it),
+            _ => None,
+        })
+        .expect("Find Similar Objects row must exist in the canvas context menu");
+    assert!(
+        !item.disabled,
+        "Find Similar Objects must be enabled (J4 wired the engine)"
+    );
+    assert_eq!(
+        item.shortcut.as_deref(),
+        Some("Shift+F"),
+        "the row must show the Altium Shift+F shortcut"
+    );
+    assert!(
+        item.on_press.is_some(),
+        "the row must dispatch a message rather than being a stub"
+    );
 }

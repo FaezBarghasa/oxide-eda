@@ -167,3 +167,143 @@ fn render_rejects_unknown_side_and_empty_board() {
     let err = run(&["--board", empty.to_str().unwrap()], &out).expect_err("empty board must fail");
     assert!(err.contains("no meshable geometry"), "got: {err}");
 }
+
+/// KiCad `pcb render` flag surface, captured verbatim from
+/// `kicad-cli pcb render --help` (KiCad 10, 2026-12-17). H2H-PLAN
+/// Phase B2 judge: the flag-coverage diff must be **0 missing**.
+///
+/// Two deliberate differences are *not* flag coverage and are pinned
+/// here as documented deltas:
+/// - the input board is `--board`, not a positional argument (Oxide's
+///   subcommand convention);
+/// - KiCad's short forms `-w/--width` and `-h/--height` collide with
+///   `-h/--help`; Oxide keeps them long-only. `-o/--output` and
+///   `-D/--define-var` keep their KiCad short forms.
+const KICAD_PCB_RENDER_FLAGS: &[&str] = &[
+    "--output",
+    "--define-var",
+    "--variant",
+    "--width",
+    "--height",
+    "--side",
+    "--background",
+    "--quality",
+    "--preset",
+    "--use-board-stackup-colors",
+    "--floor",
+    "--perspective",
+    "--zoom",
+    "--pan",
+    "--pivot",
+    "--rotate",
+    "--light-top",
+    "--light-bottom",
+    "--light-side",
+    "--light-camera",
+    "--light-side-elevation",
+];
+
+#[test]
+fn render_flag_coverage_matches_kicad_pcb_render() {
+    let output = Command::new(oxide_cli())
+        .args(["render", "--help"])
+        .output()
+        .expect("oxide-cli render --help must spawn");
+    assert!(
+        output.status.success(),
+        "render --help failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let help = String::from_utf8_lossy(&output.stdout).to_string();
+    let missing: Vec<&&str> = KICAD_PCB_RENDER_FLAGS
+        .iter()
+        .filter(|flag| !help.contains(**flag))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "oxide-cli render is missing KiCad `pcb render` flags: {missing:?}"
+    );
+}
+
+/// End-to-end: every new KiCad-parity flag at once. Asserts the render
+/// succeeds, the `${VAR}` output-path expansion happened, the variant
+/// warning fired, and the PNG carries real geometry.
+#[test]
+fn render_kicad_parity_flags_end_to_end() {
+    let board = fixture("real_analog_synth_2layer.snxpcb");
+    let out = std::env::temp_dir().join("oxide_render_parity.png");
+    let _ = std::fs::remove_file(&out);
+    // Direct Command call (not the `run` helper): this test exercises
+    // `--output ${OUTDIR}/…` expansion, which the helper's appended
+    // `--output` would clobber. `--rotate=-45,0,45` uses the equals
+    // form so the leading `-` is not read as a flag.
+    let result = Command::new(oxide_cli())
+        .args([
+            "render",
+            "--board",
+            board.to_str().unwrap(),
+            "--output",
+            "${OUTDIR}/parity.png",
+            "--define-var",
+            "OUTDIR=/tmp/opencode/oxide_render_parity_dir",
+            "--variant",
+            "LowCost",
+            "--side",
+            "iso",
+            "--background",
+            "default",
+            "--quality",
+            "high",
+            "--preset",
+            "follow_pcb_editor",
+            "--use-board-stackup-colors",
+            "--floor",
+            "--perspective",
+            "--zoom",
+            "1.2",
+            "--pan",
+            "1,0,0",
+            "--pivot",
+            "0,0,0",
+            "--rotate=-45,0,45",
+            "--light-top",
+            "0.8,0.8,0.8",
+            "--light-bottom",
+            "0.2",
+            "--light-side",
+            "0.5",
+            "--light-camera",
+            "0.3",
+            "--light-side-elevation",
+            "45",
+            "--width",
+            "240",
+            "--height",
+            "180",
+        ])
+        .output()
+        .expect("oxide-cli render must spawn");
+    let text = String::from_utf8_lossy(&result.stderr).to_string()
+        + &String::from_utf8_lossy(&result.stdout);
+    if !result.status.success() {
+        if text.contains("no GPU adapter") {
+            eprintln!("skipping: {text}");
+            return;
+        }
+        panic!("parity-flag render failed: {text}");
+    }
+    let expanded = std::path::Path::new("/tmp/opencode/oxide_render_parity_dir/parity.png");
+    assert!(
+        expanded.exists(),
+        "${{OUTDIR}} expansion must create the file: {text}"
+    );
+    assert!(
+        text.contains("LowCost"),
+        "variant warning must fire: {text}"
+    );
+    let pixels = opaque_pixels(expanded);
+    assert!(
+        pixels > 1000,
+        "parity render must carry geometry, got {pixels} opaque px"
+    );
+}

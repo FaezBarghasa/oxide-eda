@@ -5,10 +5,12 @@
 //! Right side: settings panel for the selected category.
 
 use crate::render_config::{
-    GridStyle, LabelStyle, MultisheetStyle, PinSelectionMode, PowerPortStyle,
+    CursorAngle, CursorColor, CursorStyle, GridStyle, LabelStyle, MultisheetStyle,
+    PinSelectionMode, PowerPortStyle,
 };
 use iced::widget::{Column, Space, button, column, container, row, scrollable, svg, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
+use oxide_types::routing_hud::HudColorScheme;
 use oxide_types::theme::ThemeId;
 
 use crate::app::view::dialogs::{
@@ -118,6 +120,16 @@ pub enum PrefMsg {
     DraftMultisheetStyle(MultisheetStyle),
     /// Update draft visible-grid render style (applies as live preview).
     DraftGridStyle(GridStyle),
+    /// Update the draft RoutingHUD color scheme (OrCAD X 26.1,
+    /// H2H-PLAN C4). Applies as live preview; persisted on Save.
+    DraftHudColorScheme(HudColorScheme),
+    /// OrCAD X 26.1 canvas cursor customization (H2H-PLAN C5). All
+    /// draft-only; committed on Save, reverted on Discard (#629 rule).
+    DraftCursorStyle(CursorStyle),
+    DraftCursorColor(CursorColor),
+    DraftCursorAngle(CursorAngle),
+    /// Altium snap targets (H2H-PLAN C13). Draft-only; committed on Save.
+    DraftSnapPreset(oxide_types::snap::SnapPreset),
     /// Toggle the experimental PCB GPU render. Applies as live preview,
     /// persisted on Save.
     DraftPcbGpuRender(bool),
@@ -271,6 +283,15 @@ pub struct PrefsView<'a> {
     pub draft_label_style: LabelStyle,
     pub draft_multisheet_style: MultisheetStyle,
     pub draft_grid_style: GridStyle,
+    /// OrCAD X 26.1 RoutingHUD color scheme draft (H2H-PLAN C4).
+    pub draft_hud_color_scheme: HudColorScheme,
+    /// OrCAD X 26.1 canvas cursor drafts (H2H-PLAN C5).
+    pub draft_cursor_style: CursorStyle,
+    pub draft_cursor_color: CursorColor,
+    /// Cursor angle preset derived from the draft f32 angle.
+    pub draft_cursor_angle: CursorAngle,
+    /// Altium snap-system preset draft (H2H-PLAN C13).
+    pub draft_snap_preset: oxide_types::snap::SnapPreset,
     pub draft_pcb_gpu_render: bool,
     pub draft_symbol_grid_size_mm: f32,
     pub draft_symbol_grid_style: GridStyle,
@@ -678,7 +699,14 @@ fn build_footer<'a>(dirty: bool) -> Option<Element<'a, PrefMsg>> {
         return None;
     }
     let footer_row: Element<'a, PrefMsg> = row![
-        text("● Unsaved changes").size(11).style(text_warning),
+        svg(crate::styles::glyph::dot(Color::WHITE))
+            .width(9)
+            .height(9)
+            .style(|theme: &Theme, _| iced::widget::svg::Style {
+                color: Some(theme.palette().warning),
+            }),
+        Space::new().width(4),
+        text("Unsaved changes").size(11).style(text_warning),
         Space::new().width(Length::Fill),
         discard_btn(),
         Space::new().width(12),

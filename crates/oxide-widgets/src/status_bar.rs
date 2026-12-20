@@ -3,10 +3,11 @@
 //! Supports text, key-value labels, and on/off indicators. Sections can be
 //! clickable. All colors from `ThemeTokens`.
 
-use iced::widget::{Row, button, container, row, space, text};
+use iced::widget::{Row, Space, button, container, row, space, svg, text};
 use iced::{Border, Element, Length};
 use oxide_types::theme::ThemeTokens;
 
+use crate::glyph;
 use crate::theme_ext;
 
 // ---------------------------------------------------------------------------
@@ -147,14 +148,10 @@ fn render_section<'a>(
         .into(),
 
         StatusContent::Indicator { label, on } => {
-            let (dot, dot_color) = if *on {
-                ("●", success_color)
-            } else {
-                ("○", muted_color)
-            };
+            let dot_color = if *on { success_color } else { muted_color };
             row![
-                text(dot).size(11).color(dot_color),
-                text(" ").size(11),
+                svg(glyph::dot(dot_color)).width(9).height(9),
+                Space::new().width(3),
                 text(label.clone()).size(11).color(text_color),
             ]
             .spacing(0)

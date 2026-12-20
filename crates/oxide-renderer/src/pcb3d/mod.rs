@@ -247,10 +247,12 @@ impl std::error::Error for RuntimeModelBridgeError {}
 
 mod board_mesh;
 mod glb;
+mod glb_writer;
 mod projection;
 
 pub use board_mesh::*;
 pub use glb::*;
+pub use glb_writer::*;
 pub use projection::*;
 
 pub(super) fn rect_vertices(origin: [f32; 2], width: f32, height: f32) -> Vec<[f32; 2]> {

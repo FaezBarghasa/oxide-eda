@@ -29,6 +29,7 @@ pub enum RuleViolationType {
     RoomPlacementViolation,
     AcidTrapViolation,
     CopperSliverViolation,
+    WireBondLengthOutOfRange,
 }
 
 /// Detailed design rule violation report with actionable delta metrics.
@@ -348,6 +349,27 @@ impl RuleViolation {
             actual_value: format!("{actual_angle_deg:.1}°"),
             location,
             object_ids: track_ids,
+        }
+    }
+
+    pub fn wire_bond_length_violation(
+        net: &str,
+        scope: RuleScope,
+        ball_type: &str,
+        min_length_um: i64,
+        max_length_um: i64,
+        actual_length_um: i64,
+    ) -> Self {
+        Self {
+            violation_type: RuleViolationType::WireBondLengthOutOfRange,
+            message: format!(
+                "Wire bond violation on net '{net}': {ball_type} bond length {actual_length_um}µm outside [{min_length_um}, {max_length_um}]µm"
+            ),
+            scope,
+            required_value: format!("[{min_length_um}, {max_length_um}] µm"),
+            actual_value: format!("{actual_length_um} µm"),
+            location: None,
+            object_ids: vec![net.to_string()],
         }
     }
 

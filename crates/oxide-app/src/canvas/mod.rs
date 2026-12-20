@@ -38,6 +38,10 @@ pub struct CanvasState {
     pub ctrl_held: bool,
     /// Whether Shift is currently held (for multi-select add).
     pub shift_held: bool,
+    /// Whether Alt is currently held (J5 — Altium `Alt+Click` →
+    /// `highlight_related_net_objects`: flood-highlight the net under
+    /// the click instead of selecting the hit item).
+    pub alt_held: bool,
     /// Drag-to-select: start position in world coordinates.
     select_drag_start: Option<(f64, f64)>,
     /// Drag-to-select: current end position in world coordinates.
@@ -314,9 +318,18 @@ pub struct CanvasViewPrefs<'a> {
     pub snap_grid_mm: f64,
     pub visible_grid_mm: f64,
     pub grid_style: crate::render_config::GridStyle,
+    /// OrCAD X 26.1 canvas cursor (H2H-PLAN C5) — committed values.
+    pub cursor_style: crate::render_config::CursorStyle,
+    pub cursor_color: crate::render_config::CursorColor,
+    pub cursor_angle_deg: f32,
+    /// Altium snap targets (H2H-PLAN C13), committed values.
+    pub snap_targets: oxide_types::snap::SnapTargets,
     pub auto_focus: bool,
     pub draw_mode: crate::app::DrawMode,
     pub wire_color_overrides: &'a std::collections::HashMap<uuid::Uuid, oxide_types::theme::Color>,
+    /// J5 — Altium net highlight (`highlight_net_under_cursor`): wire and
+    /// junction uuids painted in `colors.selection` instead of theme colors.
+    pub net_highlight: &'a std::collections::HashSet<uuid::Uuid>,
 }
 
 /// The schematic `canvas::Program` — a per-frame *view* of the app state,
@@ -745,6 +758,12 @@ pub enum CanvasEvent {
         world_x: f64,
         world_y: f64,
     },
+    /// Alt+Left-click (J5, Altium `Tools » Cross Select Mode` siblings):
+    /// highlight every wire/junction on the net under the click.
+    AltClicked {
+        world_x: f64,
+        world_y: f64,
+    },
     /// Double-click at world coordinates.
     DoubleClicked {
         world_x: f64,
@@ -788,9 +807,18 @@ mod tests {
             snap_grid_mm: 1.27,
             visible_grid_mm: 1.27,
             grid_style: crate::render_config::GridStyle::Dots,
+            cursor_style: crate::render_config::CursorStyle::Cross,
+            cursor_color: crate::render_config::CursorColor::Gray,
+            cursor_angle_deg: 0.0,
+            snap_targets: oxide_types::snap::SnapTargets::default(),
             auto_focus: false,
             draw_mode: crate::app::DrawMode::Ortho90,
             wire_color_overrides: overrides,
+            net_highlight: {
+                static EMPTY: std::sync::LazyLock<std::collections::HashSet<uuid::Uuid>> =
+                    std::sync::LazyLock::new(std::collections::HashSet::new);
+                &EMPTY
+            },
         }
     }
 

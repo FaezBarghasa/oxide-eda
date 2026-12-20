@@ -338,6 +338,38 @@ fn pin_map_subsection<'a>(
         return col.into();
     }
 
+    // F6 toolbar: the name heuristic + the default reverter. Both
+    // messages previously had handlers and no UI producer.
+    col = col.push(
+        row![
+            button(text("Auto-Match by Name").size(10).color(muted))
+                .padding([2, 8])
+                .on_press_with({
+                    let address = address.clone();
+                    move || LibraryMessage::EditorEvent {
+                        library_path: address.library_path.clone(),
+                        table: address.table.clone(),
+                        row_id: address.row_id,
+                        msg: EditorMsg::PinMapAutoMatchByName,
+                    }
+                }),
+            button(text("Clear Overrides").size(10).color(muted))
+                .padding([2, 8])
+                .on_press_with({
+                    let address = address.clone();
+                    move || LibraryMessage::EditorEvent {
+                        library_path: address.library_path.clone(),
+                        table: address.table.clone(),
+                        row_id: address.row_id,
+                        msg: EditorMsg::PinMapClearOverrides,
+                    }
+                }),
+            Space::new().width(Length::Fill).height(Length::Shrink),
+        ]
+        .spacing(6)
+        .align_y(iced::Alignment::Center),
+    );
+
     // Header row.
     col = col.push(
         row![

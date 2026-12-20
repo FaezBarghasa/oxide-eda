@@ -58,6 +58,8 @@ fn empty_board() -> PcbBoard {
         zones: vec![],
         graphics: vec![],
         texts: vec![],
+        flex_substacks: Vec::new(),
+        flex_notes: Vec::new(),
     }
 }
 
@@ -294,6 +296,7 @@ fn show_serialised_pcb_for_inspection() {
         pads: vec![],
         graphics: vec![],
         properties: vec![],
+        bodies: Vec::new(),
     });
     let snx = SnxPcb::new(board);
     let _ = snx.write_string().expect("serialise");
@@ -446,6 +449,7 @@ fn snxpcb_round_trip_with_data() {
         pads: vec![pad1, pad2],
         graphics: Vec::new(),
         properties: Vec::new(),
+        bodies: Vec::new(),
     };
     board.footprints.push(footprint);
 
@@ -698,4 +702,26 @@ fn schematic_extras_are_byte_identical_after_parse() {
         parsed.sheet.symbols[0].pin_uuids["VOUT"],
         Uuid::parse_str("0192a8c0-0001-7000-8000-000000000012").unwrap()
     );
+}
+
+#[test]
+fn migrate_lifts_down_level_versions_to_current() {
+    // H5: the migration rules are a plug-in table — today v1 is the
+    // first generation, so a down-level payload lifts its version
+    // stamp and an up-to-date one is left alone (idempotent).
+    let mut sheet = empty_sheet();
+    sheet.version = 0;
+    super::migrate_sheet(&mut sheet);
+    assert_eq!(sheet.version, super::CURRENT_FORMAT_VERSION);
+
+    // Idempotent: a second migration is a no-op.
+    super::migrate_sheet(&mut sheet);
+    assert_eq!(sheet.version, super::CURRENT_FORMAT_VERSION);
+
+    let mut board = PcbBoard {
+        version: 0,
+        ..PcbBoard::default()
+    };
+    super::migrate_board(&mut board);
+    assert_eq!(board.version, super::CURRENT_FORMAT_VERSION);
 }

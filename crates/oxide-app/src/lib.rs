@@ -42,9 +42,13 @@ pub mod keyboard_shortcuts_modal;
 pub mod keymap;
 pub mod library;
 pub mod menu_bar;
+pub mod mesh_shader;
 pub mod panels;
 pub mod passive_calculator_modal;
 pub mod pcb_canvas;
+#[cfg(test)]
+mod perf_budget_tests;
+pub mod plugins;
 pub mod preferences;
 pub mod render_config;
 pub mod renderer_scene_canvas;

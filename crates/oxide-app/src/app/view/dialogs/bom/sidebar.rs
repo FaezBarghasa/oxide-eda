@@ -5,7 +5,7 @@
 //! byte-for-byte, so the rendered sidebar is pixel-identical.
 
 use super::super::*;
-use iced::widget::{Column, Space, button, column, container, row, scrollable, text};
+use iced::widget::{Column, Space, button, column, container, row, scrollable, svg, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 
 use super::super::widgets::section_header;
@@ -246,10 +246,13 @@ impl Oxide {
             } else {
                 Color::from_rgba(1.0, 1.0, 1.0, 0.04)
             };
-            let inner = if on {
-                text("\u{2713}").size(9).color(Color::WHITE)
+            let inner: Element<'_, Message> = if on {
+                svg(crate::styles::glyph::check(Color::WHITE))
+                    .width(9)
+                    .height(9)
+                    .into()
             } else {
-                text(" ").size(9)
+                Space::new().width(9).height(9).into()
             };
             let pip = container(inner)
                 .width(14)

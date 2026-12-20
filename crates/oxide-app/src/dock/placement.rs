@@ -24,10 +24,15 @@ impl PanelPosition {
             | PanelKind::Components
             | PanelKind::Library
             | PanelKind::Signal => PanelPosition::Left,
-            PanelKind::Erc | PanelKind::Waveform | PanelKind::Telecom | PanelKind::McuConsole => {
-                PanelPosition::Bottom
-            }
+            PanelKind::Erc
+            | PanelKind::Waveform
+            | PanelKind::Telecom
+            | PanelKind::McuConsole
+            | PanelKind::SimulationDashboard => PanelPosition::Bottom,
+            PanelKind::Harness => PanelPosition::Right,
+            PanelKind::Repl => PanelPosition::Bottom,
             PanelKind::Navigator
+            | PanelKind::QuickNav
             | PanelKind::Properties
             | PanelKind::Messages
             | PanelKind::Filter

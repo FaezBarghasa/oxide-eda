@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxide-eda/schemas/snxlib.schema.json",
+  "title": "Oxide .snxlib manifest payload (canonical JSON shape)",
+  "description": "CI contract for the .snxlib manifest (H2H-PLAN Phase F7). The manifest is the git-diffable heart of a local-git library: library identity, mode (local-git vs database), workflow tier, users, and TSV table overrides. The hard invariant — library formats stay git-diffable — is what this schema pins.",
+  "type": "object",
+  "required": ["library"],
+  "properties": {
+    "library": {
+      "type": "object",
+      "required": ["name", "library_id"],
+      "properties": {
+        "name": { "type": "string", "description": "Library display name" },
+        "library_id": { "type": "string", "description": "Stable library UUID" },
+        "description": { "type": ["string", "null"] }
+      }
+    },
+    "mode": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["local_git", "database"] },
+        "url": { "type": "string" },
+        "auth": { "type": "string" }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string" },
+        "review_required": { "type": "boolean" },
+        "reviewers_required": { "type": "integer", "minimum": 0 },
+        "auto_lifecycle_promote": { "type": "string" }
+      }
+    },
+    "users": { "type": "object" },
+    "tables": {
+      "type": "array",
+      "description": "Optional TSV table overrides (Altium DBLib parity)",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "description": "Filename stem; file lives at tables/<name>.tsv" },
+          "classes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

@@ -466,24 +466,31 @@ fn view_params_section<'a>(
 
             let send_del = send.clone();
             let key_for_del = key_owned.clone();
-            let delete_btn = button(container(text("✕").size(11).color(muted)).padding([2, 8]))
-                .on_press_with(move || {
-                    send_del(BrowserEditMsg::DeleteParam {
-                        key: key_for_del.clone(),
-                    })
+            let delete_btn = button(
+                container(
+                    iced::widget::svg(crate::styles::glyph::close(muted))
+                        .width(11)
+                        .height(11),
+                )
+                .padding([2, 8]),
+            )
+            .on_press_with(move || {
+                send_del(BrowserEditMsg::DeleteParam {
+                    key: key_for_del.clone(),
                 })
-                .style(move |_: &Theme, _| iced::widget::button::Style {
-                    background: Some(iced::Background::Color(iced::Color::from_rgba(
-                        1.0, 1.0, 1.0, 0.04,
-                    ))),
-                    text_color: muted,
-                    border: Border {
-                        width: 1.0,
-                        radius: 3.0.into(),
-                        color: border,
-                    },
-                    ..iced::widget::button::Style::default()
-                });
+            })
+            .style(move |_: &Theme, _| iced::widget::button::Style {
+                background: Some(iced::Background::Color(iced::Color::from_rgba(
+                    1.0, 1.0, 1.0, 0.04,
+                ))),
+                text_color: muted,
+                border: Border {
+                    width: 1.0,
+                    radius: 3.0.into(),
+                    color: border,
+                },
+                ..iced::widget::button::Style::default()
+            });
 
             col = col.push(
                 row![
@@ -526,32 +533,37 @@ fn close_x<'a>(
     let text_c = theme_ext::text_secondary(tokens);
     let border = theme_ext::border_color(tokens);
     let lib_owned = library_path.to_path_buf();
-    button(container(text("\u{00D7}".to_string()).size(14).color(text_c)).padding([0, 6]))
-        .on_press(LibraryMessage::BrowserEdit {
-            library_path: lib_owned,
-            msg: BrowserEditMsg::Cancel,
-        })
-        .style(move |_: &Theme, status: iced::widget::button::Status| {
-            let bg = match status {
-                iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                    iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
-                )),
-                _ => Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.03,
-                ))),
-            };
-            iced::widget::button::Style {
-                background: bg,
-                border: Border {
-                    width: 1.0,
-                    radius: 3.0.into(),
-                    color: border,
-                },
-                text_color: text_c,
-                ..iced::widget::button::Style::default()
-            }
-        })
-        .into()
+    button(
+        iced::widget::svg(crate::styles::glyph::close(text_c))
+            .width(14)
+            .height(14),
+    )
+    .padding([0, 6])
+    .on_press(LibraryMessage::BrowserEdit {
+        library_path: lib_owned,
+        msg: BrowserEditMsg::Cancel,
+    })
+    .style(move |_: &Theme, status: iced::widget::button::Status| {
+        let bg = match status {
+            iced::widget::button::Status::Hovered => Some(iced::Background::Color(
+                iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            )),
+            _ => Some(iced::Background::Color(iced::Color::from_rgba(
+                1.0, 1.0, 1.0, 0.03,
+            ))),
+        };
+        iced::widget::button::Style {
+            background: bg,
+            border: Border {
+                width: 1.0,
+                radius: 3.0.into(),
+                color: border,
+            },
+            text_color: text_c,
+            ..iced::widget::button::Style::default()
+        }
+    })
+    .into()
 }
 
 pub(crate) fn short_uuid(u: &uuid::Uuid) -> String {

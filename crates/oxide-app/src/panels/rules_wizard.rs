@@ -18,11 +18,20 @@ pub fn view_rules_wizard<'a>(
     col = col.push(section_title("Rules & Constraints Wizard", &ctx.tokens));
     col = col.push(separator(&ctx.tokens));
 
+    // Altium AD26 design-rule categories (D9): all ten — plane,
+    // placement, testpoint, electrical, manufacturing, mask,
+    // high-speed, SMT, routing, signal-integrity.
     let categories = [
         RuleCategory::Electrical,
         RuleCategory::Routing,
         RuleCategory::HighSpeed,
         RuleCategory::Manufacturing,
+        RuleCategory::Plane,
+        RuleCategory::Placement,
+        RuleCategory::Testpoint,
+        RuleCategory::Mask,
+        RuleCategory::Smt,
+        RuleCategory::SignalIntegrity,
     ];
     let mut cat_row = row![].spacing(4);
     for cat in categories {

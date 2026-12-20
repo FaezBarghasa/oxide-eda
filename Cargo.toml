@@ -33,6 +33,7 @@ members = [
     "crates/oxide-cli",
     "crates/oxide-altium-importer",
     "crates/oxide-sexpr-importer",
+    "crates/oxide-skills",
     "xtask",
 ]
 # A bare `cargo build` / `cargo test` at the root only builds the daily-
@@ -111,9 +112,17 @@ iced_aw = { version = "0.14.0", default-features = false, features = [
     "badge",
 ] }
 
+# Local neural-network inference (Burn stack — pure Rust, no Python).
+# The `flex` feature is the pure-Rust CPU backend (Burn 0.22 deprecates
+# burn-ndarray): deterministic headless training/inference and zero wgpu
+# duplication (AGENTS.md §1 single-wgpu-version gate).
+burn = { version = "0.22", default-features = false, features = ["std", "optim", "flex"] }
+
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+memmap2 = "0.9"
+jsonschema = "0.18"
 toml = "1.1.6"
 semver = { version = "1", features = ["serde"] }
 
@@ -249,6 +258,16 @@ unused_must_use = "deny"
 # `workspace = true`. A lint added above does NOT reach it automatically —
 # it must be hand-copied into crates/oxide-app/Cargo.toml at the same
 # level, which scripts/check_lint_lockstep.sh now fails CI over (#570).
+
+[profile.dev]
+# Disk-light dev/test builds. Full debug info (`debug = true`, the
+# default) makes every .rlib and binary carry complete DWARF; two such
+# builds have already filled the disk (100%, 212M free). `debug = 1`
+# keeps line tables — backtraces and rust-gdb still work — while
+# dropping the bulk of the debug info. `incremental` stays on for fast
+# rebuilds; `scripts/test.sh --keep` vs plain `scripts/test.sh` decides
+# whether target/ survives the run.
+debug = 1
 
 [profile.release]
 lto = "thin"

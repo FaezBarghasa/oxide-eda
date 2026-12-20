@@ -172,6 +172,7 @@ fn parse_footprint(node: &SExpr) -> Footprint {
         pads,
         properties: Vec::new(),
         graphics: Vec::new(),
+        bodies: Vec::new(),
     }
 }
 

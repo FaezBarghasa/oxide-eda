@@ -37,6 +37,8 @@ fn mock_board() -> PcbBoard {
         zones: Vec::new(),
         graphics: Vec::new(),
         texts: Vec::new(),
+        flex_substacks: Vec::new(),
+        flex_notes: Vec::new(),
     };
 
     // Add track obstacle

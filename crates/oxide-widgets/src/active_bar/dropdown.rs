@@ -46,6 +46,7 @@ use iced::widget::{Column, Space, button, container, row, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 use oxide_types::theme::ThemeTokens;
 
+use crate::glyph;
 use crate::theme_ext;
 
 /// One row inside the dropdown. The widget walks the slice in order
@@ -82,6 +83,8 @@ where
     pub checked: bool,
     /// Optional right-aligned shortcut text (e.g. "Shift+E").
     pub shortcut: Option<String>,
+    /// Optional trailing disclosure glyph (submenu chevron).
+    pub trailing: Option<svg::Handle>,
     /// `true` greys the row out and ignores clicks.
     pub disabled: bool,
     /// Message published when the user clicks this row. `None` =
@@ -97,6 +100,7 @@ impl<M: 'static + Clone> DropdownItem<M> {
             icon: None,
             checked: false,
             shortcut: None,
+            trailing: None,
             disabled: false,
             on_press: Some(on_press),
         }
@@ -117,6 +121,13 @@ impl<M: 'static + Clone> DropdownItem<M> {
     /// Builder: attach a right-aligned shortcut hint.
     pub fn shortcut(mut self, hint: impl Into<String>) -> Self {
         self.shortcut = Some(hint.into());
+        self
+    }
+
+    /// Builder: attach a trailing disclosure glyph, tinted with the row
+    /// text colour so theme/disabled state read through.
+    pub fn trailing(mut self, handle: svg::Handle) -> Self {
+        self.trailing = Some(handle);
         self
     }
 
@@ -181,6 +192,7 @@ where
                     icon,
                     checked,
                     shortcut,
+                    trailing,
                     disabled,
                     on_press,
                 } = item;
@@ -218,11 +230,19 @@ where
                     .spacing(8)
                     .align_y(iced::Alignment::Center)
                     .width(Length::Shrink);
+                if let Some(handle) = trailing {
+                    right =
+                        right.push(svg(handle).width(10).height(10).style(move |_: &Theme, _| {
+                            iced::widget::svg::Style {
+                                color: Some(row_text_c),
+                            }
+                        }));
+                }
                 if let Some(s) = shortcut {
                     right = right.push(text(s).size(11).color(muted));
                 }
                 if checked {
-                    right = right.push(text("\u{2713}").size(13).color(accent));
+                    right = right.push(svg(glyph::check(accent)).width(12).height(12));
                 }
                 row_w = row_w
                     .push(Space::new().width(Length::Fixed(20.0)))

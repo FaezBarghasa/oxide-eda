@@ -28,4 +28,31 @@ pub enum SelectionRequest {
     /// lands on an already-selected item — used for the Active Bar "Drag"
     /// action. Cleared on Escape or after the next click commits.
     ArmDrag,
+    /// J4 — Altium `Shift+F` Find Similar Objects: expand the current
+    /// selection to every object matching the pivot's properties
+    /// (`oxide_types::find_similar`, default criteria).
+    FindSimilar,
+    /// J4 — `selection_memory` catalog command: cycle the current
+    /// selection through the non-empty selection-memory slots (wrapping).
+    /// When no slot has been stored yet, stores the current selection
+    /// into slot 1. The per-slot Ctrl+1..8 / Alt+1..8 chords remain the
+    /// direct store/recall path.
+    CycleSelectionMemory,
+    /// J5 — Altium net highlight under the cursor (`highlight_net_under_cursor`,
+    /// backtick): flood the net under the cursor (or the selected wire) and
+    /// paint its wires + junctions in `colors.selection`.
+    HighlightNetUnderCursor,
+    /// J5 — highlight + select every wire/junction on the same net as the
+    /// selected wire (or the wire under the cursor).
+    HighlightRelatedNetObjects,
+    /// J5 — `clear_net_highlighting`: drop the temporary net highlight.
+    ClearNetHighlight,
+    /// J5 — `next_highlighted_net_item`: move the selection to the next
+    /// wire/junction on the highlighted net, in sheet order (wraps).
+    NextHighlightedNetItem,
+    /// J5 — `previous_highlighted_net_item`: same, walking backwards.
+    PreviousHighlightedNetItem,
+    /// J5 — `toggle_cross_select_mode` (Ctrl+Shift+X): flip the
+    /// schematic↔PCB selection mirroring flag.
+    ToggleCrossSelectMode,
 }

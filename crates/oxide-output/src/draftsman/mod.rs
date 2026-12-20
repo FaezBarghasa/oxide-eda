@@ -90,6 +90,10 @@ pub struct DraftsmanSheet {
     pub size: SheetSize,
     pub views: Vec<DrawingView>,
     pub dimensions: Vec<DimensionKind>,
+    /// GD&T feature-control-frame callouts (G1, ASME Y14.5 / ISO
+    /// 128). Rendered as a callout block on the sheet; the fabrication
+    /// sheet ships with a standard flatness frame from `new`.
+    pub gdt_frames: Vec<FeatureControlFrame>,
 }
 
 impl DraftsmanSheet {
@@ -100,6 +104,7 @@ impl DraftsmanSheet {
             size,
             views: Vec::new(),
             dimensions: Vec::new(),
+            gdt_frames: Vec::new(),
         }
     }
 }
@@ -136,6 +141,22 @@ impl DraftsmanDocument {
             table: DrillTable::default(),
         });
         doc.sheets.push(sheet1);
+
+        // G1: standard fabrication GD&T callouts (ASME Y14.5) — a
+        // form tolerance (flatness) and an orientation tolerance
+        // referenced to datum A. Users add location/profile frames
+        // through the same `gdt_frames` field.
+        doc.sheets[0].gdt_frames.push(FeatureControlFrame::new(
+            GeometricCharacteristic::Flatness,
+            0.100,
+        ));
+        doc.sheets[0].gdt_frames.push(FeatureControlFrame {
+            primary_datum: Some(DatumReference {
+                label: "A".to_string(),
+                modifier: None,
+            }),
+            ..FeatureControlFrame::new(GeometricCharacteristic::Perpendicularity, 0.050)
+        });
 
         let mut sheet2 = DraftsmanSheet::new(2, "Top Assembly Drawing", SheetSize::A3Landscape);
         sheet2.views.push(DrawingView::AssemblyView {
@@ -282,6 +303,25 @@ impl DraftsmanDocument {
                         position_mm[0], position_mm[1]
                     ));
                 }
+            }
+        }
+
+        // G1: GD&T callout block (ASME Y14.5 / ISO 128). The frames
+        // render through `FeatureControlFrame::to_standard_string`,
+        // the same string the GD&T engine tests pin.
+        if !sheet.gdt_frames.is_empty() {
+            let bx = 20.0;
+            let by = height_mm - 60.0;
+            svg.push_str(&format!(
+                "  <!-- GD&T Callouts -->\n  <text x=\"{bx:.1}\" y=\"{by:.1}\" class=\"title\">GD&T (ASME Y14.5)</text>\n"
+            ));
+            let mut fy = by + 6.0;
+            for frame in &sheet.gdt_frames {
+                svg.push_str(&format!(
+                    "  <text x=\"{bx:.1}\" y=\"{fy:.1}\" class=\"table-cell\">{}</text>\n",
+                    frame.to_standard_string()
+                ));
+                fy += 4.5;
             }
         }
 

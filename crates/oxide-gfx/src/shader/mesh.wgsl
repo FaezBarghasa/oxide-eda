@@ -18,6 +18,27 @@ struct Camera {
 @group(0) @binding(0)
 var<uniform> camera: Camera;
 
+/// H2H-PLAN B2 — light rig for `oxide-cli render` parity with KiCad
+/// `pcb render`'s `--light-top/bottom/side/camera`. Every light is a
+/// `vec4`: rgb colour × master intensity in `.a` (0 = disabled). The
+/// directions are derived on the CPU side (`--light-side-elevation`,
+/// eye position). With the default rig (all intensities 0) shading is
+/// exactly the base two-sided Lambert below, so existing renders are
+/// byte-identical.
+struct LightRig {
+    top: vec4<f32>,
+    bottom: vec4<f32>,
+    side: vec4<f32>,
+    cam: vec4<f32>,
+    top_dir: vec4<f32>,
+    side_dir: vec4<f32>,
+    cam_pos: vec4<f32>,
+    key_dir: vec4<f32>,
+}
+
+@group(1) @binding(0)
+var<uniform> rig: LightRig;
+
 struct MeshVertex {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -28,6 +49,7 @@ struct VertexOut {
     @builtin(position) clip_pos: vec4<f32>,
     @location(0) color: vec4<f32>,
     @location(1) normal: vec3<f32>,
+    @location(2) world_pos: vec3<f32>,
 }
 
 @vertex
@@ -36,6 +58,7 @@ fn vs_main(v: MeshVertex) -> VertexOut {
     out.clip_pos = camera.view_proj * vec4<f32>(v.position, 1.0);
     out.color = v.color;
     out.normal = v.normal;
+    out.world_pos = v.position;
     return out;
 }
 
@@ -45,9 +68,24 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // keeps back faces lit when cull_mode is None (board 3D views orbit
     // freely; winding discipline is the mesh builder's job, not the
     // light's).
-    let light = normalize(vec3<f32>(0.4, 0.65, 0.75));
+    let light = normalize(rig.key_dir.xyz);
     let n = normalize(in.normal);
     let ndl = abs(dot(n, light));
-    let lambert = 0.35 + 0.65 * ndl;
+    var lambert = vec3<f32>(0.35 + 0.65 * ndl);
+    // Rig lights add on top of the base look (B2). Each contributes
+    // colour × intensity × |n·dir|; intensity 0 (default) skips it.
+    if rig.top.a > 0.0 {
+        lambert += rig.top.rgb * (rig.top.a * abs(dot(n, normalize(rig.top_dir.xyz))));
+    }
+    if rig.bottom.a > 0.0 {
+        lambert += rig.bottom.rgb * (rig.bottom.a * abs(dot(n, -normalize(rig.top_dir.xyz))));
+    }
+    if rig.side.a > 0.0 {
+        lambert += rig.side.rgb * (rig.side.a * abs(dot(n, normalize(rig.side_dir.xyz))));
+    }
+    if rig.cam.a > 0.0 {
+        let cam_dir = normalize(rig.cam_pos.xyz - in.world_pos);
+        lambert += rig.cam.rgb * (rig.cam.a * abs(dot(n, cam_dir)));
+    }
     return vec4<f32>(in.color.rgb * lambert, in.color.a);
 }

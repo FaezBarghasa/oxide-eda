@@ -38,6 +38,20 @@ impl SchematicCanvas<'_> {
             state.last_click_time = Some(now);
             state.last_click_world = Some((wx, wy));
 
+            // Alt+Click — Altium's "highlight related net objects": the
+            // click floods the net under the cursor instead of selecting
+            // the hit item (J5). Takes priority over the hit classification
+            // below: Alt+Click on an already-selected item must still
+            // highlight, not start a drag.
+            if state.alt_held {
+                return Some(canvas::Action::publish(Message::CanvasEvent(
+                    CanvasEvent::AltClicked {
+                        world_x: wx,
+                        world_y: wy,
+                    },
+                )));
+            }
+
             // Classify the click target:
             //   - hit an already-selected item  → defer click, prepare drag
             //   - hit an unselected item       → publish click (selects it), prepare drag

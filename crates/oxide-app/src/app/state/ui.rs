@@ -1,8 +1,11 @@
 //! UI-surface state — theme, tool overlays, modal flags, dropdown and
 //! command-palette state. Split from `app/state.rs` as pure code motion.
 
-use crate::render_config::{GridStyle, LabelStyle, MultisheetStyle, PowerPortStyle};
+use crate::render_config::{
+    CursorColor, CursorStyle, GridStyle, LabelStyle, MultisheetStyle, PowerPortStyle,
+};
 use oxide_types::coord::Unit;
+use oxide_types::routing_hud::HudColorScheme;
 use oxide_types::theme::ThemeId;
 
 use super::{
@@ -14,6 +17,17 @@ pub struct UiState {
     pub theme_id: ThemeId,
     pub unit: Unit,
     pub grid_visible: bool,
+    /// 3D viewport fly-through (H2H-PLAN B6): auto-orbit animation.
+    /// The badge's Fly-through toggle flips it; each tick advances
+    /// `flythrough_yaw` and re-arms the ticker while it stays on.
+    pub flythrough: bool,
+    /// Current fly-through orbit yaw (radians) — the animated source
+    /// the 3D viewport reads while `flythrough` is on.
+    pub flythrough_yaw: f32,
+    /// Last-visibility recall state (OrCAD X 26.1, H2H-PLAN C6): the
+    /// active layer + hidden-layer set saved before the last layer
+    /// cycle, restored by `recall_last_layer_visibility`.
+    pub last_layer_state: Option<(Option<String>, std::collections::HashSet<String>)>,
     pub snap_enabled: bool,
     pub cursor_x: f64,
     pub cursor_y: f64,
@@ -103,6 +117,37 @@ pub struct UiState {
     pub preferences_draft_multisheet_style: MultisheetStyle,
     pub grid_style: GridStyle,
     pub preferences_draft_grid_style: GridStyle,
+    /// OrCAD X 26.1 customizable RoutingHUD color scheme (H2H-PLAN C4).
+    /// The live value the routing HUD overlay renders with; the draft
+    /// mirror gives Preferences cancel/discard something to revert to.
+    /// Persisted via `fonts::write_hud_color_scheme_pref` on Save.
+    pub hud_color_scheme: HudColorScheme,
+    /// Draft mirror of [`Self::hud_color_scheme`] for Preferences
+    /// cancel/discard.
+    pub preferences_draft_hud_color_scheme: HudColorScheme,
+    /// OrCAD X 26.1 customizable canvas cursor (H2H-PLAN C5): style +
+    /// colour + angle, persisted via `fonts`. The canvas overlay
+    /// (`draw_placement_x`) renders the glyph from these fields.
+    pub cursor_style: CursorStyle,
+    pub cursor_color: CursorColor,
+    pub cursor_angle_deg: f32,
+    /// Draft mirrors for Preferences cancel/discard.
+    pub preferences_draft_cursor_style: CursorStyle,
+    pub preferences_draft_cursor_color: CursorColor,
+    pub preferences_draft_cursor_angle_deg: f32,
+    /// OrCAD X 26.1 P2P measurement (H2H-PLAN C11): armed mode
+    /// (None = off), in-progress clicked points, and the retained
+    /// completed measurements drawn on the canvas until cleared.
+    pub measure_mode: Option<oxide_types::measure::MeasureMode>,
+    pub measure_points: Vec<oxide_types::schematic::Point>,
+    pub retained_measurements: Vec<oxide_types::measure::RetainedMeasurement>,
+    pub measure_next_id: u64,
+    /// Altium snap system (H2H-PLAN C13): active snap targets. The
+    /// grid term gates the classic snap-to-grid; endpoint/midpoint/
+    /// center terms attract clicks to sheet/board geometry.
+    pub snap_targets: oxide_types::snap::SnapTargets,
+    /// Draft mirror of [`Self::snap_targets`] for Preferences.
+    pub preferences_draft_snap_targets: oxide_types::snap::SnapTargets,
     /// Saved PCB GPU-render toggle (experimental). The *effective* live value
     /// used by rendering is `PcbCanvas::gpu_render` (updated immediately on
     /// draft change for live preview, like `render_config` globals for
@@ -293,6 +338,16 @@ pub struct UiState {
     pub net_colors: std::collections::HashMap<String, oxide_types::theme::Color>,
     /// AutoFocus mode — when true, non-selected items dim on the canvas.
     pub auto_focus: bool,
+    /// J5 — Altium net highlight (`highlight_net_under_cursor`): uuids
+    /// of the wires and junctions on the highlighted net. Empty = no
+    /// highlight. Rendered with `colors.selection` in the schematic
+    /// snapshot; cleared by `clear_net_highlighting`.
+    pub net_highlight: std::collections::HashSet<uuid::Uuid>,
+    /// J5 — Altium `Tools » Cross Select Mode` (Ctrl+Shift+X): when
+    /// enabled, selecting objects in the schematic selects the matching
+    /// footprints on the PCB and vice versa. Purely UI state; off at
+    /// boot so existing selection tests are unaffected.
+    pub cross_select_mode: bool,
     /// Annotate dialog open flag. When true, the Annotate-Schematics modal
     /// covers the canvas with its preview + confirm-apply UI.
     pub annotate_dialog_open: bool,
@@ -407,6 +462,11 @@ impl UiState {
             || self.preferences_draft_label_style != self.label_style
             || self.preferences_draft_multisheet_style != self.multisheet_style
             || self.preferences_draft_grid_style != self.grid_style
+            || self.preferences_draft_hud_color_scheme != self.hud_color_scheme
+            || self.preferences_draft_cursor_style != self.cursor_style
+            || self.preferences_draft_cursor_color != self.cursor_color
+            || self.preferences_draft_cursor_angle_deg != self.cursor_angle_deg
+            || self.preferences_draft_snap_targets != self.snap_targets
             || self.preferences_draft_pcb_gpu_render != self.pcb_gpu_render
             || self.preferences_draft_symbol_grid_style != self.symbol_grid_style
             // Exact `!=` on the f32 is deliberate: the picker assigns from

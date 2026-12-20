@@ -52,7 +52,9 @@ pub fn bar_items(
         ..ActiveBarButton::default()
     }));
     items.push(ActiveBarItem::Button(ActiveBarButton {
-        icon: ActiveBarIcon::Glyph("\u{2192}"),
+        icon: ActiveBarIcon::Svg(crate::styles::glyph::arrow_right(
+            oxide_widgets::theme_ext::text_primary(&oxide_types::theme::theme_tokens(theme_id)),
+        )),
         tooltip: "Place Pin".into(),
         enabled: true,
         selected: active_tool == SymbolTool::AddPin,
@@ -191,7 +193,9 @@ fn dropdown_trigger_items(
         ),
         dual(
             "Pin (left-click places a pin, right-click for variants)",
-            ActiveBarIcon::Glyph("\u{2192}"),
+            ActiveBarIcon::Svg(crate::styles::glyph::arrow_right(
+                oxide_widgets::theme_ext::text_primary(&oxide_types::theme::theme_tokens(tid)),
+            )),
             SymActiveBarMenu::Pin,
             Some(SymbolEditorMsg::SetTool(SymbolToolMsg::AddPin)),
         ),

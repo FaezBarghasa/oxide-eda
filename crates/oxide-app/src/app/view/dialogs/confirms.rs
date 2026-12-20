@@ -6,7 +6,7 @@
 //! `Oxide` view impl, split across sibling files.
 
 use super::*;
-use iced::widget::{Space, button, column, container, row, scrollable, text};
+use iced::widget::{Space, button, column, container, row, scrollable, svg, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 
 use super::widgets::{
@@ -63,9 +63,14 @@ impl Oxide {
                 let subtitle_owned = subtitle.to_string();
                 button(
                     column![
-                        text(format!("\u{2192} {}", title_owned))
-                            .size(12)
-                            .color(text_c),
+                        row![
+                            svg(crate::styles::glyph::arrow_right(text_c))
+                                .width(12)
+                                .height(12),
+                            Space::new().width(4),
+                            text(title_owned).size(12).color(text_c),
+                        ]
+                        .align_y(iced::Alignment::Center),
                         text(subtitle_owned).size(10).color(text_muted),
                     ]
                     .spacing(4)

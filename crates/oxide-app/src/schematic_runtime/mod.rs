@@ -234,6 +234,13 @@ pub fn draw_power_port_preview(
     );
 }
 
+/// Render a schematic snapshot into `frame`.
+///
+/// Eight arguments, not a struct: the render surface is one flat tuple of
+/// what the canvas paints (frame, snapshot, transform, colours, bounds, and
+/// the three colour-decision sets), and every caller already holds all
+/// eight from [`CanvasViewPrefs`]. A params struct would only rename them.
+#[allow(clippy::too_many_arguments)]
 pub fn render_schematic(
     frame: &mut canvas::Frame,
     snapshot: &SchematicRenderSnapshot,
@@ -242,6 +249,7 @@ pub fn render_schematic(
     bounds: Rectangle,
     focus_set: Option<&HashSet<uuid::Uuid>>,
     wire_color_overrides: Option<&HashMap<uuid::Uuid, ThemeColor>>,
+    net_highlight: Option<&HashSet<uuid::Uuid>>,
 ) {
     render_schematic_with_renderer(
         frame,
@@ -251,9 +259,11 @@ pub fn render_schematic(
         bounds,
         focus_set,
         wire_color_overrides,
+        net_highlight,
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_schematic_with_renderer(
     frame: &mut canvas::Frame,
     snapshot: &SchematicRenderSnapshot,
@@ -262,6 +272,7 @@ fn render_schematic_with_renderer(
     bounds: Rectangle,
     focus_set: Option<&HashSet<uuid::Uuid>>,
     wire_color_overrides: Option<&HashMap<uuid::Uuid, ThemeColor>>,
+    net_highlight: Option<&HashSet<uuid::Uuid>>,
 ) {
     let renderer_snapshot = build_renderer_snapshot(
         snapshot,
@@ -270,6 +281,7 @@ fn render_schematic_with_renderer(
         bounds,
         focus_set,
         wire_color_overrides,
+        net_highlight,
     );
     if renderer_snapshot.wires.is_empty()
         && renderer_snapshot.junctions.is_empty()

@@ -17,16 +17,6 @@ mod print_preview;
 
 use super::*;
 
-// ── Submenu chevron — single source of truth ─────────────────────────
-//
-// Right-pointing angle quote (U+203A), NOT the BLACK RIGHT-POINTING
-// TRIANGLE (U+25B6) which Windows renders via the colour emoji font.
-// Same glyph the menu_bar dropdowns use; the matching size below keeps
-// every submenu launcher visually aligned across the whole app
-// (canvas right-click, project-tree right-click, File/Edit/View menu).
-const SUBMENU_ARROW: &str = "›";
-const SUBMENU_ARROW_SIZE: f32 = 18.0;
-
 /// Chrome strip search bar width in pixels — the widest it ever gets;
 /// `chrome_search_bar_geometry` shrinks it below this on narrow windows.
 pub(crate) const CHROME_SEARCH_BAR_WIDTH: f32 = 440.0;
@@ -675,6 +665,128 @@ impl Oxide {
                 .width(Length::Fill)
                 .height(Length::Fill);
                 stack![base, content_shader].into()
+            } else if pcb_canvas.gpu_render
+                && pcb_canvas.view_mode_3d_mirror.get()
+                && let Some(board) = self.active_pcb()
+                // 3D MID DRC (Altium `3DMID_DRC1..3_AD26`, H2H-PLAN B3):
+                // bodies in collision tint red via the collision set.
+                && let Some(mesh) =
+                    pcb_canvas.gpu_mesh(board, &crate::pcb_canvas::mid_drc_collisions(board))
+            {
+                // H2H-PLAN B1/B3 — the wgpu 3D viewport. Stack order:
+                //   1. CPU canvas below — paints the dark background and
+                //      owns the orbit/pan/zoom pointer handling;
+                //   2. the mesh shader — depth-tested extruded board mesh
+                //      (substrate, per-layer copper, via barrels, footprint
+                //      bodies) through the ONE renderer stack (AGENTS.md
+                //      §1);
+                //   3. the badge above — so the hotkey/orbit hints are never
+                //      covered by the mesh.
+                let generation = pcb_canvas.scene_generation();
+                let (mirror_yaw, pitch, zoom, pan_x, pan_y) =
+                    *pcb_canvas.camera_3d_state_mirror.borrow();
+                // Fly-through (H2H-PLAN B6): the animated yaw source
+                // replaces the orbit-drag yaw while the ticker runs.
+                let yaw = if self.ui_state.flythrough {
+                    self.ui_state.flythrough_yaw
+                } else {
+                    mirror_yaw
+                };
+                let (_offset_x, _offset_y, scale) = pcb_canvas.live_camera();
+                // Pan is a pixel drag; convert to mm with the live 2D
+                // camera's scale (the one scale home — ADR-0001 §A1).
+                let scale = if scale > 0.0 { scale } else { 4.0 };
+                let (x0, y0, x1, y1) =
+                    oxide_renderer::pcb3d::board_bounds(board).unwrap_or((0.0, 0.0, 50.0, 50.0));
+                let centre = [
+                    ((x0 + x1) / 2.0 + pan_x as f64 / scale as f64) as f32,
+                    ((y0 + y1) / 2.0 + pan_y as f64 / scale as f64) as f32,
+                    0.0,
+                ];
+                let extent = ((x1 - x0).max(y1 - y0)).max(1.0) as f32;
+                let camera = crate::mesh_shader::Camera3d {
+                    yaw,
+                    pitch,
+                    zoom,
+                    centre,
+                    extent,
+                };
+                let mesh_shader = shader(crate::mesh_shader::MeshShaderProgram::new(
+                    mesh,
+                    Some(generation),
+                    camera,
+                    oxide_gfx::pipeline::mesh::LightRig::default(),
+                ))
+                .width(Length::Fill)
+                .height(Length::Fill);
+                let badge_card = container(
+                    column![
+                        iced::widget::text("3D VIEWPORT MODE (Altium / KiCad Parity)")
+                            .size(13)
+                            .color(iced::Color::from_rgb(0.0, 0.9, 1.0)),
+                        iced::widget::text("Hotkeys: '2' for 2D Layout Mode | '3' for 3D Viewport")
+                            .size(11)
+                            .color(iced::Color::from_rgb(0.9, 0.9, 0.9)),
+                        iced::widget::text("Orbit: Drag with Middle/Right Mouse | Zoom: Mouse Wheel | Pan: Shift+Drag")
+                            .size(10)
+                            .color(iced::Color::from_rgba(0.7, 0.7, 0.7, 0.9)),
+                        // Fly-through (H2H-PLAN B6): auto-orbit the
+                        // board — the ticker advances the orbit yaw.
+                        iced::widget::button(
+                            iced::widget::text(if self.ui_state.flythrough {
+                                "Fly-through: ON — click to stop"
+                            } else {
+                                "Fly-through: OFF — click to auto-orbit the board"
+                            })
+                            .size(10)
+                            .color(iced::Color::from_rgb(0.0, 0.9, 1.0)),
+                        )
+                        .on_press(Message::Ui(UiMsg::ToggleFlythrough))
+                        .padding([4, 8])
+                        .style(
+                            |_: &iced::Theme, _status: iced::widget::button::Status| {
+                                iced::widget::button::Style {
+                                    background: Some(iced::Background::Color(
+                                        iced::Color::from_rgba(0.1, 0.13, 0.18, 0.9),
+                                    )),
+                                    border: iced::Border {
+                                        width: 1.0,
+                                        radius: 3.0.into(),
+                                        color: iced::Color::from_rgba(0.0, 0.85, 1.0, 0.6),
+                                    },
+                                    text_color: iced::Color::WHITE,
+                                    ..Default::default()
+                                }
+                            },
+                        ),
+                    ]
+                    .spacing(2),
+                )
+                .padding([8, 12])
+                .style(|_: &iced::Theme| iced::widget::container::Style {
+                    background: Some(iced::Background::Color(iced::Color::from_rgba(
+                        0.06, 0.08, 0.12, 0.94,
+                    ))),
+                    border: iced::Border {
+                        width: 1.0,
+                        radius: 4.0.into(),
+                        color: iced::Color::from_rgba(0.0, 0.85, 1.0, 0.8),
+                    },
+                    ..Default::default()
+                });
+                let badge = container(badge_card)
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .align_x(iced::Alignment::Start)
+                    .align_y(iced::Alignment::Start)
+                    .padding(iced::Padding {
+                        top: 20.0,
+                        right: 20.0,
+                        bottom: 0.0,
+                        left: 20.0,
+                    });
+                let mesh_shader_el: Element<'_, Message> = mesh_shader.into();
+                stack![base, mesh_shader_el, badge].into()
             } else {
                 base
             }

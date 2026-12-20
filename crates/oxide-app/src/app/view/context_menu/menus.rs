@@ -13,7 +13,7 @@
 
 use super::*;
 
-use super::items::{dd_disabled, dd_kb, dd_msg, submenu_launcher};
+use super::items::{dd_disabled, dd_disabled_submenu, dd_kb, dd_msg, submenu_launcher};
 use crate::icons as ic;
 use oxide_types::theme::{ThemeId, ThemeTokens};
 use oxide_widgets::active_bar_dropdown::DropdownEntry;
@@ -23,6 +23,7 @@ use oxide_widgets::active_bar_dropdown::DropdownEntry;
 /// the pure builder runs.
 pub(super) struct CanvasShortcuts {
     pub find: String,
+    pub find_similar: String,
     pub cut: String,
     pub copy: String,
     pub paste: String,
@@ -132,6 +133,7 @@ impl Oxide {
         // back to the historic Altium defaults when a command is unbound.
         let sc = CanvasShortcuts {
             find: self.keymap_shortcut_label("find", "Ctrl+F"),
+            find_similar: self.keymap_shortcut_label("find_similar_objects", "Shift+F"),
             cut: self.keymap_shortcut_label("cut", "Ctrl+X"),
             copy: self.keymap_shortcut_label("copy", "Ctrl+C"),
             paste: self.keymap_shortcut_label("paste", "Ctrl+V"),
@@ -190,10 +192,11 @@ pub(super) fn canvas_menu_entries(
 ) -> Vec<DropdownEntry<Message>> {
     let mut v: Vec<DropdownEntry<Message>> = Vec::with_capacity(24);
 
-    v.push(dd_disabled(
+    v.push(dd_msg(
         Some(ic::icon_dd_find_similar(tid)),
         "Find Similar Objects...",
-        None,
+        &sc.find_similar,
+        Message::Selection(crate::app::selection_request::SelectionRequest::FindSimilar),
     ));
     v.push(dd_msg(
         Some(ic::icon_chrome_search(tid)),
@@ -214,22 +217,19 @@ pub(super) fn canvas_menu_entries(
         ContextSubmenu::Place,
         active_submenu == Some(ContextSubmenu::Place),
     ));
-    v.push(dd_disabled(
+    v.push(dd_disabled_submenu(
         Some(ic::icon_dd_part_actions(tid)),
         "Part Actions",
-        Some(SUBMENU_ARROW),
     ));
-    v.push(dd_disabled(
+    v.push(dd_disabled_submenu(
         Some(ic::icon_dd_sheet_actions(tid)),
         "Sheet Actions",
-        Some(SUBMENU_ARROW),
     ));
 
     if has_selection {
-        v.push(dd_disabled(
+        v.push(dd_disabled_submenu(
             Some(ic::icon_dd_references(tid)),
             "References",
-            Some(SUBMENU_ARROW),
         ));
         v.push(submenu_launcher(
             tokens,
@@ -238,15 +238,10 @@ pub(super) fn canvas_menu_entries(
             ContextSubmenu::Align,
             active_submenu == Some(ContextSubmenu::Align),
         ));
-        v.push(dd_disabled(
-            Some(ic::icon_dd_unions(tid)),
-            "Unions",
-            Some(SUBMENU_ARROW),
-        ));
-        v.push(dd_disabled(
+        v.push(dd_disabled_submenu(Some(ic::icon_dd_unions(tid)), "Unions"));
+        v.push(dd_disabled_submenu(
             Some(ic::icon_dd_snippets(tid)),
             "Snippets",
-            Some(SUBMENU_ARROW),
         ));
     }
 

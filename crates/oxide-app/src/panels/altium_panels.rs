@@ -318,6 +318,42 @@ pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             .color(muted),
     );
 
+    // Burn AI net-class proposals — the local-inference surface. The
+    // rows come from `oxide_ml::burn_nets::propose_net_classes`, synced
+    // into `PanelContext` on every update; a deterministically-trained
+    // Burn MLP (LCG init + full-batch Adam) classifies each net offline.
+    col = col.push(separator(&ctx.tokens));
+    col = col.push(section_title("Burn AI Net-Class Proposals", &ctx.tokens));
+    if ctx.burn_net_proposals.is_empty() {
+        col = col.push(
+            text("Open a PCB tab and the Burn classifier proposes a criticality class for every net — locally, no cloud, no GPU.")
+                .size(10)
+                .color(muted),
+        );
+    } else {
+        for proposal in ctx.burn_net_proposals.iter().take(24) {
+            col = col.push(prop_kv_row(
+                &proposal.net,
+                &format!(
+                    "{} · {:.0}%",
+                    proposal.class.label(),
+                    proposal.confidence * 100.0
+                ),
+                &ctx.tokens,
+            ));
+        }
+        if ctx.burn_net_proposals.len() > 24 {
+            col = col.push(
+                text(format!(
+                    "…and {} more nets",
+                    ctx.burn_net_proposals.len() - 24
+                ))
+                .size(10)
+                .color(muted),
+            );
+        }
+    }
+
     col.into()
 }
 

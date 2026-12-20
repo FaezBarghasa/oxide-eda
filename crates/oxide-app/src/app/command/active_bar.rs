@@ -121,6 +121,11 @@ pub(crate) const ACTIVE_BAR_COMMANDS: &[(&str, ActiveBarAction)] = &[
     ("rotate_selection", ActiveBarAction::RotateSelection),
     ("rotate_selection_cw", ActiveBarAction::RotateSelectionCW),
     ("select_connection", ActiveBarAction::SelectConnection),
+    // H2H-PLAN Phase A2 — Altium `PCB:Select` "Inside Area". The
+    // active bar's Select Mode dropdown already renders this row
+    // (dropdown.rs SELECT_MODE); this id makes it a command, so the
+    // keymap/palette surface matches Altium's.
+    ("select_inside_area", ActiveBarAction::InsideArea),
     ("send_to_back", ActiveBarAction::SendToBack),
     ("send_to_back_of", ActiveBarAction::SendToBackOf),
     ("toggle_selection", ActiveBarAction::ToggleSelection),
@@ -222,7 +227,6 @@ mod tests {
 
     /// Actions deliberately left without an id until `CommandArgs` exists.
     const PARAMETERISED: &[ActiveBarAction] = &[
-        ActiveBarAction::InsideArea,
         ActiveBarAction::OutsideArea,
         ActiveBarAction::TouchingRectangle,
         ActiveBarAction::TouchingLine,

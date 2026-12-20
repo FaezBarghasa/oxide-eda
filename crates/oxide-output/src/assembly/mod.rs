@@ -135,6 +135,7 @@ mod tests {
             pads: Vec::new(),
             graphics: Vec::new(),
             properties: Vec::new(),
+            bodies: Vec::new(),
         });
 
         let exporter = PickAndPlaceExporter::new(PickAndPlaceOptions::default());

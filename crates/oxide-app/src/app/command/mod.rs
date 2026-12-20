@@ -79,17 +79,17 @@ mod tests {
         assert_eq!(task.units(), 0);
     }
 
-    /// `clear_net_highlighting` is a real catalog entry
-    /// (`keymap/catalog/schematic.rs`) with no arm in `core_to_message`
+    /// `autoplace_fields` is a real catalog entry
+    /// (`keymap/catalog/general.rs`) with no arm in `core_to_message`
     /// yet — it must resolve to a no-op too, not panic.
     #[test]
     fn catalog_id_with_no_bridge_arm_is_a_no_op_and_does_not_panic() {
         let (mut app, _task) = Oxide::new();
 
-        let command = AppCommandId::new("clear_net_highlighting").unwrap();
+        let command = AppCommandId::new("autoplace_fields").unwrap();
         assert!(
             crate::keymap::metadata_for(&command).is_some(),
-            "test fixture drifted: clear_net_highlighting is no longer a catalog id"
+            "test fixture drifted: autoplace_fields is no longer a catalog id"
         );
 
         let task = app.dispatch_command(&command, CommandArgs::none());

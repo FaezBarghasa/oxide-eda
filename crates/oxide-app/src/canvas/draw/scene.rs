@@ -38,6 +38,7 @@ impl SchematicCanvas<'_> {
                     bounds,
                     focus_ref,
                     Some(self.prefs.wire_color_overrides),
+                    Some(self.prefs.net_highlight),
                 );
             }
             frame.into_geometry()
@@ -57,6 +58,7 @@ impl SchematicCanvas<'_> {
                         bounds,
                         focus_ref,
                         Some(self.prefs.wire_color_overrides),
+                        Some(self.prefs.net_highlight),
                     );
                 }
             })

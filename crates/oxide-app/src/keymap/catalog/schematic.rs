@@ -195,6 +195,16 @@ pub(super) const SCHEMATIC: &[CommandMetadata] = &[
         ..CommandMetadata::DEFAULT
     },
     CommandMetadata {
+        id: "place_ieee_symbol",
+        category: "place",
+        label: "Place IEEE symbol",
+        menu_label: None,
+        group: CommandGroup::Schematic,
+        enable: Enablement::RequiresDocument(DocumentKind::Schematic),
+        flags: CommandFlags::GUI_MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
         id: "place_junction",
         category: "place",
         label: "Place junction",
@@ -239,6 +249,16 @@ pub(super) const SCHEMATIC: &[CommandMetadata] = &[
         category: "place",
         label: "Place Generic No ERC directive",
         menu_label: Some("Generic No ERC"),
+        group: CommandGroup::Schematic,
+        enable: Enablement::RequiresDocument(DocumentKind::Schematic),
+        flags: CommandFlags::GUI_MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "place_probe",
+        category: "place",
+        label: "Place simulation probe",
+        menu_label: None,
         group: CommandGroup::Schematic,
         enable: Enablement::RequiresDocument(DocumentKind::Schematic),
         flags: CommandFlags::GUI_MUTATES,

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxide-eda/schemas/snxpcb.schema.json",
+  "title": "Oxide .snxpcb board payload (canonical JSON shape)",
+  "description": "CI contract for the .snxpcb payload the format loader produces (H2H-PLAN Phase F7). Pins the canonical JSON shape of the parsed board: nets, footprints, segments, vias, zones, stackup.",
+  "type": "object",
+  "required": ["uuid"],
+  "properties": {
+    "uuid": { "type": "string" },
+    "version": { "type": "integer", "minimum": 0 },
+    "generator": { "type": "string" },
+    "thickness": { "type": "number", "minimum": 0, "description": "Board thickness, mm" },
+    "outline": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/point" },
+      "description": "Board outline polygon, mm"
+    },
+    "layers": { "type": "array", "items": { "type": "object" } },
+    "setup": { "type": ["object", "null"] },
+    "nets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["number", "name"],
+        "properties": {
+          "number": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string" }
+        }
+      }
+    },
+    "footprints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["uuid", "position"],
+        "properties": {
+          "uuid": { "type": "string" },
+          "reference": { "type": "string" },
+          "value": { "type": "string" },
+          "footprint_id": { "type": "string" },
+          "position": { "$ref": "#/$defs/point" },
+          "rotation": { "type": "number" },
+          "layer": { "type": "string" },
+          "locked": { "type": "boolean" },
+          "pads": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["start", "end", "width", "layer"],
+        "properties": {
+          "uuid": { "type": "string" },
+          "start": { "$ref": "#/$defs/point" },
+          "end": { "$ref": "#/$defs/point" },
+          "width": { "type": "number", "exclusiveMinimum": 0, "description": "Track width, mm" },
+          "layer": { "type": "string" },
+          "net": { "type": "integer" }
+        }
+      }
+    },
+    "vias": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["uuid", "position"],
+        "properties": {
+          "uuid": { "type": "string" },
+          "position": { "$ref": "#/$defs/point" },
+          "diameter": { "type": "number" },
+          "drill": { "type": "number" },
+          "layers": { "type": "array", "items": { "type": "string" } },
+          "net": { "type": "integer" },
+          "via_type": { "type": "string" }
+        }
+      }
+    },
+    "zones": { "type": "array", "items": { "type": "object" } },
+    "rule_areas": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number", "description": "mm" },
+        "y": { "type": "number", "description": "mm" }
+      }
+    }
+  }
+}

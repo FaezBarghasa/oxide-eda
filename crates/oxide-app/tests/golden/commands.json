@@ -5,6 +5,11 @@
     "category": "modify"
   },
   {
+    "id": "align_components",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
     "id": "align_horizontal_centers",
     "group": "Schematic",
     "category": "modify"
@@ -117,6 +122,16 @@
   {
     "id": "cycle_fast_grid",
     "group": "General",
+    "category": "view"
+  },
+  {
+    "id": "cycle_layer_backward",
+    "group": "Pcb",
+    "category": "view"
+  },
+  {
+    "id": "cycle_layer_forward",
+    "group": "Pcb",
     "category": "view"
   },
   {
@@ -385,6 +400,11 @@
     "category": "navigation"
   },
   {
+    "id": "manage_bends",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
     "id": "measure_distance",
     "group": "General",
     "category": "view"
@@ -490,6 +510,11 @@
     "category": "preferences"
   },
   {
+    "id": "open_rules_wizard",
+    "group": "Pcb",
+    "category": "validation"
+  },
+  {
     "id": "open_schematic_preferences",
     "group": "General",
     "category": "preferences"
@@ -570,6 +595,11 @@
     "category": "place"
   },
   {
+    "id": "place_ieee_symbol",
+    "group": "Schematic",
+    "category": "place"
+  },
+  {
     "id": "place_junction",
     "group": "Schematic",
     "category": "place"
@@ -616,6 +646,11 @@
   },
   {
     "id": "place_power_symbol",
+    "group": "Schematic",
+    "category": "place"
+  },
+  {
+    "id": "place_probe",
     "group": "Schematic",
     "category": "place"
   },
@@ -703,6 +738,11 @@
     "id": "print",
     "group": "General",
     "category": "file"
+  },
+  {
+    "id": "recall_last_layer_visibility",
+    "group": "Pcb",
+    "category": "view"
   },
   {
     "id": "redo",
@@ -805,8 +845,28 @@
     "category": "select"
   },
   {
+    "id": "select_inside_area",
+    "group": "Pcb",
+    "category": "select"
+  },
+  {
     "id": "select_node_or_connection_item",
     "group": "General",
+    "category": "select"
+  },
+  {
+    "id": "select_overlapped",
+    "group": "Pcb",
+    "category": "select"
+  },
+  {
+    "id": "selection_filter",
+    "group": "Pcb",
+    "category": "select"
+  },
+  {
+    "id": "selection_memory",
+    "group": "Pcb",
     "category": "select"
   },
   {

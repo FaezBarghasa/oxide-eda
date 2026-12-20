@@ -60,17 +60,21 @@ pub(super) fn view_table_sidebar<'a>(
     // "table is not empty (N rows)").
     if let Some(err) = browser.delete_error.as_ref() {
         let library_for_dismiss = lib_pb.clone();
-        let dismiss = button(text("×").size(BROWSER_TEXT_SIZE).color(iced::Color::WHITE))
-            .padding([0, 6])
-            .on_press(LibraryMessage::BrowserDismissDeleteError {
-                library_path: library_for_dismiss,
-            })
-            .style(|_: &Theme, _| iced::widget::button::Style {
-                background: None,
-                text_color: iced::Color::WHITE,
-                border: Border::default(),
-                ..iced::widget::button::Style::default()
-            });
+        let dismiss = button(
+            iced::widget::svg(crate::styles::glyph::close(iced::Color::WHITE))
+                .width(BROWSER_TEXT_SIZE)
+                .height(BROWSER_TEXT_SIZE),
+        )
+        .padding([0, 6])
+        .on_press(LibraryMessage::BrowserDismissDeleteError {
+            library_path: library_for_dismiss,
+        })
+        .style(|_: &Theme, _| iced::widget::button::Style {
+            background: None,
+            text_color: iced::Color::WHITE,
+            border: Border::default(),
+            ..iced::widget::button::Style::default()
+        });
         let banner = container(
             row![
                 text(err.clone())
@@ -125,34 +129,42 @@ pub(super) fn view_table_sidebar<'a>(
                 })
                 .padding(4)
                 .size(BROWSER_TEXT_SIZE);
-            let confirm = button(text("✓").size(BROWSER_TEXT_SIZE).color(iced::Color::WHITE))
-                .padding([4, 8])
-                .on_press(LibraryMessage::BrowserConfirmRenameTable {
-                    library_path: library_for_confirm,
-                })
-                .style(|_: &Theme, _| iced::widget::button::Style {
-                    background: Some(iced::Background::Color(iced::Color::from_rgb(
-                        0.18, 0.36, 0.58,
-                    ))),
-                    text_color: iced::Color::WHITE,
-                    border: Border {
-                        width: 0.0,
-                        radius: 2.0.into(),
-                        color: iced::Color::TRANSPARENT,
-                    },
-                    ..iced::widget::button::Style::default()
-                });
-            let cancel = button(text("×").size(BROWSER_TEXT_SIZE).color(text_c))
-                .padding([4, 8])
-                .on_press(LibraryMessage::BrowserCancelRenameTable {
-                    library_path: library_for_cancel,
-                })
-                .style(|_: &Theme, _| iced::widget::button::Style {
-                    background: None,
-                    text_color: iced::Color::WHITE,
-                    border: Border::default(),
-                    ..iced::widget::button::Style::default()
-                });
+            let confirm = button(
+                iced::widget::svg(crate::styles::glyph::check(iced::Color::WHITE))
+                    .width(BROWSER_TEXT_SIZE)
+                    .height(BROWSER_TEXT_SIZE),
+            )
+            .padding([4, 8])
+            .on_press(LibraryMessage::BrowserConfirmRenameTable {
+                library_path: library_for_confirm,
+            })
+            .style(|_: &Theme, _| iced::widget::button::Style {
+                background: Some(iced::Background::Color(iced::Color::from_rgb(
+                    0.18, 0.36, 0.58,
+                ))),
+                text_color: iced::Color::WHITE,
+                border: Border {
+                    width: 0.0,
+                    radius: 2.0.into(),
+                    color: iced::Color::TRANSPARENT,
+                },
+                ..iced::widget::button::Style::default()
+            });
+            let cancel = button(
+                iced::widget::svg(crate::styles::glyph::close(text_c))
+                    .width(BROWSER_TEXT_SIZE)
+                    .height(BROWSER_TEXT_SIZE),
+            )
+            .padding([4, 8])
+            .on_press(LibraryMessage::BrowserCancelRenameTable {
+                library_path: library_for_cancel,
+            })
+            .style(|_: &Theme, _| iced::widget::button::Style {
+                background: None,
+                text_color: iced::Color::WHITE,
+                border: Border::default(),
+                ..iced::widget::button::Style::default()
+            });
             let mut form = column![
                 row![
                     name_input,
@@ -228,68 +240,74 @@ pub(super) fn view_table_sidebar<'a>(
         // resulting Conflict error surfaces in the banner above.
         let library_for_del = lib_pb.clone();
         let table_for_del = (*name).clone();
-        let delete_btn = button(text("×").size(BROWSER_TEXT_SIZE + 1.0).color(muted))
-            .padding([3, 8])
-            .on_press(LibraryMessage::BrowserDeleteTable {
-                library_path: library_for_del,
-                table: table_for_del,
-            })
-            .style(move |_: &Theme, status: iced::widget::button::Status| {
-                let (bg, fg) = match status {
-                    iced::widget::button::Status::Hovered
-                    | iced::widget::button::Status::Pressed => (
-                        Some(iced::Background::Color(iced::Color::from_rgba(
-                            0.78, 0.22, 0.22, 1.0,
-                        ))),
-                        iced::Color::WHITE,
-                    ),
-                    _ => (None, muted),
-                };
-                iced::widget::button::Style {
-                    background: bg,
-                    text_color: fg,
-                    border: Border {
-                        width: 0.0,
-                        radius: 2.0.into(),
-                        color: iced::Color::TRANSPARENT,
-                    },
-                    ..iced::widget::button::Style::default()
-                }
-            });
+        let delete_btn = button(
+            iced::widget::svg(crate::styles::glyph::close(muted))
+                .width(BROWSER_TEXT_SIZE + 1.0)
+                .height(BROWSER_TEXT_SIZE + 1.0),
+        )
+        .padding([3, 8])
+        .on_press(LibraryMessage::BrowserDeleteTable {
+            library_path: library_for_del,
+            table: table_for_del,
+        })
+        .style(move |_: &Theme, status: iced::widget::button::Status| {
+            let (bg, fg) = match status {
+                iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed => (
+                    Some(iced::Background::Color(iced::Color::from_rgba(
+                        0.78, 0.22, 0.22, 1.0,
+                    ))),
+                    iced::Color::WHITE,
+                ),
+                _ => (None, muted),
+            };
+            iced::widget::button::Style {
+                background: bg,
+                text_color: fg,
+                border: Border {
+                    width: 0.0,
+                    radius: 2.0.into(),
+                    color: iced::Color::TRANSPARENT,
+                },
+                ..iced::widget::button::Style::default()
+            }
+        });
 
-        // ✎ rename trigger — sibling to × so click routing stays
+        // Rename trigger — sibling to close so click routing stays
         // unambiguous. Switches the row into the inline rename
         // form above.
         let library_for_rename = lib_pb.clone();
         let table_for_rename = (*name).clone();
-        let rename_btn = button(text("\u{270E}").size(BROWSER_TEXT_SIZE).color(muted))
-            .padding([3, 6])
-            .on_press(LibraryMessage::BrowserBeginRenameTable {
-                library_path: library_for_rename,
-                table: table_for_rename,
-            })
-            .style(move |_: &Theme, status: iced::widget::button::Status| {
-                let (bg, fg) = match status {
-                    iced::widget::button::Status::Hovered
-                    | iced::widget::button::Status::Pressed => (
-                        Some(iced::Background::Color(iced::Color::from_rgba(
-                            1.0, 1.0, 1.0, 0.10,
-                        ))),
-                        iced::Color::WHITE,
-                    ),
-                    _ => (None, muted),
-                };
-                iced::widget::button::Style {
-                    background: bg,
-                    text_color: fg,
-                    border: Border {
-                        width: 0.0,
-                        radius: 2.0.into(),
-                        color: iced::Color::TRANSPARENT,
-                    },
-                    ..iced::widget::button::Style::default()
-                }
-            });
+        let rename_btn = button(
+            iced::widget::svg(crate::styles::glyph::pencil(muted))
+                .width(BROWSER_TEXT_SIZE)
+                .height(BROWSER_TEXT_SIZE),
+        )
+        .padding([3, 6])
+        .on_press(LibraryMessage::BrowserBeginRenameTable {
+            library_path: library_for_rename,
+            table: table_for_rename,
+        })
+        .style(move |_: &Theme, status: iced::widget::button::Status| {
+            let (bg, fg) = match status {
+                iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed => (
+                    Some(iced::Background::Color(iced::Color::from_rgba(
+                        1.0, 1.0, 1.0, 0.10,
+                    ))),
+                    iced::Color::WHITE,
+                ),
+                _ => (None, muted),
+            };
+            iced::widget::button::Style {
+                background: bg,
+                text_color: fg,
+                border: Border {
+                    width: 0.0,
+                    radius: 2.0.into(),
+                    color: iced::Color::TRANSPARENT,
+                },
+                ..iced::widget::button::Style::default()
+            }
+        });
 
         let row_with_actions = row![row_btn, rename_btn, delete_btn,]
             .align_y(iced::Alignment::Center)
@@ -368,34 +386,42 @@ pub(super) fn view_table_sidebar<'a>(
                     })
                     .padding(3)
                     .size(BROWSER_TEXT_SIZE);
-                let confirm = button(text("✓").size(BROWSER_TEXT_SIZE).color(iced::Color::WHITE))
-                    .padding([3, 6])
-                    .on_press(LibraryMessage::BrowserConfirmRenameClass {
-                        library_path: library_for_confirm,
-                    })
-                    .style(|_: &Theme, _| iced::widget::button::Style {
-                        background: Some(iced::Background::Color(iced::Color::from_rgb(
-                            0.18, 0.36, 0.58,
-                        ))),
-                        text_color: iced::Color::WHITE,
-                        border: Border {
-                            width: 0.0,
-                            radius: 2.0.into(),
-                            ..Border::default()
-                        },
-                        ..iced::widget::button::Style::default()
-                    });
-                let cancel = button(text("×").size(BROWSER_TEXT_SIZE).color(text_c))
-                    .padding([3, 6])
-                    .on_press(LibraryMessage::BrowserCancelRenameClass {
-                        library_path: library_for_cancel,
-                    })
-                    .style(|_: &Theme, _| iced::widget::button::Style {
-                        background: None,
-                        text_color: iced::Color::WHITE,
-                        border: Border::default(),
-                        ..iced::widget::button::Style::default()
-                    });
+                let confirm = button(
+                    iced::widget::svg(crate::styles::glyph::check(iced::Color::WHITE))
+                        .width(BROWSER_TEXT_SIZE)
+                        .height(BROWSER_TEXT_SIZE),
+                )
+                .padding([3, 6])
+                .on_press(LibraryMessage::BrowserConfirmRenameClass {
+                    library_path: library_for_confirm,
+                })
+                .style(|_: &Theme, _| iced::widget::button::Style {
+                    background: Some(iced::Background::Color(iced::Color::from_rgb(
+                        0.18, 0.36, 0.58,
+                    ))),
+                    text_color: iced::Color::WHITE,
+                    border: Border {
+                        width: 0.0,
+                        radius: 2.0.into(),
+                        ..Border::default()
+                    },
+                    ..iced::widget::button::Style::default()
+                });
+                let cancel = button(
+                    iced::widget::svg(crate::styles::glyph::close(text_c))
+                        .width(BROWSER_TEXT_SIZE)
+                        .height(BROWSER_TEXT_SIZE),
+                )
+                .padding([3, 6])
+                .on_press(LibraryMessage::BrowserCancelRenameClass {
+                    library_path: library_for_cancel,
+                })
+                .style(|_: &Theme, _| iced::widget::button::Style {
+                    background: None,
+                    text_color: iced::Color::WHITE,
+                    border: Border::default(),
+                    ..iced::widget::button::Style::default()
+                });
                 let form = column![
                     key_input,
                     label_input,
@@ -419,60 +445,68 @@ pub(super) fn view_table_sidebar<'a>(
             let library_for_delete = lib_pb.clone();
             let key_for_rename = entry.key.clone();
             let key_for_delete = entry.key.clone();
-            let rename_btn = button(text("\u{270E}").size(BROWSER_TEXT_SIZE).color(muted))
-                .padding([3, 6])
-                .on_press(LibraryMessage::BrowserBeginRenameClass {
-                    library_path: library_for_rename,
-                    key: key_for_rename,
-                })
-                .style(move |_: &Theme, status: iced::widget::button::Status| {
-                    let (bg, fg) = match status {
-                        iced::widget::button::Status::Hovered
-                        | iced::widget::button::Status::Pressed => (
-                            Some(iced::Background::Color(iced::Color::from_rgba(
-                                1.0, 1.0, 1.0, 0.10,
-                            ))),
-                            iced::Color::WHITE,
-                        ),
-                        _ => (None, muted),
-                    };
-                    iced::widget::button::Style {
-                        background: bg,
-                        text_color: fg,
-                        border: Border {
-                            radius: 2.0.into(),
-                            ..Border::default()
-                        },
-                        ..iced::widget::button::Style::default()
-                    }
-                });
-            let delete_btn = button(text("×").size(BROWSER_TEXT_SIZE + 1.0).color(muted))
-                .padding([3, 8])
-                .on_press(LibraryMessage::BrowserDeleteClass {
-                    library_path: library_for_delete,
-                    key: key_for_delete,
-                })
-                .style(move |_: &Theme, status: iced::widget::button::Status| {
-                    let (bg, fg) = match status {
-                        iced::widget::button::Status::Hovered
-                        | iced::widget::button::Status::Pressed => (
-                            Some(iced::Background::Color(iced::Color::from_rgba(
-                                0.78, 0.22, 0.22, 1.0,
-                            ))),
-                            iced::Color::WHITE,
-                        ),
-                        _ => (None, muted),
-                    };
-                    iced::widget::button::Style {
-                        background: bg,
-                        text_color: fg,
-                        border: Border {
-                            radius: 2.0.into(),
-                            ..Border::default()
-                        },
-                        ..iced::widget::button::Style::default()
-                    }
-                });
+            let rename_btn = button(
+                iced::widget::svg(crate::styles::glyph::pencil(muted))
+                    .width(BROWSER_TEXT_SIZE)
+                    .height(BROWSER_TEXT_SIZE),
+            )
+            .padding([3, 6])
+            .on_press(LibraryMessage::BrowserBeginRenameClass {
+                library_path: library_for_rename,
+                key: key_for_rename,
+            })
+            .style(move |_: &Theme, status: iced::widget::button::Status| {
+                let (bg, fg) = match status {
+                    iced::widget::button::Status::Hovered
+                    | iced::widget::button::Status::Pressed => (
+                        Some(iced::Background::Color(iced::Color::from_rgba(
+                            1.0, 1.0, 1.0, 0.10,
+                        ))),
+                        iced::Color::WHITE,
+                    ),
+                    _ => (None, muted),
+                };
+                iced::widget::button::Style {
+                    background: bg,
+                    text_color: fg,
+                    border: Border {
+                        radius: 2.0.into(),
+                        ..Border::default()
+                    },
+                    ..iced::widget::button::Style::default()
+                }
+            });
+            let delete_btn = button(
+                iced::widget::svg(crate::styles::glyph::close(muted))
+                    .width(BROWSER_TEXT_SIZE + 1.0)
+                    .height(BROWSER_TEXT_SIZE + 1.0),
+            )
+            .padding([3, 8])
+            .on_press(LibraryMessage::BrowserDeleteClass {
+                library_path: library_for_delete,
+                key: key_for_delete,
+            })
+            .style(move |_: &Theme, status: iced::widget::button::Status| {
+                let (bg, fg) = match status {
+                    iced::widget::button::Status::Hovered
+                    | iced::widget::button::Status::Pressed => (
+                        Some(iced::Background::Color(iced::Color::from_rgba(
+                            0.78, 0.22, 0.22, 1.0,
+                        ))),
+                        iced::Color::WHITE,
+                    ),
+                    _ => (None, muted),
+                };
+                iced::widget::button::Style {
+                    background: bg,
+                    text_color: fg,
+                    border: Border {
+                        radius: 2.0.into(),
+                        ..Border::default()
+                    },
+                    ..iced::widget::button::Style::default()
+                }
+            });
             let class_active_bg = active_bg;
             let class_btn = button(
                 text(label_text)

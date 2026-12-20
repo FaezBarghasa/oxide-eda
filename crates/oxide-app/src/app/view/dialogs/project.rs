@@ -6,7 +6,7 @@
 //! `Oxide` view impl, split across sibling files.
 
 use super::*;
-use iced::widget::{Space, column, container, row, text};
+use iced::widget::{Space, column, container, row, svg, text};
 use iced::{Color, Element, Length};
 
 use super::widgets::{
@@ -456,10 +456,10 @@ impl Oxide {
             input.into()
         };
 
-        let link_label = if st.link_xy {
-            "🔗 Linked"
+        let (link_label, link_icon) = if st.link_xy {
+            ("Linked", crate::styles::glyph::link(text_c))
         } else {
-            "🔓 Unlinked"
+            ("Unlinked", crate::styles::glyph::unlock(text_c))
         };
 
         // v0.18.12.1 — when linked (the default), the Step Y input
@@ -548,9 +548,16 @@ impl Oxide {
                     true,
                 ),
                 Space::new().width(8),
-                iced::widget::button(text(link_label).size(11).color(text_c))
-                    .padding([4, 10])
-                    .on_press(Message::GridProperties(GridPropertiesMsg::ToggleLink)),
+                iced::widget::button(
+                    row![
+                        svg(link_icon).width(11).height(11),
+                        Space::new().width(Length::Fixed(4.0)),
+                        text(link_label).size(11).color(text_c),
+                    ]
+                    .align_y(iced::Alignment::Center),
+                )
+                .padding([4, 10])
+                .on_press(Message::GridProperties(GridPropertiesMsg::ToggleLink)),
             ]
             .spacing(8)
             .align_y(iced::Alignment::Center),

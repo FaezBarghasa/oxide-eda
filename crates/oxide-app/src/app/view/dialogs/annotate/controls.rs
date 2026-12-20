@@ -8,18 +8,30 @@
 //! reaches them.
 
 use super::super::*;
-use iced::widget::{Space, button, column, container, row, text};
+use iced::widget::{Space, button, column, container, row, svg, text};
 use iced::{Background, Border, Color, Element, Theme};
 
 use crate::app::state::AnnotateOrder;
+use crate::styles::glyph;
+
+/// A colour-parameterised glyph renderer (e.g. `glyph::arrow_up`), so
+/// the order-preview match below can name its tuple without tripping
+/// `clippy::type_complexity`.
+type GlyphFn = fn(Color) -> iced::widget::svg::Handle;
 
 /// Tiny inline checkbox pip — read-only indicator used inside the Annotate
 /// dialog's parameter list and sheet table.
 pub(super) fn check_pip(on: bool, border: Color) -> Element<'static, Message> {
-    let inner = if on {
-        text("✓").size(9).color(Color::WHITE)
+    let inner: Element<'static, Message> = if on {
+        iced::widget::svg(crate::styles::glyph::check(Color::WHITE))
+            .width(9)
+            .height(9)
+            .into()
     } else {
-        text(" ").size(9).color(Color::WHITE)
+        Space::new()
+            .width(iced::Length::Fixed(9.0))
+            .height(9)
+            .into()
     };
     let bg = if on {
         Color::from_rgb(0.00, 0.47, 0.84)
@@ -93,11 +105,11 @@ pub(super) fn order_preview(
             })
             .into()
     };
-    let arrow = match order {
-        AnnotateOrder::UpThenAcross => "↑→",
-        AnnotateOrder::DownThenAcross => "↓→",
-        AnnotateOrder::AcrossThenDown => "→↓",
-        AnnotateOrder::AcrossThenUp => "→↑",
+    let (arrow_a, arrow_b): (GlyphFn, GlyphFn) = match order {
+        AnnotateOrder::UpThenAcross => (glyph::arrow_up, glyph::arrow_right),
+        AnnotateOrder::DownThenAcross => (glyph::arrow_down, glyph::arrow_right),
+        AnnotateOrder::AcrossThenDown => (glyph::arrow_right, glyph::arrow_down),
+        AnnotateOrder::AcrossThenUp => (glyph::arrow_right, glyph::arrow_up),
     };
     container(
         column![
@@ -107,7 +119,11 @@ pub(super) fn order_preview(
             Space::new().height(4),
             row![cell(slots.2), Space::new().width(4), cell(slots.3),].spacing(0),
             Space::new().height(2),
-            text(arrow).size(11).color(text_muted),
+            row![
+                svg(arrow_a(text_muted)).width(11).height(11),
+                Space::new().width(1),
+                svg(arrow_b(text_muted)).width(11).height(11),
+            ],
         ]
         .spacing(0)
         .align_x(iced::Alignment::Center),

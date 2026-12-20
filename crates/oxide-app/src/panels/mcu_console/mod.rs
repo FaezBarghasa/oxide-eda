@@ -106,18 +106,30 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(separator(&ctx.tokens));
 
     // Status Banner
+    let qemu_color = if state.is_qemu_running {
+        iced::Color::from_rgb(0.2, 0.8, 0.2)
+    } else {
+        theme_ext::text_secondary(&ctx.tokens)
+    };
     let status_row = row![
-        text(if state.is_qemu_running {
-            "● QEMU Cortex-M Running"
-        } else {
-            "○ QEMU Idle"
-        })
-        .size(10)
-        .color(if state.is_qemu_running {
-            iced::Color::from_rgb(0.2, 0.8, 0.2)
-        } else {
-            theme_ext::text_secondary(&ctx.tokens)
-        }),
+        row![
+            iced::widget::svg(if state.is_qemu_running {
+                crate::styles::glyph::dot(qemu_color)
+            } else {
+                crate::styles::glyph::ring(qemu_color)
+            })
+            .width(9)
+            .height(9),
+            Space::new().width(3),
+            text(if state.is_qemu_running {
+                "QEMU Cortex-M Running"
+            } else {
+                "QEMU Idle"
+            })
+            .size(10)
+            .color(qemu_color),
+        ]
+        .align_y(iced::Alignment::Center),
         Space::new().width(12).height(Length::Shrink),
         text(format!("GDB: :{}", state.gdb_port))
             .size(10)

@@ -24,9 +24,18 @@ pub fn thin_sep<'a, M: 'a>(border_c: Color) -> Element<'a, M> {
 /// Section header: bold label + separator line.
 pub fn section_hdr<'a, M: 'a>(title: &str, text_c: Color, border_c: Color) -> Column<'a, M> {
     column![
-        container(text(title.to_string()).size(12).color(text_c))
-            .padding([6, 8])
-            .width(Length::Fill),
+        container(
+            row![
+                iced::widget::svg(crate::styles::glyph::caret_down(text_c))
+                    .width(10)
+                    .height(10),
+                iced::widget::Space::new().width(4),
+                text(title.to_string()).size(12).color(text_c),
+            ]
+            .align_y(iced::Alignment::Center),
+        )
+        .padding([6, 8])
+        .width(Length::Fill),
         container(Space::new())
             .height(1.0)
             .width(Length::Fill)

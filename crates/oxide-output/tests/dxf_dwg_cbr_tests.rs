@@ -57,6 +57,7 @@ fn create_sample_board() -> PcbBoard {
         pads: Vec::new(),
         graphics: Vec::new(),
         properties: Vec::new(),
+        bodies: Vec::new(),
     };
 
     // SMD Pad

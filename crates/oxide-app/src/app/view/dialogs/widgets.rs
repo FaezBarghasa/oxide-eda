@@ -6,7 +6,7 @@
 //! code motion — no behaviour change.
 
 use super::*;
-use iced::widget::{Space, button, container, row, text};
+use iced::widget::{Space, button, container, row, svg, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 
 use super::{MODAL_CLOSE_X_HIT_H, MODAL_CLOSE_X_HIT_W, MODAL_CLOSE_X_HOVER, MODAL_CLOSE_X_ICON};
@@ -176,7 +176,9 @@ fn close_button(
 pub(super) fn section_header(title: &str, muted: Color) -> Element<'_, Message> {
     container(
         row![
-            text("\u{25BE}").size(10).color(muted),
+            svg(crate::styles::glyph::caret_down(muted))
+                .width(10)
+                .height(10),
             Space::new().width(6),
             text(title.to_string()).size(11).color(muted),
         ]

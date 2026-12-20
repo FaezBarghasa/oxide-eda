@@ -125,16 +125,21 @@ pub fn view_waveform<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             let is_selected =
                 state.selected_traces.is_empty() || state.selected_traces.contains(&trace.name);
             let name = trace.name.clone();
+            let mark_c = if is_selected {
+                theme_ext::accent(&ctx.tokens)
+            } else {
+                theme_ext::text_secondary(&ctx.tokens)
+            };
             trace_col = trace_col.push(
                 button(
                     row![
-                        text(if is_selected { "●" } else { "○" })
-                            .size(10)
-                            .color(if is_selected {
-                                theme_ext::accent(&ctx.tokens)
-                            } else {
-                                theme_ext::text_secondary(&ctx.tokens)
-                            }),
+                        iced::widget::svg(if is_selected {
+                            crate::styles::glyph::dot(mark_c)
+                        } else {
+                            crate::styles::glyph::ring(mark_c)
+                        })
+                        .width(9)
+                        .height(9),
                         Space::new().width(4).height(Length::Shrink),
                         text(&trace.name)
                             .size(10)

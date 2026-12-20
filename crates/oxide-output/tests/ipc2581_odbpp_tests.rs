@@ -38,6 +38,7 @@ fn sample_test_board() -> PcbBoard {
             pads: Vec::new(),
             graphics: Vec::new(),
             properties: Vec::new(),
+            bodies: Vec::new(),
         }],
         segments: vec![Segment {
             uuid: Uuid::now_v7(),
@@ -60,6 +61,8 @@ fn sample_test_board() -> PcbBoard {
         zones: Vec::new(),
         graphics: Vec::new(),
         texts: Vec::new(),
+        flex_substacks: Vec::new(),
+        flex_notes: Vec::new(),
     }
 }
 

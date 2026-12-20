@@ -8,6 +8,10 @@
 // #169) so consumers can wire oxide-gfx pipelines into iced's shader widget
 // against one shared wgpu instance instead of adding a second dependency.
 pub use cryoglyph as glyphon;
+/// The exact `glam` this crate pins — same one-shared-stack reasoning as
+/// `wgpu` above (camera maths in consumer shader programs, e.g. the B1 3D
+/// viewport, needs the same `Vec3`/`Mat4` types the pipelines take).
+pub use glam;
 pub use wgpu;
 
 pub mod camera;

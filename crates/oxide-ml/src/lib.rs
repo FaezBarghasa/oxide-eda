@@ -1,3 +1,4 @@
+pub mod burn_nets;
 pub mod embed;
 pub mod engine;
 pub mod geom;
@@ -7,6 +8,7 @@ pub mod schema;
 pub mod tensors;
 pub mod via_planner;
 
+pub use burn_nets::{NetClass, NetFeatures, NetProposal, classify_features, propose_net_classes};
 pub use embed::{MlError, ModelKind};
 pub use engine::InferenceEngine;
 pub use geom::Point2D;
@@ -14,7 +16,7 @@ pub use placement::{PlacementAdvisor, PlacementSuggestion};
 pub use routing_advisor::RoutingAdvisor;
 pub use schema::{CellFeature, RoutingAction, RoutingAdvisorInputConfig, RoutingAdvisorOutput};
 pub use tensors::BoardTensorBuilder;
-pub use via_planner::{ViaPlanner, ViaPrediction};
+pub use via_planner::{ViaAdvice, ViaPlanner, ViaPrediction, propose_via_planning};
 
 #[derive(Debug, Clone)]
 pub struct MlConfig {

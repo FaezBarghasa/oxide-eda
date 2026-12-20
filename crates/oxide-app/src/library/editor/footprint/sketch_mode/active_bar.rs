@@ -57,6 +57,7 @@ pub fn items<'a>(
 ) -> Vec<ActiveBarItem<LibraryMessage>> {
     let path = editor.path.clone();
     let active_tool = editor.state.active_tool;
+    let text_c = theme_ext::text_primary(tokens);
 
     let mk_tool =
         |label: &str, tool: SketchTool, icon: ActiveBarIcon| -> ActiveBarItem<LibraryMessage> {
@@ -123,27 +124,27 @@ pub fn items<'a>(
     let construction_on = editor.state.construction_mode;
     let centerline_on = editor.state.centerline_mode;
     let linetype_path = path.clone();
-    let (linetype_glyph, linetype_tooltip, linetype_msg) = if centerline_on {
+    let (linetype_icon, linetype_tooltip, linetype_msg) = if centerline_on {
         (
-            "\u{2501}",
+            crate::styles::glyph::line_center(text_c),
             "Linetype: Centerline (click → Normal)".to_string(),
             FootprintEditorMsg::SketchToggleCenterline,
         )
     } else if construction_on {
         (
-            "\u{2504}",
+            crate::styles::glyph::line_construction(text_c),
             "Linetype: Construction (click → Centerline)".to_string(),
             FootprintEditorMsg::SketchToggleCenterline,
         )
     } else {
         (
-            "\u{2501}\u{0307}", // ━̇ — solid line with overdot hint
+            crate::styles::glyph::line_normal(text_c),
             "Linetype: Normal (click → Construction)".to_string(),
             FootprintEditorMsg::SketchToggleConstruction,
         )
     };
     let linetype_button = ActiveBarItem::Button(ActiveBarButton {
-        icon: ActiveBarIcon::Glyph(linetype_glyph),
+        icon: ActiveBarIcon::Svg(linetype_icon),
         tooltip: linetype_tooltip,
         enabled: true,
         selected: construction_on || centerline_on,

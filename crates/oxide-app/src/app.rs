@@ -51,6 +51,8 @@ pub use state::{
 
 // Re-exported so modal dialogs outside `state` can reference the type.
 pub use state::AnnotateOrder;
+// J4 — selection requests are part of the app's testable message surface.
+pub use selection_request::SelectionRequest;
 
 impl Oxide {
     pub fn update(&mut self, message: Message) -> Task<Message> {

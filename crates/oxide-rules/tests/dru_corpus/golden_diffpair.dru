@@ -1,0 +1,8 @@
+(version 1)
+(rule "USB diffpair neck"
+  (constraint track_width (min 0.09mm))
+  (condition "A.inDiffPair('USB*') && A.hasExactNetclass('HS')")
+  (severity error))
+(rule "No B.Cu power pours"
+  (disallow)
+  (condition "B.Netclass == 'Power*' && B.Layer == 'B.Cu'"))

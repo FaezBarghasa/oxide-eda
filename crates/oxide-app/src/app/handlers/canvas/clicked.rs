@@ -38,7 +38,110 @@ fn rules_from_board(
 }
 
 impl Oxide {
+    /// Altium snap candidates from the active sheet/board geometry
+    /// (H2H-PLAN C13): wire/track endpoints + midpoints, component
+    /// centres (schematic symbols / PCB footprints), via points.
+    pub(crate) fn snap_candidates(&self) -> Vec<oxide_types::snap::SnapCandidate> {
+        use oxide_types::snap::{SnapCandidate, SnapKind};
+        let mut out = Vec::new();
+        if let Some(sheet) = self.active_render_snapshot() {
+            for wire in &sheet.wires {
+                out.push(SnapCandidate {
+                    point: wire.start,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: wire.end,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: oxide_types::schematic::Point::new(
+                        (wire.start.x + wire.end.x) * 0.5,
+                        (wire.start.y + wire.end.y) * 0.5,
+                    ),
+                    kind: SnapKind::Midpoint,
+                });
+            }
+            for sym in &sheet.symbols {
+                out.push(SnapCandidate {
+                    point: sym.position,
+                    kind: SnapKind::Center,
+                });
+            }
+        }
+        if let Some(board) = self.active_pcb() {
+            for seg in &board.segments {
+                out.push(SnapCandidate {
+                    point: seg.start,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: seg.end,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: oxide_types::schematic::Point::new(
+                        (seg.start.x + seg.end.x) * 0.5,
+                        (seg.start.y + seg.end.y) * 0.5,
+                    ),
+                    kind: SnapKind::Midpoint,
+                });
+            }
+            for via in &board.vias {
+                out.push(SnapCandidate {
+                    point: via.position,
+                    kind: SnapKind::Endpoint,
+                });
+            }
+            for fp in &board.footprints {
+                out.push(SnapCandidate {
+                    point: fp.position,
+                    kind: SnapKind::Center,
+                });
+            }
+        }
+        out
+    }
+
+    /// Resolve a raw click to its snapped point under the active
+    /// snap targets (H2H-PLAN C13). Falls back to the pre-C13
+    /// grid-only behaviour when no geometry targets are enabled.
+    pub(crate) fn snap_click_point(&self, world_x: f64, world_y: f64) -> (f64, f64) {
+        // The legacy snap toggle is the master switch (pre-C13
+        // behaviour): off means raw points, whatever the targets say.
+        if !self.ui_state.snap_enabled {
+            return (world_x, world_y);
+        }
+        let targets = self.ui_state.snap_targets;
+        let grid_mm = if self.ui_state.snap_enabled {
+            self.ui_state.grid_size_mm as f64
+        } else {
+            0.0
+        };
+        let tolerance = if grid_mm > 0.0 {
+            (grid_mm * 0.5).max(0.2)
+        } else {
+            0.5
+        };
+        let candidates = self.snap_candidates();
+        let (pt, _kind) = oxide_types::snap::snap_point(
+            oxide_types::schematic::Point::new(world_x, world_y),
+            targets,
+            grid_mm,
+            &candidates,
+            tolerance,
+        );
+        (pt.x, pt.y)
+    }
+
     pub(super) fn handle_canvas_clicked(&mut self, world_x: f64, world_y: f64) -> Task<Message> {
+        // OrCAD X 26.1 measurement (H2H-PLAN C11): while armed, clicks
+        // record snapped measurement points instead of editing.
+        if self.ui_state.measure_mode.is_some() {
+            let (mx, my) = self.snap_click_point(world_x, world_y);
+            self.measure_click(mx, my);
+            return Task::none();
+        }
         if self.has_active_pcb() {
             if self.interaction_state.current_tool == Tool::Wire {
                 let pt = oxide_types::pcb::Point::new(world_x, world_y);
@@ -385,6 +488,7 @@ impl Oxide {
                         },
                     ],
                     graphics: Vec::new(),
+                    bodies: Vec::new(),
                 };
                 self.apply_pcb_command(oxide_engine::PcbCommand::PlaceFootprint { footprint: fp });
                 self.interaction_state.current_tool = Tool::Select;
@@ -399,21 +503,14 @@ impl Oxide {
                 }
                 self.interaction_state.pcb_canvas.clear_content_cache();
             }
+            self.mirror_cross_selection_from_pcb();
             return Task::none();
         }
-
-        // Altium-style lasso: first click anchors the start,
         // the cursor path auto-samples vertices, a second
         // click closes the polygon and commits. Escape /
         // right-click cancels.
         if self.ui_state.lasso_polygon.is_some() {
-            let (vx, vy) =
-                if self.ui_state.snap_enabled && (self.ui_state.grid_size_mm as f64) > 0.0 {
-                    let g = self.ui_state.grid_size_mm as f64;
-                    ((world_x / g).round() * g, (world_y / g).round() * g)
-                } else {
-                    (world_x, world_y)
-                };
+            let (vx, vy) = self.snap_click_point(world_x, world_y);
             let has_start = self
                 .ui_state
                 .lasso_polygon

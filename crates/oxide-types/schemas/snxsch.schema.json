@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxide-eda/schemas/snxsch.schema.json",
+  "title": "Oxide .snxsch schematic-sheet payload (canonical JSON shape)",
+  "description": "CI contract for the .snxsch payload the format loader produces (H2H-PLAN Phase F7). The wire format is a TOML envelope + TSV bulk blocks; this schema pins the canonical JSON shape of the parsed sheet so a schema change is a git-diffable review.",
+  "type": "object",
+  "required": ["uuid", "symbols"],
+  "properties": {
+    "uuid": { "type": "string", "description": "Sheet UUID" },
+    "version": { "type": "integer", "minimum": 0 },
+    "generator": { "type": "string" },
+    "generator_version": { "type": "string" },
+    "paper_size": { "type": "string" },
+    "root_sheet_page": { "type": "string" },
+    "symbols": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/symbol" }
+    },
+    "wires": { "type": "array", "items": { "type": "object" } },
+    "junctions": { "type": "array", "items": { "type": "object" } },
+    "labels": { "type": "array", "items": { "type": "object" } },
+    "child_sheets": { "type": "array", "items": { "type": "object" } },
+    "no_connects": { "type": "array", "items": { "type": "object" } },
+    "text_notes": { "type": "array", "items": { "type": "object" } },
+    "buses": { "type": "array", "items": { "type": "object" } },
+    "bus_entries": { "type": "array", "items": { "type": "object" } },
+    "drawings": { "type": "array", "items": { "type": "object" } },
+    "no_erc_directives": { "type": "array", "items": { "type": "object" } },
+    "title_block": { "type": "object" },
+    "lib_symbols": { "type": "object" }
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number", "description": "mm" },
+        "y": { "type": "number", "description": "mm" }
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "required": ["uuid", "lib_id", "position"],
+      "properties": {
+        "uuid": { "type": "string" },
+        "lib_id": { "type": "string", "description": "Library symbol id (Device:R, Connector:…, …)" },
+        "reference": { "type": "string", "description": "Designator (R1, J2, …)" },
+        "value": { "type": "string" },
+        "footprint": { "type": "string" },
+        "datasheet": { "type": "string" },
+        "position": { "$ref": "#/$defs/point" },
+        "rotation": { "type": "number" },
+        "mirror_x": { "type": "boolean" },
+        "mirror_y": { "type": "boolean" },
+        "unit": { "type": "integer" },
+        "is_power": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -32,6 +32,20 @@ pub struct TuningResult {
     pub length_difference: Microns,
 }
 
+/// OrCAD X 26.1 diff-pair phase-control report (H2H-PLAN C2): the
+/// pair's length skew expressed in both microns and picoseconds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairPhaseReport {
+    pub positive_length_um: Microns,
+    pub negative_length_um: Microns,
+    /// Absolute length skew between the pair legs, microns.
+    pub skew_um: Microns,
+    /// Phase skew in picoseconds at the propagation velocity used.
+    pub skew_ps: f64,
+    pub tolerance_um: Microns,
+    pub in_tolerance: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct LengthTuningOptimizer {
     pub rules: Arc<ConstraintManager>,
@@ -115,11 +129,44 @@ impl LengthTuningOptimizer {
         }
     }
 
+    /// OrCAD X 26.1 diff-pair **phase control** (H2H-PLAN C2): report
+    /// the pair's phase skew from measured path lengths — static
+    /// (finished routes) and, because it reads only `total_length`,
+    /// dynamic during routing too (the interactive session's
+    /// `live_route_preview` lengths feed it per mouse-move).
+    ///
+    /// Skew converts length delta to time at the pair's propagation
+    /// velocity: `skew_ps = skew_um / velocity_mm_per_ns` (1 mm at
+    /// 150 mm/ns = 6.67 ps). FR4 stripline ≈ 150 mm/ns (vf ≈ 0.5);
+    /// microstrip ≈ 170 mm/ns. `in_tolerance` compares against
+    /// `tolerance_um` (the pair's neck/phase rule).
+    pub fn pair_phase_report(
+        &self,
+        pos_path: &RoutingPath,
+        neg_path: &RoutingPath,
+        tolerance_um: Microns,
+        velocity_mm_per_ns: f64,
+    ) -> PairPhaseReport {
+        let skew_um = (pos_path.total_length - neg_path.total_length).abs();
+        let skew_ps = if velocity_mm_per_ns > 0.0 {
+            (skew_um as f64 / 1000.0) / velocity_mm_per_ns * 1000.0
+        } else {
+            0.0
+        };
+        PairPhaseReport {
+            positive_length_um: pos_path.total_length,
+            negative_length_um: neg_path.total_length,
+            skew_um,
+            skew_ps,
+            tolerance_um,
+            in_tolerance: skew_um <= tolerance_um,
+        }
+    }
+
     fn add_meander(&self, path: &mut RoutingPath, extra: Microns) {
         if path.segments.is_empty() || extra <= 0 {
             return;
         }
-
         let last_seg = path.segments.pop().unwrap();
         let amplitude: Microns = 400; // 400µm amplitude
         let pitch: Microns = 300; // 300µm pitch per bump
@@ -221,5 +268,106 @@ impl LengthTuningOptimizer {
         }
 
         path.total_length = path.segments.iter().map(|s| s.length()).sum();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Point2D;
+
+    fn path_with_length(total_length: Microns) -> RoutingPath {
+        RoutingPath {
+            net_id: 1,
+            segments: Vec::new(),
+            vias: Vec::new(),
+            total_length,
+            layer_transitions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn pair_phase_report_converts_skew_to_picoseconds() {
+        let opt = LengthTuningOptimizer::new(Arc::new(
+            oxide_rules::ConstraintManager::standard_default(),
+        ));
+        let pos = path_with_length(20_000);
+        let neg = path_with_length(19_000);
+        // 1000 µm skew at 150 mm/ns (FR4 stripline) = 1 mm / 150 = 6.67 ps.
+        let report = opt.pair_phase_report(&pos, &neg, 500, 150.0);
+        assert_eq!(report.skew_um, 1000);
+        assert!(
+            (report.skew_ps - 6.6667).abs() < 0.01,
+            "skew_ps = {}",
+            report.skew_ps
+        );
+        assert!(
+            !report.in_tolerance,
+            "1000 µm skew exceeds the 500 µm tolerance"
+        );
+
+        let ok = opt.pair_phase_report(&pos, &neg, 1500, 150.0);
+        assert!(ok.in_tolerance);
+    }
+
+    #[test]
+    fn pair_phase_report_zero_skew_is_zero_picoseconds() {
+        let opt = LengthTuningOptimizer::new(Arc::new(
+            oxide_rules::ConstraintManager::standard_default(),
+        ));
+        let report = opt.pair_phase_report(
+            &path_with_length(12_345),
+            &path_with_length(12_345),
+            0,
+            170.0,
+        );
+        assert_eq!(report.skew_um, 0);
+        assert_eq!(report.skew_ps, 0.0);
+        assert!(report.in_tolerance);
+    }
+
+    #[test]
+    fn tune_differential_pair_matches_lengths() {
+        // A long straight pos leg vs a short neg leg: after tuning the
+        // meander must close most of the gap (meander geometry is
+        // approximate, so assert improvement, not exact equality).
+        let opt = LengthTuningOptimizer::new(Arc::new(
+            oxide_rules::ConstraintManager::standard_default(),
+        ));
+        let mut pos = RoutingPath {
+            net_id: 1,
+            segments: vec![RouteSegment {
+                start_point: Point2D::new(0, 0),
+                end_point: Point2D::new(20_000, 0),
+                width: 150,
+                layer: 0,
+                net_id: 1,
+                segment_type: crate::SegmentType::Straight,
+            }],
+            vias: Vec::new(),
+            total_length: 20_000,
+            layer_transitions: Vec::new(),
+        };
+        let mut neg = RoutingPath {
+            net_id: 2,
+            segments: vec![RouteSegment {
+                start_point: Point2D::new(0, 500),
+                end_point: Point2D::new(20_000, 500),
+                width: 150,
+                layer: 0,
+                net_id: 2,
+                segment_type: crate::SegmentType::Straight,
+            }],
+            vias: Vec::new(),
+            total_length: 18_000,
+            layer_transitions: Vec::new(),
+        };
+        opt.tune_differential_pair(&mut pos, &mut neg);
+        assert!(
+            neg.total_length > 18_000,
+            "the shorter leg must gain meander length, got {}",
+            neg.total_length
+        );
+        assert_eq!(pos.total_length, 20_000, "the longer leg is untouched");
     }
 }

@@ -16,7 +16,7 @@ use super::super::*;
 /// Commands without a live dispatch arm return `None`, and
 /// [`log_unmapped`] says so — naming the id and which of the two
 /// failure modes it hit — so an invocation can no longer vanish without
-/// a trace. 62 catalog ids are in that state, every one of them bound to
+/// a trace. 59 catalog ids are in that state, every one of them bound to
 /// a trigger in a shipped profile; the set is pinned by
 /// `tests::UNMAPPED_CATALOG_IDS` and may only shrink.
 ///
@@ -139,6 +139,43 @@ fn resolve(command: &AppCommandId) -> Option<Message> {
         "save_document" => Message::File(FileMsg::Save),
         "save_document_as" => Message::Menu(MenuMessage::SaveAs),
         "select_all" => Message::Selection(selection_request::SelectionRequest::SelectAll),
+        // J4 — Altium Shift+F Find Similar Objects over the active sheet.
+        "find_similar_objects" => {
+            Message::Selection(selection_request::SelectionRequest::FindSimilar)
+        }
+        // J4 — cycle through stored selection-memory slots (Ctrl+1..8 /
+        // Alt+1..8 remain the direct per-slot store/recall chords).
+        "selection_memory" => {
+            Message::Selection(selection_request::SelectionRequest::CycleSelectionMemory)
+        }
+        // J5 — Altium net highlight (backtick), related-object highlight,
+        // clear highlight, stepping through the highlighted net, and
+        // Tools » Cross Select Mode (Ctrl+Shift+X). All six are catalog
+        // ids with real `SelectionRequest` handlers.
+        "highlight_net_under_cursor" => {
+            Message::Selection(selection_request::SelectionRequest::HighlightNetUnderCursor)
+        }
+        "highlight_related_net_objects" => {
+            Message::Selection(selection_request::SelectionRequest::HighlightRelatedNetObjects)
+        }
+        "clear_net_highlighting" => {
+            Message::Selection(selection_request::SelectionRequest::ClearNetHighlight)
+        }
+        "next_highlighted_net_item" => {
+            Message::Selection(selection_request::SelectionRequest::NextHighlightedNetItem)
+        }
+        "previous_highlighted_net_item" => {
+            Message::Selection(selection_request::SelectionRequest::PreviousHighlightedNetItem)
+        }
+        "toggle_cross_select_mode" => {
+            Message::Selection(selection_request::SelectionRequest::ToggleCrossSelectMode)
+        }
+        // H2H-PLAN Phase A2 — Altium `PCB:SelectionFilter`. The Active
+        // Bar's Filter dropdown (canvas/input/pointer.rs arms the same
+        // message) is this app's selection-filter surface.
+        "selection_filter" => Message::ActiveBar(crate::active_bar::ActiveBarMsg::ToggleMenu(
+            crate::active_bar::ActiveBarMenu::Filter,
+        )),
         // M key (Altium): start a move-drag on the current selection. ArmDrag
         // arms the drag so the next click commits the move regardless of whether
         // it lands on an already-selected item — the Active Bar "Drag" path.
@@ -147,6 +184,13 @@ fn resolve(command: &AppCommandId) -> Option<Message> {
             Message::Menu(MenuMessage::OpenKeyboardShortcuts)
         }
         "toggle_visible_grid" => Message::Ui(UiMsg::GridToggle),
+        // OrCAD X 26.1 P2P measurement (H2H-PLAN C11): cycles
+        // off -> P2PSS -> P2PMS -> off; Ctrl+M bound in both profiles.
+        "measure_distance" => Message::Ui(UiMsg::ToggleMeasure),
+        // OrCAD X 26.1 layer cycling + last-visibility recall (C6).
+        "cycle_layer_forward" => Message::Ui(UiMsg::CycleLayerForward),
+        "cycle_layer_backward" => Message::Ui(UiMsg::CycleLayerBackward),
+        "recall_last_layer_visibility" => Message::Ui(UiMsg::RecallLastLayerVisibility),
         "toggle_auto_focus" => Message::Overlay(OverlayMsg::ToggleAutoFocus),
         "toggle_electrical_grid" => Message::Ui(UiMsg::ToggleSnapHotspots),
         "undo" => Message::Edit(EditMsg::Undo),
@@ -212,7 +256,7 @@ mod tests {
     /// The `core_to_message` match block alone, cut out of `src`.
     ///
     /// Load-bearing: `BRIDGE_SRC` is the WHOLE file, tests included, and
-    /// this module now holds `UNMAPPED_CATALOG_IDS` — 64 string literals
+    /// this module now holds `UNMAPPED_CATALOG_IDS` — 59 string literals
     /// on lines that start with `"`. Scanning the whole file would read
     /// every one of them as a bridge arm and quietly invert the ratchet.
     fn match_block(src: &str) -> &str {
@@ -346,25 +390,34 @@ mod tests {
     /// `docs/audit/command-registry-action-surface-2026-07-25.md` §5.
     #[rustfmt::skip]
     const UNMAPPED_CATALOG_IDS: &[&str] = &[
-        "autoplace_fields", "clear_net_highlighting",
+        "align_components",
+        "autoplace_fields",
         "close_active_document", "copy_attributes_or_add_vertex", "cycle_fast_grid",
         "cycle_snap_grid_backward", "cycle_wiring_mode", "drag_keep_connections",
         "draw_hierarchical_sheet", "edit_footprint_field",
         "edit_library_symbol", "edit_object_properties", "edit_reference_designator",
         "edit_selected_symbol_in_symbol_editor",
         "edit_text_in_place", "edit_value", "fast_grid_1", "fast_grid_2", "find_next",
-        "find_previous", "find_similar_objects", "highlight_net_under_cursor",
-        "highlight_related_net_objects", "import_graphics", "leave_sheet", "measure_distance",
+        "find_previous", "import_graphics", "leave_sheet",
+        // B3: OrCAD X `Manage Bends` — consolidated bend management
+        // waits for its panel; the engines already exist
+        // (`oxide_renderer::rigid_flex` IPC-2223 rules +
+        // `oxide_physics::kinematics` folding solver).
+        "manage_bends",
         "navigate_up_hierarchy", "next_document_tab",
-        "next_grid", "next_highlighted_net_item", "next_sheet", "open_datasheet",
+        "next_grid", "next_sheet", "open_datasheet",
+        "open_rules_wizard",
         "place_design_block",
-        "place_global_label", "place_hierarchical_label", "place_junction",
+        "place_global_label", "place_hierarchical_label", "place_ieee_symbol",
+        "place_junction",
         "place_power_symbol",
-        "previous_document_tab", "previous_grid", "previous_highlighted_net_item",
+        "place_probe",
+        "previous_document_tab", "previous_grid",
         "previous_sheet", "refresh_view", "repeat_last_item",
         "reset_local_coordinates", "rubber_stamp_copy", "select_expand_connection",
-        "select_node_or_connection_item", "sheet_navigation_back", "sheet_navigation_forward",
-        "switch_segment_posture", "toggle_cross_select_mode", "toggle_floating_panels",
+        "select_node_or_connection_item", "select_overlapped",
+        "sheet_navigation_back", "sheet_navigation_forward",
+        "switch_segment_posture", "toggle_floating_panels",
         "toggle_properties_panel", "toggle_schematic_filter_panel",
         "toggle_schematic_list_panel", "toggle_search_panel",
         "undo_last_segment", "unselect_all", "zoom_in_at_cursor", "zoom_out_at_cursor",
@@ -463,6 +516,52 @@ mod tests {
         assert!(matches!(
             resolve("move_object"),
             Message::Selection(crate::app::selection_request::SelectionRequest::ArmDrag)
+        ));
+        // J4 — Find Similar Objects (Shift+F) and selection-memory cycling.
+        assert!(matches!(
+            resolve("find_similar_objects"),
+            Message::Selection(crate::app::selection_request::SelectionRequest::FindSimilar)
+        ));
+        assert!(matches!(
+            resolve("selection_memory"),
+            Message::Selection(
+                crate::app::selection_request::SelectionRequest::CycleSelectionMemory
+            )
+        ));
+        // J5 — net highlight + related objects + clear + stepping + cross-select.
+        assert!(matches!(
+            resolve("highlight_net_under_cursor"),
+            Message::Selection(
+                crate::app::selection_request::SelectionRequest::HighlightNetUnderCursor
+            )
+        ));
+        assert!(matches!(
+            resolve("highlight_related_net_objects"),
+            Message::Selection(
+                crate::app::selection_request::SelectionRequest::HighlightRelatedNetObjects
+            )
+        ));
+        assert!(matches!(
+            resolve("clear_net_highlighting"),
+            Message::Selection(crate::app::selection_request::SelectionRequest::ClearNetHighlight)
+        ));
+        assert!(matches!(
+            resolve("next_highlighted_net_item"),
+            Message::Selection(
+                crate::app::selection_request::SelectionRequest::NextHighlightedNetItem
+            )
+        ));
+        assert!(matches!(
+            resolve("previous_highlighted_net_item"),
+            Message::Selection(
+                crate::app::selection_request::SelectionRequest::PreviousHighlightedNetItem
+            )
+        ));
+        assert!(matches!(
+            resolve("toggle_cross_select_mode"),
+            Message::Selection(
+                crate::app::selection_request::SelectionRequest::ToggleCrossSelectMode
+            )
         ));
     }
 

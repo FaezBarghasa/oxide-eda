@@ -66,6 +66,20 @@ pub(super) fn dd_disabled(
         icon,
         checked: false,
         shortcut: right.map(|s| s.to_string()),
+        trailing: None,
+        disabled: true,
+        on_press: None,
+    })
+}
+
+/// Greyed submenu launcher — passive row with a trailing right caret.
+pub(super) fn dd_disabled_submenu(icon: Option<Handle>, label: &str) -> DropdownEntry<Message> {
+    DropdownEntry::Item(DropdownItem {
+        label: label.to_string(),
+        icon,
+        checked: false,
+        shortcut: None,
+        trailing: Some(crate::styles::glyph::caret_right(iced::Color::WHITE)),
         disabled: true,
         on_press: None,
     })
@@ -98,8 +112,7 @@ pub(super) fn save_entry(enabled: bool) -> DropdownEntry<Message> {
 /// escape hatch as an owned `Element<'static>`. The row is styled to
 /// match the widget's `Item` rows (20 px icon column, 13 pt label,
 /// `[5, 12]` padding, hover background) so it sits flush with its
-/// neighbours; the `›` chevron renders right-aligned at the unified
-/// `SUBMENU_ARROW_SIZE`.
+/// neighbours; a right-pointing caret glyph renders right-aligned.
 pub(super) fn submenu_launcher(
     tokens: &ThemeTokens,
     icon: Option<Handle>,
@@ -137,9 +150,9 @@ pub(super) fn submenu_launcher(
         )
         .push(iced::widget::Space::new().width(Length::Fill))
         .push(
-            iced::widget::text(SUBMENU_ARROW.to_string())
-                .size(SUBMENU_ARROW_SIZE)
-                .color(arrow_c),
+            iced::widget::svg(crate::styles::glyph::caret_right(arrow_c))
+                .width(11)
+                .height(11),
         );
 
     let btn = iced::widget::button(

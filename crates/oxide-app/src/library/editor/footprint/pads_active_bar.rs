@@ -272,7 +272,9 @@ pub fn items(
     // empty area of the canvas to drop a pad there.
     let place_pad_path = path.clone();
     let place_pad = ActiveBarItem::Button(ActiveBarButton {
-        icon: ActiveBarIcon::Glyph("\u{25CF}"), // ●
+        icon: ActiveBarIcon::Svg(crate::styles::glyph::dot(
+            oxide_widgets::theme_ext::text_primary(&oxide_types::theme::theme_tokens(theme_id)),
+        )),
         tooltip: "Place Pad — click empty canvas to drop pads".into(),
         enabled: true,
         selected: pads_tool == PadsTool::PlacePad,
@@ -303,7 +305,9 @@ pub fn items(
         // until the via primitive ships; the tool state survives so
         // Esc + the Properties panel remain coherent.
         ActiveBarItem::Button(ActiveBarButton {
-            icon: ActiveBarIcon::Glyph("\u{25CE}"), // ◎ — annular ring glyph
+            icon: ActiveBarIcon::Svg(crate::styles::glyph::annular(
+                oxide_widgets::theme_ext::text_primary(&oxide_types::theme::theme_tokens(theme_id)),
+            )),
             tooltip: "Place Via — click empty canvas to drop a through-hole via".into(),
             enabled: true,
             selected: pads_tool == PadsTool::PlaceVia,

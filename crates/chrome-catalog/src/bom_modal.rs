@@ -3,6 +3,7 @@
 use iced::widget::{Column, Space, column, container, row, svg, text};
 use iced::{Background, Border, Color, Element, Length, Theme};
 use oxide_types::theme::ThemeTokens;
+use oxide_widgets::glyph;
 
 use crate::catalog::Message;
 use crate::icon::x_handle;
@@ -171,7 +172,7 @@ fn dropdown<'a>(label: &str, tokens: &ThemeTokens) -> Element<'a, Message> {
             Space::new().width(Length::Fill),
             text(label.to_string()).size(11).color(text_color),
             Space::new().width(Length::Fill),
-            text("▾").size(10).color(text_color),
+            svg(glyph::caret_down(text_color)).width(9).height(9),
         ]
         .align_y(iced::Alignment::Center),
     )
@@ -441,9 +442,13 @@ fn properties_sidebar<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
         } else {
             Color::from_rgba(1.0, 1.0, 1.0, 0.04)
         };
-        let check = if checked { "✓" } else { " " };
+        let check: Element<'a, Message> = if checked {
+            svg(glyph::check(Color::WHITE)).width(9).height(9).into()
+        } else {
+            Space::new().width(9).height(9).into()
+        };
         row![
-            container(text(check).size(9).color(Color::WHITE))
+            container(check)
                 .width(12)
                 .height(12)
                 .align_x(iced::alignment::Horizontal::Center)
@@ -471,7 +476,7 @@ fn properties_sidebar<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
                 row![
                     text(value).size(11).color(text_color),
                     Space::new().width(Length::Fill),
-                    text("▾").size(10).color(text_color),
+                    svg(glyph::caret_down(text_color)).width(9).height(9),
                 ]
                 .align_y(iced::Alignment::Center),
             )
@@ -495,7 +500,7 @@ fn properties_sidebar<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
     let section = |title: &'static str, body: Element<'a, Message>| -> Element<'a, Message> {
         let header = container(
             row![
-                text("▾").size(10).color(muted),
+                svg(glyph::caret_down(muted)).width(9).height(9),
                 Space::new().width(6),
                 text(title).size(11).color(text_color),
             ]

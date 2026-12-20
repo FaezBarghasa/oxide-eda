@@ -119,6 +119,47 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
+  perf:
+    name: perf · budgets + criterion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: false
+
+      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies
+        run: |
+          sudo grep -rlZ 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null \
+            | sudo xargs -0 -r rm -f || true
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxkbcommon-dev libwayland-dev libvulkan-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            mesa-vulkan-drivers
+
+      # K1/K4/K5 — the in-process perf gates (DRC p99, 50-layer RSS,
+      # cold startup) ride the same lavapipe setup as the test job.
+      - name: Perf budget tests
+        run: cargo test -p oxide-app --lib perf_ -- --nocapture
+
+      # The judge: perf_budget.sh (view-build p50 < 8 ms + GPU orbit
+      # report) and the criterion suite (3D frame orbit) gate every
+      # phase — H2H-PLAN §K outside judge.
+      - name: perf_budget.sh
+        run: bash scripts/perf_budget.sh
+
+      - name: Criterion benches
+        run: cargo bench -p oxide-gfx --bench 3d_frame_orbit -- --test
+
+      # K2 scale bench: the 81 MB-class import (jetson-agx-thor) must
+      # stay < 1 s in bench profile.
+      - name: K2 jetson import bench
+        run: cargo bench -p oxide-sexpr-importer --bench jetson_import -- --test
+
   fmt:
     name: fmt · rustfmt
     runs-on: ubuntu-latest

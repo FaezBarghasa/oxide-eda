@@ -119,21 +119,27 @@ impl Oxide {
                                                 oxide_router::geometry::Point2D::from_mm(vx, vy),
                                                 300,
                                             );
-                                        if spatial
-                                            .check_collision_on_layer(
-                                                &via_bbox,
-                                                0,
-                                                &[pad_net.number],
-                                            )
-                                            .is_empty()
-                                            && spatial
+                                        // Component-boundary objects
+                                        // (net_id=None, 5 mm radius around
+                                        // the footprint) are not copper —
+                                        // ignoring them is what makes
+                                        // via-in-pad escape possible at
+                                        // all; every copper object still
+                                        // blocks the candidate.
+                                        let copper_free = |layer: u8| {
+                                            spatial
                                                 .check_collision_on_layer(
                                                     &via_bbox,
-                                                    31,
+                                                    layer,
                                                     &[pad_net.number],
                                                 )
-                                                .is_empty()
-                                        {
+                                                .iter()
+                                                .all(|o| {
+                                                    o.object_type
+                                                        == oxide_router::geometry::rtree::SpatialObjectType::Component
+                                                })
+                                        };
+                                        if copper_free(0) && copper_free(31) {
                                             Some((vx, vy))
                                         } else {
                                             None

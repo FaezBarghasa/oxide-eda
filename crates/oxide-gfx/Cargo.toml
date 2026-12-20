@@ -23,6 +23,15 @@ oxide-sketch = { workspace = true }
 pollster = "1.0.1"
 serde.workspace = true
 serde_json.workspace = true
+# H2H-PLAN Phase B1 judge: `cargo bench -p oxide-gfx -- 3d_frame_orbit`
+# p99 < 16 ms (60 fps) orbit frames on the spine board.
+criterion = "0.5"
+oxide-types.workspace = true
+oxide-renderer.workspace = true
+
+[[bench]]
+name = "3d_frame_orbit"
+harness = false
 
 # GH #548 — inherit [workspace.lints.rust] (unused_must_use = deny).
 [lints]

@@ -681,6 +681,7 @@ fn test_drc_3d_component_and_enclosure_clearance() {
             value: "4.5".into(), // Exceeds 3.0mm enclosure ceiling!
             ..Default::default()
         }],
+        bodies: Vec::new(),
     });
     board.footprints.push(oxide_types::pcb::Footprint {
         uuid: uuid::Uuid::new_v4(),
@@ -694,6 +695,7 @@ fn test_drc_3d_component_and_enclosure_clearance() {
         pads: vec![],
         graphics: vec![],
         properties: vec![],
+        bodies: Vec::new(),
     });
 
     let violations = cm.run_drc(&board);
@@ -797,6 +799,7 @@ fn test_d9_net_tie_exempts_tied_nets_from_clearance_violations() {
         ],
         graphics: vec![],
         properties: vec![],
+        bodies: Vec::new(),
     });
 
     // With Net-Tie: must be exempted! Zero violations

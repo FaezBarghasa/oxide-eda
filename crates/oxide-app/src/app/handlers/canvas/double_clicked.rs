@@ -9,6 +9,12 @@ impl Oxide {
         world_x: f64,
         world_y: f64,
     ) -> Task<Message> {
+        // OrCAD X 26.1 P2PMS finish gesture (H2H-PLAN C11):
+        // double-click completes the multi-segment measurement.
+        if self.ui_state.measure_mode == Some(oxide_types::measure::MeasureMode::P2pms) {
+            self.finish_measure();
+            return Task::none();
+        }
         // In Select mode, double-clicking a child-sheet symbol
         // navigates into the referenced schematic.
         let child_filename_to_open = if self.interaction_state.current_tool == Tool::Select

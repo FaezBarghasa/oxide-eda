@@ -25,7 +25,7 @@ impl SchematicCanvas<'_> {
                 cursor_pos
             };
 
-            self.draw_placement_x(&mut frame, cursor_pos);
+            self.draw_placement_x(&mut frame, cursor_pos, bounds);
             self.draw_net_color_pen(&mut frame, cursor_pos);
             self.draw_shape_preview(&mut frame, bounds, cursor_pos);
             self.draw_polyline_preview(&mut frame, bounds, cursor_pos);
@@ -49,12 +49,14 @@ impl SchematicCanvas<'_> {
         &self,
         frame: &mut canvas::Frame,
         cursor_pos: iced::Point,
+        bounds: Rectangle,
     ) {
-        // Altium-style placement crosshair: a cyan diagonal
-        // X at the cursor, ~28 px across (double the earlier
-        // +). Same shape, size, and colour everywhere a
-        // placement / tool mode is active so the cursor
-        // affordance is uniform.
+        // Altium-style placement crosshair: the unified cursor glyph
+        // shown for every tool/placement mode. Since H2H-PLAN C5 the
+        // glyph shape/colour/angle come from the OrCAD X 26.1 cursor
+        // customization (Preferences > Appearance > Canvas Cursor);
+        // the default (Cross / Gray / 0°) reproduces the pre-C5 gray
+        // diagonal X exactly.
         let placement_active = self.pending_net_color.is_some()
             || self.lasso_polygon.is_some()
             || self.drawing_mode
@@ -67,24 +69,26 @@ impl SchematicCanvas<'_> {
             || self.reorder_picker_armed
             || self.shape_anchor.is_some();
         if placement_active {
-            let len = 14.0_f32;
-            let a = canvas::Path::line(
-                iced::Point::new(cursor_pos.x - len, cursor_pos.y - len),
-                iced::Point::new(cursor_pos.x + len, cursor_pos.y + len),
-            );
-            let b = canvas::Path::line(
-                iced::Point::new(cursor_pos.x - len, cursor_pos.y + len),
-                iced::Point::new(cursor_pos.x + len, cursor_pos.y - len),
-            );
-            // Plain gray X — no outline. Neutral so it reads
-            // on both the dark canvas background and the
-            // yellow paper fill without competing with the
-            // theme's accent colours.
+            use crate::render_config::{CursorStyle, cursor_half_arms};
+            // Cross endpoints were (±14, ±14) — unit diagonals at
+            // 14*sqrt(2). InfiniteCross arms span the whole canvas.
+            let arm_len = match self.prefs.cursor_style {
+                CursorStyle::Cross => 14.0 * std::f32::consts::SQRT_2,
+                CursorStyle::Octal => 14.0,
+                CursorStyle::InfiniteCross => bounds.width.max(bounds.height) * 0.5,
+            };
             let stroke = canvas::Stroke::default()
-                .with_color(Color::from_rgba(0.55, 0.55, 0.58, 0.9))
+                .with_color({
+                    let c = self.prefs.cursor_color.to_iced();
+                    Color::from_rgba(c.r, c.g, c.b, 0.9)
+                })
                 .with_width(1.5);
-            frame.stroke(&a, stroke);
-            frame.stroke(&b, stroke);
+            for [dx, dy] in cursor_half_arms(self.prefs.cursor_style, self.prefs.cursor_angle_deg) {
+                let end =
+                    iced::Point::new(cursor_pos.x + dx * arm_len, cursor_pos.y + dy * arm_len);
+                let arm = canvas::Path::line(cursor_pos, end);
+                frame.stroke(&arm, stroke);
+            }
         }
     }
 

@@ -411,6 +411,17 @@ mod tests {
     ///   - a command was added, or an existing one's `group`/`category`
     ///     changed on purpose. Regenerate with:
     ///     `UPDATE_GOLDEN=1 cargo test -p oxide-app command_id_surface_matches_golden_snapshot`
+    ///
+    /// **Ratchet (H2H-PLAN Phase A2):** the golden file *is* the ratchet.
+    /// [`RATCHET_FLOOR`] pins the minimum surface count and may only ever
+    /// be raised — by at least +100 per release, along with the catalog
+    /// commands that raise it. Phase A2 raised it 191 → 199 by completing
+    /// the top Altium families (`PCB:AlignComponents`, `PCB:Select*`,
+    /// `PCB:RunQueryBuilder`, `Sch:PlaceIEEESymbol`, `Sch:PlaceProbe`).
+    /// Phase B3 raised it 199 → 200 with `manage_bends` (OrCAD X
+    /// Manage Bends consolidation).
+    const RATCHET_FLOOR: usize = 200;
+
     #[test]
     fn command_id_surface_matches_golden_snapshot() {
         #[derive(serde::Serialize)]
@@ -444,6 +455,14 @@ mod tests {
             actual, expected,
             "command-id surface drifted from crates/oxide-app/tests/golden/commands.json — \
              see this test's doc comment before regenerating"
+        );
+        // Ratchet assertion: the surface may never shrink below the floor.
+        assert!(
+            snapshot.len() >= RATCHET_FLOOR,
+            "A2 catalog-ratchet gate: command-id surface shrank below the floor — \
+             {} commands < {RATCHET_FLOOR}. The floor may only rise (+100/release); \
+             a regression means a catalog entry was deleted or renamed away.",
+            snapshot.len()
         );
     }
 

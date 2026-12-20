@@ -284,10 +284,19 @@ pub(in crate::panels::footprint_editor_properties) fn render_sketch_pad_subform<
     // the EditorPad index from the entity ID.
     col = col.push(
         container(
-            iced::widget::button(text("Edit in Pads ▸").size(10).color(primary))
-                .padding([4, 10])
-                .on_press(PanelMsg::FpEditorEditSketchPadInPads { id })
-                .style(iced::widget::button::primary),
+            iced::widget::button(
+                iced::widget::row![
+                    text("Edit in Pads").size(10).color(primary),
+                    iced::widget::Space::new().width(4),
+                    iced::widget::svg(crate::styles::glyph::caret_right(primary))
+                        .width(9)
+                        .height(9),
+                ]
+                .align_y(iced::Alignment::Center),
+            )
+            .padding([4, 10])
+            .on_press(PanelMsg::FpEditorEditSketchPadInPads { id })
+            .style(iced::widget::button::primary),
         )
         .padding([6, 8])
         .width(Length::Fill),

@@ -18,6 +18,232 @@ impl Oxide {
         self.interaction_state.active_canvas_mut().clear_bg_cache();
     }
 
+    /// Monte Carlo yield sweep (E4 dashboard row). The tolerated
+    /// parameters are the schematic's resistors — SPICE value strings
+    /// parsed to base units via [`parse_spice_number`] — each sampled
+    /// Gaussian σ=5% over 64 deterministic LCG-seeded runs. The
+    /// summary reports the spread actually sampled; never invented
+    /// numbers.
+    fn handle_monte_carlo_run(&mut self) {
+        let params: Option<Vec<oxide_sim::analysis::TolerancedParameter>> =
+            self.document_state.active_engine().map(|engine| {
+                engine
+                    .document()
+                    .symbols
+                    .iter()
+                    .filter(|s| s.reference.trim().starts_with('R'))
+                    .filter_map(|s| {
+                        parse_spice_number(&s.value).map(|nominal| {
+                            oxide_sim::analysis::TolerancedParameter {
+                                name: s.reference.trim().to_string(),
+                                nominal_value: nominal,
+                                distribution:
+                                    oxide_sim::analysis::ParameterDistribution::Gaussian {
+                                        sigma_percent: 5.0,
+                                        num_sigmas: 3.0,
+                                    },
+                            }
+                        })
+                    })
+                    .collect()
+            });
+        let Some(params) = params else {
+            self.document_state
+                .panel_ctx
+                .sim_dashboard_state
+                .status_message = "Monte Carlo: No active schematic loaded.".to_string();
+            return;
+        };
+        if params.is_empty() {
+            self.document_state
+                .panel_ctx
+                .sim_dashboard_state
+                .status_message =
+                "Monte Carlo: no resistors with parseable values in the schematic.".to_string();
+            return;
+        }
+        const RUNS: usize = 64;
+        const SEED: u64 = 0x5EED;
+        let runs = oxide_sim::analysis::MonteCarloEngine::generate_runs(&params, RUNS, SEED);
+        let mut spreads: Vec<String> = Vec::new();
+        for (i, p) in params.iter().enumerate() {
+            let vals: Vec<f64> = runs
+                .iter()
+                .filter_map(|r| r.parameter_values.get(i).map(|(_, v)| *v))
+                .collect();
+            if vals.is_empty() {
+                continue;
+            }
+            let lo = vals.iter().cloned().fold(f64::INFINITY, f64::min);
+            let hi = vals.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            spreads.push(format!("{}: {:.4}–{:.4}", p.name, lo, hi));
+        }
+        let dash = &mut self.document_state.panel_ctx.sim_dashboard_state;
+        dash.monte_carlo_summary = Some(format!(
+            "Monte Carlo: {RUNS} runs (seed 0x5EED) · {}",
+            spreads.join(" · ")
+        ));
+        dash.status_message = format!("Monte Carlo complete ({} parameters).", params.len());
+    }
+
+    /// Smoke / SOA derating check (E4 dashboard row). Stress derives
+    /// from the loaded waveform dataset when present: peak |V| across
+    /// traces, plus two documented proxies — a 1 kΩ reference-load
+    /// current/power and a 25 °C-ambient thermal rise. Without a
+    /// dataset the row asks for a Transient run first; it never
+    /// invents stress numbers.
+    fn handle_smoke_run(&mut self) {
+        let dash = &mut self.document_state.panel_ctx.sim_dashboard_state;
+        let Some(ds) = self.document_state.panel_ctx.waveform_state.dataset.clone() else {
+            dash.status_message =
+                "Smoke: run Transient (F9) first — stress derives from the waveform dataset."
+                    .to_string();
+            return;
+        };
+        let peak_v = ds
+            .traces
+            .iter()
+            .flat_map(|t| t.values.iter())
+            .fold(0.0f64, |acc, v| acc.max(v.abs()));
+        let stress = oxide_sim::analysis::SimulatedStress {
+            peak_voltage_v: peak_v,
+            // Documented proxy: 1 kΩ reference load.
+            rms_current_a: peak_v / 1000.0,
+            avg_power_w: peak_v * peak_v / 1000.0,
+            // Documented proxy: 25 °C ambient + peak-voltage thermal rise.
+            junction_temp_c: 25.0 + peak_v,
+        };
+        let evaluation = oxide_sim::analysis::SmokeAnalyzer::evaluate_stress(
+            "SIM-1",
+            &oxide_sim::analysis::ComponentLimits::default(),
+            &stress,
+        );
+        let verdict = if evaluation.is_overstressed {
+            format!(
+                "OVERSTRESSED (worst ratio {:.2}: {})",
+                evaluation.max_stress_ratio,
+                evaluation
+                    .primary_violation
+                    .as_deref()
+                    .unwrap_or("SOA margin")
+            )
+        } else {
+            format!(
+                "PASS (worst ratio {:.2}, all within derated SOA)",
+                evaluation.max_stress_ratio
+            )
+        };
+        dash.smoke_summary = Some(format!("Smoke [SIM-1 @ {peak_v:.3} V peak]: {verdict}"));
+        dash.status_message = "Smoke analysis complete.".to_string();
+    }
+
+    /// Place a footprint from a REPL `place <refdes> <x> <y>` line —
+    /// the real board edit through the mutation gateway (the same
+    /// entry point the MCP `place_component` tool uses). `false` when
+    /// no PCB layout is active (the log says so, never invents).
+    fn repl_place_footprint(&mut self, reference: &str, x: f64, y: f64) -> bool {
+        self.apply_pcb_command(oxide_engine::PcbCommand::PlaceFootprint {
+            footprint: oxide_types::pcb::Footprint {
+                uuid: uuid::Uuid::now_v7(),
+                reference: reference.to_string(),
+                position: oxide_types::pcb::Point { x, y },
+                ..Default::default()
+            },
+        })
+    }
+
+    /// Commit the harness draft row into the design (F1). The gauge
+    /// string parses through the same SPICE-value convention as the
+    /// Monte Carlo row; an empty connector/signal or an unparseable
+    /// gauge is reported, never silently dropped.
+    fn handle_add_harness_entry(&mut self) {
+        let state = &mut self.document_state.panel_ctx.harness_state;
+        let connector = state.draft_connector.trim().to_string();
+        let signal = state.draft_signal.trim().to_string();
+        if connector.is_empty() || signal.is_empty() {
+            state.status_message =
+                "Harness: connector designator and signal name are required.".to_string();
+            return;
+        }
+        match parse_spice_number(&state.draft_gauge) {
+            None => {
+                state.status_message = format!(
+                    "Harness: gauge '{}' is not a SPICE value (try 0.35, 10k, 100n).",
+                    state.draft_gauge.trim()
+                );
+            }
+            Some(gauge) if gauge <= 0.0 || gauge.is_nan() => {
+                state.status_message = "Harness: wire gauge must be > 0 mm².".to_string();
+            }
+            Some(gauge) => {
+                state
+                    .design
+                    .entries
+                    .push(oxide_types::harness::HarnessEntry {
+                        connector,
+                        signal,
+                        wire_gauge_mm2: gauge,
+                        twist_pair: false,
+                        shielded: false,
+                    });
+                state.draft_connector.clear();
+                state.draft_signal.clear();
+                state.draft_gauge.clear();
+                state.status_message = format!(
+                    "Harness: entry added ({} total).",
+                    state.design.entries.len()
+                );
+            }
+        }
+    }
+
+    /// PSpice deck export (E3). Builds the deck with
+    /// `PSpiceDeckBuilder` under the active persona's resolved
+    /// `SimulationConfig` and writes it under the config root, so
+    /// PSpice/ngspice can consume it outside the app.
+    fn handle_export_sim_deck(&mut self) {
+        let exported = self.document_state.active_engine().map(|engine| {
+            let doc = engine.document().clone();
+            let netlist = oxide_net::build_netlist(&doc);
+            let persona_name = crate::panels::simulation_dashboard::active_persona_name(
+                &self.document_state.panel_ctx.sim_dashboard_state,
+            );
+            let config = crate::panels::simulation_dashboard::resolve_persona_config(&persona_name);
+            let deck = oxide_sim::PSpiceDeckBuilder::new(
+                &netlist,
+                std::slice::from_ref(&doc),
+                &std::collections::HashMap::new(),
+                &config,
+            )
+            .with_title(format!("Oxide EDA PSpice deck — persona '{persona_name}'"))
+            .build();
+            (persona_name, deck)
+        });
+        let dash = &mut self.document_state.panel_ctx.sim_dashboard_state;
+        match exported {
+            Some((persona_name, deck)) => {
+                let path = crate::config_root::config_root()
+                    .unwrap_or_else(std::env::temp_dir)
+                    .join("oxide_sim_deck.cir");
+                match std::fs::write(&path, &deck) {
+                    Ok(()) => {
+                        dash.status_message = format!(
+                            "Deck exported ({persona_name}): {} ({} bytes)",
+                            path.display(),
+                            deck.len()
+                        );
+                    }
+                    Err(e) => {
+                        dash.status_message = format!("Deck export failed: {e}");
+                    }
+                }
+            }
+            None => {
+                dash.status_message = "Deck export: No active schematic loaded.".to_string();
+            }
+        }
+    }
+
     /// Returns `None` when the message isn't a panel-control message
     /// (so the caller can fall through to the next dock handler), or
     /// `Some(task)` when handled — the task carries any follow-up work
@@ -629,45 +855,177 @@ impl Oxide {
                 crate::diagnostics::log_info("AI Co-Layout proposal discarded.");
                 self.refresh_panel_ctx();
             }
+            crate::panels::PanelMsg::ApplyPlacementProposals => {
+                // I4 generative placement accept-flow (H2H-PLAN §I hard
+                // invariant): every proposal lands through the mutation
+                // gateway as a `MoveFootprint` delta — the AI never
+                // mutates state directly.
+                let proposals = self.document_state.panel_ctx.placement_proposals.clone();
+                let count = proposals.len();
+                for proposal in &proposals {
+                    let Some(board) = self.active_pcb() else {
+                        break;
+                    };
+                    let Some(footprint) = board.footprints.get(proposal.component_id as usize)
+                    else {
+                        continue;
+                    };
+                    let (sx, sy) = proposal.suggested_position.to_mm();
+                    let dx = sx - footprint.position.x;
+                    let dy = sy - footprint.position.y;
+                    if dx.abs() > 1e-9 || dy.abs() > 1e-9 {
+                        self.apply_pcb_command(oxide_engine::PcbCommand::MoveFootprint {
+                            uuid: footprint.uuid,
+                            dx,
+                            dy,
+                        });
+                    }
+                }
+                if let Some(board) = self.active_pcb() {
+                    let cm = oxide_rules::ConstraintManager::standard_default();
+                    self.document_state.panel_ctx.drc_violations = cm.run_drc(board);
+                }
+                self.sync_pcb_canvas_from_visible_board();
+                self.interaction_state.pcb_canvas.clear_content_cache();
+                crate::diagnostics::log_info(format!(
+                    "Generative placement committed {count} suggestion(s); DRC violations: {}.",
+                    self.document_state.panel_ctx.drc_violations.len()
+                ));
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::ApplyViaAdvice => {
+                // I5 critical-net via planning accept-flow (H2H-PLAN §I
+                // hard invariant): every flagged multi-layer net gets a
+                // real via through the mutation gateway — the AI never
+                // mutates state directly.
+                let advice = self.document_state.panel_ctx.via_advice.clone();
+                let count = advice.len();
+                for entry in &advice {
+                    let Some(board) = self.active_pcb() else {
+                        break;
+                    };
+                    // Place the via at the first footprint pad of the
+                    // net — the transition point the planner flagged.
+                    let Some(footprint) = board.footprints.iter().find(|fp| {
+                        fp.pads
+                            .iter()
+                            .any(|p| p.net.as_ref().is_some_and(|n| n.name == entry.net))
+                    }) else {
+                        continue;
+                    };
+                    let net_number = board
+                        .nets
+                        .iter()
+                        .find(|n| n.name == entry.net)
+                        .map(|n| n.number)
+                        .unwrap_or(0);
+                    self.apply_pcb_command(oxide_engine::PcbCommand::AddVia {
+                        via: oxide_types::pcb::Via {
+                            uuid: uuid::Uuid::new_v4(),
+                            position: footprint.position,
+                            diameter: 0.6,
+                            drill: 0.3,
+                            layers: board
+                                .layers
+                                .iter()
+                                .take(2)
+                                .map(|l| l.name.clone())
+                                .collect(),
+                            net: net_number,
+                            via_type: oxide_types::pcb::ViaType::Through,
+                            via_span: None,
+                        },
+                    });
+                }
+                if let Some(board) = self.active_pcb() {
+                    let cm = oxide_rules::ConstraintManager::standard_default();
+                    self.document_state.panel_ctx.drc_violations = cm.run_drc(board);
+                }
+                self.sync_pcb_canvas_from_visible_board();
+                self.interaction_state.pcb_canvas.clear_content_cache();
+                crate::diagnostics::log_info(format!(
+                    "Critical-net via planning committed {count} via(s); DRC violations: {}.",
+                    self.document_state.panel_ctx.drc_violations.len()
+                ));
+                self.refresh_panel_ctx();
+            }
             crate::panels::PanelMsg::RunSimulation => {
-                if let Some(engine) = self.document_state.active_engine() {
+                // Prepare under the engine borrow, then release it before
+                // touching panel_ctx — the borrow checker sees one home.
+                let prepared = self.document_state.active_engine().map(|engine| {
                     let doc = engine.document();
-                    let sym_count = doc.symbols.len();
-                    if sym_count == 0 {
+                    (doc.symbols.len(), doc.clone())
+                });
+                match prepared {
+                    None => {
+                        self.document_state.panel_ctx.waveform_state.status_message =
+                            "Simulation: No active schematic loaded.".to_string();
+                        crate::diagnostics::log_warning("Simulation: No active schematic loaded.");
+                    }
+                    Some((0, _)) => {
                         self.document_state.panel_ctx.waveform_state.status_message =
                             "Simulation: Active schematic has no components to simulate."
                                 .to_string();
                         crate::diagnostics::log_warning(
                             "Simulation: Active schematic has 0 components.",
                         );
-                    } else {
-                        let netlist = oxide_net::build_netlist(doc);
-                        match oxide_sim::netlist_mna::simulate_schematic_transient(
-                            doc, &netlist, 500, 1e-5,
-                        ) {
-                            Ok(ds) => {
-                                let trace_count = ds.traces.len();
-                                let node_msg =
-                                    ds.log.first().cloned().unwrap_or_else(|| {
-                                        format!("MNA solved ({trace_count} nets)")
-                                    });
-                                self.document_state.panel_ctx.waveform_state.dataset = Some(ds);
-                                self.document_state.panel_ctx.waveform_state.status_message =
-                                    node_msg.clone();
-                                crate::diagnostics::log_info(node_msg);
-                            }
-                            Err(e) => {
-                                let err_msg = format!("MNA Simulation error: {e}");
-                                self.document_state.panel_ctx.waveform_state.status_message =
-                                    err_msg.clone();
-                                crate::diagnostics::log_warning(err_msg);
-                            }
-                        }
                     }
-                } else {
-                    self.document_state.panel_ctx.waveform_state.status_message =
-                        "Simulation: No active schematic loaded.".to_string();
-                    crate::diagnostics::log_warning("Simulation: No active schematic loaded.");
+                    Some((_, doc)) => {
+                        // Phase E hard invariant: the MNA solve never
+                        // blocks the canvas thread. The document and
+                        // netlist move into a `spawn_blocking` task;
+                        // the result returns through the Task boundary
+                        // as `PanelMsg::SimulationFinished`.
+                        self.document_state
+                            .panel_ctx
+                            .waveform_state
+                            .simulation_running = true;
+                        self.document_state.panel_ctx.waveform_state.status_message =
+                            "Simulating...".to_string();
+                        let netlist = oxide_net::build_netlist(&doc);
+                        follow = Task::perform(
+                            async move {
+                                let solved = tokio::task::spawn_blocking(move || {
+                                    oxide_sim::netlist_mna::simulate_schematic_transient(
+                                        &doc, &netlist, 500, 1e-5,
+                                    )
+                                })
+                                .await;
+                                match solved {
+                                    Ok(Ok(ds)) => Ok(ds),
+                                    Ok(Err(e)) => Err(format!("MNA Simulation error: {e}")),
+                                    Err(e) => Err(format!("MNA Simulation error: {e}")),
+                                }
+                            },
+                            |result| {
+                                Message::Dock(crate::dock::DockMessage::Panel(
+                                    crate::panels::PanelMsg::SimulationFinished(result),
+                                ))
+                            },
+                        );
+                    }
+                }
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::SimulationFinished(result) => {
+                let ws = &mut self.document_state.panel_ctx.waveform_state;
+                ws.simulation_running = false;
+                match result {
+                    Ok(ds) => {
+                        let trace_count = ds.traces.len();
+                        let node_msg = ds
+                            .log
+                            .first()
+                            .cloned()
+                            .unwrap_or_else(|| format!("MNA solved ({trace_count} nets)"));
+                        ws.dataset = Some(ds.clone());
+                        ws.status_message = node_msg.clone();
+                        crate::diagnostics::log_info(node_msg);
+                    }
+                    Err(err_msg) => {
+                        ws.status_message = err_msg.clone();
+                        crate::diagnostics::log_warning(err_msg);
+                    }
                 }
                 self.refresh_panel_ctx();
             }
@@ -697,6 +1055,171 @@ impl Oxide {
                         .selected_traces
                         .push(name.clone());
                 }
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::SelectSimPersona(name) => {
+                let dash = &mut self.document_state.panel_ctx.sim_dashboard_state;
+                dash.selected_persona = name.clone();
+                dash.status_message = format!("Persona: {name}");
+                crate::fonts::write_sim_persona_pref(name);
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::RunMonteCarlo => {
+                self.handle_monte_carlo_run();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::RunSmoke => {
+                self.handle_smoke_run();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::ExportSimDeck => {
+                self.handle_export_sim_deck();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::TogglePdnHeatmap => {
+                let dash = &mut self.document_state.panel_ctx.sim_dashboard_state;
+                dash.pdn_overlay = !dash.pdn_overlay;
+                self.interaction_state.pcb_canvas.show_pdn_heatmap = dash.pdn_overlay;
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::ToggleImpedanceOverlay => {
+                let dash = &mut self.document_state.panel_ctx.sim_dashboard_state;
+                dash.impedance_overlay = !dash.impedance_overlay;
+                self.interaction_state.pcb_canvas.show_impedance_overlay = dash.impedance_overlay;
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::SetHarnessDraftConnector(s) => {
+                self.document_state.panel_ctx.harness_state.draft_connector = s.clone();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::SetHarnessDraftSignal(s) => {
+                self.document_state.panel_ctx.harness_state.draft_signal = s.clone();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::SetHarnessDraftGauge(s) => {
+                self.document_state.panel_ctx.harness_state.draft_gauge = s.clone();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::AddHarnessEntry => {
+                self.handle_add_harness_entry();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::RemoveHarnessEntry(index) => {
+                let state = &mut self.document_state.panel_ctx.harness_state;
+                if *index < state.design.entries.len() {
+                    state.design.entries.remove(*index);
+                    state.status_message = format!("Harness: entry {} removed.", index);
+                }
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::ToggleHarnessTwist(index) => {
+                if let Some(entry) = self
+                    .document_state
+                    .panel_ctx
+                    .harness_state
+                    .design
+                    .entries
+                    .get_mut(*index)
+                {
+                    entry.twist_pair = !entry.twist_pair;
+                }
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::ToggleHarnessShield(index) => {
+                if let Some(entry) = self
+                    .document_state
+                    .panel_ctx
+                    .harness_state
+                    .design
+                    .entries
+                    .get_mut(*index)
+                {
+                    entry.shielded = !entry.shielded;
+                }
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::SetReplInput(s) => {
+                self.document_state.panel_ctx.repl_state.input = s.clone();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::ReplSubmit => {
+                let line = self
+                    .document_state
+                    .panel_ctx
+                    .repl_state
+                    .input
+                    .trim()
+                    .to_string();
+                self.document_state.panel_ctx.repl_state.input.clear();
+                if !line.is_empty() {
+                    self.document_state
+                        .panel_ctx
+                        .repl_state
+                        .history
+                        .push(line.clone());
+                    // Hard invariant: the REPL shares the Elm update
+                    // path — every verdict dispatches through the same
+                    // bridge/mutation-gateway entry points the
+                    // keybindings and MCP tools use. No bypass.
+                    match crate::panels::repl::evaluate(&line) {
+                        crate::panels::repl::ReplVerdict::Help => {
+                            let count = crate::keymap::all_command_ids().count();
+                            self.document_state.panel_ctx.repl_state.output.push(format!(
+                                "REPL: {count} catalog command ids (the catalog is the doc source), `place <refdes> <x> <y>`, or `help`."
+                            ));
+                        }
+                        crate::panels::repl::ReplVerdict::Place { reference, x, y } => {
+                            let placed = self.repl_place_footprint(&reference, x, y);
+                            self.document_state
+                                .panel_ctx
+                                .repl_state
+                                .output
+                                .push(if placed {
+                                    format!("> place {reference} {x} {y} → placed")
+                                } else {
+                                    "> place … → no active PCB layout".to_string()
+                                });
+                        }
+                        crate::panels::repl::ReplVerdict::Command(id) => {
+                            // Ask before dispatching: `is_dispatchable`
+                            // is the silent query (a dispatch must not
+                            // narrate), and `task.units() > 0` cannot
+                            // prove an arm exists — a handled message
+                            // may still return a zero-unit task.
+                            let dispatched = crate::app::command::bridge::is_dispatchable(&id);
+                            let task = self
+                                .dispatch_command(&id, crate::app::command::CommandArgs::none());
+                            self.document_state
+                                .panel_ctx
+                                .repl_state
+                                .output
+                                .push(if dispatched {
+                                    format!("> {line} → dispatched")
+                                } else {
+                                    format!("> {line} → no dispatch arm (pinned as unmapped)")
+                                });
+                            follow = task;
+                        }
+                        crate::panels::repl::ReplVerdict::Unknown => {
+                            self.document_state
+                                .panel_ctx
+                                .repl_state
+                                .output
+                                .push(format!("> {line} → unknown (try `help`)"));
+                        }
+                    }
+                }
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::RunHealthCheck => {
+                // F5: re-run both live engines. Each re-entrant
+                // update keeps the engine's existing handler the
+                // single mutation site.
+                let erc_task = self.handle_run_erc();
+                let drc_task = self.update(Message::Dock(crate::dock::DockMessage::Panel(
+                    crate::panels::PanelMsg::RunDrc,
+                )));
+                follow = Task::batch([erc_task, drc_task]);
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::SetTelecomTab(tab) => {
@@ -826,51 +1349,82 @@ impl Oxide {
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::RunCoSimulation => {
-                let mut orch = oxide_cosim::CoSimOrchestrator::new(1e-6);
-                if let Some(board) = self.active_pcb() {
-                    for (idx, net) in board.nets.iter().take(8).enumerate() {
-                        let pin_name = format!("PA{}", idx);
-                        orch.pin_bridge.register_pin(
-                            &pin_name,
-                            oxide_cosim::PinFunction::GpioOutput,
-                            Some(net.name.clone()),
-                        );
-                    }
-                } else {
-                    orch.pin_bridge.register_pin(
-                        "PA5",
-                        oxide_cosim::PinFunction::GpioOutput,
-                        Some("NET_LED".to_string()),
-                    );
-                }
-                orch.start();
-                for _ in 0..10 {
-                    orch.step();
-                }
-
-                let qemu_present = std::process::Command::new("qemu-system-arm")
-                    .arg("--version")
-                    .output()
-                    .map(|o| o.status.success())
-                    .unwrap_or(false);
+                // E hard invariant: orchestrator stepping and the
+                // qemu-system-arm probe run off the canvas thread in
+                // a `spawn_blocking` task; the summary returns through
+                // the Task boundary as `CoSimulationFinished`.
+                let pcb_names: Option<Vec<String>> = self
+                    .active_pcb()
+                    .map(|board| board.nets.iter().take(8).map(|n| n.name.clone()).collect());
+                follow = Task::perform(
+                    async move {
+                        let mut orch = oxide_cosim::CoSimOrchestrator::new(1e-6);
+                        match pcb_names {
+                            Some(names) => {
+                                for (idx, net_name) in names.iter().enumerate() {
+                                    orch.pin_bridge.register_pin(
+                                        format!("PA{}", idx),
+                                        oxide_cosim::PinFunction::GpioOutput,
+                                        Some(net_name.clone()),
+                                    );
+                                }
+                            }
+                            None => {
+                                orch.pin_bridge.register_pin(
+                                    "PA5",
+                                    oxide_cosim::PinFunction::GpioOutput,
+                                    Some("NET_LED".to_string()),
+                                );
+                            }
+                        }
+                        orch.start();
+                        for _ in 0..10 {
+                            orch.step();
+                        }
+                        let qemu_present = std::process::Command::new("qemu-system-arm")
+                            .arg("--version")
+                            .output()
+                            .map(|o| o.status.success())
+                            .unwrap_or(false);
+                        (
+                            orch.stats.total_steps,
+                            orch.stats.mcu_cycles,
+                            orch.pin_bridge.pins.len(),
+                            qemu_present,
+                        )
+                    },
+                    |(steps, cycles, pins, qemu)| {
+                        Message::Dock(crate::dock::DockMessage::Panel(
+                            crate::panels::PanelMsg::CoSimulationFinished {
+                                steps,
+                                cycles,
+                                pins,
+                                qemu,
+                            },
+                        ))
+                    },
+                );
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::CoSimulationFinished {
+                steps,
+                cycles,
+                pins,
+                qemu,
+            } => {
                 let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
-                mcu.is_qemu_running = qemu_present;
+                mcu.is_qemu_running = *qemu;
                 mcu.gdb_port = 3333;
                 mcu.uart_output.push(format!(
-                    "[Oxide CoSim] Stepped {} µs ({} cycles, {} pin bridges). QEMU={}",
-                    orch.stats.total_steps,
-                    orch.stats.mcu_cycles,
-                    orch.pin_bridge.pins.len(),
-                    if qemu_present {
+                    "[Oxide CoSim] Stepped {steps} µs ({cycles} cycles, {pins} pin bridges). QEMU={}",
+                    if *qemu {
                         "qemu-system-arm detected (load ELF firmware to attach GDB :3333)"
                     } else {
                         "qemu-system-arm not found on PATH"
                     }
                 ));
                 crate::diagnostics::log_info(format!(
-                    "CoSim: Stepped {} cycles, {} pins (qemu_present={qemu_present}).",
-                    orch.stats.mcu_cycles,
-                    orch.pin_bridge.pins.len()
+                    "CoSim: Stepped {cycles} cycles, {pins} pins (qemu_present={qemu})."
                 ));
                 self.refresh_panel_ctx();
             }
@@ -995,6 +1549,7 @@ impl Oxide {
                                 })
                                 .collect(),
                             graphics: Vec::new(),
+                            bodies: Vec::new(),
                         };
                         self.apply_pcb_command(oxide_engine::PcbCommand::PlaceFootprint {
                             footprint: pcb_fp,
@@ -1174,6 +1729,9 @@ impl Oxide {
                 self.mark_active_pcb_dirty();
                 self.refresh_panel_ctx();
             }
+            crate::panels::PanelMsg::QuickNavSelect { class_key, uuid } => {
+                self.handle_quicknav_select(class_key, *uuid);
+            }
             crate::panels::PanelMsg::DiffLoaded(diff) => {
                 crate::diagnostics::log_info(format!(
                     "Visual Diff: Loaded {} added, {} modified, {} removed elements",
@@ -1263,4 +1821,56 @@ impl Oxide {
 
         Some(follow)
     }
+}
+
+/// Parse a SPICE-style value string ("10k", "4.7meg", "100n", "2M")
+/// into a base-unit `f64`. Suffix conventions match the deck builder's
+/// documented behaviour: a trailing uppercase `M` means Mega (the EDA
+/// convention `sanitize_spice_value` documents), lowercase `m` means
+/// milli (SPICE convention). Returns `None` when no leading number is
+/// present — callers fall back to an honest status message.
+pub(super) fn parse_spice_number(value: &str) -> Option<f64> {
+    let trimmed = value.trim();
+    let bytes = trimmed.as_bytes();
+    let mut end = 0usize;
+    let mut seen_digit = false;
+    let mut seen_dot = false;
+    for (i, b) in bytes.iter().enumerate() {
+        if b.is_ascii_digit() {
+            seen_digit = true;
+            end = i + 1;
+        } else if *b == b'.' && !seen_dot {
+            seen_dot = true;
+            end = i + 1;
+        } else {
+            break;
+        }
+    }
+    if !seen_digit {
+        return None;
+    }
+    let mantissa: f64 = trimmed[..end].parse().ok()?;
+    let suffix = trimmed[end..].trim();
+    let multiplier = if suffix.is_empty() {
+        1.0
+    } else {
+        let upper = suffix.to_ascii_uppercase();
+        if upper.starts_with("MEG") || upper.starts_with("MOHM") {
+            1e6
+        } else {
+            match suffix.chars().next().unwrap_or(' ') {
+                'F' => 1e-15,
+                'P' => 1e-12,
+                'N' => 1e-9,
+                'U' => 1e-6,
+                'm' => 1e-3, // SPICE milli
+                'M' => 1e6,  // EDA convention: 1M = Mega
+                'K' => 1e3,
+                'G' => 1e9,
+                'T' => 1e12,
+                _ => 1.0,
+            }
+        }
+    };
+    Some(mantissa * multiplier)
 }

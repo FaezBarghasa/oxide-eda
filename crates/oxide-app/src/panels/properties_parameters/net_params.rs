@@ -155,8 +155,8 @@ pub fn net_params_add_bar<'a>(
     input_bg: Color,
     input_bdr: Color,
 ) -> Element<'a, PanelMsg> {
-    let icon_btn = |label: &'static str| -> Element<'static, PanelMsg> {
-        iced::widget::button(text(label.to_string()).size(11).color(label_c))
+    let icon_btn = |icon: iced::widget::svg::Handle| -> Element<'static, PanelMsg> {
+        iced::widget::button(iced::widget::svg(icon).width(11).height(11))
             .padding([4, 8])
             .on_press(PanelMsg::Noop)
             .style(move |_: &Theme, _| iced::widget::button::Style {
@@ -175,9 +175,14 @@ pub fn net_params_add_bar<'a>(
         row![
             Space::new().width(Length::Fill),
             iced::widget::button(
-                text("Add \u{25BE}".to_string())
-                    .size(11)
-                    .color(Color::WHITE)
+                row![
+                    text("Add").size(11).color(Color::WHITE),
+                    Space::new().width(4),
+                    iced::widget::svg(crate::styles::glyph::caret_down(Color::WHITE))
+                        .width(10)
+                        .height(10),
+                ]
+                .align_y(iced::Alignment::Center),
             )
             .padding([4, 12])
             .on_press(PanelMsg::Noop)
@@ -191,8 +196,8 @@ pub fn net_params_add_bar<'a>(
                 text_color: Color::WHITE,
                 ..iced::widget::button::Style::default()
             }),
-            icon_btn("\u{270E}"),
-            icon_btn("\u{1F5D1}"),
+            icon_btn(crate::styles::glyph::pencil(label_c)),
+            icon_btn(crate::styles::glyph::trash(label_c)),
         ]
         .spacing(4.0)
         .align_y(iced::Alignment::Center),

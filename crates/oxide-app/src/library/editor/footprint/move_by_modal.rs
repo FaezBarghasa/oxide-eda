@@ -175,15 +175,19 @@ pub fn view_move_by_modal<'a>(
 }
 
 fn close_x(message: LibraryMessage, text_color: Color) -> Element<'static, LibraryMessage> {
-    button(text("\u{2715}").size(FONT_SIZE - 1.0).color(text_color))
-        .padding(FONT_SIZE * 0.25)
-        .on_press(message)
-        .style(move |_: &iced::Theme, _| button::Style {
-            background: Some(Background::Color(Color::TRANSPARENT)),
-            text_color,
-            ..button::Style::default()
-        })
-        .into()
+    button(
+        iced::widget::svg(crate::styles::glyph::close(text_color))
+            .width(FONT_SIZE - 1.0)
+            .height(FONT_SIZE - 1.0),
+    )
+    .padding(FONT_SIZE * 0.25)
+    .on_press(message)
+    .style(move |_: &iced::Theme, _| button::Style {
+        background: Some(Background::Color(Color::TRANSPARENT)),
+        text_color,
+        ..button::Style::default()
+    })
+    .into()
 }
 
 fn secondary_button<'a>(

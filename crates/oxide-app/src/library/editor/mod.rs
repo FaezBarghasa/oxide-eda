@@ -224,34 +224,39 @@ fn view_footer<'a>(
 fn close_btn<'a>(address: EditorAddress, tokens: &ThemeTokens) -> Element<'a, LibraryMessage> {
     let text_c = theme_ext::text_secondary(tokens);
     let border = theme_ext::border_color(tokens);
-    button(container(text("\u{00D7}".to_string()).size(14).color(text_c)).padding([0, 6]))
-        .on_press(LibraryMessage::EditorEvent {
-            library_path: address.library_path,
-            table: address.table,
-            row_id: address.row_id,
-            msg: EditorMsg::CloseEditor,
-        })
-        .style(move |_: &Theme, status: iced::widget::button::Status| {
-            let bg = match status {
-                iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                    iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
-                )),
-                _ => Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.03,
-                ))),
-            };
-            iced::widget::button::Style {
-                background: bg,
-                border: Border {
-                    width: 1.0,
-                    radius: 3.0.into(),
-                    color: border,
-                },
-                text_color: text_c,
-                ..iced::widget::button::Style::default()
-            }
-        })
-        .into()
+    button(
+        iced::widget::svg(crate::styles::glyph::close(text_c))
+            .width(14)
+            .height(14),
+    )
+    .padding([0, 6])
+    .on_press(LibraryMessage::EditorEvent {
+        library_path: address.library_path,
+        table: address.table,
+        row_id: address.row_id,
+        msg: EditorMsg::CloseEditor,
+    })
+    .style(move |_: &Theme, status: iced::widget::button::Status| {
+        let bg = match status {
+            iced::widget::button::Status::Hovered => Some(iced::Background::Color(
+                iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            )),
+            _ => Some(iced::Background::Color(iced::Color::from_rgba(
+                1.0, 1.0, 1.0, 0.03,
+            ))),
+        };
+        iced::widget::button::Style {
+            background: bg,
+            border: Border {
+                width: 1.0,
+                radius: 3.0.into(),
+                color: border,
+            },
+            text_color: text_c,
+            ..iced::widget::button::Style::default()
+        }
+    })
+    .into()
 }
 
 /// Helper for placeholder-card layouts — kept around for tabs that

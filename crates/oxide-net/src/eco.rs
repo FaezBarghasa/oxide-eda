@@ -284,6 +284,7 @@ impl EcoEngine {
                         pads: synthetic_pads,
                         graphics: Vec::new(),
                         properties: Vec::new(),
+                        bodies: Vec::new(),
                     });
                 }
                 EcoAction::RemoveFootprint { uuid, .. } => {

@@ -392,32 +392,47 @@ pub fn view<'a>(
     // `manifest.table_for_class(class)` at submit time. Power users
     // who need custom routing (multi-class TSV / non-default
     // filename) flip Advanced open and pick a destination.
-    let advanced_label = if nc.advanced_open {
-        "Advanced ▴ — hide table routing"
+    let (advanced_label, advanced_icon) = if nc.advanced_open {
+        (
+            "Advanced — hide table routing",
+            crate::styles::glyph::arrow_up(muted),
+        )
     } else {
-        "Advanced ▾ — pick a custom destination table"
+        (
+            "Advanced — pick a custom destination table",
+            crate::styles::glyph::arrow_down(muted),
+        )
     };
-    let advanced_toggle =
-        button(container(text(advanced_label).size(11).color(muted)).padding([2, 0]))
-            .on_press(LibraryMessage::NewComponentToggleAdvanced)
-            .style(move |_: &Theme, status: iced::widget::button::Status| {
-                let bg = match status {
-                    iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                        iced::Color::from_rgba(1.0, 1.0, 1.0, 0.04),
-                    )),
-                    _ => None,
-                };
-                iced::widget::button::Style {
-                    background: bg,
-                    text_color: muted,
-                    border: Border {
-                        width: 0.0,
-                        radius: 0.0.into(),
-                        ..Border::default()
-                    },
-                    ..iced::widget::button::Style::default()
-                }
-            });
+    let advanced_toggle = button(
+        container(
+            row![
+                svg(advanced_icon).width(11).height(11),
+                Space::new().width(Length::Fixed(4.0)),
+                text(advanced_label).size(11).color(muted),
+            ]
+            .align_y(iced::Alignment::Center),
+        )
+        .padding([2, 0]),
+    )
+    .on_press(LibraryMessage::NewComponentToggleAdvanced)
+    .style(move |_: &Theme, status: iced::widget::button::Status| {
+        let bg = match status {
+            iced::widget::button::Status::Hovered => Some(iced::Background::Color(
+                iced::Color::from_rgba(1.0, 1.0, 1.0, 0.04),
+            )),
+            _ => None,
+        };
+        iced::widget::button::Style {
+            background: bg,
+            text_color: muted,
+            border: Border {
+                width: 0.0,
+                radius: 0.0.into(),
+                ..Border::default()
+            },
+            ..iced::widget::button::Style::default()
+        }
+    });
 
     let mut form = column![
         labelled("Internal PN", pn_input.into()),

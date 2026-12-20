@@ -79,6 +79,7 @@ fn make_soic14(ref_des: &str, pos: Point, layer: &str) -> Footprint {
         properties: Vec::new(),
         pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     }
 }
 
@@ -125,6 +126,7 @@ fn make_smd_0805(
         properties: Vec::new(),
         pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     }
 }
 
@@ -580,6 +582,7 @@ fn test_generate_and_verify_real_verifiable_fixtures() {
         properties: Vec::new(),
         pads: bga_pads,
         graphics: Vec::new(),
+        bodies: Vec::new(),
     };
     bga_board.footprints.push(bga_u1);
 

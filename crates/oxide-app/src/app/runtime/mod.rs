@@ -236,9 +236,14 @@ impl Oxide {
             snap_grid_mm: self.ui_state.grid_size_mm as f64,
             visible_grid_mm: self.ui_state.visible_grid_mm as f64,
             grid_style: self.ui_state.preferences_draft_grid_style,
+            cursor_style: self.ui_state.cursor_style,
+            cursor_color: self.ui_state.cursor_color,
+            cursor_angle_deg: self.ui_state.cursor_angle_deg,
+            snap_targets: self.ui_state.snap_targets,
             auto_focus: self.ui_state.auto_focus,
             draw_mode: self.interaction_state.draw_mode,
             wire_color_overrides: &self.ui_state.wire_color_overrides,
+            net_highlight: &self.ui_state.net_highlight,
         }
     }
 

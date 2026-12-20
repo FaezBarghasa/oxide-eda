@@ -8,7 +8,7 @@ use crate::rules::{
     AcidTrapRule, AnnularRingRule, ClearanceRule, ComponentClearanceRule, CopperSliverRule,
     CreepageClearanceRule, DesignRule, DiffPairPhaseRule, HighSpeedRule, HoleToHoleRule,
     NetAntennaRule, PolygonConnectRule, ReturnPathRule, RoutingLayerRule, SilkscreenRule,
-    SolderMaskRule, ViaStyleRule, WidthRule,
+    SolderMaskRule, ViaStyleRule, WidthRule, WireBondingRule,
 };
 use crate::scope::RuleScope;
 use crate::violation::RuleViolation;
@@ -17,14 +17,52 @@ use crate::violation::RuleViolation;
 ///
 /// Rules are evaluated in strict order of specificity:
 /// `Net` (4) > `NetClass` (3) > `Room` (2) > `Global` (1).
+/// OrCAD X 26.1 resolution mode (H2H-PLAN D3): how scoped rules
+/// compete for a net.
+///
+/// * `RuleSet` (default, pre-D3 behaviour): the most specific
+///   matching scope wins — `Net` > `NetClass` > `Room` > `Global`.
+/// * `NetOverride`: per-net direct constraints win; when no
+///   net-scoped rule matches, only the `Global` baseline applies
+///   (net-class and room rules are *shadowed*, not inherited) —
+///   OrCAD's Net Override review semantics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResolutionMode {
+    #[default]
+    RuleSet,
+    NetOverride,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConstraintManager {
     pub rules: Vec<DesignRule>,
+    /// Resolution mode (H2H-PLAN D3). `#[serde(default)]` keeps
+    /// pre-D3 stores loading as `RuleSet` (the old behaviour).
+    #[serde(default)]
+    pub resolution_mode: ResolutionMode,
 }
 
 impl ConstraintManager {
     pub fn new() -> Self {
-        Self { rules: Vec::new() }
+        Self {
+            rules: Vec::new(),
+            resolution_mode: ResolutionMode::default(),
+        }
+    }
+
+    /// Switch the resolution mode (OrCAD Net Override vs Rule Set).
+    pub fn set_resolution_mode(&mut self, mode: ResolutionMode) {
+        self.resolution_mode = mode;
+    }
+
+    /// Whether `scope` may contribute under the active resolution
+    /// mode (D3): NetOverride admits only Net/Global scopes.
+    fn scope_admitted(&self, scope: &RuleScope) -> bool {
+        match self.resolution_mode {
+            ResolutionMode::RuleSet => true,
+            ResolutionMode::NetOverride => matches!(scope, RuleScope::Net(_) | RuleScope::Global),
+        }
     }
 
     /// Add a design rule to the manager.
@@ -128,7 +166,11 @@ impl ConstraintManager {
             .rules
             .iter()
             .filter_map(|r| match r {
-                DesignRule::Width(w) if w.scope.matches(net, net_class, room) => Some(w),
+                DesignRule::Width(w)
+                    if self.scope_admitted(&w.scope) && w.scope.matches(net, net_class, room) =>
+                {
+                    Some(w)
+                }
                 _ => None,
             })
             .collect();
@@ -149,7 +191,11 @@ impl ConstraintManager {
             .rules
             .iter()
             .filter_map(|r| match r {
-                DesignRule::Clearance(c) if c.scope.matches(net, net_class, room) => Some(c),
+                DesignRule::Clearance(c)
+                    if self.scope_admitted(&c.scope) && c.scope.matches(net, net_class, room) =>
+                {
+                    Some(c)
+                }
                 _ => None,
             })
             .collect();
@@ -586,6 +632,62 @@ impl ConstraintManager {
                     is_intra_pair,
                 ));
             }
+        }
+        Ok(())
+    }
+
+    /// Resolve the most specific [`WireBondingRule`] (D5).
+    pub fn resolve_wire_bonding_rule(
+        &self,
+        net: &str,
+        net_class: Option<&str>,
+        room: Option<&str>,
+    ) -> Option<&WireBondingRule> {
+        let mut candidates: Vec<&WireBondingRule> = self
+            .rules
+            .iter()
+            .filter_map(|r| match r {
+                DesignRule::WireBonding(w)
+                    if self.scope_admitted(&w.scope) && w.scope.matches(net, net_class, room) =>
+                {
+                    Some(w)
+                }
+                _ => None,
+            })
+            .collect();
+        candidates.sort_by_key(|w| std::cmp::Reverse(w.scope.specificity()));
+        candidates.first().copied()
+    }
+
+    /// Validate a bond-wire length against the resolved wire-bonding
+    /// rule (D5): length must lie in [min, max] and pitch at/above
+    /// the floor is checked by the caller-supplied `pitch_um`.
+    #[allow(clippy::result_large_err)]
+    pub fn validate_wire_bond(
+        &self,
+        net: &str,
+        net_class: Option<&str>,
+        room: Option<&str>,
+        length_um: Microns,
+        pitch_um: Microns,
+    ) -> Result<(), RuleViolation> {
+        if let Some(rule) = self.resolve_wire_bonding_rule(net, net_class, room)
+            && (length_um < rule.min_length_um
+                || length_um > rule.max_length_um
+                || pitch_um < rule.min_pitch_um)
+        {
+            return Err(RuleViolation::wire_bond_length_violation(
+                net,
+                rule.scope.clone(),
+                match rule.ball_type {
+                    crate::rules::BondBallType::Spherical => "spherical",
+                    crate::rules::BondBallType::Wedge => "wedge",
+                    crate::rules::BondBallType::StudBump => "stud_bump",
+                },
+                rule.min_length_um,
+                rule.max_length_um,
+                length_um,
+            ));
         }
         Ok(())
     }
@@ -1194,6 +1296,7 @@ impl ConstraintManager {
         let config: RuleConfigFile = toml::from_str(toml_content)?;
         Ok(Self {
             rules: config.rules,
+            resolution_mode: config.resolution_mode,
         })
     }
 
@@ -1203,6 +1306,7 @@ impl ConstraintManager {
             version: default_version(),
             profile_name: Some("Oxide-Rules-Export".to_string()),
             rules: self.rules.clone(),
+            resolution_mode: self.resolution_mode,
         };
         toml::to_string_pretty(&config)
     }
@@ -1235,6 +1339,9 @@ pub struct RuleConfigFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_name: Option<String>,
     pub rules: Vec<DesignRule>,
+    /// D3 resolution mode; toml files written before D3 load as RuleSet.
+    #[serde(default)]
+    pub resolution_mode: ResolutionMode,
 }
 
 fn default_version() -> String {

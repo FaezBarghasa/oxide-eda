@@ -18,6 +18,18 @@ use render_cli::RenderArgs;
 use std::path::{Path, PathBuf};
 
 fn load_board(path: &Path) -> Result<PcbBoard, Box<dyn std::error::Error>> {
+    // Phase F niche: mmap + zero-copy slicing for `.snx*` payloads —
+    // the parser reads the mapped page-cache slice directly (no
+    // `read()` staging copy). Falls back to `read_to_string` when the
+    // map fails (empty file, exotic filesystem).
+    if let Ok(mapped) = oxide_types::format::mmap_load_bytes(path) {
+        let content: &str = std::str::from_utf8(&mapped)?;
+        if let Ok(snx) = oxide_types::format::SnxPcb::parse(content) {
+            return Ok(snx.board);
+        }
+        let pcb: PcbBoard = serde_json::from_str(content)?;
+        return Ok(pcb);
+    }
     let content = std::fs::read_to_string(path)?;
     if let Ok(snx) = oxide_types::format::SnxPcb::parse(&content) {
         Ok(snx.board)
@@ -27,9 +39,39 @@ fn load_board(path: &Path) -> Result<PcbBoard, Box<dyn std::error::Error>> {
     }
 }
 
+/// Bounding extent of the board outline: `(min_x, min_y, max_x,
+/// max_y)` in mm. Fails honestly on an outlineless board (the flex
+/// preview has no length/width to fold).
+fn outline_bounds(board: &PcbBoard) -> Result<(f64, f64, f64, f64), Box<dyn std::error::Error>> {
+    let mut min_x = f64::MAX;
+    let mut min_y = f64::MAX;
+    let mut max_x = f64::MIN;
+    let mut max_y = f64::MIN;
+    if board.outline.is_empty() {
+        return Err("board has no outline — flex preview needs an extent".into());
+    }
+    for p in &board.outline {
+        min_x = min_x.min(p.x);
+        min_y = min_y.min(p.y);
+        max_x = max_x.max(p.x);
+        max_y = max_y.max(p.y);
+    }
+    Ok((min_x, min_y, max_x, max_y))
+}
+
 fn load_schematic(
     path: &Path,
 ) -> Result<oxide_types::schematic::SchematicSheet, Box<dyn std::error::Error>> {
+    // Phase F niche: mmap + zero-copy slicing for `.snx*` payloads
+    // (see `load_board`).
+    if let Ok(mapped) = oxide_types::format::mmap_load_bytes(path) {
+        let content: &str = std::str::from_utf8(&mapped)?;
+        if let Ok(snx) = oxide_types::format::SnxSchematic::parse(content) {
+            return Ok(snx.sheet);
+        }
+        let sheet = serde_json::from_str(content)?;
+        return Ok(sheet);
+    }
     let content = std::fs::read_to_string(path)?;
     if let Ok(snx) = oxide_types::format::SnxSchematic::parse(&content) {
         Ok(snx.sheet)
@@ -44,6 +86,18 @@ struct GoldenBomItem {
     pub refdes: String,
     pub value: String,
     pub footprint: String,
+}
+
+/// One harness entry in the `harness` op's JSON input (F1).
+#[derive(serde::Deserialize, serde::Serialize)]
+struct HarnessEntryJson {
+    pub connector: String,
+    pub signal: String,
+    pub gauge_mm2: f64,
+    #[serde(default)]
+    pub twist_pair: bool,
+    #[serde(default)]
+    pub shielded: bool,
 }
 
 #[derive(Parser)]
@@ -148,6 +202,19 @@ enum Commands {
         #[arg(long)]
         golden: Option<PathBuf>,
     },
+    /// Per-object-class navigation inventory (H2H-PLAN J3, Altium
+    /// QuickNav parity): every object class of the active document with
+    /// its instances in document order. The same
+    /// `oxide_types::quicknav::build_classes` derivation the QuickNav
+    /// panel renders and the MCP `quicknav` tool returns.
+    Quicknav {
+        /// Input board (`.snxpcb`, or JSON).
+        #[arg(short, long)]
+        board: Option<PathBuf>,
+        /// Input schematic (`.snxsch`, or JSON). Wins when both given.
+        #[arg(short, long)]
+        schematic: Option<PathBuf>,
+    },
     /// Rich Model Context Protocol (MCP) server, tool caller, schema inspector, and batch runner
     Mcp(McpArgs),
     /// Rich Universal Tool Call Protocol (UTCP) manifest, tool caller, validator, and batch pipeline
@@ -157,6 +224,112 @@ enum Commands {
     AltiumCatalog(AltiumCatalogArgs),
     /// Headless 3D board render to PNG (KiCad `pcb render` parity subset)
     Render(RenderArgs),
+    /// MCAD co-design bridge (H2H-PLAN B4 — OrCAD parity): STEP AP242
+    /// B-Rep + AutoCAD DXF + OrCAD IDX V6 exchange from one board.
+    Mcad {
+        /// Input board (`.snxpcb`, or JSON).
+        board: PathBuf,
+        /// Output directory for the three artifacts.
+        out_dir: PathBuf,
+    },
+    /// KiCad `.kicad_dru` custom-rules surface (H2H-PLAN D1):
+    /// parse + summarize a rules file; `--toml` also writes the
+    /// git-diffable TOML carrier twin.
+    Dru {
+        /// Input `.kicad_dru` (or TOML-carrier) rules file.
+        file: PathBuf,
+        /// Also write the TOML carrier to this path.
+        #[arg(long)]
+        toml: Option<PathBuf>,
+    },
+    /// PSpice deck export (H2H-PLAN E3): build the simulation deck
+    /// for a schematic sheet and write it for external PSpice/ngspice
+    /// runs.
+    SimDeck {
+        /// Input schematic (`.snxsch` or JSON).
+        schematic: PathBuf,
+        /// Output `.cir` deck path.
+        out: PathBuf,
+    },
+    /// Point-to-point measurement (H2H-PLAN C11): the same engine the
+    /// GUI measure overlay uses, headless.
+    Measure {
+        /// `p2pss` (straight first→last distance) or `p2pms` (chained
+        /// sum of consecutive segments).
+        mode: String,
+        /// First point as `x,y` in mm.
+        from: String,
+        /// Second point as `x,y` in mm.
+        to: String,
+    },
+    /// Harness design validation (H2H-PLAN F1): validate a
+    /// wiring-diagram entry list (JSON) and print the manufacturing
+    /// cut list.
+    Harness {
+        /// JSON array of harness entries
+        /// (`{connector, signal, gauge_mm2, twist_pair?, shielded?}`).
+        entries: PathBuf,
+    },
+    /// Draftsman engineering drawing export (H2H-PLAN G1): ASME
+    /// Y14.5 SVG sheet — fabrication view, drill-table legend,
+    /// GD&T callout block.
+    Draftsman {
+        /// Input board (`.snxpcb`, or JSON).
+        board: PathBuf,
+        /// Output `.svg` sheet path.
+        out: PathBuf,
+    },
+    /// Board statistics report (H2H-PLAN G5: KiCad's `stats` export
+    /// parity — the matrix's evidence row).
+    Stats {
+        /// Input board (`.snxpcb`, or JSON).
+        board: PathBuf,
+    },
+    /// Web review surface (H2H-PLAN I3 — the OrCAD web-viewer /
+    /// Altium snapshot-sharing counterpart): render a self-contained
+    /// HTML review page (board summary + ERC/DRC violations) a
+    /// reviewer opens in any browser, or CI diffs like any golden.
+    ReviewHtml {
+        /// Input board (`.snxpcb`, or JSON).
+        board: PathBuf,
+        /// Optional schematic (`.snxsch`) for ERC violations.
+        #[arg(long)]
+        schematic: Option<PathBuf>,
+        /// Output HTML path (default: `<board>.review.html`).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Format-upgrade CLI op (H2H-PLAN H5, KiCad `fp upgrade` /
+    /// `sym upgrade` parity): parse an old `.snx*` payload, report
+    /// its format version, migrate it to the current generation, and
+    /// write the canonical bytes back (in place or `--out`).
+    Upgrade {
+        /// Input file (`.snxsch` or `.snxpcb`).
+        file: PathBuf,
+        /// Write the migrated payload here (default: in place).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Export the board's 3D mesh as a glTF 2.0 binary (Blender /
+    /// Meshy / any glTF consumer) — H2H-PLAN B5.
+    ExportGlb {
+        /// Input board (`.snxpcb`, or JSON).
+        board: PathBuf,
+        /// Output `.glb` path.
+        out: PathBuf,
+    },
+    /// Flex bend preview (H2H-PLAN B6): fold the board's flex
+    /// substacks to `angle_deg` and export the folded ribbon as GLB.
+    /// One bend zone per flex substack, board length divided evenly
+    /// (documented interpretation — substacks carry no x-extent).
+    FlexPreview {
+        /// Input board (`.snxpcb`, or JSON).
+        board: PathBuf,
+        /// Fold angle in degrees (0 = flat, 90 = vertical fold).
+        angle_deg: f32,
+        /// Output `.glb` path.
+        out: PathBuf,
+    },
 }
 
 #[tokio::main]
@@ -682,6 +855,45 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Wrote BOM to {}", out_path.display());
             }
         }
+        Commands::Quicknav { board, schematic } => {
+            println!("Oxide EDA QuickNav — per-object-class navigation inventory");
+            let sheet = match &schematic {
+                Some(p) => Some(load_schematic(p)?),
+                None => None,
+            };
+            let pcb = match &board {
+                Some(p) => Some(load_board(p)?),
+                None => None,
+            };
+            let classes = oxide_types::quicknav::build_classes(sheet.as_ref(), pcb.as_ref());
+            if classes.is_empty() {
+                println!("  (no schematic or board given — nothing to navigate)");
+                return Ok(());
+            }
+            let total = classes.iter().map(|c| c.instances.len()).sum::<usize>();
+            for class in &classes {
+                println!(
+                    "  {} [{}]: {}",
+                    class.label,
+                    class.key,
+                    if class.instances.is_empty() {
+                        "(none)".to_string()
+                    } else {
+                        class
+                            .instances
+                            .iter()
+                            .map(|i| i.label.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }
+                );
+            }
+            println!(
+                "  {} object class(es), {} instance(s)",
+                classes.len(),
+                total
+            );
+        }
         Commands::Mcp(args) => {
             run_mcp_command(args).await?;
         }
@@ -693,6 +905,315 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Commands::Render(args) => {
             render_cli::run_render_command(args).await?;
+        }
+        Commands::Mcad { board, out_dir } => {
+            println!("Oxide EDA MCAD Co-Design Bridge (OrCAD parity, H2H-PLAN B4)");
+            let pcb = load_board(&board)?;
+            std::fs::create_dir_all(&out_dir)?;
+            let artifacts = oxide_output::mcad_bundle::export_mcad_bundle(&pcb)?;
+            let step_path = out_dir.join("board.step");
+            std::fs::write(&step_path, &artifacts.step)?;
+            println!("Exported STEP AP242 B-Rep: {}", step_path.display());
+            let dxf_path = out_dir.join("board.dxf");
+            std::fs::write(&dxf_path, &artifacts.dxf)?;
+            println!("Exported DXF (AutoCAD R12): {}", dxf_path.display());
+            let idx_path = out_dir.join("board.idx");
+            std::fs::write(&idx_path, &artifacts.idx)?;
+            println!("Exported IDX V6 (OrCAD exchange): {}", idx_path.display());
+        }
+        Commands::Dru { file, toml } => {
+            let src = std::fs::read_to_string(&file)?;
+            // `.toml` inputs are the carrier twin; everything else is `.dru` source.
+            let parsed = if file.extension().is_some_and(|e| e == "toml") {
+                oxide_rules::dru::DruFile::from_toml(&src)
+                    .map_err(|e| format!("dru toml parse: {e}"))?
+            } else {
+                oxide_rules::dru::DruFile::parse(&src).map_err(|e| format!("dru parse: {e}"))?
+            };
+            println!(
+                "dru file {}: version {}, {} rule(s)",
+                file.display(),
+                parsed.version,
+                parsed.rules.len()
+            );
+            for rule in &parsed.rules {
+                let cons: Vec<String> = rule
+                    .constraints
+                    .iter()
+                    .map(|c| format!("{} [min {:?}µm, max {:?}µm]", c.kind, c.min_um, c.max_um))
+                    .collect();
+                println!(
+                    "  - {} (severity {:?}{}): {}",
+                    rule.name,
+                    rule.severity,
+                    if rule.disallow { ", disallow" } else { "" },
+                    cons.join("; ")
+                );
+            }
+            if let Some(out) = toml {
+                std::fs::write(
+                    &out,
+                    parsed.to_toml().map_err(|e| format!("dru toml: {e}"))?,
+                )?;
+                println!("Wrote TOML carrier: {}", out.display());
+            }
+        }
+        Commands::SimDeck { schematic, out } => {
+            println!("Oxide EDA PSpice Deck Export");
+            let sheet = load_schematic(&schematic)?;
+            let netlist = oxide_net::build_netlist(&sheet);
+            let models = std::collections::HashMap::new();
+            let config = oxide_types::sim::SimulationConfig::default();
+            let deck = oxide_sim::PSpiceDeckBuilder::new(
+                &netlist,
+                std::slice::from_ref(&sheet),
+                &models,
+                &config,
+            )
+            .build();
+            std::fs::write(&out, &deck)?;
+            println!(
+                "  deck: {} ({} bytes, {} net(s), {} symbol(s))",
+                out.display(),
+                deck.len(),
+                netlist.nets.len(),
+                sheet.symbols.len()
+            );
+        }
+        Commands::Measure { mode, from, to } => {
+            let measure_mode = match mode.to_ascii_lowercase().as_str() {
+                "p2pss" | "point" | "straight" => oxide_types::measure::MeasureMode::P2pss,
+                "p2pms" | "chained" => oxide_types::measure::MeasureMode::P2pms,
+                other => {
+                    return Err(format!(
+                        "unknown measure mode '{other}' (expected p2pss or p2pms)"
+                    )
+                    .into());
+                }
+            };
+            let parse_point = |s: &str| -> Option<(f64, f64)> {
+                let (x, y) = s.split_once(',')?;
+                Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+            };
+            let (fx, fy) = parse_point(&from).ok_or("bad `from` point (expected x,y)")?;
+            let (tx, ty) = parse_point(&to).ok_or("bad `to` point (expected x,y)")?;
+            let length_mm = oxide_types::measure::measurement_length_mm(
+                measure_mode,
+                &[
+                    oxide_types::schematic::Point::new(fx, fy),
+                    oxide_types::schematic::Point::new(tx, ty),
+                ],
+            );
+            println!(
+                "Measurement ({}): {:.3} mm  [({}, {}) → ({}, {})]",
+                measure_mode.label(),
+                length_mm,
+                fx,
+                fy,
+                tx,
+                ty
+            );
+        }
+        Commands::Harness { entries } => {
+            println!("Oxide EDA Harness Design Validation");
+            let raw = std::fs::read_to_string(&entries)?;
+            let items: Vec<HarnessEntryJson> =
+                serde_json::from_str(&raw).map_err(|e| format!("harness entries JSON: {e}"))?;
+            let design = oxide_types::harness::HarnessDesign {
+                entries: items
+                    .into_iter()
+                    .map(|i| oxide_types::harness::HarnessEntry {
+                        connector: i.connector,
+                        signal: i.signal,
+                        wire_gauge_mm2: i.gauge_mm2,
+                        twist_pair: i.twist_pair,
+                        shielded: i.shielded,
+                    })
+                    .collect(),
+            };
+            println!("  entries: {}", design.entries.len());
+            let violations = design.validate();
+            if violations.is_empty() {
+                println!("  design: valid");
+            } else {
+                println!("  design: {} violation(s)", violations.len());
+                for violation in &violations {
+                    println!("    - {}", violation.describe());
+                }
+            }
+            for (gauge, count) in design.cut_list() {
+                println!("  cut: {gauge} x{count}");
+            }
+        }
+        Commands::Draftsman { board, out } => {
+            println!("Oxide EDA Draftsman Export (ASME Y14.5)");
+            let pcb = load_board(&board)?;
+            let mut draftsman = oxide_output::draftsman::DraftsmanDocument::new("Oxide EDA");
+            draftsman.sync_with_board(&pcb);
+            let svg = draftsman
+                .generate_sheet_svg(0, &pcb)
+                .map_err(|e| format!("draftsman svg: {e}"))?;
+            std::fs::write(&out, &svg)?;
+            println!(
+                "  sheet 0: {} ({} bytes, {} GD&T frame(s))",
+                out.display(),
+                svg.len(),
+                draftsman.sheets[0].gdt_frames.len()
+            );
+        }
+        Commands::Stats { board } => {
+            let pcb = load_board(&board)?;
+            print!(
+                "{}",
+                oxide_output::stats::BoardStats::from_board(&pcb).render()
+            );
+        }
+        Commands::ReviewHtml {
+            board,
+            schematic,
+            out,
+        } => {
+            let pcb = load_board(&board)?;
+            let sheet = match &schematic {
+                Some(path) => Some(load_schematic(path)?),
+                None => None,
+            };
+            let html = oxide_output::review::render_review_html(&pcb, sheet.as_ref());
+            let dest = out.unwrap_or_else(|| board.with_extension("review.html"));
+            std::fs::write(&dest, &html)?;
+            println!("  wrote {}: {} bytes", dest.display(), html.len());
+        }
+        Commands::Upgrade { file, out } => {
+            println!("Oxide EDA Format Upgrade");
+            let content = std::fs::read_to_string(&file)?;
+            let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
+            let upgraded = match ext {
+                "snxsch" => {
+                    let mut snx = oxide_types::format::SnxSchematic::parse(&content)
+                        .map_err(|e| format!("snxsch parse: {e}"))?;
+                    println!(
+                        "  {}: version {} → current ({})",
+                        file.display(),
+                        snx.sheet.version,
+                        oxide_types::format::CURRENT_FORMAT_VERSION
+                    );
+                    oxide_types::format::migrate_sheet(&mut snx.sheet);
+                    snx.write_string()
+                        .map_err(|e| format!("snxsch write: {e}"))?
+                }
+                "snxpcb" => {
+                    let mut snx = oxide_types::format::SnxPcb::parse(&content)
+                        .map_err(|e| format!("snxpcb parse: {e}"))?;
+                    println!(
+                        "  {}: version {} → current ({})",
+                        file.display(),
+                        snx.board.version,
+                        oxide_types::format::CURRENT_FORMAT_VERSION
+                    );
+                    oxide_types::format::migrate_board(&mut snx.board);
+                    snx.write_string()
+                        .map_err(|e| format!("snxpcb write: {e}"))?
+                }
+                other => {
+                    return Err(format!("upgrade expects .snxsch/.snxpcb, got .{other}").into());
+                }
+            };
+            let dest = out.unwrap_or_else(|| file.clone());
+            std::fs::write(&dest, &upgraded)?;
+            println!("  wrote {}: {} bytes", dest.display(), upgraded.len());
+            // Round-trip proof: the migrated payload re-parses.
+            let reparsed = match dest.extension().and_then(|e| e.to_str()).unwrap_or("") {
+                "snxsch" => oxide_types::format::SnxSchematic::parse(&upgraded)
+                    .map(|s| s.sheet.version)
+                    .map_err(|e| format!("round-trip: {e}"))?,
+                _ => oxide_types::format::SnxPcb::parse(&upgraded)
+                    .map(|s| s.board.version)
+                    .map_err(|e| format!("round-trip: {e}"))?,
+            };
+            println!("  round-trip: version {reparsed} ✓");
+        }
+        Commands::ExportGlb { board, out } => {
+            let pcb = load_board(&board)?;
+            let mesh = oxide_renderer::pcb3d::build_board_mesh(
+                &pcb,
+                &oxide_renderer::pcb3d::BoardMeshOptions::default(),
+            );
+            let glb =
+                oxide_renderer::pcb3d::write_glb(&mesh).map_err(|e| format!("GLB export: {e}"))?;
+            std::fs::write(&out, &glb)?;
+            println!(
+                "Exported GLB: {} ({} vertices, {} indices)",
+                out.display(),
+                mesh.vertices.len(),
+                mesh.indices.len()
+            );
+        }
+        Commands::FlexPreview {
+            board,
+            angle_deg,
+            out,
+        } => {
+            let pcb = load_board(&board)?;
+            // Outline bounding box -> board length/width + origin.
+            let (min_x, min_y, max_x, max_y) = outline_bounds(&pcb)?;
+            let length_mm = max_x - min_x;
+            let width_mm = max_y - min_y;
+            let mut flex = oxide_renderer::rigid_flex::RigidFlexViewerEngine::new(
+                length_mm as f32,
+                width_mm as f32,
+            );
+            // One bend zone per flex substack, length divided evenly
+            // (substacks carry no x-extent — documented interpretation).
+            let n = pcb.flex_substacks.len().max(1) as f32;
+            let length_f32 = length_mm as f32;
+            for (i, sub) in pcb.flex_substacks.iter().enumerate() {
+                flex.add_bend_zone(oxide_renderer::rigid_flex::FlexBendZone {
+                    name: sub.name.clone(),
+                    x_start_mm: (i as f32) * length_f32 / n,
+                    x_end_mm: ((i + 1) as f32) * length_f32 / n,
+                    width_mm: width_mm as f32,
+                    thickness_um: pcb.thickness as f32 * 1000.0,
+                    min_bend_radius_mm: sub.min_bend_radius_mm as f32,
+                    is_dynamic: sub.is_dynamic,
+                });
+            }
+            let profile = flex.generate_deformed_mesh(angle_deg);
+            // Ribbon mesh: two vertices per profile point (y = 0 /
+            // y = width), quad strip between consecutive points.
+            let mut mesh = oxide_gfx::pipeline::mesh::MeshData {
+                vertices: Vec::new(),
+                indices: Vec::new(),
+            };
+            for (i, v) in profile.iter().enumerate() {
+                let x = v.position[0] + min_x as f32;
+                let z = v.position[2];
+                for y in [0.0, width_mm as f32] {
+                    mesh.vertices.push(oxide_gfx::pipeline::mesh::MeshVertex {
+                        position: [x, y, z],
+                        normal: v.normal,
+                        color: [0.16, 0.24, 0.18, 1.0],
+                    });
+                }
+                if i > 0 {
+                    let base = ((i - 1) * 2) as u32;
+                    mesh.indices.extend_from_slice(&[
+                        base,
+                        base + 1,
+                        base + 2,
+                        base + 1,
+                        base + 3,
+                        base + 2,
+                    ]);
+                }
+            }
+            let glb =
+                oxide_renderer::pcb3d::write_glb(&mesh).map_err(|e| format!("GLB export: {e}"))?;
+            std::fs::write(&out, &glb)?;
+            println!(
+                "Exported flex preview @ {angle_deg}°: {} ({} bend zones)",
+                out.display(),
+                pcb.flex_substacks.len()
+            );
         }
     }
 

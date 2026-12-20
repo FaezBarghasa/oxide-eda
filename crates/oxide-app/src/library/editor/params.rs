@@ -178,9 +178,16 @@ fn template_row<'a>(
 
     let status: Element<'a, LibraryMessage> = if required && !present {
         let amber = iced::Color::from_rgb(0.95, 0.70, 0.18);
-        container(text("\u{2717} missing").size(11).color(amber))
-            .width(Length::Fixed(110.0))
-            .into()
+        let status_content: Element<'a, LibraryMessage> = row![
+            iced::widget::svg(crate::styles::glyph::close(amber))
+                .width(10)
+                .height(10),
+            Space::new().width(3),
+            text("missing").size(11).color(amber),
+        ]
+        .align_y(iced::Alignment::Center)
+        .into();
+        container(status_content).width(Length::Fixed(110.0)).into()
     } else {
         Space::new().width(Length::Fixed(110.0)).into()
     };
@@ -237,31 +244,34 @@ fn custom_row<'a>(
     let table = address.table.clone();
     let row_id = address.row_id;
     let name_owned = name.to_string();
-    let remove_btn = button(container(text("\u{00D7}").size(13).color(muted)).padding([0, 6]))
-        .on_press(LibraryMessage::EditorEvent {
-            library_path: lib_path,
-            table,
-            row_id,
-            msg: EditorMsg::ParamRemove { name: name_owned },
-        })
-        .style(move |_: &Theme, status: iced::widget::button::Status| {
-            let bg = match status {
-                iced::widget::button::Status::Hovered => {
-                    iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10)
-                }
-                _ => iced::Color::from_rgba(1.0, 1.0, 1.0, 0.03),
-            };
-            iced::widget::button::Style {
-                background: Some(iced::Background::Color(bg)),
-                text_color: muted,
-                border: Border {
-                    width: 1.0,
-                    radius: 3.0.into(),
-                    color: theme_ext::border_color(tokens),
-                },
-                ..iced::widget::button::Style::default()
-            }
-        });
+    let remove_btn = button(
+        iced::widget::svg(crate::styles::glyph::close(muted))
+            .width(13)
+            .height(13),
+    )
+    .padding([0, 6])
+    .on_press(LibraryMessage::EditorEvent {
+        library_path: lib_path,
+        table,
+        row_id,
+        msg: EditorMsg::ParamRemove { name: name_owned },
+    })
+    .style(move |_: &Theme, status: iced::widget::button::Status| {
+        let bg = match status {
+            iced::widget::button::Status::Hovered => iced::Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            _ => iced::Color::from_rgba(1.0, 1.0, 1.0, 0.03),
+        };
+        iced::widget::button::Style {
+            background: Some(iced::Background::Color(bg)),
+            text_color: muted,
+            border: Border {
+                width: 1.0,
+                radius: 3.0.into(),
+                color: theme_ext::border_color(tokens),
+            },
+            ..iced::widget::button::Style::default()
+        }
+    });
 
     let status_block: Element<'a, LibraryMessage> =
         container(remove_btn).width(Length::Fixed(110.0)).into();

@@ -33,6 +33,7 @@ pub mod copilot;
 mod drc;
 mod footprint_context;
 pub mod footprint_wizard;
+pub mod harness;
 mod layer_stack;
 mod library;
 pub mod mcu_console;
@@ -42,6 +43,9 @@ mod paper;
 pub mod pin_swap;
 mod projects;
 mod properties;
+pub mod quicknav;
+pub mod repl;
+pub mod simulation_dashboard;
 mod status;
 mod symbol_context;
 pub mod telecom;
@@ -110,6 +114,10 @@ pub enum PanelKind {
     Projects,
     Components,
     Navigator,
+    /// J3 — Altium QuickNav parity: per-object-class navigation of the
+    /// active document (schematic wins when both are open). Clicking an
+    /// instance selects it in the canvas / PCB engine.
+    QuickNav,
     Properties,
     Filter,
     Erc,
@@ -157,6 +165,15 @@ pub enum PanelKind {
     Telecom,
     /// MCU & Protocol co-simulation console panel.
     McuConsole,
+    /// Simulation Dashboard — one panel to launch/monitor all analyses
+    /// (Altium `Pnl_SimulationDashboard` counterpart, H2H-PLAN E4).
+    SimulationDashboard,
+    /// Harness Designer — first-class wiring-diagram editor (Altium
+    /// harness-editor counterpart, H2H-PLAN F1).
+    Harness,
+    /// Live REPL Console — scripts the running editor through the
+    /// Elm update path; the catalog is the vocabulary (H2H-PLAN H2).
+    Repl,
 }
 
 /// All available panel kinds for the panel list button.
@@ -165,6 +182,7 @@ pub const ALL_PANELS: &[PanelKind] = &[
     PanelKind::Components,
     PanelKind::Library,
     PanelKind::Navigator,
+    PanelKind::QuickNav,
     PanelKind::Properties,
     PanelKind::Filter,
     PanelKind::SchFilter,
@@ -180,6 +198,9 @@ pub const ALL_PANELS: &[PanelKind] = &[
     PanelKind::Waveform,
     PanelKind::Telecom,
     PanelKind::McuConsole,
+    PanelKind::SimulationDashboard,
+    PanelKind::Harness,
+    PanelKind::Repl,
     PanelKind::BomStudio,
     PanelKind::Favorites,
     PanelKind::Snippets,
@@ -215,6 +236,8 @@ impl PanelKind {
                 | PanelKind::Waveform
                 | PanelKind::Telecom
                 | PanelKind::McuConsole
+                | PanelKind::SimulationDashboard
+                | PanelKind::Harness
         )
     }
 
@@ -248,7 +271,11 @@ impl PanelKind {
             | PanelKind::AiDiff
             | PanelKind::Waveform
             | PanelKind::Telecom
-            | PanelKind::McuConsole => has_schematic || has_pcb,
+            | PanelKind::McuConsole
+            | PanelKind::SimulationDashboard
+            | PanelKind::QuickNav => has_schematic || has_pcb,
+            PanelKind::Harness => has_schematic,
+            PanelKind::Repl => has_schematic || has_pcb,
             PanelKind::Projects
             | PanelKind::Components
             | PanelKind::Library
@@ -267,6 +294,7 @@ impl PanelKind {
             PanelKind::Projects => "Projects",
             PanelKind::Components => "Components",
             PanelKind::Navigator => "Navigator",
+            PanelKind::QuickNav => "QuickNav",
             PanelKind::Properties => "Properties",
             PanelKind::Filter => "Filter",
             PanelKind::Erc => "ERC",
@@ -280,6 +308,9 @@ impl PanelKind {
             PanelKind::Waveform => "Waveforms",
             PanelKind::Telecom => "RF & Telecom",
             PanelKind::McuConsole => "MCU Console",
+            PanelKind::SimulationDashboard => "Simulation Dashboard",
+            PanelKind::Harness => "Harness",
+            PanelKind::Repl => "REPL",
             PanelKind::NetClasses => "Net Classes",
             PanelKind::Variants => "Variants",
             PanelKind::SchFilter => "SCH Filter",
@@ -316,11 +347,21 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
     if kind == PanelKind::McuConsole {
         return mcu_console::view_mcu_console(ctx);
     }
+    if kind == PanelKind::SimulationDashboard {
+        return simulation_dashboard::view_simulation_dashboard(ctx);
+    }
+    if kind == PanelKind::Harness {
+        return harness::view_harness(ctx);
+    }
+    if kind == PanelKind::Repl {
+        return repl::view_repl(ctx);
+    }
 
     let content = match kind {
         PanelKind::Components => return view_components(ctx),
         PanelKind::Projects => view_projects(ctx),
         PanelKind::Navigator => view_navigator(ctx),
+        PanelKind::QuickNav => quicknav::view_quicknav(ctx),
         PanelKind::Properties => view_properties(ctx),
         PanelKind::Filter => altium_panels::view_selection_filter(ctx, false),
         PanelKind::Erc => view_erc(ctx),
@@ -334,6 +375,11 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
         PanelKind::Waveform => return waveform::view_waveform(ctx),
         PanelKind::Telecom => return telecom::view_telecom(ctx),
         PanelKind::McuConsole => return mcu_console::view_mcu_console(ctx),
+        PanelKind::SimulationDashboard => {
+            return simulation_dashboard::view_simulation_dashboard(ctx);
+        }
+        PanelKind::Harness => return harness::view_harness(ctx),
+        PanelKind::Repl => return repl::view_repl(ctx),
         PanelKind::NetClasses => Column::new()
             .spacing(6)
             .push(altium_panels::view_net_classes(ctx))
@@ -384,9 +430,9 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
 #[cfg(test)]
 mod new_panel_tests {
     use super::*;
-    use oxide_types::active_bom::{BomLineItem, CompactMode, PartChoice, PartRank};
+    use oxide_types::active_bom::{BomLineItem, CompactMode, PartChoice, PartLifecycle, PartRank};
     use oxide_types::project_releaser::ProjectReleaser;
-    use oxide_types::routing_hud::{RoutingHudState, RoutingMode};
+    use oxide_types::routing_hud::{HudColorScheme, RoutingHudState, RoutingMode};
     use oxide_types::rules_constraints::{DesignRule, DirectionSpherePreset, RuleCategory};
 
     #[test]
@@ -403,6 +449,7 @@ mod new_panel_tests {
             clearance_mm: 0.2,
             routed_length_mm: 12.5,
             mode: RoutingMode::PushAndShove,
+            scheme: HudColorScheme::DarkOxide,
         });
         let _ = rules_wizard::view_rules_wizard(
             ctx,
@@ -428,6 +475,7 @@ mod new_panel_tests {
                     stock: 100,
                     unit_price_usd: 0.02,
                     rank: PartRank::Primary,
+                    lifecycle: PartLifecycle::Active,
                 }],
             }],
             CompactMode { enabled: false },

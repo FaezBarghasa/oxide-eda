@@ -172,16 +172,16 @@ pub(super) fn draw_constraint_icons(
                 } else if let Some((c, _, _, _)) = arc_refs_local(sketch, *circle) {
                     v.push(c);
                 }
-                ("\u{29bf}", v, None) // ⦿ "DistancePtCircle"
+                ("Dc", v, None) // distance point-to-circle code
             }
-            ConstraintKind::Fixed { point } => ("\u{1F512}", vec![*point], None),
+            ConstraintKind::Fixed { point } => ("F", vec![*point], None),
             // v0.13.3 — remaining constraint glyphs.
             ConstraintKind::PointOnArc { point, arc } => {
                 let mut v = vec![*point];
                 if let Some((c, s, e, _)) = arc_refs_local(sketch, *arc) {
                     v.extend([c, s, e]);
                 }
-                ("\u{2192}", v, None) // → "PointOnArc"
+                ("PA", v, None) // point-on-arc code
             }
             ConstraintKind::Angle { l1, l2, .. } => {
                 let mut v = Vec::new();
@@ -249,10 +249,10 @@ pub(super) fn draw_constraint_icons(
                 if let Some((s, e)) = lp {
                     v.extend([s, e]);
                 }
-                ("\u{29C7}", v, lp) // ⧇ "Symmetric"
+                ("S", v, lp) // symmetric code
             }
             ConstraintKind::SymmetricAboutPoint { p1, p2, center } => {
-                ("\u{29C7}", vec![*p1, *p2, *center], Some((*p1, *p2)))
+                ("S", vec![*p1, *p2, *center], Some((*p1, *p2)))
             }
             ConstraintKind::Midpoint { point, line } => {
                 let lp = line_endpoints_local(*line);

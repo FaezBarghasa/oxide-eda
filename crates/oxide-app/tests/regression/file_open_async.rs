@@ -234,6 +234,8 @@ fn empty_pcb_board() -> oxide_types::pcb::PcbBoard {
         zones: vec![],
         graphics: vec![],
         texts: vec![],
+        flex_substacks: Vec::new(),
+        flex_notes: Vec::new(),
     }
 }
 
