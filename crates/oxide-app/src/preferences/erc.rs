@@ -23,6 +23,7 @@ pub(super) fn content_erc<'a>(
         RuleKind::PowerPortShort,
         RuleKind::SymbolOutsideSheet,
         RuleKind::AmbiguousLabelAnchor,
+        RuleKind::NetNoDriver,
     ];
     const CHOICES: &[Severity] = &[
         Severity::Error,

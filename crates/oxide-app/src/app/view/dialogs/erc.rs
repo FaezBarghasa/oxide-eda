@@ -242,6 +242,7 @@ const ALL_RULES: &[oxide_erc::RuleKind] = &[
     oxide_erc::RuleKind::PowerPortShort,
     oxide_erc::RuleKind::SymbolOutsideSheet,
     oxide_erc::RuleKind::AmbiguousLabelAnchor,
+    oxide_erc::RuleKind::NetNoDriver,
 ];
 
 /// Pin-connection matrix. Click a cell to cycle Error → Warning →

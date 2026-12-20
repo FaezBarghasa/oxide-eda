@@ -64,6 +64,7 @@ fn erc_rule_kind_key(rule: oxide_erc::RuleKind) -> &'static str {
         PowerPortShort => "power_port_short",
         SymbolOutsideSheet => "symbol_outside_sheet",
         AmbiguousLabelAnchor => "ambiguous_label_anchor",
+        NetNoDriver => "net_no_driver",
     }
 }
 
@@ -82,6 +83,7 @@ fn parse_erc_rule_kind(s: &str) -> Option<oxide_erc::RuleKind> {
         "power_port_short" => PowerPortShort,
         "symbol_outside_sheet" => SymbolOutsideSheet,
         "ambiguous_label_anchor" => AmbiguousLabelAnchor,
+        "net_no_driver" => NetNoDriver,
         _ => return None,
     })
 }
