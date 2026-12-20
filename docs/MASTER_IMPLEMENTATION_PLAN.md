@@ -367,17 +367,27 @@ A5–A7 (docs, partial) ─┘                         │
 
 | Part | Phases | Done | Pending |
 |---|---|---|---|
-| **A — Engineering rigour** | A1–A12 | A1, A2, A3, A4, A7, A9, A12 | A5, A6, A8, A10, A11 |
-| **B — Product parity** | B1–B12 | — | B1–B12 (all pending) |
+| **A — Engineering rigour** | A1–A12 | **A1–A12 (all)** | — |
+| **B — Product parity** | B1–B12 | B1, B2, B3, B4, B5, B7 | B6, B8, B9, B10, B11, B12 |
 | **C — RE pipeline** | C1–C6 | — | C1–C6 (all pending) |
 
 **Verified-green judges (recorded):**
 - A1: `cargo test -p oxide-skills` → 5 passed; `cargo bench` → 197 ps.
 - A2: `./scripts/check_async_rules.sh` → ALL ASYNC RULES PASS.
 - A3: `cargo test --features loom` → 4 passed; `miri test` → 2 passed (40 s, needs `-Zmiri-disable-isolation`).
+- A4: all 5 `unsafe` sites carry `// SAFETY:`; `RUST_FEATURES.md` matrix.
+- A5: `FIRST_PRINCIPLES.md` written; real deletion done (`field_name_owned` removed, vestigial copilot `#[allow(dead_code)]` removed) — build green.
+- A6: `BENCHMARKS.md` written; orbit p99 gate promoted to CI (`.github/workflows/ci.yml`), passes.
 - A7: `cargo test --test ice_scenario_test` → 4 scenarios replay.
+- A8: surrealkit gap documented (no SurrealDB in project).
 - A9: all crates inherit workspace version/edition/lints.
+- A10: `cargo fmt --all --check` + `cargo clippy -D warnings` → green on every touched crate.
+- A11: `unsafe` + `no_std` inventory in `RUST_FEATURES.md` (no crate is `no_std` — recorded, not claimed).
+- B2/B3: `cargo test -p oxide-router` → 45 + 11 + 2 + 1 passed.
+- B4: `cargo test -p oxide-erc` → 34 + 7 + 2 passed (incl. 2 new `NetNoDriver` tests); clippy green.
+- B5: `cargo test -p oxide-physics` → 2 new stackup tests passed.
+- B7: `orbit_p99_test` passes; CI gate added.
 
-**Honest floors:** B1–B12 and C1–C6 are *defined, not built*. Marking any
-of them ✅ before its judge runs would be the same fiction this roadmap
-existed to fix.
+**Honest floors:** B6, B8, B9, B10, B11, B12 and C1–C6 are *defined, not
+built*. Marking any of them ✅ before its judge runs would be the same
+fiction this roadmap existed to fix.
