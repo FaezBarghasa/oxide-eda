@@ -1,0 +1,13 @@
+[package]
+name = "oxide-topoflow"
+version = "1.5.0"
+edition = "2024"
+rust-version = "1.97"
+description = "TopoFlow-GPU (Part D): BGA escape capacity certificate + Sinkhorn pin-swap solver slices"
+license = "Apache-2.0"
+
+[dependencies]
+thiserror = { workspace = true }
+
+[dev-dependencies]
+anyhow = { workspace = true }

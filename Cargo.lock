@@ -9102,6 +9102,7 @@ name = "oxide-engine"
 version = "1.5.0"
 dependencies = [
  "anyhow",
+ "oxide-doc",
  "oxide-net",
  "oxide-output",
  "oxide-router",
@@ -9423,6 +9424,14 @@ dependencies = [
  "loom",
  "proptest",
  "tokio",
+]
+
+[[package]]
+name = "oxide-topoflow"
+version = "1.5.0"
+dependencies = [
+ "anyhow",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

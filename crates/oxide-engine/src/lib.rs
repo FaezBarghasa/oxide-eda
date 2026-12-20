@@ -1,4 +1,5 @@
 mod command;
+pub mod doc_io;
 mod error;
 mod patch;
 pub mod pcb;
@@ -79,13 +80,24 @@ impl Engine {
     /// conversion to `.snxsch` and is shipped separately from this
     /// Apache-2.0 crate.
     pub fn open(path: &Path) -> Result<Self, EngineError> {
-        let text = std::fs::read_to_string(path)
-            .map_err(|error| EngineError::OpenFailed(anyhow::Error::msg(error.to_string())))?;
-        let snx = oxide_types::format::SnxSchematic::parse(&text)
-            .map_err(|error| EngineError::OpenFailed(anyhow::Error::msg(error.to_string())))?;
-
+        // E2: `.docsch` loads through the token-oriented codec (gzipped);
+        // everything else takes the canonical `.snxsch` path.
+        let is_doc = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("docsch"));
+        let document = if is_doc {
+            let doc = oxide_doc::read_doc(path)
+                .map_err(|e| EngineError::OpenFailed(anyhow::Error::msg(e.to_string())))?;
+            doc_io::doc_to_sheet(&doc)
+        } else {
+            let text = std::fs::read_to_string(path)
+                .map_err(|error| EngineError::OpenFailed(anyhow::Error::msg(error.to_string())))?;
+            oxide_types::format::SnxSchematic::parse(&text)
+                .map_err(|error| EngineError::OpenFailed(anyhow::Error::msg(error.to_string())))?
+                .sheet
+        };
         Ok(Self {
-            document: snx.sheet,
+            document,
             path: Some(path.to_path_buf()),
             history: Vec::new(),
             redo_stack: Vec::new(),
@@ -102,6 +114,18 @@ impl Engine {
     }
 
     pub fn save_as(&mut self, path: &Path) -> Result<(), EngineError> {
+        // E2: `.docsch` saves through the gzipped token codec; canonical
+        // `.snxsch` keeps the atomic TOML+TSV write below.
+        let is_doc = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("docsch"));
+        if is_doc {
+            let doc = doc_io::sheet_to_doc(&self.document);
+            oxide_doc::write_doc_atomic(path, &doc)
+                .map_err(|e| EngineError::SaveFailed(std::io::Error::other(e.to_string())))?;
+            self.path = Some(path.to_path_buf());
+            return Ok(());
+        }
         let snx = oxide_types::format::SnxSchematic::new(self.document.clone());
         let content = snx
             .write_string()

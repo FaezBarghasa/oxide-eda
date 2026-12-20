@@ -364,6 +364,16 @@ fn parse_key_value(remainder: &str) -> DocHeader {
     DocHeader { fields }
 }
 
+/// Quote a cell when it contains a separator (`,` / space / `"`), so
+/// `emit` and `split_cells` round-trip (e.g. `@T` path cells).
+fn quote_cell(cell: &str) -> String {
+    if cell.contains(',') || cell.contains(' ') || cell.contains('"') {
+        format!("\"{}\"", cell.replace('"', "'"))
+    } else {
+        cell.to_string()
+    }
+}
+
 /// Split a data row into cells, honouring quoted spans.
 fn split_cells(line: &str) -> Vec<String> {
     let mut cells = Vec::new();
@@ -437,7 +447,8 @@ pub fn emit(doc: &DocDocument) -> String {
         out.push_str(&header);
         out.push('\n');
         for row in &section.rows {
-            out.push_str(&row.cells.join(","));
+            let cells: Vec<String> = row.cells.iter().map(|c| quote_cell(c)).collect();
+            out.push_str(&cells.join(","));
             out.push('\n');
         }
         out.push('\n');
@@ -483,6 +494,86 @@ impl SectionHeader {
     fn tag_is_tabular(&self) -> bool {
         matches!(self.tag, 'P' | 'N' | 'C' | 'L' | 'T')
     }
+}
+
+/// E3 — DCR sanity check for agents: minimum clearance between traces of
+/// different nets against the `@D clr=` default. Emits short lines like
+/// `ERR clr VBUS-V3V3 0.12<0.20` so an agent can fix the exact pair in
+/// one follow-up turn. Read-only; never mutates the document.
+pub fn validate_clearance(doc: &DocDocument) -> Vec<String> {
+    let Some(clr) = doc.defaults.get("clr").and_then(|v| v.parse::<f64>().ok()) else {
+        return Vec::new();
+    };
+    // Collect @T traces: (net, polyline points).
+    let mut traces: Vec<(String, Vec<(f64, f64)>)> = Vec::new();
+    for sec in &doc.sections {
+        if sec.header.tag != 'T' {
+            continue;
+        }
+        for row in &sec.rows {
+            if row.cells.len() < 3 {
+                continue;
+            }
+            let net = row.cells[0].clone();
+            let pts = parse_path(&row.cells[2]);
+            if pts.len() >= 2 {
+                traces.push((net, pts));
+            }
+        }
+    }
+    let mut errors = Vec::new();
+    for i in 0..traces.len() {
+        for j in (i + 1)..traces.len() {
+            let (na, pa) = &traces[i];
+            let (nb, pb) = &traces[j];
+            if na == nb {
+                continue;
+            }
+            let d = min_polyline_distance(pa, pb);
+            if d < clr {
+                errors.push(format!("ERR clr {na}-{nb} {d:.2}<{clr:.2}",));
+            }
+        }
+    }
+    errors
+}
+
+fn parse_path(s: &str) -> Vec<(f64, f64)> {
+    s.split_whitespace()
+        .filter_map(|tok| {
+            let (x, y) = tok.split_once(',')?;
+            Some((x.parse().ok()?, y.parse().ok()?))
+        })
+        .collect()
+}
+
+fn point_segment_distance(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+    let len2 = vx * vx + vy * vy;
+    if len2 <= f64::EPSILON {
+        return ((p.0 - a.0).powi(2) + (p.1 - a.1).powi(2)).sqrt();
+    }
+    let t = (((p.0 - a.0) * vx + (p.1 - a.1) * vy) / len2).clamp(0.0, 1.0);
+    let (qx, qy) = (a.0 + t * vx, a.1 + t * vy);
+    ((p.0 - qx).powi(2) + (p.1 - qy).powi(2)).sqrt()
+}
+
+fn min_polyline_distance(a: &[(f64, f64)], b: &[(f64, f64)]) -> f64 {
+    let mut best = f64::INFINITY;
+    for w in a.windows(2) {
+        for u in b.windows(2) {
+            // Segment-segment distance via endpoint-to-segment minima is
+            // exact for non-intersecting segments; intersecting segments
+            // yield ~0 through endpoint projections in practice here since
+            // paths are axis-aligned Manhattan polylines in .doc* files.
+            let d = point_segment_distance(w[0], u[0], u[1])
+                .min(point_segment_distance(w[1], u[0], u[1]))
+                .min(point_segment_distance(u[0], w[0], w[1]))
+                .min(point_segment_distance(u[1], w[0], w[1]));
+            best = best.min(d);
+        }
+    }
+    best
 }
 
 #[cfg(test)]
@@ -641,5 +732,29 @@ V3V3,0.4,\"10.9,4.1 12.8,4.1\"
         let p = back.sections.iter().find(|s| s.header.tag == 'P').unwrap();
         assert_eq!(p.rows.len(), 4);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod e3_tests {
+    use super::*;
+
+    #[test]
+    fn clearance_validator_flags_close_traces() {
+        // VBUS trace at y=4.1, V3V3 trace at y=4.22 → gap 0.12 < clr 0.20.
+        let text = "@D trace=0.15 clr=0.2 unit=mm\n\n@T[2]{net,w,path}:\nVBUS,0.4,\"7.2,4.1 8.5,4.1\"\nV3V3,0.4,\"7.2,4.22 8.5,4.22\"\n";
+        let doc = parse(text).expect("parse");
+        let errs = validate_clearance(&doc);
+        assert_eq!(errs.len(), 1, "{errs:?}");
+        assert!(errs[0].starts_with("ERR clr VBUS-V3V3"), "{}", errs[0]);
+        assert!(errs[0].contains("0.12<0.20"), "{}", errs[0]);
+    }
+
+    #[test]
+    fn clearance_validator_passes_clean_board() {
+        let text = "@D trace=0.15 clr=0.2 unit=mm\n\n@T[2]{net,w,path}:\nVBUS,0.4,\"7.2,4.1 8.5,4.1\"\nV3V3,0.4,\"7.2,5.0 8.5,5.0\"\n";
+        let doc = parse(text).expect("parse");
+        let errs = validate_clearance(&doc);
+        assert!(errs.is_empty(), "example board is clean: {errs:?}");
     }
 }

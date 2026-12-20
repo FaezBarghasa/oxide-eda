@@ -1,5 +1,5 @@
 format = "snxpcb/1"
-pcb_id = "06e2ad6e-2880-4f99-a72d-72590a2665e5"
+pcb_id = "3178aece-63e4-4c89-92a7-a8f2f83a1264"
 version = 1
 generator = "Oxide EDA Verifiable Test Suite"
 thickness = 1.6
@@ -46,131 +46,131 @@ name = "BGA_D1"
 [footprints]
 content = """
 uuid                                  ref     library                         pos_x     pos_y     rotation  layer      value
-c9e638a0-c79f-40e4-b751-9e847cee612c  U1_BGA  Package_BGA:BGA-64_8x8_0.8mm    40000000  40000000  0         TopCopper  FPGA_BGA64
-c5a1333a-0954-4a74-a645-a3a0cf5eaa0b  C1      Resistor_SMD:R_0805_2012Metric  30000000  40000000  0         TopCopper  100nF
-ca997a25-7f44-45e2-9bdc-48e7e18c3dc3  C2      Resistor_SMD:R_0805_2012Metric  50000000  40000000  0         TopCopper  100nF
-df8ad8b3-35c1-45a2-8cbe-07d277c373e6  C3      Resistor_SMD:R_0805_2012Metric  40000000  30000000  0         TopCopper  1uF
-f427e5ad-a1c7-42df-9582-3effaf7a7ea4  C4      Resistor_SMD:R_0805_2012Metric  40000000  50000000  0         TopCopper  1uF
+0a81172c-d22a-4b4e-96cd-b0a8dcbe7765  U1_BGA  Package_BGA:BGA-64_8x8_0.8mm    40000000  40000000  0         TopCopper  FPGA_BGA64
+a37ca668-d6ec-43d0-9099-3dfdacaed58f  C1      Resistor_SMD:R_0805_2012Metric  30000000  40000000  0         TopCopper  100nF
+935674a9-41ec-4f62-a1ef-db156deae2b7  C2      Resistor_SMD:R_0805_2012Metric  50000000  40000000  0         TopCopper  100nF
+d5991d1d-849a-4532-8a68-091b70e10c23  C3      Resistor_SMD:R_0805_2012Metric  40000000  30000000  0         TopCopper  1uF
+dabb80fc-49a1-4278-b056-9b505b96c235  C4      Resistor_SMD:R_0805_2012Metric  40000000  50000000  0         TopCopper  1uF
 """
 
 [pads]
 content = """
 uuid                                  footprint_ref  pin  pos_x     pos_y     size_x   size_y   pad_type  shape   layers     drill  net_number  net_name    roundrect_ratio
-72a8a8ca-c3e4-4d7b-b807-479ee8587704  U1_BGA         A1   -2800000  -2800000  400000   400000   smd       circle  TopCopper  0      4           BGA_CLK_P   0.25
-0cf65b34-5c39-4945-8530-5a5a2ca6d4e1  U1_BGA         A2   -2000000  -2800000  400000   400000   smd       circle  TopCopper  0      5           BGA_CLK_N   0.25
-58802684-b28f-4c20-bcf3-82bc002cabfd  U1_BGA         A3   -1200000  -2800000  400000   400000   smd       circle  TopCopper  0      6           BGA_D0      0.25
-4686e1c2-5ecd-4484-b9d8-c7324d85ca3e  U1_BGA         A4   -400000   -2800000  400000   400000   smd       circle  TopCopper  0      7           BGA_D1      0.25
-7321bade-b30e-46b8-b416-250eca15add7  U1_BGA         A5   400000    -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-0e1d75a7-c5b0-4784-9356-071580e48b68  U1_BGA         A6   1200000   -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-349cdbe1-4b0b-477e-93d8-180e32660b53  U1_BGA         A7   2000000   -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-2f0b1983-cdf5-4b41-8326-5805f143dae2  U1_BGA         A8   2800000   -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-a5833e3a-23de-4e88-807c-74ccf21bcaf3  U1_BGA         B1   -2800000  -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-df87fd9d-57b0-4486-a7ee-20a6bf0089ea  U1_BGA         B2   -2000000  -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-4899bc36-c1d0-44e6-818b-7860f2e0898d  U1_BGA         B3   -1200000  -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-7ca9869c-85d6-45ab-91be-fa1f1fffdb06  U1_BGA         B4   -400000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-43bc0cff-a3e1-4cdc-abf4-d02fdc1cc296  U1_BGA         B5   400000    -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-14753fe0-1c97-448f-830d-86fb35f6cf73  U1_BGA         B6   1200000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-510cdb96-33b1-4237-b84a-571eb0e3e907  U1_BGA         B7   2000000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-5004a856-e61c-44a6-b1c4-1e7cf688ac3e  U1_BGA         B8   2800000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-f4d8e6dd-16c2-48fb-9a2b-b955eb2810f5  U1_BGA         C1   -2800000  -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-662dfcc2-f7b1-4412-aad4-95de471a1ef1  U1_BGA         C2   -2000000  -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-ef6ddf4e-707e-438e-ac21-0ebf1dbe441e  U1_BGA         C3   -1200000  -1200000  400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-d9069636-e21a-48ea-a865-28655277a947  U1_BGA         C4   -400000   -1200000  400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-5977b429-cd38-4061-b4e6-7ff265cc40ac  U1_BGA         C5   400000    -1200000  400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-a71c9b3d-e7e7-461e-a9e4-19a1c07eeaa1  U1_BGA         C6   1200000   -1200000  400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-050db4bc-8d5e-4ffb-927d-a840aac04511  U1_BGA         C7   2000000   -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-035dc0b3-f619-4036-a842-42df3ff44857  U1_BGA         C8   2800000   -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-363f4e7e-9d68-4c7b-a078-715df9e2a668  U1_BGA         D1   -2800000  -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-a8f7b139-fbcd-451a-82ad-c798923a1298  U1_BGA         D2   -2000000  -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-cfce3f4d-d7fd-4535-881e-936f080aa007  U1_BGA         D3   -1200000  -400000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-045b9034-714b-4b4f-adf1-60ca8261db6b  U1_BGA         D4   -400000   -400000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-bb5f6de0-30fe-4c0c-8d07-9b48e571b1e1  U1_BGA         D5   400000    -400000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-adedca3f-cea4-484e-bc6e-de5bb2f294a4  U1_BGA         D6   1200000   -400000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-88bb27ba-231b-46da-a5ba-99c9f7d44d5b  U1_BGA         D7   2000000   -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-4e64cd50-0434-4a73-8a1b-ba6037ce971d  U1_BGA         D8   2800000   -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-109a5b5b-8d88-42d3-aa80-f80e75753557  U1_BGA         E1   -2800000  400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-9ff5cc93-a9d4-4355-bb30-5acafdf0c68f  U1_BGA         E2   -2000000  400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-073d9d90-83d7-48ac-82cc-3d57c35823bb  U1_BGA         E3   -1200000  400000    400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-9ab96815-e792-41a4-b013-64f871312784  U1_BGA         E4   -400000   400000    400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-f3643535-51e5-4edf-863b-1769600cf11c  U1_BGA         E5   400000    400000    400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-5cd0b380-ed54-4585-9dd9-ed44c9a72937  U1_BGA         E6   1200000   400000    400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-1ecc0589-8011-47b9-b7d4-3a46c51008bf  U1_BGA         E7   2000000   400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-b40589bc-118a-4a82-9883-939b1c4bdf05  U1_BGA         E8   2800000   400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-1a51eebc-a168-44c4-b5fa-5af38a95c879  U1_BGA         F1   -2800000  1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-ba96afd0-295b-4faa-bf71-0fc8b2857e67  U1_BGA         F2   -2000000  1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-3bd222fb-75b4-4250-a8d2-1fb3c61453f1  U1_BGA         F3   -1200000  1200000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-32684fa6-ba8f-4223-a308-7565ecbd4e62  U1_BGA         F4   -400000   1200000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-cbbc0951-2966-4db8-a033-28522484a94d  U1_BGA         F5   400000    1200000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
-4e670d17-a0b0-41ef-9a68-db3b5dd1b5b1  U1_BGA         F6   1200000   1200000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
-47a8dc22-eb2c-4784-b56d-5902688f2687  U1_BGA         F7   2000000   1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-68be17af-0249-471e-a514-b43ea6fa2ecd  U1_BGA         F8   2800000   1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-62c93b57-06a0-43f3-b944-32ccf8175d2f  U1_BGA         G1   -2800000  2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-9fc460ba-d0ce-44aa-a69d-de6d6bc6d788  U1_BGA         G2   -2000000  2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-fc562190-4b51-44ef-b2f2-92c4eae21ec7  U1_BGA         G3   -1200000  2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-1e40c253-f433-442e-88f1-0e8bd5b9958f  U1_BGA         G4   -400000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-3f2c77c8-41ec-4870-a9ee-fd5f75753ee8  U1_BGA         G5   400000    2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-5d8e0c82-6847-479c-88d7-88eb3eee555a  U1_BGA         G6   1200000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-2a3dcc99-029c-4fba-86f7-1d11dd2d4c41  U1_BGA         G7   2000000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-4e37b090-5c51-405c-890b-81b899a3a8f7  U1_BGA         G8   2800000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-bbad8e11-9a58-4dae-9b1d-85bdbf2747bc  U1_BGA         H1   -2800000  2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-4ffff76e-1f6d-4d0d-879f-8c3d89310825  U1_BGA         H2   -2000000  2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-464ab879-735f-4ce4-a746-952e9e5cd293  U1_BGA         H3   -1200000  2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-dbd9b57e-1ba5-4002-8e36-b70b83bb17c6  U1_BGA         H4   -400000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-6a81e55e-36e4-4ee2-b935-910e73044d51  U1_BGA         H5   400000    2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-e8c5be93-10e1-411d-b64f-dfac9f9ca5fe  U1_BGA         H6   1200000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-c18de75c-29b4-4328-8c6b-47cb9e7b4a15  U1_BGA         H7   2000000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-0aed2498-be59-4336-9b7f-0e5183668791  U1_BGA         H8   2800000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
-1839f75e-fc01-4aaf-a859-fefcf46a764f  C1             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
-d51b9202-6de4-43f0-9d0d-abaa1feb644e  C1             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      2           +0V85_CORE  0.25
-c45e91c3-5bad-4a66-8861-5968ebbee40f  C2             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
-21099c62-5b3e-470f-892e-be926d1e0d8c  C2             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      2           +0V85_CORE  0.25
-3a29309d-7d37-4a7b-bfca-f3a95e96992c  C3             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
-12223e9e-9158-411d-82dd-446a24546bfb  C3             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      3           +1V8_IO     0.25
-d892d1c3-1cce-4ab8-aada-ebeaaf02e72a  C4             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
-f53aaf60-1a0a-4503-937f-9ef2cec507bd  C4             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      3           +1V8_IO     0.25
+86feaffb-9e67-41dd-9fc7-5c223108569d  U1_BGA         A1   -2800000  -2800000  400000   400000   smd       circle  TopCopper  0      4           BGA_CLK_P   0.25
+a7d2bd93-aa42-44f4-b60b-75c3fc6ac837  U1_BGA         A2   -2000000  -2800000  400000   400000   smd       circle  TopCopper  0      5           BGA_CLK_N   0.25
+a2bdfd15-898e-47a7-a983-073c7427cb47  U1_BGA         A3   -1200000  -2800000  400000   400000   smd       circle  TopCopper  0      6           BGA_D0      0.25
+16950c14-39ce-43d6-b9d3-752545362686  U1_BGA         A4   -400000   -2800000  400000   400000   smd       circle  TopCopper  0      7           BGA_D1      0.25
+5d410731-e07b-488f-b91b-d6e406701556  U1_BGA         A5   400000    -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+6c30f9c6-8eb1-4689-83a8-31db8e61dd7a  U1_BGA         A6   1200000   -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+c168180c-9361-49ea-a797-b35479653b39  U1_BGA         A7   2000000   -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+86fb7f79-732c-4162-af34-3f663b41c136  U1_BGA         A8   2800000   -2800000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+f6873e2a-5a4e-4508-bab3-f7e441bb7bbc  U1_BGA         B1   -2800000  -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+9766fd72-d1a9-4323-b88c-51f48cc9d71c  U1_BGA         B2   -2000000  -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+6b7ec5fd-45d1-42bd-8cb1-a926aa8111f1  U1_BGA         B3   -1200000  -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+7f64b66f-a6d8-4858-9869-d61d039dac6c  U1_BGA         B4   -400000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+ffead1c5-59cb-43bf-88e6-fc01fe93f711  U1_BGA         B5   400000    -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+ce894adf-d603-4c14-a38d-007a02542f5c  U1_BGA         B6   1200000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+51d978b7-b2f8-4312-ac99-b073fa7d16d4  U1_BGA         B7   2000000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+b6f1014c-773e-4cb0-96c4-53eda0c8f87e  U1_BGA         B8   2800000   -2000000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+dc602678-b53e-4c33-b7bb-e299aca817e1  U1_BGA         C1   -2800000  -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+45261bf4-19e4-4565-bfe6-dba08e8e9252  U1_BGA         C2   -2000000  -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+13025c16-ba85-43d4-a066-adc4b97f3a03  U1_BGA         C3   -1200000  -1200000  400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+ff543d88-2f23-4334-a781-6d977dd86d1a  U1_BGA         C4   -400000   -1200000  400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+6b9f3de9-3f85-4e61-9164-811b072d608e  U1_BGA         C5   400000    -1200000  400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+5bed16aa-0501-44f5-873b-a10149dfbc26  U1_BGA         C6   1200000   -1200000  400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+035ada64-dd56-49cf-9027-df8e1e2c1dd3  U1_BGA         C7   2000000   -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+f943bb19-f4e2-4f88-8231-02aa6e3ba5d8  U1_BGA         C8   2800000   -1200000  400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+0e7bd75b-09ff-4195-968a-765640aa4bdd  U1_BGA         D1   -2800000  -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+a08b3f61-cd0b-4bd0-b981-fbd0105b0fd5  U1_BGA         D2   -2000000  -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+80bd770d-0aa1-4126-887a-44ee1a4bf566  U1_BGA         D3   -1200000  -400000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+00a7e02d-5055-44d5-95a4-2c00a3e33f48  U1_BGA         D4   -400000   -400000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+924e36c9-7640-4ac1-947a-c3deb7afc635  U1_BGA         D5   400000    -400000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+67471a68-30d3-4af8-950c-688477199936  U1_BGA         D6   1200000   -400000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+caf0275f-2455-4fae-8d8d-dc74855729d0  U1_BGA         D7   2000000   -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+a424059f-ce52-4c6b-8f7c-da1111bc8dc8  U1_BGA         D8   2800000   -400000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+41e8bc8d-879b-49c0-9bae-f46986f24683  U1_BGA         E1   -2800000  400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+d1002219-28cc-4c90-bd9d-3673f98db0f9  U1_BGA         E2   -2000000  400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+5511dffe-871f-4742-ae43-5cd983b2c310  U1_BGA         E3   -1200000  400000    400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+dad3e205-f19e-4de3-b927-ce6e369c8ab2  U1_BGA         E4   -400000   400000    400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+a5cccf2e-82c0-4431-bc5e-8e278b5cbe03  U1_BGA         E5   400000    400000    400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+b6d8cfb6-9d07-4f59-b3ea-64ae764266f7  U1_BGA         E6   1200000   400000    400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+2e2fb76b-51b5-4f94-a021-26e0fa5fad78  U1_BGA         E7   2000000   400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+caf1d0a0-78dd-47b5-8607-7c3c1bc7877f  U1_BGA         E8   2800000   400000    400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+fc7af87b-aa81-432d-8ca0-d41696be43c0  U1_BGA         F1   -2800000  1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+a62c0664-bf13-4428-985a-bb4eb6352ed3  U1_BGA         F2   -2000000  1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+54d6a149-543d-4191-b266-bd4e12e6a717  U1_BGA         F3   -1200000  1200000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+1ba17e9e-6f04-43f0-bda1-8fa4a2af0eb5  U1_BGA         F4   -400000   1200000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+b7b735b6-72cb-4fd0-ba07-374f1a662ef8  U1_BGA         F5   400000    1200000   400000   400000   smd       circle  TopCopper  0      2           +0V85_CORE  0.25
+854375ec-c92e-4900-8379-417de0675692  U1_BGA         F6   1200000   1200000   400000   400000   smd       circle  TopCopper  0      1           GND         0.25
+705af21a-6e3b-4df4-a8a9-63fa08011001  U1_BGA         F7   2000000   1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+a2c67963-555c-4c21-bc43-a604cd1ee36d  U1_BGA         F8   2800000   1200000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+44539b4e-bb43-414d-862f-ebd768f7a8da  U1_BGA         G1   -2800000  2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+ff857876-67bb-4e75-935d-5628759550ab  U1_BGA         G2   -2000000  2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+d718ca0b-8070-46d4-ae5d-77c1e203a766  U1_BGA         G3   -1200000  2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+851e6b4b-1237-4cb7-a435-0810f0db6eb8  U1_BGA         G4   -400000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+90b13c19-be48-4d13-b473-364baa1abe85  U1_BGA         G5   400000    2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+c3067874-0913-4ad8-969d-0dea6493f829  U1_BGA         G6   1200000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+44b491d0-ce17-426b-b6f1-6d055c50857c  U1_BGA         G7   2000000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+5eb8a79a-21a7-4e40-ab56-376bb8d51f5d  U1_BGA         G8   2800000   2000000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+08e3cf69-1b93-4c3e-ace0-81c0df8b2eac  U1_BGA         H1   -2800000  2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+a8617b0e-4835-4323-8aed-890e24a47c53  U1_BGA         H2   -2000000  2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+0f5abba7-fe6d-4d61-a3bb-d5efb80b079d  U1_BGA         H3   -1200000  2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+06f037fc-2635-4e8b-b3e1-05f17dec4fa6  U1_BGA         H4   -400000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+4186fd4a-6d42-4611-957a-d4de7942aacf  U1_BGA         H5   400000    2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+07806847-1e63-4955-9c8e-bbd9e6f8705b  U1_BGA         H6   1200000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+480e0d19-3285-49fa-a8cc-67c68ac0cb47  U1_BGA         H7   2000000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+168e04e5-53a3-4cf6-b167-2db434e2b3f2  U1_BGA         H8   2800000   2800000   400000   400000   smd       circle  TopCopper  0      3           +1V8_IO     0.25
+2feddb09-839f-434f-810c-a9eb303b3ff1  C1             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
+0a76e9a9-2823-48c7-af7a-549652d10766  C1             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      2           +0V85_CORE  0.25
+6970dac9-5925-472e-a0e3-f8fffa8adcd6  C2             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
+26edf824-c320-45d4-83c5-dbe01d4b3c9b  C2             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      2           +0V85_CORE  0.25
+91314d62-9207-4f2d-9527-967f10281b1e  C3             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
+8331c6d2-f039-4a82-8575-bf075052fe5c  C3             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      3           +1V8_IO     0.25
+3fe714d2-76b9-4950-9a45-5c955e1dd128  C4             1    -950000   0         1000000  1300000  smd       rect    TopCopper  0      1           GND         0.25
+27f3043f-de5d-4ed2-a22a-c115bee81f0a  C4             2    950000    0         1000000  1300000  smd       rect    TopCopper  0      3           +1V8_IO     0.25
 """
 
 [tracks]
 content = """
 uuid                                  net  layer      width   start_x   start_y   end_x     end_y
-8bce00da-4805-46fc-811c-c5718f2d1dbc  4    TopCopper  200000  37200000  37200000  20000000  37200000
-99c32e87-ed5e-4205-b20a-56dcb44ddbae  5    TopCopper  200000  38000000  36400000  20000000  36400000
-91b25870-21b6-4ffa-957d-2ab21068055d  6    TopCopper  200000  38800000  35600000  20000000  35600000
-f287419f-0a82-4b1d-a8d9-d0d211163576  7    TopCopper  200000  39600000  34800000  20000000  34800000
+d340acd5-dda5-4e8b-b268-77f48104b278  4    TopCopper  200000  37200000  37200000  20000000  37200000
+4f3b0fca-441d-4f9e-b89d-055b384bec0c  5    TopCopper  200000  38000000  36400000  20000000  36400000
+f13ffce9-1752-480a-b9ed-7113313b910a  6    TopCopper  200000  38800000  35600000  20000000  35600000
+fe7abb69-528d-4486-9ec2-da432f9e6515  7    TopCopper  200000  39600000  34800000  20000000  34800000
 """
 
 [vias]
 content = """
 uuid                                  net  pos_x     pos_y     drill   diameter  layers             via_type
-b61d0767-b4b3-4816-950c-95e324043266  1    41000000  41000000  300000  600000    TopCopper,In1.GND  through
-5a6fefa8-0eec-4231-93ac-e2f62b35096f  2    39000000  39000000  300000  600000    TopCopper,In4.PWR  through
+23b77f89-84d2-4f41-9c17-32e9f6d78582  1    41000000  41000000  300000  600000    TopCopper,In1.GND  through
+e4777a77-6d93-4e57-abfd-49a5268c17ca  2    39000000  39000000  300000  600000    TopCopper,In4.PWR  through
 """
 
-[extras.footprints.c5a1333a-0954-4a74-a645-a3a0cf5eaa0b]
-footprint_id = "Resistor_SMD:R_0805_2012Metric"
-locked = false
-graphics = []
-properties = []
-
-[extras.footprints.c9e638a0-c79f-40e4-b751-9e847cee612c]
+[extras.footprints.0a81172c-d22a-4b4e-96cd-b0a8dcbe7765]
 footprint_id = "Package_BGA:BGA-64_8x8_0.8mm"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.ca997a25-7f44-45e2-9bdc-48e7e18c3dc3]
+[extras.footprints.935674a9-41ec-4f62-a1ef-db156deae2b7]
 footprint_id = "Resistor_SMD:R_0805_2012Metric"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.df8ad8b3-35c1-45a2-8cbe-07d277c373e6]
+[extras.footprints.a37ca668-d6ec-43d0-9099-3dfdacaed58f]
 footprint_id = "Resistor_SMD:R_0805_2012Metric"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.f427e5ad-a1c7-42df-9582-3effaf7a7ea4]
+[extras.footprints.d5991d1d-849a-4532-8a68-091b70e10c23]
+footprint_id = "Resistor_SMD:R_0805_2012Metric"
+locked = false
+graphics = []
+properties = []
+
+[extras.footprints.dabb80fc-49a1-4278-b056-9b505b96c235]
 footprint_id = "Resistor_SMD:R_0805_2012Metric"
 locked = false
 graphics = []
