@@ -160,3 +160,37 @@ fn mmap_loader_matches_read_to_string() {
     let snx = oxide_types::format::SnxPcb::parse(text).expect("parse from mapped slice");
     assert!(snx.board.uuid.to_string().len() == 36);
 }
+
+/// B8 judge: the signal-harness schema validates a real harness and
+/// rejects broken element shapes (a bus missing msb, an unknown variant).
+#[test]
+fn snxharness_payload_validates_and_rejects_bad_element() {
+    let good = json!({
+        "name": "DDR5_BYTE0",
+        "elements": [
+            { "Net": "CLK" },
+            { "Bus": { "name": "ADDR", "msb": 15, "lsb": 0 } },
+            { "DiffPair": { "pair_name": "TX", "pos_net": "TX_P", "neg_net": "TX_N" } }
+        ]
+    });
+    validate("snxharness.schema.json", &good)
+        .unwrap_or_else(|e| panic!("a valid harness must validate: {e}"));
+
+    let broken_bus = json!({
+        "name": "BROKEN",
+        "elements": [ { "Bus": { "name": "ADDR", "lsb": 0 } } ]
+    });
+    assert!(
+        validate("snxharness.schema.json", &broken_bus).is_err(),
+        "a bus without msb must fail the schema"
+    );
+
+    let broken_variant = json!({
+        "name": "BROKEN2",
+        "elements": [ { "Net": "OK" }, { "Unknown": 1 } ]
+    });
+    assert!(
+        validate("snxharness.schema.json", &broken_variant).is_err(),
+        "an unknown element variant must fail the schema"
+    );
+}

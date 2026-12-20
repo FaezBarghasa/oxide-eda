@@ -441,6 +441,21 @@ pub enum LibraryMessage {
     /// Stage 18 stub — touches every row in every cached table once
     /// the per-row stub is fleshed out.
     LibraryRefreshAllPricing(PathBuf),
+    /// B10 — async result of one row's distributor pricing refresh
+    /// (`BrowserRefreshPricing`). `Ok` writes the snapshot into
+    /// `LibraryBrowserState::pricing`; `Err` carries the joined
+    /// per-distributor failure reasons for the status surface.
+    BrowserPricingRefreshed {
+        library_path: PathBuf,
+        row_id: RowId,
+        result: Result<oxide_library::distributor::PricingSnapshot, String>,
+    },
+    /// B10 — async result of "Refresh All Pricing": one entry per row
+    /// in the library, in the same order the worker iterated them.
+    LibraryAllPricingRefreshed {
+        library_path: PathBuf,
+        results: Vec<(RowId, Result<oxide_library::distributor::PricingSnapshot, String>)>,
+    },
     // ── Tools ▸ Document Options modal ──────────────────────────────
     /// Tools menu fired Document Options for the library at
     /// `library_path`. Opens the modal pre-filled with the library's

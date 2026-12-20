@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxide-eda/schemas/snxharness.schema.json",
+  "title": "Oxide .snxhar signal-harness payload (canonical JSON shape)",
+  "description": "CI contract for the structured signal-harness payload (oxide_net::SignalHarness). Pins the canonical JSON shape so a harness-format change is a git-diffable schema review. Mirrors Master Technical Directive §5.2 heterogeneous signal packaging: a harness bundles single-ended nets, multi-bit buses, and coupled differential pairs into one strongly-typed logical connection.",
+  "type": "object",
+  "required": ["name", "elements"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Harness name (e.g. \"DDR5_BYTE0\")."
+    },
+    "elements": {
+      "type": "array",
+      "description": "Ordered signal elements bundled by this harness.",
+      "items": { "$ref": "#/$defs/harness_element" }
+    }
+  },
+  "$defs": {
+    "harness_element": {
+      "description": "One element of the harness. Serde external-tagged enum: exactly one of Net / Bus / DiffPair.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["Net"],
+          "additionalProperties": false,
+          "properties": {
+            "Net": {
+              "type": "string",
+              "description": "Single-ended net name (e.g. \"CLK\", \"RESET_N\")."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["Bus"],
+          "additionalProperties": false,
+          "properties": {
+            "Bus": { "$ref": "#/$defs/bus" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["DiffPair"],
+          "additionalProperties": false,
+          "properties": {
+            "DiffPair": { "$ref": "#/$defs/diff_pair" }
+          }
+        }
+      ]
+    },
+    "bus": {
+      "type": "object",
+      "required": ["name", "msb", "lsb"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "Bus base name (e.g. \"ADDR\")." },
+        "msb": { "type": "integer", "minimum": 0, "description": "Most-significant bit index." },
+        "lsb": { "type": "integer", "minimum": 0, "description": "Least-significant bit index." }
+      }
+    },
+    "diff_pair": {
+      "type": "object",
+      "required": ["pair_name", "pos_net", "neg_net"],
+      "additionalProperties": false,
+      "properties": {
+        "pair_name": { "type": "string", "description": "Pair label (e.g. \"TX\")." },
+        "pos_net": { "type": "string", "description": "Positive net (e.g. \"TX_P\")." },
+        "neg_net": { "type": "string", "description": "Negative net (e.g. \"TX_N\")." }
+      }
+    }
+  }
+}

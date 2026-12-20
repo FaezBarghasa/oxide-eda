@@ -183,6 +183,11 @@ pub struct LibraryBrowserState {
     /// Confirmation modal state for Delete Selected (Deliverable D).
     /// `Some` while the confirm modal is open.
     pub delete_confirm: Option<DeleteConfirmState>,
+    /// B10 — distributor pricing snapshots keyed by row UUID, written
+    /// by "Refresh Pricing" / "Refresh All Pricing" and rendered in
+    /// the preview pane. Missing entry = never refreshed (the pane
+    /// shows the right-click hint instead of prices).
+    pub pricing: HashMap<RowId, oxide_library::distributor::PricingSnapshot>,
     /// Active sort column + direction. `None` = canonical insertion
     /// order (the file's row_id-sorted order from Stage 12a). When
     /// set, [`view_grid`](super::browser) sorts visible rows with
@@ -260,6 +265,7 @@ impl LibraryBrowserState {
             edit_modal: None,
             cell_edit: HashMap::new(),
             delete_confirm: None,
+            pricing: HashMap::new(),
             sort_by: None,
             adding_table: None,
             delete_error: None,

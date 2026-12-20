@@ -6,14 +6,19 @@
 //! - [`PinBridge`], [`VirtualPinState`], & [`LogicLevel`]: Real-time synchronization between virtual MCU pins and SPICE schematic nets.
 //! - [`QemuConfig`] & [`QemuInstance`]: Managed QEMU supervisor and GDB remote debugging stub.
 //! - [`VirtualUart`]: Bi-directional UART serial terminal buffer.
+//! - [`ThumbCpu`], [`CpuStop`], & [`GpioWhich`]: Deterministic Thumb-1 co-simulation
+//!   core executing firmware images against the peripheral suite (C4 / Proteus VSM parity).
 
 pub mod arch;
+pub mod cpu;
 pub mod firmware;
 pub mod peripheral;
 pub mod pin_bridge;
 pub mod qemu;
 pub mod storage;
 pub mod uart;
+
+pub use cpu::{CpuStop, GpioWhich, ThumbCpu};
 
 pub use arch::{ArchClass, CoreProfile, McuVendor, MemoryModel};
 pub use firmware::{

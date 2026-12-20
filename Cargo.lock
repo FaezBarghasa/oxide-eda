@@ -9235,6 +9235,7 @@ version = "1.5.0"
 dependencies = [
  "oxide-types",
  "serde",
+ "serde_json",
  "uuid",
 ]
 

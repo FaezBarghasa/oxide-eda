@@ -10,6 +10,11 @@ oxide-types.workspace = true
 serde.workspace = true
 uuid.workspace = true
 
+[dev-dependencies]
+# B8 judge: harness round-trip test pins the JSON shape the
+# `snxharness.schema.json` schema validates.
+serde_json.workspace = true
+
 # GH #548 — inherit [workspace.lints.rust] (unused_must_use = deny).
 [lints]
 workspace = true

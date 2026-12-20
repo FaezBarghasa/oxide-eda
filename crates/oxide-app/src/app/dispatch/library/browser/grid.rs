@@ -142,43 +142,119 @@ impl Oxide {
     }
 
     /// Right-click on a Library Browser row → "Refresh Pricing".
-    /// Stage 18 stub.
+    /// B10: the row-binding loop — look the row's primary MPN up at
+    /// every configured distributor and write the merged
+    /// [`PricingSnapshot`](oxide_library::distributor::PricingSnapshot)
+    /// back into `LibraryBrowserState::pricing` via
+    /// `BrowserPricingRefreshed`.
     pub(in crate::app::dispatch::library) fn handle_browser_refresh_pricing(
         &mut self,
         library_path: std::path::PathBuf,
         table: String,
         row_id: RowId,
     ) -> Task<Message> {
-        // Stage 18 stub — the real adapter dispatch lands once
-        // `oxide_library::DistributorAdapter::refresh_pricing`
-        // gets a row-binding loop. For now we log so the wiring
-        // path is observable when the user clicks the menu item.
-        tracing::info!(
-            target: "oxide::library",
-            path = %library_path.display(),
-            table = %table,
-            row = %row_id,
-            "TODO: distributor refresh wiring (BrowserRefreshPricing)"
-        );
-        Task::none()
+        // Row binding: the primary MPN is the query key for every
+        // distributor. A row without one (or not in the cache) has
+        // nothing to query — log and stop, no task.
+        let mpn = self
+            .library
+            .library_at(&library_path)
+            .and_then(|lib| lib.tables.get(&table))
+            .and_then(|rows| {
+                rows.iter()
+                    .find(|r| RowId::from_uuid(r.row_id) == row_id)
+                    .map(|row| row.primary_mpn.mpn.clone())
+            });
+        let Some(mpn) = mpn else {
+            tracing::warn!(
+                target: "oxide::library",
+                path = %library_path.display(),
+                table = %table,
+                row = %row_id,
+                "Refresh Pricing: row has no cached primary MPN"
+            );
+            return Task::none();
+        };
+
+        let settings = self.library.settings.clone();
+        // Offline-first: the cache is the fallback layer inside every
+        // adapter and inside `refresh_row_pricing` itself.
+        let cache = oxide_library::distributors::cache::DistributorCache::default_root().ok();
+
+        Task::perform(
+            async move {
+                // Network + throttle live on the worker thread — the
+                // adapters are blocking-reqwest based.
+                tokio::task::spawn_blocking(move || {
+                    crate::library::pricing::refresh_row_pricing(&mpn, &settings, cache)
+                })
+                .await
+                .unwrap_or_else(|e| Err(format!("worker thread panicked: {e}")))
+            },
+            move |result| {
+                Message::Library(LibraryMessage::BrowserPricingRefreshed {
+                    library_path,
+                    row_id,
+                    result,
+                })
+            },
+        )
     }
 
-    /// Library node right-click → "Refresh All Pricing". Stage 18 stub.
+    /// Library node right-click → "Refresh All Pricing". B10: queues
+    /// every cached row's MPN through the same row-binding loop. One
+    /// bounded worker task for the whole library (the adapters
+    /// self-throttle), never one spawn per row — the producer rate
+    /// can't exceed the consumer rate.
     pub(in crate::app::dispatch::library) fn handle_library_refresh_all_pricing(
         &mut self,
         library_path: std::path::PathBuf,
     ) -> Task<Message> {
-        let count = self
-            .library
-            .library_at(&library_path)
-            .map(|lib| lib.total_rows())
-            .unwrap_or(0);
-        tracing::info!(
-            target: "oxide::library",
-            path = %library_path.display(),
-            rows = count,
-            "TODO: distributor refresh wiring (LibraryRefreshAllPricing)"
-        );
-        Task::none()
+        let mut pairs: Vec<(RowId, String)> = Vec::new();
+        if let Some(lib) = self.library.library_at(&library_path) {
+            for rows in lib.tables.values() {
+                for row in rows {
+                    if !row.primary_mpn.mpn.is_empty() {
+                        pairs.push((RowId::from_uuid(row.row_id), row.primary_mpn.mpn.clone()));
+                    }
+                }
+            }
+        }
+        if pairs.is_empty() {
+            tracing::info!(
+                target: "oxide::library",
+                path = %library_path.display(),
+                "Refresh All Pricing: no rows with an MPN to refresh"
+            );
+            return Task::none();
+        }
+
+        let count = pairs.len();
+        let settings = self.library.settings.clone();
+        let cache = oxide_library::distributors::cache::DistributorCache::default_root().ok();
+
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    pairs
+                        .into_iter()
+                        .map(|(id, mpn)| {
+                            (
+                                id,
+                                crate::library::pricing::refresh_row_pricing(&mpn, &settings, cache),
+                            )
+                        })
+                        .collect()
+                })
+                .await
+                .unwrap_or_default()
+            },
+            move |results| {
+                Message::Library(LibraryMessage::LibraryAllPricingRefreshed {
+                    library_path,
+                    results,
+                })
+            },
+        )
     }
 }

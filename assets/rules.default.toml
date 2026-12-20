@@ -142,3 +142,37 @@ direct_connect = true
 spoke_count = 0
 min_spoke_width = 0
 air_gap = 200
+
+# ------------------------------------------------------------------------------
+# 6. WIRE BONDING (B12 niche capability — die-to-package bond wires)
+# ------------------------------------------------------------------------------
+# Altium's wire-bonding domain: bond wires are first-class rule objects with a
+# ball type, a length window, and a pitch floor. Spherical ball bonds are the
+# default (thermosonic Au/Al); wedge and stud-bump rules override per net.
+
+# Global spherical bond window (typical 0.5–3.0 mm loop)
+[[rules]]
+rule_type = "wire_bonding"
+scope = { type = "global" }
+ball_type = "spherical"
+min_length_um = 500
+max_length_um = 3000
+min_pitch_um = 100
+
+# RF nets: short, stiff bonds to minimise loop inductance
+[[rules]]
+rule_type = "wire_bonding"
+scope = { type = "net_class", name = "RF" }
+ball_type = "spherical"
+min_length_um = 300
+max_length_um = 1500
+min_pitch_um = 150
+
+# Flip-chip / power: stud bumps instead of wire loops
+[[rules]]
+rule_type = "wire_bonding"
+scope = { type = "net_class", name = "POWER" }
+ball_type = "stud_bump"
+min_length_um = 0
+max_length_um = 5000
+min_pitch_um = 80

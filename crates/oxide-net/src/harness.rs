@@ -132,4 +132,34 @@ mod tests {
 
         assert!(h1.validate_compatibility(&h2).is_ok());
     }
+
+    /// B8 judge: the Rust enum serializes to exactly the canonical JSON
+    /// shape `crates/oxide-types/schemas/snxharness.schema.json` pins
+    /// (serde external tagging), and round-trips through it unchanged.
+    /// A format change that breaks the schema is caught here first.
+    #[test]
+    fn test_harness_serialization_matches_schema_shape() {
+        let mut h = SignalHarness::new("DDR5_BYTE0");
+        h.add_net("CLK");
+        h.add_bus("ADDR", 15, 0);
+        h.add_diff_pair("TX", "TX_P", "TX_N");
+
+        let json = serde_json::to_value(&h).expect("harness serializes");
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "name": "DDR5_BYTE0",
+                "elements": [
+                    { "Net": "CLK" },
+                    { "Bus": { "name": "ADDR", "msb": 15, "lsb": 0 } },
+                    { "DiffPair": { "pair_name": "TX", "pos_net": "TX_P", "neg_net": "TX_N" } }
+                ]
+            }),
+            "serialized shape must match the schema's canonical JSON"
+        );
+
+        let back: SignalHarness =
+            serde_json::from_value(json).expect("harness round-trips");
+        assert_eq!(back, h, "round-trip must be lossless");
+    }
 }
