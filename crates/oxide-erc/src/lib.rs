@@ -61,6 +61,10 @@ pub enum RuleKind {
     /// (issue #402) — a defensible runtime answer, but not one the user can
     /// predict from the geometry, so it is surfaced rather than assumed.
     AmbiguousLabelAnchor,
+    /// A net with two or more connected pins has no driving source (no
+    /// Output / PowerOutput / ThreeStatable / OpenDrain pin on it). Altium's
+    /// classic "Error: Net has no driving source". B4 expansion step 1.
+    NetNoDriver,
 }
 
 impl RuleKind {
@@ -79,6 +83,7 @@ impl RuleKind {
             RuleKind::PowerPortShort => "Power port short",
             RuleKind::SymbolOutsideSheet => "Symbol outside sheet boundary",
             RuleKind::AmbiguousLabelAnchor => "Ambiguous label anchor",
+            RuleKind::NetNoDriver => "Net has no driving source",
         }
     }
 
@@ -96,6 +101,7 @@ impl RuleKind {
             | RuleKind::NetLabelConflict
             | RuleKind::OrphanLabel
             | RuleKind::MissingPowerFlag
+            | RuleKind::NetNoDriver
             | RuleKind::AmbiguousLabelAnchor => Severity::Warning,
             RuleKind::SymbolOutsideSheet => Severity::Info,
         }

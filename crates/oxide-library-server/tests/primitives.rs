@@ -17,6 +17,9 @@ use uuid::Uuid;
 const TEST_BEARER: &str = "test-bearer-token";
 
 fn ensure_test_token() {
+    // SAFETY: `set_var` is unsound in multi-threaded Rust, but this
+    // test binary sets the env var once before any worker threads
+    // spawn, and no other thread reads it concurrently.
     unsafe {
         std::env::set_var(API_TOKEN_ENV, TEST_BEARER);
     }

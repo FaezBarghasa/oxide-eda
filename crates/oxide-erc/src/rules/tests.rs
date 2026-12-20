@@ -541,3 +541,50 @@ fn missing_power_flag_still_fires_on_a_bare_net_beside_a_merged_pair() {
         "a name merge elsewhere must not suppress a bare port's net: {out:?}"
     );
 }
+
+// ── B4: NetNoDriver ─────────────────────────────────────────────────────
+
+#[test]
+fn net_no_driver_flags_an_undriven_multi_pin_net() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    c.nets.push(crate::context::ErcNet {
+        name: "SIG".into(),
+        class: "sig".into(),
+        pin_types: vec![PinDirection::Input, PinDirection::Passive],
+        has_driver: false,
+        has_pullup: false,
+        representative_position: pt(3.0, 4.0),
+    });
+    let mut out = Vec::new();
+    super::net_no_driver(&c, &mut out);
+    assert_eq!(out.len(), 1, "a 2-pin net with no driver is flagged");
+    assert_eq!(out[0].rule_kind, RuleKind::NetNoDriver);
+    assert_eq!(out[0].location, pt(3.0, 4.0), "anchored on the first pin");
+    assert!(out[0].message.contains("SIG"));
+}
+
+#[test]
+fn net_no_driver_ignores_driven_and_single_pin_nets() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // Driven net (has an Output) → no diagnostic.
+    c.nets.push(crate::context::ErcNet {
+        name: "D".into(),
+        class: "d".into(),
+        pin_types: vec![PinDirection::Output, PinDirection::Input],
+        has_driver: true,
+        has_pullup: false,
+        representative_position: pt(0.0, 0.0),
+    });
+    // Single-pin net → skipped (nothing to drive against).
+    c.nets.push(crate::context::ErcNet {
+        name: "S".into(),
+        class: "s".into(),
+        pin_types: vec![PinDirection::Input],
+        has_driver: false,
+        has_pullup: false,
+        representative_position: pt(0.0, 0.0),
+    });
+    let mut out = Vec::new();
+    super::net_no_driver(&c, &mut out);
+    assert!(out.is_empty(), "driven + single-pin nets emit nothing");
+}

@@ -590,11 +590,6 @@ impl TantivySearchIndex {
             })
     }
 
-    #[allow(dead_code)]
-    fn field_name_owned(&self, field: Field) -> String {
-        self.index.schema().get_field_name(field).to_string()
-    }
-
     fn doc_to_summary(&self, doc: &TantivyDocument) -> Option<ComponentSummary> {
         let row_id =
             read_text(doc, self.fields.uuid).and_then(|s| uuid::Uuid::parse_str(&s).ok())?;

@@ -9,7 +9,6 @@ use super::context::PanelContext;
 use super::messages::PanelMsg;
 use super::widgets::{section_title, separator};
 
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct CopilotMessageEntry {
     pub is_user: bool,

@@ -75,9 +75,11 @@ mod windows_impl {
             return;
         };
         let pref: u32 = DWMWCP_ROUND as u32;
-        // Errors are ignored on purpose: Windows 10 returns E_INVALIDARG
-        // because the attribute doesn't exist pre-22000, and we just want
-        // to no-op in that case.
+        // SAFETY: `DwmSetWindowAttribute` is a pure FFI call; `pref`
+        // outlives the call and `hwnd` is a valid window handle from
+        // `hwnd_for`. Errors are ignored on purpose: Windows 10 returns
+        // E_INVALIDARG because the attribute doesn't exist pre-22000,
+        // and we just want to no-op in that case.
         unsafe {
             let _ = DwmSetWindowAttribute(
                 hwnd,

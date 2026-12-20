@@ -11,7 +11,18 @@
   parents and is never compiled). Verify a suspect version with
   `cargo tree --invert <pkg>@<version>`: "nothing to print" = resolve-only.
 
-## 2. Mandatory Verification Commands
+## 2. Async Rules
+- **No `MutexGuard`/`RwLockReadGuard`/`RwLockWriteGuard` held across an
+  `.await`.** If a lock must span an await, use `tokio::sync::Mutex`
+  (or restructure so the critical section is sync-only). Verified by
+  `scripts/check_async_rules.sh` (see `docs/ASYNC_POLICY.md`).
+- **CPU-bound work goes to `tokio::task::spawn_blocking`;** plain
+  `tokio::spawn` is for I/O-bound or event-loop tasks only. Every
+  `tokio::spawn` site must be classified in `docs/ASYNC_POLICY.md`.
+- **Bounded channels / semaphores for fan-out** — never an unbounded
+  `spawn` per item when the producer rate can exceed the consumer rate.
+
+## 3. Mandatory Verification Commands
 Run before completing any task:
 ```bash
 cargo tree -i wgpu --depth 0

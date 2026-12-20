@@ -153,6 +153,8 @@ fn mmap_loader_matches_read_to_string() {
 
     // Zero-copy slicing: parse from the mapped slice directly.
     let file = std::fs::File::open(&path).unwrap();
+    // SAFETY: read-only mapping of a fixture file nobody else writes
+    // while the mapping is alive; dropped before the next writer.
     let mmap = unsafe { memmap2::Mmap::map(&file) }.unwrap();
     let text: &str = std::str::from_utf8(&mmap).unwrap();
     let snx = oxide_types::format::SnxPcb::parse(text).expect("parse from mapped slice");

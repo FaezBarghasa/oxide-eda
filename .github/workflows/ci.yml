@@ -146,6 +146,13 @@ jobs:
       - name: Perf budget tests
         run: cargo test -p oxide-app --lib perf_ -- --nocapture
 
+      # B1/D2 gate — orbit p99 < 16 ms (60 fps) on the spine board.
+      # Explicit named step so the 60 fps budget is a visible gate, not
+      # just something that rides `cargo test --workspace` in the test
+      # job. (docs/BENCHMARKS.md D2.)
+      - name: Orbit p99 gate (60 fps)
+        run: cargo test -p oxide-gfx --test orbit_p99_test
+
       # The judge: perf_budget.sh (view-build p50 < 8 ms + GPU orbit
       # report) and the criterion suite (3D frame orbit) gate every
       # phase — H2H-PLAN §K outside judge.

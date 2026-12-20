@@ -42,6 +42,21 @@ impl LayerType {
     }
 }
 
+/// Maximum number of **signal** (routing) copper layers a stackup
+/// supports by default.
+///
+/// Provenance: mirrors Altium Designer's default signal-layer count
+/// (Altium raises this to 128 behind the `PCB.IncreaseSignalLayers`
+/// advanced setting, but 32 is its out-of-the-box default) and the
+/// count the Oxide roadmap planned for the v2.x PCB band. It is the
+/// *supported* budget, not a hard parser limit — `OxideLayer::InnerCopper(u8)`
+/// can address up to 255 inner layers, but a stackup over this budget
+/// is outside the validated/rendered set.
+///
+/// Use [`LayerStackup::signal_layers_count`] to measure a stackup and
+/// compare against this constant.
+pub const MAX_SIGNAL_LAYERS: usize = 32;
+
 /// Standard copper foil weight designation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -172,6 +187,22 @@ impl LayerStackup {
             .iter()
             .filter(|l| l.layer_type.is_copper())
             .count()
+    }
+
+    /// Count signal (routing) copper layers only — excludes planes.
+    ///
+    /// Compare against [`MAX_SIGNAL_LAYERS`]: a stackup whose signal
+    /// count exceeds that budget is outside the validated/rendered set.
+    pub fn signal_layers_count(&self) -> usize {
+        self.layers
+            .iter()
+            .filter(|l| l.layer_type == LayerType::Signal)
+            .count()
+    }
+
+    /// True when every signal layer fits within [`MAX_SIGNAL_LAYERS`].
+    pub fn fits_signal_budget(&self) -> bool {
+        self.signal_layers_count() <= MAX_SIGNAL_LAYERS
     }
 
     /// Count dielectric insulating layers.
@@ -348,5 +379,48 @@ impl LayerStackup {
             LayerDefinition::new_solder_mask("Bottom Solder Mask", 15),
         ];
         Self { layers }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// B5 judge: `MAX_SIGNAL_LAYERS` is the supported budget and the
+    /// count helpers agree with it.
+    #[test]
+    fn signal_layer_count_and_budget() {
+        // 3 signal + 2 planes + dielectrics — a realistic 5-copper board.
+        let stackup = LayerStackup::new(vec![
+            LayerDefinition::new_signal("Top", COPPER_1OZ_MICRONS),
+            LayerDefinition::new_prepreg("PP1", 200, MaterialProperties::fr4_standard()),
+            LayerDefinition::new_plane("GND", COPPER_1OZ_MICRONS),
+            LayerDefinition::new_core("Core", 400, MaterialProperties::fr4_standard()),
+            LayerDefinition::new_plane("PWR", COPPER_1OZ_MICRONS),
+            LayerDefinition::new_prepreg("PP2", 200, MaterialProperties::fr4_standard()),
+            LayerDefinition::new_signal("Bottom", COPPER_1OZ_MICRONS),
+        ]);
+
+        assert_eq!(stackup.signal_layers_count(), 2);
+        assert_eq!(stackup.copper_layers_count(), 4); // 2 signal + 2 planes
+        assert!(stackup.fits_signal_budget());
+
+        // The constant is the documented default, not zero / absurd.
+        assert_eq!(MAX_SIGNAL_LAYERS, 32);
+    }
+
+    /// A stackup over the signal budget is flagged, not silently accepted.
+    #[test]
+    fn over_budget_stackup_is_flagged() {
+        let mut layers = Vec::new();
+        for i in 0..(MAX_SIGNAL_LAYERS + 1) {
+            layers.push(LayerDefinition::new_signal(
+                &format!("Sig {i}"),
+                COPPER_1OZ_MICRONS,
+            ));
+        }
+        let stackup = LayerStackup::new(layers);
+        assert_eq!(stackup.signal_layers_count(), MAX_SIGNAL_LAYERS + 1);
+        assert!(!stackup.fits_signal_budget());
     }
 }

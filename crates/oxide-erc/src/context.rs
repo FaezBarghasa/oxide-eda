@@ -170,6 +170,12 @@ pub struct ErcNet {
     /// `true` if any pin is Passive (rough pull-up heuristic).
     /// DSL: `has_pullup()`.
     pub has_pullup: bool,
+    /// World-space position of the net's **first pin** — a real
+    /// design-space anchor so net-level rules (e.g. `NetNoDriver`) can
+    /// place their diagnostic on the board instead of at the origin.
+    /// Falls back to [`Point::ZERO`] for label-only nets (no pins), which
+    /// no pin-count rule fires on.
+    pub representative_position: Point,
 }
 
 // ---------------------------------------------------------------------------
@@ -471,6 +477,10 @@ fn summarize_nets(
     // Group connected (non-no-connect) pins by net root.
     // No-connect pins are skipped — they're isolated by design.
     let mut net_pins: HashMap<(i64, i64), Vec<PinDirection>> = HashMap::new();
+    // B4 (NetNoDriver): first-pin world position per net root, so a
+    // net-level diagnostic has a real design-space anchor instead of an
+    // arbitrary origin. First pin wins (deterministic).
+    let mut net_first_pin_pos: HashMap<(i64, i64), Point> = HashMap::new();
     for sym in symbols {
         for pin in &sym.pins {
             // Only wire- or label-connected pins belong to a logical net.
@@ -482,6 +492,7 @@ fn summarize_nets(
             // re-probing, so we include everything that's "connected" — the
             // no-connect case creates a small singleton net that harms nothing.
             let root = conn.root_of(&pin.world_pos);
+            net_first_pin_pos.entry(root).or_insert(pin.world_pos);
             net_pins.entry(root).or_default().push(pin.electrical_type);
         }
     }
@@ -532,6 +543,10 @@ fn summarize_nets(
                 pin_types: pins.to_vec(),
                 has_driver,
                 has_pullup,
+                representative_position: net_first_pin_pos
+                    .get(&root)
+                    .copied()
+                    .unwrap_or(Point::ZERO),
             }
         })
         .collect()

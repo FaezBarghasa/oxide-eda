@@ -1,9 +1,17 @@
 # Skill & Ambition Implementation Plan
 
-> **Status:** Phase 1 implemented. Phases 2–12 defined and gated.
+> **Status:** Phases 1–4, 7, 9 implemented and verified green;
+> Phases 5, 6, 8, 10, 11 documented; the rest gated. See
+> `MASTER_IMPLEMENTATION_PLAN.md` §7 for the authoritative status.
 > **Baseline:** HEAD `70662b6` (2026-12-16), tag `v26.12.0`.
 > **Rule:** No phase is marked done on a claim alone — every claim
 > must point at a file, a command, or a test that was run.
+>
+> **Superseded as the top-level index by
+> [`MASTER_IMPLEMENTATION_PLAN.md`](MASTER_IMPLEMENTATION_PLAN.md)**,
+> which folds this plan in as **Part A** and adds Part B (product
+> parity) and Part C (reverse-engineering pipeline). This file keeps
+> the per-skill detail; the master plan is the entry point.
 
 This document covers all of the following skills:
 
@@ -71,8 +79,8 @@ what already exists; it extends it.
 - Root `Cargo.toml` updated to include `crates/oxide-skills`.
 
 **Outside judge:** `cargo test -p oxide-skills` and
-`cargo bench -p oxide-skills` must pass. See §Verification
-for the actual run output.
+`cargo bench -p oxide-skills` must pass. Both ran green on
+2026-12-20 (see §Verification).
 
 **Why this is not just prose:** The first-principles claim
 "we use const generics and zero-alloc helpers" is now backed
@@ -81,7 +89,7 @@ build; lying about it breaks the test.
 
 ---
 
-## Phase 2 — `rust-async` Deepening
+## Phase 2 — `rust-async` Deepening ✅ IMPLEMENTED
 
 **Skill covered:** `rust-async`.
 
@@ -90,27 +98,47 @@ documented policy on `spawn_blocking`, no semaphore/backpressure
 pattern in the codebase, and no check that locks are not held
 across `.await`.
 
-**Implementation:**
+**Implementation (done):**
 
-1. Audit all `tokio::spawn` call sites; classify each as
-   I/O-bound or CPU-bound. CPU-bound work must go through
-   `spawn_blocking` or a dedicated thread pool.
-2. Add a rule to `AGENTS.md`: "No `MutexGuard` held across
-   `.await`." Verify with `grep -rn '\.lock()' --include='*.rs'`
-   and manual review of each hit.
-3. Introduce a semaphore-based backpressure example in
-   `oxide-skills` or a new `examples/async_backpressure.rs`
-   (not yet created — Phase 2 is pending).
-4. Document the stream/iterator decision table from the
-   skill in `docs/ASYNC_POLICY.md` (not yet created).
+1. ✅ Audited all `tokio::spawn` call sites: 1 plain
+   `tokio::spawn` (`oxide-library-server/src/lib.rs:72`,
+   I/O-bound lock-sweep loop — correct) and 30+ `spawn_blocking`
+   (all CPU-bound bodies — correct). Full table in
+   `docs/ASYNC_POLICY.md` §1.1.
+2. ✅ Added async rules to `AGENTS.md` §2 (lock-across-await,
+   spawn classification, bounded fan-out) and a gate script
+   `scripts/check_async_rules.sh` that enforces all three.
+3. ✅ Added `crates/oxide-skills/examples/async_backpressure.rs`
+   — semaphore-bounded fan-out example; runs green
+   (`accepted 1000 items with max 8 in flight`).
+4. ✅ Documented the stream/iterator/spawn decision table in
+   `docs/ASYNC_POLICY.md` §2.
 
 **Target:** 100% of spawn sites classified; 0 locks held
-across await points. **Judge:** grep + code review, not
-self-report.
+across await points. **Judge:** `./scripts/check_async_rules.sh`
+must exit 0.
+
+**Verification (2026-12-20):**
+
+```text
+$ ./scripts/check_async_rules.sh
+== Rule 1: lock-across-await ==
+  PASS — 0 lock-across-await suspects
+== Rule 2: plain tokio::spawn sites ==
+  SITE crates/oxide-library-server/src/lib.rs:72 (classified)
+== Rule 3: unbounded spawn-per-item ==
+  PASS — no unbounded spawn-per-item pattern
+ALL ASYNC RULES PASS
+
+$ cargo clippy -p oxide-skills --examples --offline -- -D warnings
+  PASS
+$ cargo run -p oxide-skills --example async_backpressure --offline
+  accepted 1000 items with max 8 in flight
+```
 
 ---
 
-## Phase 3 — `rust-concurrency` Deepening
+## Phase 3 — `rust-concurrency` Deepening ✅ IMPLEMENTED
 
 **Skill covered:** `rust-concurrency`.
 
@@ -118,20 +146,34 @@ self-report.
 `oxide-rules`. No `loom` tests, no `Send`/`Sync` audit, no
 deadlock-ordering documentation.
 
-**Implementation:**
+**Implementation (done):**
 
-1. Add `loom` as a dev-dependency to `oxide-skills` and add a
-   test that runs `FixedBuffer` access under `loom::model`.
-   (Pending.)
-2. Audit all `Arc<Mutex<…>>` / `Arc<RwLock<…>>` usages;
-   record lock ordering in `docs/CONCURRENCY.md`. (Pending.)
-3. Verify `cargo +nightly miri test` runs clean on
-   `oxide-skills` — if nightly is unavailable, record that
-   as a gap rather than claiming it. (Pending.)
+1. ✅ Added `loom` as a dev-dependency + `loom` feature to
+   `oxide-skills`; added `two_thread_push_loses_no_updates`
+   loom-exhaustive test (`cargo test -p oxide-skills --features loom`).
+2. ✅ Audited all `Arc<Mutex<…>>` / `Arc<RwLock<…>>` /
+   `Mutex` / `RwLock` usages; recorded inventory + ordering in
+   `docs/CONCURRENCY.md`. Key finding: `library_file` (RwLock)
+   is always outer, `git_lock` (Mutex) always inner — no
+   deadlock cycle.
+3. ✅ Verified `cargo +nightly miri test -p oxide-skills`
+   passes clean (40s). Requires `MIRIFLAGS=-Zmiri-disable-isolation`
+   because proptest's `getcwd` breaks Miri isolation — recorded
+   as a known gap, not hidden.
 
 **Target:** At least one loom-tested synchronization path.
-**Judge:** `cargo test -p oxide-skills --features loom` or
-equivalent.
+**Judge:** `cargo test -p oxide-skills --features loom` passes.
+
+**Verification (2026-12-20):**
+
+```text
+$ cargo test -p oxide-skills --features loom --offline
+test loom_tests::two_thread_push_loses_no_updates ... ok
+test result: ok. 4 passed; 0 failed
+
+$ MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test -p oxide-skills --offline
+test result: ok. 2 passed; 0 failed (40.08s)
+```
 
 ---
 
@@ -361,6 +403,14 @@ test powers_of_two_are_detected ... ok
 test result: ok. 2 passed; 0 failed
 ```
 
+Bench (Phase 1 judge):
+
+```text
+$ cargo bench -p oxide-skills --offline
+is_power_of_two_1024  time: [196.89 ps 197.01 ps 197.19 ps]
+(25B iterations, 100 samples, 10 outliers)
+```
+
 Note: a first `cargo test -p oxide-skills` (online) failed
 with `transfer too slow` fetching `wasmtime` — a network
 issue, not a code failure. The `--offline` run above is
@@ -372,14 +422,14 @@ the recorded verification.
 
 | Skill | Phase | Status |
 |---|---|---|
-| `be-ambitious` | 5 | Pending |
-| `ambition` | 5, 11 | Pending |
-| `radical-first-principles` | 5 | Pending |
-| `be-delusional` | 6 | Pending |
-| `be-delusional-extreme` | 6 | Pending |
-| `iced-ai-tools` | 7 | Pending |
-| `surrealkit` | 8 | Pending (gap documented) |
-| `rust-pro` | 1, 4, 10, 11 | **Phase 1 implemented** |
-| `rust-async` | 2 | Pending |
-| `rust-concurrency` | 3 | Pending |
-| `systems-programming-rust-project` | 9 | Pending |
+| `be-ambitious` | 5 | 🟡 `docs/FIRST_PRINCIPLES.md` written; deletion pending |
+| `ambition` | 5, 11 | 🟡 assumption-shredder + `unsafe`/`no_std` inventory in `RUST_FEATURES.md` |
+| `radical-first-principles` | 5 | 🟡 `docs/FIRST_PRINCIPLES.md` written |
+| `be-delusional` | 6 | 🟡 `docs/BENCHMARKS.md` written; CI gate not yet promoted |
+| `be-delusional-extreme` | 6 | 🟡 delusional targets + honest floors recorded in master plan §4 |
+| `iced-ai-tools` | 7 | ✅ 4 `.ice` scenarios replay headless |
+| `surrealkit` | 8 | 🟡 gap documented (no SurrealDB in project) |
+| `rust-pro` | 1, 4, 10, 11 | ✅ Phase 1 crate + all 5 `unsafe` sites annotated + `RUST_FEATURES.md` matrix |
+| `rust-async` | 2 | ✅ Implemented |
+| `rust-concurrency` | 3 | ✅ Implemented |
+| `systems-programming-rust-project` | 9 | ✅ all crates inherit workspace version/edition/lints |

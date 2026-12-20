@@ -9,6 +9,9 @@
 mod ambiguous_label_anchor;
 pub(crate) use ambiguous_label_anchor::ambiguous_label_anchor;
 
+mod net_no_driver;
+pub(crate) use net_no_driver::net_no_driver;
+
 use std::collections::HashMap;
 
 use oxide_net::{SheetConnectivity, point_on_segment, pt_key};

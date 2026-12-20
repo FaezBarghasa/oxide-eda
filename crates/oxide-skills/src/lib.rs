@@ -27,7 +27,10 @@ pub struct FixedBuffer<const N: usize> {
 
 impl<const N: usize> FixedBuffer<N> {
     pub const fn new() -> Self {
-        Self { data: [0; N], len: 0 }
+        Self {
+            data: [0; N],
+            len: 0,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -65,6 +68,7 @@ impl<const N: usize> Default for FixedBuffer<N> {
 /// Returns `None` for empty input, non-digit input, or values that
 /// overflow `u32`. Demonstrates the Rust 2024 `let-else` idiom
 /// without introducing a separate error type for this helper.
+#[allow(clippy::question_mark)] // deliberate `let-else` demo — clippy would rewrite it to `?`
 pub fn parse_u32_strict(s: &str) -> Option<u32> {
     let digits = s.strip_prefix('+').unwrap_or(s);
     let Some(first) = digits.as_bytes().first() else {
@@ -112,5 +116,50 @@ mod tests {
         assert!(is_power_of_two(1));
         assert!(is_power_of_two(1024));
         assert!(!is_power_of_two(1000));
+    }
+}
+
+/// Loom-exhaustive synchronisation tests (Phase 3 judge).
+///
+/// Run with: `cargo test -p oxide-skills --features loom`
+#[cfg(all(test, feature = "loom"))]
+mod loom_tests {
+    use super::FixedBuffer;
+    use loom::sync::Mutex;
+    use std::sync::Arc;
+
+    /// Two threads pushing into one `Mutex<FixedBuffer>` must not
+    /// lose updates under any interleaving. Loom explores every
+    /// ordering; the invariant is that `len` ends at exactly 4 and
+    /// no push is silently dropped.
+    #[test]
+    fn two_thread_push_loses_no_updates() {
+        loom::model(|| {
+            let buf = Arc::new(Mutex::new(FixedBuffer::<4>::new()));
+
+            let t1 = {
+                let b = buf.clone();
+                loom::thread::spawn(move || {
+                    for i in 0..2u8 {
+                        let _ = b.lock().unwrap().push(i);
+                    }
+                })
+            };
+            let t2 = {
+                let b = buf.clone();
+                loom::thread::spawn(move || {
+                    for i in 0..2u8 {
+                        let _ = b.lock().unwrap().push(i + 100);
+                    }
+                })
+            };
+
+            t1.join().unwrap();
+            t2.join().unwrap();
+
+            let b = buf.lock().unwrap();
+            assert_eq!(b.len(), 4, "lost updates under interleaving");
+            assert_eq!(b.capacity(), 4);
+        });
     }
 }

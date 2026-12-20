@@ -50,6 +50,7 @@ have this section and drifted six versions away from reality as a result.
 | Latest tagged release | **v26.12.0** (2026-12-09) — releases are calendar-versioned `v26.x` |
 | `workspace.package.version` | **1.5.0** (package axis, distinct from the release-tag axis) |
 | Latest CHANGELOG section | **0.15.0** — shipped; `v26.11`/`v26.12` release sections pending (changelog debt) |
+| **PCB editing state** | **Ships in v26.12.0.** `open_pcb_file`/`open_pcb_tab` are wired; `pcb_canvas.rs` hosts a live `InteractiveRouter` + `AsyncRoutingSolver` with `RoutingMode::PushAndShove`; the topological autorouter is callable from `menu/route.rs`. The README's "schematic + PCB editor shipping today" is therefore **true**; it was the semantic version gates below (v2.0 = PCB viewer) that were stale, not the README. |
 | Current work | `reference/PLAN.md` Phase 0 (Truth Sprint): importer vias/zones ✅, Active Bar inert-row ratchet ✅, version axis reconciled ✅, red gates green ✅ |
 
 Phases 0–6 below (the original v0.1 → v0.8 schematic-editor plan) are
