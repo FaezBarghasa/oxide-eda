@@ -28,10 +28,7 @@ pub fn inflate_ribbons(
             let current_len = polyline_length(&pts);
             if current_len + 0.05 < target_len && pts.len() >= 2 {
                 let deficit = target_len - current_len;
-                let mid = [
-                    (pts[0][0] + pts[1][0]) * 0.5,
-                    (pts[0][1] + pts[1][1]) * 0.5,
-                ];
+                let mid = [(pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5];
                 let dx = pts[1][0] - pts[0][0];
                 let dy = pts[1][1] - pts[0][1];
                 let seg_len = (dx * dx + dy * dy).sqrt().max(1e-6);

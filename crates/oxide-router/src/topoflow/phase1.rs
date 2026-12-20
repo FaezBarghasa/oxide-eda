@@ -60,10 +60,10 @@ pub fn run_phase1(board: &Board, cfg: &Phase1Config) -> Result<Phase1Output, Top
 
     let mut density = vec![Complex::new(0.0f32, 0.0f32); n * n];
     for c in &board.components {
-        let gx = ((c.x_mm / board.width_mm.max(1.0)) * (n as f64 - 1.0))
-            .clamp(0.0, (n - 1) as f64) as usize;
-        let gy = ((c.y_mm / board.height_mm.max(1.0)) * (n as f64 - 1.0))
-            .clamp(0.0, (n - 1) as f64) as usize;
+        let gx = ((c.x_mm / board.width_mm.max(1.0)) * (n as f64 - 1.0)).clamp(0.0, (n - 1) as f64)
+            as usize;
+        let gy = ((c.y_mm / board.height_mm.max(1.0)) * (n as f64 - 1.0)).clamp(0.0, (n - 1) as f64)
+            as usize;
         density[gy * n + gx].re += (c.width_mm * c.height_mm) as f32;
     }
 

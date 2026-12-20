@@ -67,7 +67,9 @@ pub fn extract_and_verify_homotopy(
         .collect();
 
     if signal_layers.is_empty() {
-        return Err(TopoFlowError::Topology("no signal layers in stackup".into()));
+        return Err(TopoFlowError::Topology(
+            "no signal layers in stackup".into(),
+        ));
     }
 
     let paths: Vec<HomotopyPath> = board

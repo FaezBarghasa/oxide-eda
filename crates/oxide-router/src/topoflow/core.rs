@@ -44,6 +44,8 @@ impl std::fmt::Display for InfeasibilityCertificate {
     }
 }
 
+impl std::error::Error for InfeasibilityCertificate {}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LayerKind {
     Signal,
