@@ -154,6 +154,21 @@ enum Commands {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Compare board connectivity against an IPC-D-356 reference netlist
+    /// (C2 — Altium `Tools → Netlist → Extract + Compare`, the
+    /// Netlist-Compare.rpt equivalent). Exit code 1 when the report is
+    /// not clean.
+    NetlistCompare {
+        /// Input board (`.snxpcb`, or JSON) to extract connectivity from.
+        #[arg(long)]
+        board: PathBuf,
+        /// IPC-D-356-A reference netlist file.
+        #[arg(long)]
+        reference: PathBuf,
+        /// Also write the report to this path.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Run holistic CI/CD quality gate checking ERC, DRC, stackup impedance, and BOM drift
     Check {
         #[arg(short, long)]
@@ -557,6 +572,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         println!("Wrote native integrated library to {}", out_path.display());
                     }
                 }
+            }
+        }
+        Commands::NetlistCompare {
+            board,
+            reference,
+            out,
+        } => {
+            let pcb = load_board(&board)?;
+            let reference_nl =
+                oxide_net::ipcd356::Ipcd356Netlist::parse_file(&reference)
+                    .map_err(|e| format!("IPC-D-356 reference parse failed: {e}"))?;
+            let extracted = oxide_net::extract_connectivity(&pcb);
+            let report = oxide_net::compare_netlists(&reference_nl, &extracted);
+            let text = report.format_report();
+            print!("{text}");
+            if let Some(out_path) = out {
+                std::fs::write(&out_path, &text)?;
+                eprintln!("Report written to {}", out_path.display());
+            }
+            if !report.is_clean() {
+                std::process::exit(1);
             }
         }
         Commands::Check {

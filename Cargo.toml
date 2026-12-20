@@ -34,6 +34,7 @@ members = [
     "crates/oxide-altium-importer",
     "crates/oxide-sexpr-importer",
     "crates/oxide-skills",
+    "crates/oxide-doc",
     "xtask",
 ]
 # A bare `cargo build` / `cargo test` at the root only builds the daily-
@@ -132,6 +133,9 @@ uuid = { version = "1.23.1", features = ["v4", "v7", "serde"] }
 # Error handling
 thiserror = "2"
 anyhow = "1"
+
+# Compression (gzip for .doc* document save, Part E)
+flate2 = "1.0"
 
 # Concurrency
 rayon = "1.10"

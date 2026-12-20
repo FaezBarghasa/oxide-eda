@@ -1,0 +1,16 @@
+[package]
+name = "oxide-doc"
+version = "1.5.0"
+edition = "2024"
+rust-version = "1.97"
+description = "Token-oriented .doc* file format codec with gzip compression for Oxide-EDA"
+license = "Apache-2.0"
+
+[dependencies]
+oxide-types = { workspace = true }
+flate2 = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+anyhow = { workspace = true }

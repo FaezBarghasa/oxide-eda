@@ -843,18 +843,3 @@ mod tests {
         assert_eq!(cpu.stop_reason(), Some(CpuStop::UnmappedAddress(0)));
     }
 }
-#[cfg(test)]
-mod bl_debug {
-    use super::*;
-    #[test]
-    fn debug_bl() {
-        let mut cpu = ThumbCpu::new();
-        cpu.load_raw(0x0800_0000, &[0x02, 0xF0, 0x00, 0xF8, 0xFE, 0xE7, 0x09, 0x22, 0x70, 0x47]);
-        cpu.reset(0x0800_0000);
-        for i in 0..8 {
-            let r = cpu.execute_one();
-            eprintln!("step {i}: pc={:#010x} lr={:#010x} r2={} err={:?}", cpu.pc(), cpu.lr(), cpu.reg(2), r);
-            if r.is_err() { break; }
-        }
-    }
-}

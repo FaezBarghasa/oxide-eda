@@ -333,6 +333,64 @@ impl Oxide {
             LibraryMessage::LibraryRefreshAllPricing(library_path) => {
                 self.handle_library_refresh_all_pricing(library_path)
             }
+            // ── B10 pricing writeback results ────────────────────────
+            LibraryMessage::BrowserPricingRefreshed {
+                library_path,
+                row_id,
+                result,
+            } => {
+                match result {
+                    Ok(snapshot) => {
+                        if let Some(state) = self.library.library_browsers.get_mut(&library_path) {
+                            state.pricing.insert(row_id, snapshot);
+                        }
+                    }
+                    Err(reason) => {
+                        tracing::warn!(
+                            target: "oxide::library",
+                            path = %library_path.display(),
+                            row = %row_id,
+                            %reason,
+                            "distributor pricing refresh failed"
+                        );
+                    }
+                }
+                Task::none()
+            }
+            LibraryMessage::LibraryAllPricingRefreshed {
+                library_path,
+                results,
+            } => {
+                let total = results.len();
+                let mut failed = 0usize;
+                if let Some(state) = self.library.library_browsers.get_mut(&library_path) {
+                    for (row_id, result) in results {
+                        match result {
+                            Ok(snapshot) => {
+                                state.pricing.insert(row_id, snapshot);
+                            }
+                            Err(reason) => {
+                                failed += 1;
+                                tracing::warn!(
+                                    target: "oxide::library",
+                                    path = %library_path.display(),
+                                    row = %row_id,
+                                    %reason,
+                                    "row pricing refresh failed"
+                                );
+                            }
+                        }
+                    }
+                }
+                tracing::info!(
+                    target: "oxide::library",
+                    path = %library_path.display(),
+                    refreshed = total - failed,
+                    failed,
+                    "Refresh All Pricing complete"
+                );
+                Task::none()
+            }
             // ── Document Options modal (Tools ▸ Document Options) ──
             LibraryMessage::OpenDocumentOptions { library_path } => {
                 self.handle_open_document_options(library_path)

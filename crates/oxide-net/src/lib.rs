@@ -24,6 +24,12 @@ pub use project::{
 pub mod eco;
 pub use eco::{EcoAction, EcoEngine, EcoReport};
 
+pub mod ipcd356;
+pub use ipcd356::{
+    Ipcd356Error, Ipcd356Net, Ipcd356Netlist, NetlistCompareReport, TerminalMismatch,
+    compare_netlists, extract_connectivity,
+};
+
 pub mod multichannel;
 pub use multichannel::{ChannelComponent, ChannelInstantiation, MultiChannelEngine};
 

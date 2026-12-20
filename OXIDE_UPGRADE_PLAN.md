@@ -25,7 +25,44 @@
 | looms / miri | loom 4 passed; miri 2 passed (needs `-Zmiri-disable-isolation`) |
 | Uncommitted state | `crates/oxide-types/schemas/snxharness.schema.json` (untracked) |
 
-Pending (defined, gated, not built): B6, B8, B9, B10, B11, B12, C1–C6.
+Pending (defined, gated, not built): B6, B8, B9, B10, B11, B12, C1–C6, D1–D6, E1–E3.
+
+---
+
+## 0.1 Progress Tracker (updated as phases complete)
+
+> Every row flips to ✅ only when its **outside judge** runs green — never by editing prose. This is the plan's single source of truth for what is actually built.
+
+| Phase | Scope | Status | Judge |
+|---|---|---|---|
+| **P0** | Truth & Baseline | 🟡 | README/ROADMAP/binary agree; orbit p99 CI gate |
+| **P1** | Gerber intake (CAMtastic equiv) | 🟡 | `oxide-cli import-gerber` netlist == IPC-D-356 ref |
+| **P2** | Netlist + IPC-D-356 compare | 🟡 | Compare report lists missing nets |
+| **P3** | Pin/gate swap + ECO | 🟡 | Swap → ECO → netlist matches; undo = 1 action |
+| **P4** | MCU firmware co-sim GUI | 🟡 | Headless firmware drives GPIO; 2 runs identical |
+| **P5** | Legacy lineage importers | 🟡 | Each companion converts fixture → parses |
+| **P6** | Headless API server + scripting | 🟡 | External process places component + runs DRC |
+| **P7** | Simulation GUI | 🟡 | User runs transient from GUI, sees waveform |
+| **P8** | 3D viewer | 🟡 | orbit_p99_test asserts p99 < 16 ms in CI |
+| **P9** | Harness / blocks / tables | 🟡 | Schemas exist + validate fixtures |
+| **P10** | ERC top-20 | 🟡 | Fixture corpus +≥7 rules, red-then-green each |
+| **P11** | Layer count (64) | 🟡 | 64-layer fixture renders+routes; `grep MAX_LAYERS` |
+| **P12** | Routing & autorouter polish | 🟡 | 50-board corpus, no panic/corruption; 0 DRC on autoroute |
+| **P13** | Supply chain / ActiveBOM | 🟡 | Pricing stubs → real adapters; offline test passes |
+| **P14** | Altium write-back | 🟡 | Round-trip byte-identical `.snxpcb` |
+| **P15** | Niche capabilities | 🟡 | Ship one + DRC rule, OR defer all with reason |
+| **P16** | Engineering rigour | 🟡 | fmt + clippy + tests + async + loom + miri green |
+| **D1** | TopoFlow-GPU Phase 1 | 🟡 | 400-pin BGA + DDR fans out < 5 s, no rule violations |
+| **D2** | TopoFlow-GPU Phase 2 | 🟡 | 0-DRC geometry < 60 s total; independent DRC audit |
+| **D3** | Native integration | 🟡 | Router tests pass + TopoFlow route end-to-end native |
+| **D4** | Verification bar | 🟡 | `kicad-cli pcb drc` 0 errors; <60 s; SI audit passes |
+| **D5** | Honest floor | 🟡 | Infeasibility certificate + escalation path documented |
+| **D6** | Prototype → Rust/wgpu | 🟡 | Rust reproduces Python results; `.py` solver deleted |
+| **E1** | `oxide-doc` .doc* codec + gzip | 🟡 **started** | Round-trip gzipped `.docsch` token-for-token |
+| **E2** | Engine save/load wiring | 🟡 | Open/edit/save/reload netlist identical; crash-safe |
+| **E3** | DCR sanity-check hook | 🟡 | `ERR` lines on violating board; 0 false positives |
+
+**Legend:** ✅ verified green (judge ran) · 🟡 defined & gated (not built) · ⚠️ honest floor recorded.
 
 ---
 
@@ -635,6 +672,151 @@ P0 (Truth & Baseline)
 
 ---
 
+# PART E — Token-Optimized File Formats (.doc*) + Compressed Save Engine
+
+> **Goal beyond the goal (1 line):** Replace `.snxsch`/`.snxpcb`/`.snxprj` with a single text format family (`.docsch`, `.docpcb`, `.docprj`, `.docbom`, `.docrule`) that any AI agent can read/edit/upgrade with the fewest possible tokens, and compress/zip every document before saving — so files are small, diffable, and agent-friendly.
+
+## Format design (token-oriented, line-oriented, tabular)
+
+Inspired by TOON (Token-Oriented Object Notation): declare schemas once, stream rows; one concept per line; omit defaults + implicit units; compact deterministic IDs.
+
+| Section | Meaning | Example line |
+|---|---|---|
+| `@B` | Board/project header | `@B name=sensor-node rev=1.0 layers=4 size=50x30 r=2 thick=1.6` |
+| `@D` | Design rules / defaults | `@D trace=0.15 space=0.15 drill=0.3 clr=0.2 unit=mm layer=F` |
+| `@P[n]{cols}` | Parts table (n rows) | `u1,LDO,3.3V,SOT23-5,AP2112K-3.3,600mA` |
+| `@N[n]{cols}` | Nets table | `VBUS,u1.VIN c1.1 r1.1,pwr(0.4)` |
+| `@C[n]{cols}` | Constraints table | `u1.VIN<=6V` |
+| `@L[n]{cols}` | Layout/placement | `u1,10.0,5.0,0` |
+| `@T[n]{cols}` | Traces/routing (last) | `VBUS,0.4,"7.2,4.1 8.5,4.1"` |
+
+### Hard invariants
+
+| Invariant | Enforced by |
+|---|---|
+| **Order fixed:** `@B → @D → @P → @N → @C → @L → @T` | Parser rejects out-of-order sections |
+| **Schema declared once:** `[n]{cols}` header precedes rows | `cols` count must match every row |
+| **Defaults omitted:** board-level `@D` applies unless overridden per-row | Round-trip preserves omitted-default semantics |
+| **Compact IDs:** `u1.VIN` style, no UUIDs in the readable stream | UUIDs only in an optional internal cross-reference block |
+| **Compress before save:** every `.doc*` written through gzip | `file` magic = gzip; decompresses to valid text |
+| **Lossless round-trip:** parse → serialize → identical document | Round-trip test on fixture corpus |
+
+## Phase E1 — `oxide-doc` crate: .doc* codec + compression
+
+**Delusional target:** A single new crate `oxide-doc` that parses and emits all five `.doc*` extensions, gzip-compresses on write, decompresses on read, and round-trips the example USB-to-3.3V board losslessly.
+
+**Hard invariant:** Write path always gzips; read path always gunzips then parses. No uncompressed `.doc*` ever touches disk.
+
+| # | Task | Verify |
+|---|------|--------|
+| E1.1 | Create `crates/oxide-doc` (depends on `oxide-types`, `compress-gzip`, `flate2`). Add to workspace `members`. | `cargo check -p oxide-doc` green |
+| E1.2 | Define section enum (`@B`, `@D`, `@P`, `@N`, `@C`, `@L`, `@T`) + `@T[n]{cols}` schema grammar (`[n]{...}` header + column list). | Parser accepts the full example; rejects malformed headers |
+| E1.3 | Implement `@B` board header parse/emit (name, rev, layers, size, thickness). | Round-trip `@B` block |
+| E1.4 | Implement `@D` design-rule defaults parse/emit (trace, space, drill, clr, unit, layer). | Round-trip `@D` block |
+| E1.5 | Implement tabular sections `@P`, `@N`, `@C`, `@L`, `@T` with schema-once + N rows. | Row count `[n]` matches actual rows; column count matches schema |
+| E1.6 | Implement continuation syntax `@N+` / `@L+` etc. for appending rows to a prior section. | `@N+` appends to preceding `@N` block |
+| E1.7 | Gzip compress on write (`compress-gzip`), decompress on read. Write `.doc*` = gzip bytes; read = gunzip → text → parse. | `file` reports gzip magic; decompress yields valid text |
+| E1.8 | File-extension routing: `.docsch`, `.docpcb`, `.docprj`, `.docbom`, `.docrule` → correct document type. | Each extension maps to the right parser variant |
+
+**Outside judge:** Write the USB-to-3.3V example board → `.docsch` (gzipped), read back, compare to source token-for-token; decompress with `gzip -dc` yields valid text.
+
+**Honest floor:** UUIDs are not eliminated entirely (domain types still use them internally); they're just absent from the human-readable stream, mapped via an optional cross-reference table.
+
+---
+
+## Phase E2 — Wire into oxide-engine save/load (replace .snx* path)
+
+**Delusional target:** `Engine::open` / `save_as` read/write `.doc*` files; old `.snx*` files still openable via a one-time migration path.
+
+**Hard invariant:** `atomic_write` (sibling `.tmp` + fsync + rename) is preserved on top of gzip — crash mid-save never truncates the prior file.
+
+| # | Task | Verify |
+|---|------|--------|
+| E2.1 | `Engine::open` detects `.docsch`/`.docpcb` vs `.snxsch`/`.snxpcb` by extension; routes to `oxide-doc` or legacy `oxide-types::format`. | Opens both extension families |
+| E2.2 | `save_as` writes `.doc*` via `oxide-doc` + gzip + `atomic_write`. | Saved file is gzip; reloads correctly |
+| E2.3 | `.snx*` → `.doc*` migration on open (one-way, like KiCad import). Legacy files remain readable. | Opening an old `.snxsch` succeeds; saving emits `.docsch` |
+| E2.4 | Project (`.docprj`), BOM (`.docbom`), rules (`.docrule`) document types added to open/save. | Each type opens/saves independently |
+
+**Outside judge:** Open a `.docsch`, edit, save, reload — netlist identical; `atomic_write` leaves prior file intact on simulated crash (kill mid-write, prior file unchanged).
+
+**Honest floor:** Migration is one-way (`.snx*` → `.doc*`); no write-back to `.snx*`.
+
+---
+
+## Phase E3 — DCR sanity-check hook for agents
+
+**Delusional target:** A lightweight validator emits short error lines (`ERR clr c1-r1 0.12<0.20`) so an agent can fix the exact line in one cheap follow-up turn.
+
+**Hard invariant:** Validator never modifies the document — read-only, reports only.
+
+| # | Task | Verify |
+|---|------|--------|
+| E3.1 | `oxide-doc::validate` checks trace/space/clearance against `@D` defaults + per-row overrides. | Emits `ERR <rule> <a>-<b> <actual><<required>` |
+| E3.2 | Validator runs on load as a non-fatal warning (doesn't block open). | Load succeeds with warnings printed |
+
+**Outside judge:** `oxide-doc::validate` on a deliberately-violating board emits exactly the expected `ERR` lines; no false positives on a clean board.
+
+---
+
+## 5. Execution DAG (ordering) — updated
+
+```
+P0 (Truth & Baseline)
+    │
+    ├──► P1 (Gerber intake C1) ──► P2 (Netlist compare C2)
+    │                                 │
+    │                                 ├──► P3 (Pin/gate swap C3) ──► P4 (MCU co-sim C4)
+    │                                 │                                 │
+    │                                 │                                 └──► P5 (Legacy importers C5)
+    │                                 │                                         │
+    │                                 │                                         └──► P6 (Headless API C6 + Scripting B9)
+    │                                 │
+    │                                 └──► P7 (Sim GUI B6) ──► P8 (3D viewer B7)
+    │                                                               │
+    │                                                               └──► P9 (Harness/blocks/tables B8)
+    │
+    ├──► P10 (ERC expansion B4) ──► P11 (Layer count B5)
+    │                                 │
+    │                                 └──► P12 (Routing & autorouter B2/B3)
+    │                                              │
+    │                                              └──► D1 (TopoFlow-GPU Phase 1 continuum)
+    │                                                       │
+    │                                                       └──► D2 (TopoFlow-GPU Phase 2 homotopy + inflation)
+    │                                                                     │
+    │                                                                     └──► D3 (Native integration into oxide-router/pcb-geom)
+    │                                                                               │
+    │                                                                               └──► D4 (Verification bar: DRC + SI + <60s)
+    │                                                                                     │
+    │                                                                                     └──► D5 (Honest floor: NP-hardness/BGA-bound/full-wave)
+    │                                                                                           │
+    │                                                                                           └──► D6 (Prototype roadmap: PyTorch scaffold → Rust/wgpu)
+    │
+    ├──► E1 (oxide-doc codec + compression) ──► E2 (engine save/load wiring)
+    │                                                               │
+    │                                                               └──► E3 (DCR sanity-check hook)
+    │
+    ├──► P13 (Supply chain B10) ──► P14 (Altium write-back B11)
+    │                                 │
+    │                                 └──► P15 (Niche capabilities B12)
+    │
+    └──► P16 (Engineering rigour A5–A11)  [runs throughout; gates every release]
+```
+
+### Parallel tracks (updated)
+
+| Track | Owner | Crates |
+|---|---|---|
+| RE import pipeline | P1–P5 | `oxide-gerber-import`, `oxide-net-compare`, `oxide-cadstar/cr5000/pcad/pads/xpedition-import` |
+| Simulation GUI | P7 | `oxide-sim`, `oxide-rf`, `oxide-physics`, `oxide-cosim` → GUI in `oxide-app` |
+| 3D viewer | P8 | `oxide-scene3d`, `oxide-board3d`, `oxide-render-wgpu-3d` |
+| Routing | P12 | `oxide-router`, `pcb-geom`, `oxide-rules` |
+| **TopoFlow-GPU auto-place/route** | **D1–D6** | **`oxide-topoflow` (new), `pcb-geom`, `oxide-router`, `oxide-types`, `oxide-compute`, `oxide-physics`, `oxide-rules`** |
+| **Token formats (.doc*) + compression** | **E1–E3** | **`oxide-doc` (new), `oxide-engine` (save/load wiring)** |
+| Supply chain | P13 | `oxide-bom`, `oxide-library` |
+| Rigour | P16 | all crates |
+
+---
+
 ## 6. Success Summary (when the plan is done)
 
 | Part | Phases | Done by |
@@ -643,5 +825,45 @@ P0 (Truth & Baseline)
 | **Product parity (B1–B12)** | P0, P7–P15 | PCB truth, sim GUI, 3D viewer, harness/blocks/tables, ERC top-20, 64 layers, routing/autorouter, supply chain, Altium write-back, niche |
 | **Engineering rigour (A5–A11)** | P16 | fmt/clippy/tests/async/loom/miri/benchmarks, all green |
 | **TopoFlow-GPU auto-place/route (D1–D6)** | D1–D6 | Continuum co-optimization, homotopy + elastic inflation, native integration, DRC+SI verification bar, honest floor, prototype-to-Rust port |
+| **Token formats + compression (E1–E3)** | E1–E3 | `.doc*` codec, gzip save/load, engine wiring, DCR hook |
 
-**Final outside judge:** `cargo test --workspace` + `cargo clippy -- -D warnings` + `cargo fmt --check` + `./scripts/check_async_rules.sh` all exit 0, **and** each named phase judge (P1–P16, D1–D6) passes. No phase is marked ✅ until its judge runs. For D4 specifically: `kicad-cli pcb drc --severity-all` returns 0 errors on the exported reference board and end-to-end wall-clock is <60 s.
+**Final outside judge:** `cargo test --workspace` + `cargo clippy -- -D warnings` + `cargo fmt --check` + `./scripts/check_async_rules.sh` all exit 0, **and** each named phase judge (P1–P16, D1–D6, E1–E3) passes. For D4: `kicad-cli pcb drc --severity-all` = 0 errors + <60 s. For E1/E2: round-trip a gzipped `.docsch` token-for-token; `atomic_write` preserves prior file on simulated crash.
+
+---
+
+# PHASE V — Final Verification (always last)
+
+> **Rule from plan-writing:** Phase V is always LAST. Nothing is "done" until every judge below runs green in one continuous pass. No phase above flips to ✅ on a claim — only on this phase's verdict.
+
+**Delusional target:** A single CI run (or local `./scripts/test.sh`) proves every phase judge passes simultaneously. No "it works on my machine" — one command, one verdict.
+
+**Hard invariant:** Every ✅ in §0.1 Progress Tracker corresponds to a judge that ran in THIS final pass, not an earlier one. A phase that regressed is reverted to 🟡.
+
+| # | Verification | Command | Pass bar |
+|---|------|---------|----------|
+| V.1 | Workspace builds clean | `cargo check --workspace --all-targets` | exit 0 |
+| V.2 | Lint green | `cargo clippy --workspace -- -D warnings` | exit 0 |
+| V.3 | Format green | `cargo fmt --all --check` | exit 0 |
+| V.4 | All tests pass | `cargo test --workspace` | exit 0, 0 failures |
+| V.5 | Async rules | `./scripts/check_async_rules.sh` | exit 0 |
+| V.6 | Single wgpu version | `cargo tree -i wgpu@27.0.1 --depth 0` | only wgpu@27.0.1 with parents |
+| V.7 | RE pipeline judges (C1–C6) | per-phase judge in §4 | all P1–P6 judges green |
+| V.8 | Product parity judges (B) | per-phase judge in §4 | all P7–P15 judges green |
+| V.9 | TopoFlow-GPU judges (D) | `kicad-cli pcb drc --severity-all` + timing | 0 errors, <60 s, SI audit passes |
+| V.10 | Token-format judges (E) | round-trip gzipped `.docsch` token-for-token; `atomic_write` crash-safety | byte-identical round-trip; prior file intact |
+| V.11 | Benchmarks baseline | `cargo bench` | every bench has baseline-before-target recorded |
+| V.12 | Docs consistent | grep README/ROADMAP/CHANGELOG for PCB status | one consistent story, no third source of truth |
+
+**Phase V outside judge:** `./scripts/test.sh` exits 0 **and** every row in V.1–V.12 above is green in the same run. If any row is red, the whole upgrade is NOT done — fix the red row, re-run.
+
+**Honest floor:** If a judge can't run in CI (e.g. full 1,500-pin board too slow), run a proportionally scaled fixture and record the scaling factor. Never claim a judge passed without running it. Record the exact command + output in §0.1 when a phase flips to ✅.
+
+---
+
+## Done When
+
+- [ ] Every row in §0.1 Progress Tracker shows ✅ with its judge's recorded output.
+- [ ] Phase V (V.1–V.12) all green in one continuous `./scripts/test.sh` pass.
+- [ ] `oxide-doc` writes gzipped `.docsch`/`.docpcb`/`.docprj`/`.docbom`/`.docrule` that round-trip token-for-token.
+- [ ] `Engine::open`/`save_as` use `.doc*` paths; legacy `.snx*` still openable.
+- [ ] No phase marked done by editing prose alone — each has a judge that ran.

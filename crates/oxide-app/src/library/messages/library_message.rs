@@ -454,7 +454,10 @@ pub enum LibraryMessage {
     /// in the library, in the same order the worker iterated them.
     LibraryAllPricingRefreshed {
         library_path: PathBuf,
-        results: Vec<(RowId, Result<oxide_library::distributor::PricingSnapshot, String>)>,
+        results: Vec<(
+            RowId,
+            Result<oxide_library::distributor::PricingSnapshot, String>,
+        )>,
     },
     // ── Tools ▸ Document Options modal ──────────────────────────────
     /// Tools menu fired Document Options for the library at

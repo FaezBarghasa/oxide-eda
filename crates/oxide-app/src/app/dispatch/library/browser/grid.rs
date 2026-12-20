@@ -233,6 +233,13 @@ impl Oxide {
         let settings = self.library.settings.clone();
         let cache = oxide_library::distributors::cache::DistributorCache::default_root().ok();
 
+        tracing::info!(
+            target: "oxide::library",
+            path = %library_path.display(),
+            rows = count,
+            "Refresh All Pricing: starting"
+        );
+
         Task::perform(
             async move {
                 tokio::task::spawn_blocking(move || {
@@ -241,7 +248,11 @@ impl Oxide {
                         .map(|(id, mpn)| {
                             (
                                 id,
-                                crate::library::pricing::refresh_row_pricing(&mpn, &settings, cache),
+                                crate::library::pricing::refresh_row_pricing(
+                                    &mpn,
+                                    &settings,
+                                    cache.clone(),
+                                ),
                             )
                         })
                         .collect()

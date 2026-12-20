@@ -40,6 +40,11 @@ pub struct LibraryRowDetail {
     pub symbol_summary: String,
     /// Same shape for footprint — "Footprint bound", "unbound", …
     pub footprint_summary: String,
+    /// B10 — distributor pricing snapshot for this row, written by
+    /// the right-click "Refresh Pricing" command into
+    /// `LibraryBrowserState::pricing`. `None` until the user
+    /// refreshes — the Properties panel renders the hint instead.
+    pub pricing: Option<oxide_library::distributor::PricingSnapshot>,
 }
 
 // ─── SCH Library Panel (Altium parity) ───────────────────────────────
@@ -587,6 +592,49 @@ pub fn view_library_row_properties<'a>(
     ]
     .spacing(0)
     .padding(10);
+
+    // B10 — distributor pricing section. Written by the right-click
+    // "Refresh Pricing" command; until then the pane shows the hint
+    // so the affordance is discoverable.
+    let mut body = body.push(Space::new().height(14));
+    body = match d.pricing.as_ref() {
+        Some(snapshot) => {
+            let mut pricing_col = column![
+                text("Pricing").size(11).color(muted),
+                Space::new().height(4),
+                text(format!(
+                    "captured {} UTC",
+                    snapshot.captured_at.format("%Y-%m-%d %H:%M")
+                ))
+                .size(9)
+                .color(muted),
+                Space::new().height(4),
+            ];
+            for (distributor, breaks) in &snapshot.by_distributor {
+                let line = breaks
+                    .iter()
+                    .map(|b| format!("{} @ ${:.4}", b.qty, b.unit_price_usd))
+                    .collect::<Vec<_>>()
+                    .join("  ·  ");
+                pricing_col = pricing_col.push(
+                    text(format!("{distributor}: {line}"))
+                        .size(11)
+                        .color(primary),
+                );
+            }
+            body.push(pricing_col)
+        }
+        None => body.push(
+            column![
+                text("Pricing").size(11).color(muted),
+                Space::new().height(4),
+                text("Not refreshed yet — right-click the row → Refresh Pricing.")
+                    .size(10)
+                    .color(muted),
+            ]
+            .spacing(0),
+        ),
+    };
 
     container(body).width(Length::Fill).into()
 }

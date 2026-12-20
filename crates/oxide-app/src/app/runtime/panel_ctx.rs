@@ -81,6 +81,9 @@ impl Oxide {
             lifecycle_label: format!("{:?}", row.state),
             symbol_summary,
             footprint_summary,
+            // B10 — the pricing snapshot the "Refresh Pricing"
+            // command wrote for this row, if any.
+            pricing: browser.pricing.get(&row_id).cloned(),
         })
     }
 

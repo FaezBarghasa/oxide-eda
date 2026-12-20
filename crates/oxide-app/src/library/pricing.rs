@@ -61,8 +61,7 @@ pub fn configured_adapters(
                     continue;
                 };
                 if connected
-                    && let Ok(auth) =
-                        DigiKeyAuth::new(id, secret, DIGIKEY_REFRESH_REDIRECT)
+                    && let Ok(auth) = DigiKeyAuth::new(id, secret, DIGIKEY_REFRESH_REDIRECT)
                 {
                     adapters.push(Box::new(DigiKeyAdapter::new(auth, cache.clone())));
                 }
@@ -77,7 +76,11 @@ pub fn configured_adapters(
                     .filter(|k| !k.is_empty())
                     .or_else(|| {
                         let buf = settings.mouser_api_key_buf.trim();
-                        if buf.is_empty() { None } else { Some(buf.to_string()) }
+                        if buf.is_empty() {
+                            None
+                        } else {
+                            Some(buf.to_string())
+                        }
                     });
                 if let Some(key) = key {
                     adapters.push(Box::new(MouserAdapter::with_api_key(
@@ -179,10 +182,7 @@ mod tests {
     /// no network at all, and the snapshot is non-empty.
     #[test]
     fn refresh_returns_cached_pricing_offline() {
-        let dir = std::env::temp_dir().join(format!(
-            "oxide-pricing-test-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let dir = std::env::temp_dir().join(format!("oxide-pricing-test-{}", uuid::Uuid::new_v4()));
         let cache = DistributorCache::with_root(&dir).expect("cache root");
 
         // Seed the LCSC cache entry the way a live refresh would have.
@@ -208,9 +208,7 @@ mod tests {
             captured_at: chrono::Utc::now(),
             extra: Default::default(),
         };
-        cache
-            .put("lcsc", &part)
-            .expect("seed LCSC cache entry");
+        cache.put("lcsc", &part).expect("seed LCSC cache entry");
 
         let settings = test_settings();
         // Only LCSC is keyless-configured in defaults; the seeded
