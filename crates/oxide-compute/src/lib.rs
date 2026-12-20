@@ -5,6 +5,7 @@ pub mod drc;
 pub mod signal;
 pub mod thermal;
 pub mod thermal_grid;
+pub mod topoflow_gpu;
 pub mod wgpu_backend;
 
 pub use backend::{

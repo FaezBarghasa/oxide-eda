@@ -9313,11 +9313,15 @@ name = "oxide-router"
 version = "1.5.0"
 dependencies = [
  "i_overlay 4.0.7",
+ "oxide-compute",
  "oxide-ml",
  "oxide-output",
  "oxide-physics",
  "oxide-rules",
  "oxide-types",
+ "rayon",
+ "rstar 0.12.2",
+ "rustfft",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

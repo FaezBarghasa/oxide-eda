@@ -11,6 +11,7 @@ pub mod copper_pour;
 pub mod geometry;
 pub mod interactive;
 pub mod optimization;
+pub mod topoflow;
 pub mod topology;
 pub mod tuning;
 pub mod workflow;
