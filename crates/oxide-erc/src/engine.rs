@@ -30,6 +30,14 @@ pub fn run_all(ctx: &ErcContext) -> Vec<Diagnostic> {
     rules::symbol_outside_sheet(ctx, &mut out);
     rules::ambiguous_label_anchor(ctx, &mut out);
     rules::net_no_driver(ctx, &mut out);
+    // B4 expansion (rules 14–20) — Altium common top-20 parity.
+    rules::net_multiple_drivers(ctx, &mut out);
+    rules::single_pin_signal_net(ctx, &mut out);
+    rules::net_no_sink(ctx, &mut out);
+    rules::bus_entry_orphan(ctx, &mut out);
+    rules::duplicate_net_name(ctx, &mut out);
+    rules::malformed_designator(ctx, &mut out);
+    rules::similar_label_case_typo(ctx, &mut out);
     drop_suppressed(ctx, &mut out);
     out
 }

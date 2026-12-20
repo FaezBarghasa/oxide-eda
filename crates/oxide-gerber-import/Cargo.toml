@@ -1,0 +1,14 @@
+[package]
+name = "oxide-gerber-import"
+version = "1.5.0"
+edition = "2024"
+rust-version = "1.97"
+description = "Gerber RS-274X / X2 + NC Drill → editable Oxide PCB intake (CAMtastic-equivalent RE stage 1)"
+license = "Apache-2.0"
+
+[dependencies]
+oxide-types = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+anyhow = { workspace = true }

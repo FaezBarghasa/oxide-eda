@@ -65,6 +65,23 @@ pub enum RuleKind {
     /// Output / PowerOutput / ThreeStatable / OpenDrain pin on it). Altium's
     /// classic "Error: Net has no driving source". B4 expansion step 1.
     NetNoDriver,
+    /// A net has two or more driving sources — outputs will conflict.
+    /// Altium "Net has multiple driving sources". B4 expansion step 2.
+    NetMultipleDrivers,
+    /// A named signal net has exactly one pin — a missing connection.
+    /// B4 expansion step 2.
+    SinglePinSignalNet,
+    /// A net has a driving source but no input/passive sink — the driver has
+    /// nothing to drive. B4 expansion step 2.
+    NetNoSink,
+    /// A bus entry connects to no wire segment. B4 expansion step 2.
+    BusEntryOrphan,
+    /// Two distinct nets share the same non-empty name. B4 expansion step 2.
+    DuplicateNetName,
+    /// A reference designator is not `<letters><digits>`. B4 expansion step 2.
+    MalformedDesignator,
+    /// Two labels differ only in case — likely a typo. B4 expansion step 2.
+    SimilarLabelCaseTypo,
 }
 
 impl RuleKind {
@@ -84,6 +101,13 @@ impl RuleKind {
             RuleKind::SymbolOutsideSheet => "Symbol outside sheet boundary",
             RuleKind::AmbiguousLabelAnchor => "Ambiguous label anchor",
             RuleKind::NetNoDriver => "Net has no driving source",
+            RuleKind::NetMultipleDrivers => "Net has multiple driving sources",
+            RuleKind::SinglePinSignalNet => "Single-pin signal net",
+            RuleKind::NetNoSink => "Driven net has no sink",
+            RuleKind::BusEntryOrphan => "Orphan bus entry",
+            RuleKind::DuplicateNetName => "Duplicate net name",
+            RuleKind::MalformedDesignator => "Malformed designator",
+            RuleKind::SimilarLabelCaseTypo => "Similar label (case typo)",
         }
     }
 
@@ -94,7 +118,9 @@ impl RuleKind {
             RuleKind::DuplicateRefDesignator
             | RuleKind::BusBitWidthMismatch
             | RuleKind::BadHierSheetPin
-            | RuleKind::PowerPortShort => Severity::Error,
+            | RuleKind::PowerPortShort
+            | RuleKind::NetMultipleDrivers
+            | RuleKind::DuplicateNetName => Severity::Error,
             RuleKind::UnusedPin
             | RuleKind::HierPortDisconnected
             | RuleKind::DanglingWire
@@ -102,7 +128,12 @@ impl RuleKind {
             | RuleKind::OrphanLabel
             | RuleKind::MissingPowerFlag
             | RuleKind::NetNoDriver
-            | RuleKind::AmbiguousLabelAnchor => Severity::Warning,
+            | RuleKind::AmbiguousLabelAnchor
+            | RuleKind::SinglePinSignalNet
+            | RuleKind::NetNoSink
+            | RuleKind::BusEntryOrphan
+            | RuleKind::MalformedDesignator
+            | RuleKind::SimilarLabelCaseTypo => Severity::Warning,
             RuleKind::SymbolOutsideSheet => Severity::Info,
         }
     }

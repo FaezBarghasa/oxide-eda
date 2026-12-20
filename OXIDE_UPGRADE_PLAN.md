@@ -58,7 +58,7 @@ Pending (defined, gated, not built): B6, B8, B9, B10, B11, B12, C1–C6, D1–D6
 | **D4** | Verification bar | 🟡 | `kicad-cli pcb drc` 0 errors; <60 s; SI audit passes |
 | **D5** | Honest floor | 🟡 | Infeasibility certificate + escalation path documented |
 | **D6** | Prototype → Rust/wgpu | 🟡 | Rust reproduces Python results; `.py` solver deleted |
-| **E1** | `oxide-doc` .doc* codec + gzip | 🟡 **started** | Round-trip gzipped `.docsch` token-for-token |
+| **E1** | `oxide-doc` .doc* codec + gzip | ✅ | Round-trip gzipped `.docsch` token-for-token; 6 tests green, clippy clean |
 | **E2** | Engine save/load wiring | 🟡 | Open/edit/save/reload netlist identical; crash-safe |
 | **E3** | DCR sanity-check hook | 🟡 | `ERR` lines on violating board; 0 false positives |
 

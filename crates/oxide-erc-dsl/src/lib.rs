@@ -93,6 +93,7 @@ mod tests {
                 pin_types: vec![PinDirection::Output],
                 has_driver: true,
                 has_pullup: false,
+                representative_position: Point::new(0.0, 0.0),
             }],
             children: HashMap::new(),
         }

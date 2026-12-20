@@ -35,6 +35,7 @@ members = [
     "crates/oxide-sexpr-importer",
     "crates/oxide-skills",
     "crates/oxide-doc",
+    "crates/oxide-gerber-import",
     "xtask",
 ]
 # A bare `cargo build` / `cargo test` at the root only builds the daily-

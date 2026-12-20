@@ -12,6 +12,12 @@ pub(crate) use ambiguous_label_anchor::ambiguous_label_anchor;
 mod net_no_driver;
 pub(crate) use net_no_driver::net_no_driver;
 
+mod b4_expansion;
+pub(crate) use b4_expansion::{
+    bus_entry_orphan, duplicate_net_name, malformed_designator, net_multiple_drivers,
+    net_no_sink, similar_label_case_typo, single_pin_signal_net,
+};
+
 use std::collections::HashMap;
 
 use oxide_net::{SheetConnectivity, point_on_segment, pt_key};
@@ -51,7 +57,7 @@ fn wire_connectivity(ctx: &ErcContext) -> SheetConnectivity {
 /// via the shared [`point_on_segment`], the same anchoring `build_netlist`
 /// applies to labels (issue #388). Replaces the endpoint-only `same()` gate
 /// that missed mid-wire label/pin placements.
-fn on_any_wire(pos: &Point, wires: &[(Point, Point)]) -> bool {
+pub(super) fn on_any_wire(pos: &Point, wires: &[(Point, Point)]) -> bool {
     let pk = pt_key(pos);
     wires
         .iter()

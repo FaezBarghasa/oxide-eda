@@ -588,3 +588,170 @@ fn net_no_driver_ignores_driven_and_single_pin_nets() {
     super::net_no_driver(&c, &mut out);
     assert!(out.is_empty(), "driven + single-pin nets emit nothing");
 }
+
+// ── B4 expansion (rules 14–20): Altium common top-20 parity ──────────────
+
+#[test]
+fn net_multiple_drivers_flags_two_outputs_on_one_net() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    c.nets.push(crate::context::ErcNet {
+        name: "BUS".into(),
+        class: "bus".into(),
+        pin_types: vec![PinDirection::Output, PinDirection::Output, PinDirection::Input],
+        has_driver: true,
+        has_pullup: false,
+        representative_position: pt(1.0, 2.0),
+    });
+    let mut out = Vec::new();
+    super::net_multiple_drivers(&c, &mut out);
+    assert_eq!(out.len(), 1, "two outputs on one net are flagged");
+    assert_eq!(out[0].rule_kind, RuleKind::NetMultipleDrivers);
+    assert!(out[0].message.contains("BUS"));
+}
+
+#[test]
+fn net_multiple_drivers_ignores_single_driver_nets() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    c.nets.push(crate::context::ErcNet {
+        name: "OK".into(),
+        class: "ok".into(),
+        pin_types: vec![PinDirection::Output, PinDirection::Input],
+        has_driver: true,
+        has_pullup: false,
+        representative_position: pt(0.0, 0.0),
+    });
+    let mut out = Vec::new();
+    super::net_multiple_drivers(&c, &mut out);
+    assert!(out.is_empty(), "one driver is fine");
+}
+
+#[test]
+fn single_pin_signal_net_flags_a_lone_signal_pin() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // A named signal net with one Input pin → flagged.
+    c.nets.push(crate::context::ErcNet {
+        name: "LONE".into(),
+        class: "lone".into(),
+        pin_types: vec![PinDirection::Input],
+        has_driver: false,
+        has_pullup: false,
+        representative_position: pt(5.0, 5.0),
+    });
+    // A power net with one pin → not flagged.
+    c.nets.push(crate::context::ErcNet {
+        name: "VCC".into(),
+        class: "vcc".into(),
+        pin_types: vec![PinDirection::PowerInput],
+        has_driver: false,
+        has_pullup: false,
+        representative_position: pt(0.0, 0.0),
+    });
+    let mut out = Vec::new();
+    super::single_pin_signal_net(&c, &mut out);
+    assert_eq!(out.len(), 1, "only the lone signal net is flagged");
+    assert_eq!(out[0].rule_kind, RuleKind::SinglePinSignalNet);
+    assert!(out[0].message.contains("LONE"));
+}
+
+#[test]
+fn net_no_sink_flags_a_driver_with_no_input() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // Driver + only another driver → no sink → flagged.
+    c.nets.push(crate::context::ErcNet {
+        name: "DRY".into(),
+        class: "dry".into(),
+        pin_types: vec![PinDirection::Output, PinDirection::OpenDrainHigh],
+        has_driver: true,
+        has_pullup: false,
+        representative_position: pt(2.0, 2.0),
+    });
+    // Driver + Input → has sink → not flagged.
+    c.nets.push(crate::context::ErcNet {
+        name: "WET".into(),
+        class: "wet".into(),
+        pin_types: vec![PinDirection::Output, PinDirection::Input],
+        has_driver: true,
+        has_pullup: false,
+        representative_position: pt(0.0, 0.0),
+    });
+    let mut out = Vec::new();
+    super::net_no_sink(&c, &mut out);
+    assert_eq!(out.len(), 1, "only the sinkless driver is flagged");
+    assert_eq!(out[0].rule_kind, RuleKind::NetNoSink);
+}
+
+#[test]
+fn bus_entry_orphan_flags_an_entry_off_every_wire() {
+    let wires = vec![wire(pt(0.0, 0.0), pt(10.0, 0.0))];
+    let mut c = ctx(wires, Vec::new(), Vec::new(), Vec::new());
+    // Off-wire entry → flagged.
+    c.bus_entries.push(crate::context::ErcBusEntry { position: pt(5.0, 7.0) });
+    // On-wire entry → not flagged.
+    c.bus_entries.push(crate::context::ErcBusEntry { position: pt(5.0, 0.0) });
+    let mut out = Vec::new();
+    super::bus_entry_orphan(&c, &mut out);
+    assert_eq!(out.len(), 1, "only the off-wire entry is flagged");
+    assert_eq!(out[0].rule_kind, RuleKind::BusEntryOrphan);
+}
+
+#[test]
+fn duplicate_net_name_flags_two_nets_sharing_a_name() {
+    let mut c = ctx(Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    c.nets.push(crate::context::ErcNet {
+        name: "SAME".into(),
+        class: "same".into(),
+        pin_types: vec![PinDirection::Input],
+        has_driver: false,
+        has_pullup: false,
+        representative_position: pt(1.0, 1.0),
+    });
+    c.nets.push(crate::context::ErcNet {
+        name: "SAME".into(),
+        class: "same".into(),
+        pin_types: vec![PinDirection::Output],
+        has_driver: true,
+        has_pullup: false,
+        representative_position: pt(2.0, 2.0),
+    });
+    c.nets.push(crate::context::ErcNet {
+        name: "UNIQUE".into(),
+        class: "unique".into(),
+        pin_types: vec![PinDirection::Input],
+        has_driver: false,
+        has_pullup: false,
+        representative_position: pt(3.0, 3.0),
+    });
+    let mut out = Vec::new();
+    super::duplicate_net_name(&c, &mut out);
+    assert_eq!(out.len(), 1, "only the duplicated name is flagged");
+    assert_eq!(out[0].rule_kind, RuleKind::DuplicateNetName);
+    assert!(out[0].message.contains("SAME"));
+}
+
+#[test]
+fn malformed_designator_flags_non_letter_digit_refs() {
+    let symbols = vec![
+        symbol_with_pin("R1", pt(0.0, 0.0), true), // well-formed
+        symbol_with_pin("R", pt(1.0, 0.0), true),  // no digit → malformed
+        symbol_with_pin("R 1", pt(2.0, 0.0), true), // space → malformed
+    ];
+    let c = ctx(Vec::new(), Vec::new(), Vec::new(), symbols);
+    let mut out = Vec::new();
+    super::malformed_designator(&c, &mut out);
+    assert_eq!(out.len(), 2, "R and 'R 1' are malformed, R1 is fine");
+    assert!(out.iter().all(|d| d.rule_kind == RuleKind::MalformedDesignator));
+}
+
+#[test]
+fn similar_label_case_typo_flags_case_only_differences() {
+    let labels = vec![
+        power_label("VCC", pt(0.0, 0.0)),
+        power_label("Vcc", pt(1.0, 0.0)),
+        power_label("GND", pt(2.0, 0.0)),
+    ];
+    let c = ctx(Vec::new(), Vec::new(), labels, Vec::new());
+    let mut out = Vec::new();
+    super::similar_label_case_typo(&c, &mut out);
+    assert_eq!(out.len(), 1, "VCC/Vcc differ only in case → one warning");
+    assert_eq!(out[0].rule_kind, RuleKind::SimilarLabelCaseTypo);
+}
