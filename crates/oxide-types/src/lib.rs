@@ -1,6 +1,7 @@
 pub mod active_bom;
 pub mod anchor2d;
 pub mod atomic_io;
+pub mod block_diagram;
 pub mod bodies;
 pub mod codesign;
 pub mod command;

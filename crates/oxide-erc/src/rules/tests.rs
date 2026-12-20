@@ -597,7 +597,11 @@ fn net_multiple_drivers_flags_two_outputs_on_one_net() {
     c.nets.push(crate::context::ErcNet {
         name: "BUS".into(),
         class: "bus".into(),
-        pin_types: vec![PinDirection::Output, PinDirection::Output, PinDirection::Input],
+        pin_types: vec![
+            PinDirection::Output,
+            PinDirection::Output,
+            PinDirection::Input,
+        ],
         has_driver: true,
         has_pullup: false,
         representative_position: pt(1.0, 2.0),
@@ -685,9 +689,13 @@ fn bus_entry_orphan_flags_an_entry_off_every_wire() {
     let wires = vec![wire(pt(0.0, 0.0), pt(10.0, 0.0))];
     let mut c = ctx(wires, Vec::new(), Vec::new(), Vec::new());
     // Off-wire entry → flagged.
-    c.bus_entries.push(crate::context::ErcBusEntry { position: pt(5.0, 7.0) });
+    c.bus_entries.push(crate::context::ErcBusEntry {
+        position: pt(5.0, 7.0),
+    });
     // On-wire entry → not flagged.
-    c.bus_entries.push(crate::context::ErcBusEntry { position: pt(5.0, 0.0) });
+    c.bus_entries.push(crate::context::ErcBusEntry {
+        position: pt(5.0, 0.0),
+    });
     let mut out = Vec::new();
     super::bus_entry_orphan(&c, &mut out);
     assert_eq!(out.len(), 1, "only the off-wire entry is flagged");
@@ -731,15 +739,18 @@ fn duplicate_net_name_flags_two_nets_sharing_a_name() {
 #[test]
 fn malformed_designator_flags_non_letter_digit_refs() {
     let symbols = vec![
-        symbol_with_pin("R1", pt(0.0, 0.0), true), // well-formed
-        symbol_with_pin("R", pt(1.0, 0.0), true),  // no digit → malformed
+        symbol_with_pin("R1", pt(0.0, 0.0), true),  // well-formed
+        symbol_with_pin("R", pt(1.0, 0.0), true),   // no digit → malformed
         symbol_with_pin("R 1", pt(2.0, 0.0), true), // space → malformed
     ];
     let c = ctx(Vec::new(), Vec::new(), Vec::new(), symbols);
     let mut out = Vec::new();
     super::malformed_designator(&c, &mut out);
     assert_eq!(out.len(), 2, "R and 'R 1' are malformed, R1 is fine");
-    assert!(out.iter().all(|d| d.rule_kind == RuleKind::MalformedDesignator));
+    assert!(
+        out.iter()
+            .all(|d| d.rule_kind == RuleKind::MalformedDesignator)
+    );
 }
 
 #[test]

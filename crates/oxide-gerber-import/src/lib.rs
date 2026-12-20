@@ -37,7 +37,11 @@ pub enum GerberImportError {
         source: std::io::Error,
     },
     #[error("gerber parse error in {file} line {line}: {message}")]
-    Parse { file: String, line: usize, message: String },
+    Parse {
+        file: String,
+        line: usize,
+        message: String,
+    },
     #[error("unknown layer role for {file}: no template matched")]
     UnknownLayer { file: String },
 }
@@ -128,37 +132,118 @@ pub struct LayerTemplate {
 pub fn default_layer_template() -> Vec<LayerTemplate> {
     vec![
         // Drill / NC files first (most specific).
-        LayerTemplate { fragment: ".drl", role: LayerRole::Drill },
-        LayerTemplate { fragment: ".xln", role: LayerRole::Drill },
-        LayerTemplate { fragment: "drill", role: LayerRole::Drill },
-        LayerTemplate { fragment: ".ncd", role: LayerRole::Drill },
+        LayerTemplate {
+            fragment: ".drl",
+            role: LayerRole::Drill,
+        },
+        LayerTemplate {
+            fragment: ".xln",
+            role: LayerRole::Drill,
+        },
+        LayerTemplate {
+            fragment: "drill",
+            role: LayerRole::Drill,
+        },
+        LayerTemplate {
+            fragment: ".ncd",
+            role: LayerRole::Drill,
+        },
         // Border / outline.
-        LayerTemplate { fragment: ".gm1", role: LayerRole::Border },
-        LayerTemplate { fragment: "board", role: LayerRole::Border },
-        LayerTemplate { fragment: "outline", role: LayerRole::Border },
+        LayerTemplate {
+            fragment: ".gm1",
+            role: LayerRole::Border,
+        },
+        LayerTemplate {
+            fragment: "board",
+            role: LayerRole::Border,
+        },
+        LayerTemplate {
+            fragment: "outline",
+            role: LayerRole::Border,
+        },
         // Technical layers.
-        LayerTemplate { fragment: ".gts", role: LayerRole::Technical },
-        LayerTemplate { fragment: ".gbs", role: LayerRole::Technical },
-        LayerTemplate { fragment: ".gto", role: LayerRole::Technical },
-        LayerTemplate { fragment: ".gbo", role: LayerRole::Technical },
-        LayerTemplate { fragment: ".gtp", role: LayerRole::Technical },
-        LayerTemplate { fragment: ".gbp", role: LayerRole::Technical },
-        LayerTemplate { fragment: "mask", role: LayerRole::Technical },
-        LayerTemplate { fragment: "silk", role: LayerRole::Technical },
-        LayerTemplate { fragment: "paste", role: LayerRole::Technical },
+        LayerTemplate {
+            fragment: ".gts",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: ".gbs",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: ".gto",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: ".gbo",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: ".gtp",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: ".gbp",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: "mask",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: "silk",
+            role: LayerRole::Technical,
+        },
+        LayerTemplate {
+            fragment: "paste",
+            role: LayerRole::Technical,
+        },
         // Mechanical.
-        LayerTemplate { fragment: ".gml", role: LayerRole::Mechanical },
-        LayerTemplate { fragment: "mechanical", role: LayerRole::Mechanical },
+        LayerTemplate {
+            fragment: ".gml",
+            role: LayerRole::Mechanical,
+        },
+        LayerTemplate {
+            fragment: "mechanical",
+            role: LayerRole::Mechanical,
+        },
         // Copper signal / plane.
-        LayerTemplate { fragment: ".gtl", role: LayerRole::Signal },
-        LayerTemplate { fragment: ".gbl", role: LayerRole::Signal },
-        LayerTemplate { fragment: "top", role: LayerRole::Signal },
-        LayerTemplate { fragment: "bottom", role: LayerRole::Signal },
-        LayerTemplate { fragment: ".g1", role: LayerRole::Signal },
-        LayerTemplate { fragment: ".g2", role: LayerRole::Signal },
-        LayerTemplate { fragment: ".gbr", role: LayerRole::Signal },
-        LayerTemplate { fragment: "plane", role: LayerRole::Plane },
-        LayerTemplate { fragment: ".gp", role: LayerRole::Plane },
+        LayerTemplate {
+            fragment: ".gtl",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: ".gbl",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: "top",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: "bottom",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: ".g1",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: ".g2",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: ".gbr",
+            role: LayerRole::Signal,
+        },
+        LayerTemplate {
+            fragment: "plane",
+            role: LayerRole::Plane,
+        },
+        LayerTemplate {
+            fragment: ".gp",
+            role: LayerRole::Plane,
+        },
     ]
 }
 
@@ -182,13 +267,16 @@ pub fn detect_layer_role(filename: &str, template: &[LayerTemplate]) -> Option<L
 /// Handles: `%FS{L}{D}` / `%MO` unit + format, `%ADD` aperture definitions
 /// (C/R/O/macro), `%TF` X2 metadata (ignored for geometry), `G01`/`G02`/`G03`
 /// interpolation, `D01` draw, `D02` move, `D03` flash, `G36`/`G37` region.
-pub fn parse_gerber(source: &str, text: &str, template: &[LayerTemplate]) -> Result<GerberFile, GerberImportError> {
+pub fn parse_gerber(
+    source: &str,
+    text: &str,
+    template: &[LayerTemplate],
+) -> Result<GerberFile, GerberImportError> {
     let mut file = GerberFile {
         source: source.to_string(),
         ..Default::default()
     };
-    file.layer_role =
-        detect_layer_role(source, template).unwrap_or(LayerRole::Signal);
+    file.layer_role = detect_layer_role(source, template).unwrap_or(LayerRole::Signal);
 
     // Coordinate format state.
     let mut four_digit = false; // %FSLAX / %FMAX
@@ -226,16 +314,17 @@ pub fn parse_gerber(source: &str, text: &str, template: &[LayerTemplate]) -> Res
                 } else if let Some(rest) = part.strip_prefix("MO") {
                     unit_mm = !rest.trim().eq_ignore_ascii_case("IN");
                 } else if let Some(rest) = part.strip_prefix("ADD")
-                    && let Some((dcode, aperture)) = parse_add(rest) {
-                        // Convert to mm when the file is imperial, so the
-                        // whole parser works in one unit (mm).
-                        let aperture = if unit_mm {
-                            aperture
-                        } else {
-                            scale_aperture(&aperture, 25.4)
-                        };
-                        file.apertures.insert(dcode, aperture);
-                    }
+                    && let Some((dcode, aperture)) = parse_add(rest)
+                {
+                    // Convert to mm when the file is imperial, so the
+                    // whole parser works in one unit (mm).
+                    let aperture = if unit_mm {
+                        aperture
+                    } else {
+                        scale_aperture(&aperture, 25.4)
+                    };
+                    file.apertures.insert(dcode, aperture);
+                }
                 // %TF.*, %LP.*, %AM* — recorded/ignored for geometry.
             }
             continue;
@@ -340,12 +429,13 @@ pub fn parse_gerber(source: &str, text: &str, template: &[LayerTemplate]) -> Res
                 Some(3) => {
                     // D03 — flash (pad / via).
                     if let Some(dc) = current_aperture
-                        && let Some(aperture) = file.apertures.get(&dc).cloned() {
-                            file.flashes.push(GerberFlash {
-                                position: pos,
-                                aperture,
-                            });
-                        }
+                        && let Some(aperture) = file.apertures.get(&dc).cloned()
+                    {
+                        file.flashes.push(GerberFlash {
+                            position: pos,
+                            aperture,
+                        });
+                    }
                     last_pos = Some(pos);
                 }
                 Some(dc) => {
@@ -381,7 +471,9 @@ fn parse_fs(rest: &str, four_digit: &mut bool, x_digits: &mut usize, y_digits: &
 fn parse_add(rest: &str) -> Option<(u32, Aperture)> {
     let rest = rest.trim();
     // Leading digits = D-code.
-    let dcode_end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let dcode_end = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
     let dcode: u32 = rest[..dcode_end].parse().ok()?;
     let spec = &rest[dcode_end..];
     if spec.is_empty() {
@@ -394,20 +486,32 @@ fn parse_add(rest: &str) -> Option<(u32, Aperture)> {
         .filter_map(|s| s.parse().ok())
         .collect();
     match shape {
-        'C' => Some((dcode, Aperture::Round {
-            diameter_mm: nums.first().copied().unwrap_or(0.0),
-        })),
-        'R' => Some((dcode, Aperture::Rect {
-            width_mm: nums.first().copied().unwrap_or(0.0),
-            height_mm: nums.get(1).copied().unwrap_or(0.0),
-        })),
-        'O' => Some((dcode, Aperture::Oval {
-            width_mm: nums.first().copied().unwrap_or(0.0),
-            height_mm: nums.get(1).copied().unwrap_or(0.0),
-        })),
-        _ => Some((dcode, Aperture::Macro {
-            name: spec.to_string(),
-        })),
+        'C' => Some((
+            dcode,
+            Aperture::Round {
+                diameter_mm: nums.first().copied().unwrap_or(0.0),
+            },
+        )),
+        'R' => Some((
+            dcode,
+            Aperture::Rect {
+                width_mm: nums.first().copied().unwrap_or(0.0),
+                height_mm: nums.get(1).copied().unwrap_or(0.0),
+            },
+        )),
+        'O' => Some((
+            dcode,
+            Aperture::Oval {
+                width_mm: nums.first().copied().unwrap_or(0.0),
+                height_mm: nums.get(1).copied().unwrap_or(0.0),
+            },
+        )),
+        _ => Some((
+            dcode,
+            Aperture::Macro {
+                name: spec.to_string(),
+            },
+        )),
     }
 }
 
@@ -415,8 +519,14 @@ fn parse_add(rest: &str) -> Option<(u32, Aperture)> {
 fn aperture_width(aperture: &Aperture) -> f64 {
     match aperture {
         Aperture::Round { diameter_mm } => *diameter_mm,
-        Aperture::Rect { width_mm, height_mm } => width_mm.min(*height_mm),
-        Aperture::Oval { width_mm, height_mm } => width_mm.min(*height_mm),
+        Aperture::Rect {
+            width_mm,
+            height_mm,
+        } => width_mm.min(*height_mm),
+        Aperture::Oval {
+            width_mm,
+            height_mm,
+        } => width_mm.min(*height_mm),
         Aperture::Macro { .. } => 0.0,
     }
 }
@@ -427,11 +537,17 @@ fn scale_aperture(aperture: &Aperture, factor: f64) -> Aperture {
         Aperture::Round { diameter_mm } => Aperture::Round {
             diameter_mm: diameter_mm * factor,
         },
-        Aperture::Rect { width_mm, height_mm } => Aperture::Rect {
+        Aperture::Rect {
+            width_mm,
+            height_mm,
+        } => Aperture::Rect {
             width_mm: width_mm * factor,
             height_mm: height_mm * factor,
         },
-        Aperture::Oval { width_mm, height_mm } => Aperture::Oval {
+        Aperture::Oval {
+            width_mm,
+            height_mm,
+        } => Aperture::Oval {
             width_mm: width_mm * factor,
             height_mm: height_mm * factor,
         },
@@ -439,9 +555,11 @@ fn scale_aperture(aperture: &Aperture, factor: f64) -> Aperture {
     }
 }
 
+/// One parsed Gerber command word: `(dcode, x, y)`.
+type GerberWord = (Option<u32>, Option<i64>, Option<i64>);
+
 /// Parse a command part like `X123Y456D01` or `D03` or `G01`.
-/// Returns `(dcode, x, y)` where each is `Option`.
-fn parse_command(part: &str) -> Result<(Option<u32>, Option<i64>, Option<i64>), GerberImportError> {
+fn parse_command(part: &str) -> Result<GerberWord, GerberImportError> {
     let mut dcode = None;
     let mut x = None;
     let mut y = None;
@@ -534,17 +652,16 @@ pub fn parse_excellon(source: &str, text: &str) -> Result<ExcellonFile, GerberIm
             let rest = &body[digit_end..];
             if rest.is_empty() {
                 current_tool = Some(tool);
-            } else if let Some(value) = rest
-                .strip_prefix('C')
-                .or_else(|| rest.strip_prefix('c'))
-                && let Ok(d) = value.parse::<f64>() {
-                    let mm = if unit_mm { d } else { d * 25.4 };
-                    file.tools.push(DrillTool {
-                        tool: tool.clone(),
-                        diameter_mm: mm,
-                    });
-                    current_tool = Some(tool);
-                }
+            } else if let Some(value) = rest.strip_prefix('C').or_else(|| rest.strip_prefix('c'))
+                && let Ok(d) = value.parse::<f64>()
+            {
+                let mm = if unit_mm { d } else { d * 25.4 };
+                file.tools.push(DrillTool {
+                    tool: tool.clone(),
+                    diameter_mm: mm,
+                });
+                current_tool = Some(tool);
+            }
             continue;
         }
 
@@ -599,7 +716,10 @@ pub struct GerberSet {
 ///
 /// `template` is the layer-type detection template (see
 /// [`default_layer_template`]); pass a custom slice to override detection.
-pub fn import_gerber_set(dir: &Path, template: &[LayerTemplate]) -> Result<GerberSet, GerberImportError> {
+pub fn import_gerber_set(
+    dir: &Path,
+    template: &[LayerTemplate],
+) -> Result<GerberSet, GerberImportError> {
     let mut set = GerberSet::default();
     let entries = std::fs::read_dir(dir).map_err(|e| GerberImportError::Io {
         path: dir.display().to_string(),
@@ -619,13 +739,27 @@ pub fn import_gerber_set(dir: &Path, template: &[LayerTemplate]) -> Result<Gerbe
             source: e,
         })?;
         let ext = name.to_lowercase();
-        if ext.ends_with(".drl") || ext.ends_with(".xln") || ext.contains("drill") || ext.contains(".ncd") {
+        if ext.ends_with(".drl")
+            || ext.ends_with(".xln")
+            || ext.contains("drill")
+            || ext.contains(".ncd")
+        {
             set.drill = Some(parse_excellon(&name, &text)?);
-        } else if ext.ends_with(".ger") || ext.ends_with(".gtl") || ext.ends_with(".gbl")
-            || ext.ends_with(".gbr") || ext.ends_with(".g1") || ext.ends_with(".g2")
-            || ext.ends_with(".gm1") || ext.ends_with(".gts") || ext.ends_with(".gbs")
-            || ext.ends_with(".gto") || ext.ends_with(".gbo") || ext.ends_with(".gtp")
-            || ext.ends_with(".gbp") || ext.ends_with(".gml") || ext.ends_with(".gp")
+        } else if ext.ends_with(".ger")
+            || ext.ends_with(".gtl")
+            || ext.ends_with(".gbl")
+            || ext.ends_with(".gbr")
+            || ext.ends_with(".g1")
+            || ext.ends_with(".g2")
+            || ext.ends_with(".gm1")
+            || ext.ends_with(".gts")
+            || ext.ends_with(".gbs")
+            || ext.ends_with(".gto")
+            || ext.ends_with(".gbo")
+            || ext.ends_with(".gtp")
+            || ext.ends_with(".gbp")
+            || ext.ends_with(".gml")
+            || ext.ends_with(".gp")
         {
             set.gerbers.push(parse_gerber(&name, &text, template)?);
         }
@@ -691,11 +825,26 @@ M02*
     #[test]
     fn layer_detection_is_template_driven() {
         let template = default_layer_template();
-        assert_eq!(detect_layer_role("top.gtl", &template), Some(LayerRole::Signal));
-        assert_eq!(detect_layer_role("bottom.gbl", &template), Some(LayerRole::Signal));
-        assert_eq!(detect_layer_role("board.gm1", &template), Some(LayerRole::Border));
-        assert_eq!(detect_layer_role("holes.drl", &template), Some(LayerRole::Drill));
-        assert_eq!(detect_layer_role("mask.gts", &template), Some(LayerRole::Technical));
+        assert_eq!(
+            detect_layer_role("top.gtl", &template),
+            Some(LayerRole::Signal)
+        );
+        assert_eq!(
+            detect_layer_role("bottom.gbl", &template),
+            Some(LayerRole::Signal)
+        );
+        assert_eq!(
+            detect_layer_role("board.gm1", &template),
+            Some(LayerRole::Border)
+        );
+        assert_eq!(
+            detect_layer_role("holes.drl", &template),
+            Some(LayerRole::Drill)
+        );
+        assert_eq!(
+            detect_layer_role("mask.gts", &template),
+            Some(LayerRole::Technical)
+        );
         // Unknown file → None (caller decides).
         assert_eq!(detect_layer_role("mystery.xyz", &template), None);
     }

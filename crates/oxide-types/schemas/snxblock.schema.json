@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oxide-eda/schemas/snxblock.schema.json",
+  "title": "Oxide .snxblock block-diagram payload (canonical JSON shape)",
+  "description": "CI contract for the block-diagram document (oxide_types::block_diagram::BlockDiagram). Pins the canonical JSON shape so a format change is a git-diffable schema review.",
+  "type": "object",
+  "required": ["uuid", "name", "blocks", "connections"],
+  "properties": {
+    "uuid": { "type": "string", "description": "Document UUID." },
+    "name": { "type": "string", "description": "Diagram name (e.g. \"sensor-node\")." },
+    "blocks": {
+      "type": "array",
+      "description": "Functional blocks on the diagram.",
+      "items": { "$ref": "#/$defs/block" }
+    },
+    "connections": {
+      "type": "array",
+      "description": "Signal-flow connections between block ports.",
+      "items": { "$ref": "#/$defs/connection" }
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "required": ["uuid", "name", "position", "size"],
+      "properties": {
+        "uuid": { "type": "string" },
+        "name": { "type": "string" },
+        "linked_sheet": { "type": ["string", "null"] },
+        "position": { "$ref": "#/$defs/point" },
+        "size": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "ports": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+        "properties": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
+        }
+      }
+    },
+    "port": {
+      "type": "object",
+      "required": ["name", "protocol", "direction"],
+      "properties": {
+        "name": { "type": "string" },
+        "protocol": { "type": "string" },
+        "direction": { "type": "string", "enum": ["input", "output", "bidirectional"] }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "required": ["from_block", "from_port", "to_block", "to_port"],
+      "properties": {
+        "from_block": { "type": "string" },
+        "from_port": { "type": "string" },
+        "to_block": { "type": "string" },
+        "to_port": { "type": "string" },
+        "protocol": { "type": ["string", "null"] }
+      }
+    },
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    }
+  }
+}

@@ -65,6 +65,13 @@ fn erc_rule_kind_key(rule: oxide_erc::RuleKind) -> &'static str {
         SymbolOutsideSheet => "symbol_outside_sheet",
         AmbiguousLabelAnchor => "ambiguous_label_anchor",
         NetNoDriver => "net_no_driver",
+        NetMultipleDrivers => "net_multiple_drivers",
+        SinglePinSignalNet => "single_pin_signal_net",
+        NetNoSink => "net_no_sink",
+        BusEntryOrphan => "bus_entry_orphan",
+        DuplicateNetName => "duplicate_net_name",
+        MalformedDesignator => "malformed_designator",
+        SimilarLabelCaseTypo => "similar_label_case_typo",
     }
 }
 
@@ -84,6 +91,13 @@ fn parse_erc_rule_kind(s: &str) -> Option<oxide_erc::RuleKind> {
         "symbol_outside_sheet" => SymbolOutsideSheet,
         "ambiguous_label_anchor" => AmbiguousLabelAnchor,
         "net_no_driver" => NetNoDriver,
+        "net_multiple_drivers" => NetMultipleDrivers,
+        "single_pin_signal_net" => SinglePinSignalNet,
+        "net_no_sink" => NetNoSink,
+        "bus_entry_orphan" => BusEntryOrphan,
+        "duplicate_net_name" => DuplicateNetName,
+        "malformed_designator" => MalformedDesignator,
+        "similar_label_case_typo" => SimilarLabelCaseTypo,
         _ => return None,
     })
 }

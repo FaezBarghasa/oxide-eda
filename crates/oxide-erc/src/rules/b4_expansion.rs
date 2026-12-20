@@ -53,9 +53,7 @@ pub(crate) fn net_multiple_drivers(ctx: &ErcContext, out: &mut Vec<Diagnostic>) 
             };
             out.push(Diagnostic::new(
                 RuleKind::NetMultipleDrivers,
-                format!(
-                    "Net '{name}' has {drivers} driving sources — outputs will conflict"
-                ),
+                format!("Net '{name}' has {drivers} driving sources — outputs will conflict"),
                 net.representative_position,
             ));
         }
@@ -79,7 +77,11 @@ pub(crate) fn single_pin_signal_net(ctx: &ErcContext, out: &mut Vec<Diagnostic>)
             only,
             PinDirection::PowerInput | PinDirection::PowerOutput | PinDirection::GroundReference
         );
-        if is_power_like || matches!(only, PinDirection::DoNotConnect | PinDirection::Unclassified)
+        if is_power_like
+            || matches!(
+                only,
+                PinDirection::DoNotConnect | PinDirection::Unclassified
+            )
         {
             continue;
         }
@@ -219,10 +221,7 @@ pub(crate) fn similar_label_case_typo(ctx: &ErcContext, out: &mut Vec<Diagnostic
             let others: Vec<&str> = distinct.iter().copied().collect();
             out.push(Diagnostic::new(
                 RuleKind::SimilarLabelCaseTypo,
-                format!(
-                    "Labels {:?} differ only in case — likely a typo",
-                    others
-                ),
+                format!("Labels {:?} differ only in case — likely a typo", others),
                 first.position,
             ));
         }

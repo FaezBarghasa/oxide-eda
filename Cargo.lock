@@ -9036,6 +9036,7 @@ dependencies = [
  "oxide-altium-importer",
  "oxide-bom",
  "oxide-erc",
+ "oxide-gerber-import",
  "oxide-gfx",
  "oxide-net",
  "oxide-output",
@@ -9159,6 +9160,15 @@ dependencies = [
  "serde",
  "serde_json",
  "wgpu 27.0.1",
+]
+
+[[package]]
+name = "oxide-legacy-import"
+version = "1.5.0"
+dependencies = [
+ "oxide-types",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

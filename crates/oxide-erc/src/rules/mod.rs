@@ -14,8 +14,8 @@ pub(crate) use net_no_driver::net_no_driver;
 
 mod b4_expansion;
 pub(crate) use b4_expansion::{
-    bus_entry_orphan, duplicate_net_name, malformed_designator, net_multiple_drivers,
-    net_no_sink, similar_label_case_typo, single_pin_signal_net,
+    bus_entry_orphan, duplicate_net_name, malformed_designator, net_multiple_drivers, net_no_sink,
+    similar_label_case_typo, single_pin_signal_net,
 };
 
 use std::collections::HashMap;

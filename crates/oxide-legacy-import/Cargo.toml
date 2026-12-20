@@ -1,0 +1,12 @@
+[package]
+name = "oxide-legacy-import"
+version = "1.5.0"
+edition = "2024"
+rust-version = "1.97"
+description = "Legacy EDA lineage importers (PADS, PCAD, CADSTAR text subsets; CR-5000/Xpedition honest-unsupported)"
+license = "Apache-2.0"
+
+[dependencies]
+oxide-types = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }

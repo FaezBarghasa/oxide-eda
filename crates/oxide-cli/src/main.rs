@@ -154,6 +154,25 @@ enum Commands {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Import a Gerber/NC-Drill fabrication set to an editable board
+    /// (P1/C1 — CAMtastic-equivalent fab-data intake).
+    ImportGerber {
+        /// Directory containing Gerber + NC Drill files.
+        #[arg(short, long)]
+        input: PathBuf,
+        /// Output board path (`.snxpcb` or `.json`).
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Export a board to Altium `.PcbDoc` (P14/B11 write-back slice).
+    ExportAltium {
+        /// Input board (`.snxpcb`, or JSON).
+        #[arg(short, long)]
+        board: PathBuf,
+        /// Output `.PcbDoc` path.
+        #[arg(short, long)]
+        out: PathBuf,
+    },
     /// Compare board connectivity against an IPC-D-356 reference netlist
     /// (C2 — Altium `Tools → Netlist → Extract + Compare`, the
     /// Netlist-Compare.rpt equivalent). Exit code 1 when the report is
@@ -574,15 +593,50 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        Commands::ExportAltium { board, out } => {
+            let pcb = load_board(&board)?;
+            let bytes = oxide_altium_importer::export_pcbdoc_bytes(&pcb)
+                .map_err(|e| format!("Altium export failed: {e}"))?;
+            std::fs::write(&out, &bytes)?;
+            println!("Wrote {} bytes to {}", bytes.len(), out.display());
+        }
+        Commands::ImportGerber { input, out } => {
+            let template = oxide_gerber_import::default_layer_template();
+            let set = oxide_gerber_import::import_gerber_set(&input, &template)
+                .map_err(|e| format!("Gerber import failed: {e}"))?;
+            let hits = set.drill.as_ref().map(|d| d.hits.len()).unwrap_or(0);
+            let segs: usize = set.gerbers.iter().map(|g| g.segments.len()).sum();
+            let flashes: usize = set.gerbers.iter().map(|g| g.flashes.len()).sum();
+            println!(
+                "Gerber set: {} layer file(s), {} segments, {} flashes, {} drill hits",
+                set.gerbers.len(),
+                segs,
+                flashes,
+                hits
+            );
+            for g in &set.gerbers {
+                println!(
+                    "  {} -> {:?} ({} apertures)",
+                    g.source,
+                    g.layer_role,
+                    g.apertures.len()
+                );
+            }
+            if let Some(out_path) = out {
+                let board = oxide_gerber_import::gerber_set_to_board(&set);
+                oxide_ai::mcp::write_board_file(&out_path, &board)
+                    .map_err(|e| format!("board write failed: {e}"))?;
+                println!("Wrote board skeleton to {}", out_path.display());
+            }
+        }
         Commands::NetlistCompare {
             board,
             reference,
             out,
         } => {
             let pcb = load_board(&board)?;
-            let reference_nl =
-                oxide_net::ipcd356::Ipcd356Netlist::parse_file(&reference)
-                    .map_err(|e| format!("IPC-D-356 reference parse failed: {e}"))?;
+            let reference_nl = oxide_net::ipcd356::Ipcd356Netlist::parse_file(&reference)
+                .map_err(|e| format!("IPC-D-356 reference parse failed: {e}"))?;
             let extracted = oxide_net::extract_connectivity(&pcb);
             let report = oxide_net::compare_netlists(&reference_nl, &extracted);
             let text = report.format_report();
