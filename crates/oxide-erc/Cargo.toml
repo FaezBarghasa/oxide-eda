@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 oxide-types.workspace = true
+oxide-aeda.workspace = true
 oxide-net.workspace = true
 uuid.workspace = true
 serde.workspace = true

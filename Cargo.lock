@@ -9149,6 +9149,7 @@ dependencies = [
 name = "oxide-erc"
 version = "1.5.0"
 dependencies = [
+ "oxide-aeda",
  "oxide-net",
  "oxide-types",
  "serde",

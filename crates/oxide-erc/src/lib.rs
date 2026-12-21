@@ -19,6 +19,7 @@
 use oxide_types::schematic::{Point, SchematicSheet, SelectedItem, SelectedKind};
 use serde::{Deserialize, Serialize};
 
+pub mod aeda_oracle;
 pub mod context;
 pub mod diagnostic;
 pub mod engine;
