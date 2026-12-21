@@ -205,7 +205,10 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 .align_y(iced::Alignment::Center),
             );
         }
-        col = col.push(container(fw_row).style(crate::styles::panel_card(&ctx.tokens)));
+        // Wrap: 16 pin entries would overflow a single row.
+        col = col.push(
+            container(fw_row.wrap()).style(crate::styles::panel_card(&ctx.tokens)),
+        );
     }
 
     // Tab Body
