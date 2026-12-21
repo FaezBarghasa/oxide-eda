@@ -72,6 +72,20 @@ impl Default for DrillState {
 
 /// Parse Excellon NC-drill text into an [`ExcellonDrill`].
 pub fn parse_excellon(name: &str, text: &str) -> Result<ExcellonDrill, CamReError> {
+    // Pre-scan `;FILE_FORMAT=a:b` overrides: they apply AFTER the unit
+    // headers (which may come later and would otherwise reset the digits).
+    let mut file_format: Option<(usize, usize)> = None;
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if let Some(fmt) = line.strip_prefix(";FILE_FORMAT=") {
+            if let Some((a, b)) = fmt.trim_end_matches('%').trim().split_once(':')
+                && let (Some(i), Some(m)) = (a.trim().parse().ok(), b.trim().parse().ok())
+            {
+                file_format = Some((i, m));
+            }
+        }
+    }
+
     let mut tools: Vec<DrillTool> = Vec::new();
     let mut hits: Vec<DrillHit> = Vec::new();
     let mut st = DrillState::default();
@@ -79,6 +93,7 @@ pub fn parse_excellon(name: &str, text: &str) -> Result<ExcellonDrill, CamReErro
     let mut rout_mode = false;
     let mut last_pos: Option<(i64, i64)> = None;
     let mut ended = false;
+    let mut body_started = false;
 
     for (line_no, raw_line) in text.lines().enumerate() {
         let line = raw_line.trim();
@@ -87,15 +102,9 @@ pub fn parse_excellon(name: &str, text: &str) -> Result<ExcellonDrill, CamReErro
         }
         let line_no = line_no + 1;
 
-        // `;FILE_FORMAT=4:4` comment: integer:mantissa digit split.
-        if let Some(fmt) = line.strip_prefix(";FILE_FORMAT=") {
-            let fmt = fmt.trim_end_matches('%').trim();
-            if let Some((a, b)) = fmt.split_once(':')
-                && let (Some(i), Some(m)) = (a.trim().parse().ok(), b.trim().parse().ok())
-            {
-                st.int_digits = i;
-                st.dec_digits = m;
-            }
+        // `;FILE_FORMAT=4:4` comment: applied once, before the first body
+        // command (headers may reset the digit defaults; the override wins).
+        if line.starts_with(";FILE_FORMAT=") {
             continue;
         }
 
@@ -104,6 +113,15 @@ pub fn parse_excellon(name: &str, text: &str) -> Result<ExcellonDrill, CamReErro
             let inner = line.trim_start_matches('%').trim_end_matches('%');
             parse_excellon_header(inner, &mut tools, &mut st, line_no)?;
             continue;
+        }
+
+        // First body line: apply the pending FILE_FORMAT override.
+        if !body_started {
+            body_started = true;
+            if let Some((i, m)) = file_format {
+                st.int_digits = i;
+                st.dec_digits = m;
+            }
         }
 
         // Body: '*' and newline separated command tokens.

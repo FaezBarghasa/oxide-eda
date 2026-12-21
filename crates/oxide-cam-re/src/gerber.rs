@@ -260,6 +260,7 @@ fn parse_command(
     while i < bytes.len() {
         match bytes[i] {
             b'X' | b'Y' => {
+                let is_x = bytes[i] == b'X';
                 let mut buf = String::new();
                 i += 1;
                 if i < bytes.len() && (bytes[i] == b'-' || bytes[i] == b'+') {
@@ -271,7 +272,7 @@ fn parse_command(
                     i += 1;
                 }
                 if !buf.is_empty() {
-                    if bytes[i - buf.len() - usize::from(buf.starts_with(['-', '+']))] == b'X' {
+                    if is_x {
                         x_tok = Some(buf);
                     } else {
                         y_tok = Some(buf);
