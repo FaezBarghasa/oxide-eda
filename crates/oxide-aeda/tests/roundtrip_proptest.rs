@@ -257,3 +257,9 @@ proptest! {
         prop_assert_eq!(parsed, doc);
     }
 }
+
+#[test]
+#[ignore]
+fn print_sample_emit_for_docs() {
+    println!("{}", emit_aeda(&sample_board_doc()));
+}

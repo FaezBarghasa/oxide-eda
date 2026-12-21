@@ -77,7 +77,7 @@ fn new_project_seeds_oxsch_aeda_companion() {
     assert!(
         text.starts_with("#!aeda/2"),
         "seeded .oxsch must carry the AEDA v2.0 header, got: {:?}",
-        &text.chars().take(24).collect::<String>()
+        text.chars().take(24).collect::<String>()
     );
     // And it parses back through the AEDA codec with the blank sheet.
     let doc = oxide_aeda::mmap_load_aeda(&oxsch).expect("parse seeded .oxsch");

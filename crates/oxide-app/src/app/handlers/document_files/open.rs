@@ -164,9 +164,8 @@ impl Oxide {
             // F1 — AEDA v2.0 is the canonical source of truth. `.oxsch`
             // (canonical), `.docsch` (legacy token codec) and `.aeda`
             // (single-file bundle) all load through the same
-            // `read_and_parse_schematic` dispatch as `.snxsch`; `.oxpcb`
-            // is the canonical board format.
-            ext if matches!(ext, "oxsch" | "docsch" | "aeda") => self.open_schematic_file(path)?,
+            // `read_and_parse_schematic` dispatch as `.snxsch`.
+            "oxsch" | "docsch" | "aeda" => self.open_schematic_file(path)?,
             ext if ext.ends_with("_pcb")
                 || ext == "snxpcb"
                 || ext == "standard_pcb"

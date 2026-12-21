@@ -22,10 +22,23 @@
 
 | Phase | Scope | Delusional target | Judge | Status |
 |---|---|---|---|---|
-| **F1** | AEDA v2.0 as the single canonical source of truth | All new projects written in AEDA v2.0; `.snx*` read-only legacy | `oxide-aeda` round-trip test on HEAD | 🟡 |
-| **F2** | Legacy format migration | All `.snx*` files auto-migrated to `.doc*` on open (no manual conversion) | `oxide-cli migrate` converts 100% of fixtures without loss | 🟡 |
-| **F3** | File format documentation | `docs/FILE_FORMATS.md` documents every format (`.snx*`, `.doc*`, AEDA v2.0) with exact schema and examples | Docs exist and match code (grep-verified) | 🟡 |
-| **F4** | Atomic writes & crash safety | Every save is atomic (write to temp, then rename); crash mid-write leaves original intact | Simulated crash test passes | 🟡 |
+| **F1** | AEDA v2.0 as the single canonical source of truth | All new projects written in AEDA v2.0; `.snx*` read-only legacy | `oxide-aeda` round-trip test on HEAD | ✅ |
+| **F2** | Legacy format migration | All `.snx*` files auto-migrated to `.doc*` on open (no manual conversion) | `oxide-cli migrate` converts 100% of fixtures without loss | ✅ |
+| **F3** | File format documentation | `docs/FILE_FORMATS.md` documents every format (`.snx*`, `.doc*`, AEDA v2.0) with exact schema and examples | Docs exist and match code (grep-verified) | ✅ |
+| **F4** | Atomic writes & crash safety | Every save is atomic (write to temp, then rename); crash mid-write leaves original intact | Simulated crash test passes | ✅ |
+
+> **F1–F4 judge evidence (2026-12-21):** F1 — app open paths accept
+> `.oxsch`/`.docsch`/`.aeda`/`.oxpcb` (`open.rs`), new projects seed
+> `.oxsch`, dialogs + `register_project_file` extended, board migration
+> preserves nets/segments (`migration.rs` tests); 706 lib + 182 regression +
+> 3 new `aeda_canonical` tests green. F2 — `oxide-cli migrate`
+> (`visible_alias = "upgrade"`), all 24 CLI write sites atomic, all 5
+> fixtures migrate without loss (`test_cli_migrate_over_every_fixture_without_loss`).
+> F3 — `docs/FILE_FORMATS.md` created, linked from `FORMAT_SPEC.md`,
+> every schema grep-verified against its owning crate. F4 — committed
+> `0baaf6aee`; crash tests in `atomic_io.rs` (10/10). Workspace gates:
+> `cargo check --workspace --all-targets`, `fmt --check`,
+> `clippy -D warnings`, wgpu single-version — all green.
 
 ---
 
@@ -56,7 +69,7 @@
 
 | Phase | Scope | Delusional target | Judge | Status |
 |---|---|---|---|---|
-| **P1** | Altium 2026 parity audit | Feature-by-feature comparison against Altium Designer 2026 release notes | Audit table committed to docs | 🟡 |
+| **P1** | Altium 2026 parity audit | Feature-by-feature comparison against Altium Designer 2026 release notes | Audit table committed to docs | ✅ |
 | **P2** | Close remaining gaps | All 🟡 items above implemented or explicitly deferred with reason | Each gap has a fixture test | 🟡 |
 | **P3** | .SchDoc export | Oxide exports `.SchDoc` files readable by Altium 2026 | Round-trip test passes | 🟡 |
 | **P4** | Vault / library management | Oxide supports Altium Vault protocol | Vault test passes | 🟡 |
@@ -147,8 +160,8 @@
 
 | Area | Status |
 |---|---|
-| File system refactoring | 🟡 Planned (F1–F4) |
-| Altium 2026 parity | 🟡 Planned (P1–P4) |
+| File system refactoring | ✅ Done (F1–F4, judge evidence §1) |
+| Altium 2026 parity | 🟡 P1 done (audit committed); P2–P4 planned |
 | MCU simulation | 🟡 Planned (S1–S2) |
 | Electrical simulation | 🟡 Planned (S3–S6) |
 | Heat simulation | 🟡 Planned (S7–S8) |

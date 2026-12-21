@@ -5,6 +5,11 @@
 **Classification:** Core Standard  
 **File Formats Covered:** `.aeda`, `.oxprj`, `.oxsch`, `.oxpcb`, `.oxblk`, `.oxsym`, `.oxfp`, `.oxlib`, `.oxbom`, `.oxrule`, `.oxdraft`, `.oxwv` (with automatic `v1` `.snx*` / `.doc*` migration)
 
+> **All formats, all families:** this spec details the AEDA v2.0 canonical
+> format. The legacy `.snx*` (TOML+TSV) and `.doc*` (gzipped token grammar)
+> families are documented with exact schemas and examples in
+> [`FILE_FORMATS.md`](FILE_FORMATS.md).
+
 ---
 
 ## 1. Architectural Philosophy: Neuro-Symbolic Canonical Text (`#!aeda/2`)

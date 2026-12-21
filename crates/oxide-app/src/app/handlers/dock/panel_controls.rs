@@ -225,7 +225,7 @@ impl Oxide {
                 let path = crate::config_root::config_root()
                     .unwrap_or_else(std::env::temp_dir)
                     .join("oxide_sim_deck.cir");
-                match oxide_types::atomic_io::atomic_write(&path, &deck.as_bytes()) {
+                match oxide_types::atomic_io::atomic_write(&path, deck.as_bytes()) {
                     Ok(()) => {
                         dash.status_message = format!(
                             "Deck exported ({persona_name}): {} ({} bytes)",

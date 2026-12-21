@@ -337,11 +337,13 @@ enum Commands {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Format-upgrade CLI op (H2H-PLAN H5, KiCad `fp upgrade` /
+    /// Format-migrate CLI op (F2; H2H-PLAN H5, KiCad `fp upgrade` /
     /// `sym upgrade` parity): parse an old `.snx*` payload, report
     /// its format version, migrate it to the current generation, and
     /// write the canonical bytes back (in place or `--out`).
-    Upgrade {
+    /// `upgrade` is kept as a visible alias for the original name.
+    #[command(visible_alias = "upgrade")]
+    Migrate {
         /// Input file (`.snxsch` or `.snxpcb`).
         file: PathBuf,
         /// Write the migrated payload here (default: in place).
@@ -449,7 +451,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let g_outputs = gerber_exp.export_board(&pcb)?;
             for g in g_outputs {
                 let p = out_dir.join(&g.filename);
-                std::fs::write(&p, &g.content)?;
+                oxide_types::atomic_io::atomic_write(&p, g.content.as_bytes())?;
                 println!("Exported Gerber: {}", p.display());
             }
 
@@ -458,7 +460,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let d_outputs = drill_exp.export_board(&pcb)?;
             for d in d_outputs {
                 let p = out_dir.join(&d.filename);
-                std::fs::write(&p, &d.content)?;
+                oxide_types::atomic_io::atomic_write(&p, d.content.as_bytes())?;
                 println!("Exported Drill: {}", p.display());
             }
 
@@ -466,7 +468,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let pnp_exp = PickAndPlaceExporter::new(PickAndPlaceOptions::default());
             let pnp_csv = pnp_exp.export(&pcb)?;
             let pnp_path = out_dir.join("pick_and_place.csv");
-            std::fs::write(&pnp_path, &pnp_csv)?;
+            oxide_types::atomic_io::atomic_write(&pnp_path, pnp_csv.as_bytes())?;
             println!("Exported Pick and Place: {}", pnp_path.display());
 
             println!("CAM Export Completed Successfully to {}", out_dir.display());
@@ -504,7 +506,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let opts = oxide_output::Ipc2581Options::default();
             let res = oxide_output::export_ipc2581(&pcb, &opts)?;
-            std::fs::write(&out, &res.xml_content)?;
+            oxide_types::atomic_io::atomic_write(&out, res.xml_content.as_bytes())?;
             println!("IPC-2581C Export written to {}", out.display());
         }
         Commands::Odbpp { board, out_dir } => {
@@ -519,7 +521,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(parent) = full_path.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
-                std::fs::write(&full_path, &file.content)?;
+                oxide_types::atomic_io::atomic_write(&full_path, file.content.as_bytes())?;
             }
             println!(
                 "ODB++ Export Completed: {} files written to {}",
@@ -544,7 +546,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let content = oxide_types::format::SnxSchematic::new(sheet.clone())
                             .write_string()
                             .map_err(|e| format!("Failed to serialize schematic: {e}"))?;
-                        std::fs::write(&out_path, content)?;
+                        oxide_types::atomic_io::atomic_write(&out_path, content.as_bytes())?;
                         println!("Wrote native schematic to {}", out_path.display());
                     }
                 }
@@ -560,7 +562,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let content = oxide_types::format::SnxPcb::new(board.clone())
                             .write_string()
                             .map_err(|e| format!("Failed to serialize PCB: {e}"))?;
-                        std::fs::write(&out_path, content)?;
+                        oxide_types::atomic_io::atomic_write(&out_path, content.as_bytes())?;
                         println!("Wrote native PCB board to {}", out_path.display());
                     }
                 }
@@ -571,7 +573,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                     if let Some(out_path) = out {
                         let json = serde_json::to_string_pretty(symbols)?;
-                        std::fs::write(&out_path, json)?;
+                        oxide_types::atomic_io::atomic_write(&out_path, json.as_bytes())?;
                         println!("Wrote native symbol library to {}", out_path.display());
                     }
                 }
@@ -582,7 +584,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                     if let Some(out_path) = out {
                         let json = serde_json::to_string_pretty(fps)?;
-                        std::fs::write(&out_path, json)?;
+                        oxide_types::atomic_io::atomic_write(&out_path, json.as_bytes())?;
                         println!("Wrote native footprint library to {}", out_path.display());
                     }
                 }
@@ -594,7 +596,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                     if let Some(out_path) = out {
                         let json = serde_json::to_string_pretty(intlib)?;
-                        std::fs::write(&out_path, json)?;
+                        oxide_types::atomic_io::atomic_write(&out_path, json.as_bytes())?;
                         println!("Wrote native integrated library to {}", out_path.display());
                     }
                 }
@@ -604,7 +606,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let pcb = load_board(&board)?;
             let bytes = oxide_altium_importer::export_pcbdoc_bytes(&pcb)
                 .map_err(|e| format!("Altium export failed: {e}"))?;
-            std::fs::write(&out, &bytes)?;
+            oxide_types::atomic_io::atomic_write(&out, &bytes)?;
             println!("Wrote {} bytes to {}", bytes.len(), out.display());
         }
         Commands::ImportGerber { input, out } => {
@@ -649,7 +651,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let text = report.format_report();
             print!("{text}");
             if let Some(out_path) = out {
-                std::fs::write(&out_path, &text)?;
+                oxide_types::atomic_io::atomic_write(&out_path, text.as_bytes())?;
                 eprintln!("Report written to {}", out_path.display());
             }
             if !report.is_clean() {
@@ -878,7 +880,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             let json = serde_json::to_string_pretty(&panel)?;
-            std::fs::write(&out, json)?;
+            oxide_types::atomic_io::atomic_write(&out, json.as_bytes())?;
             println!(
                 "Successfully generated panel ({} boards) to {}",
                 panel.boards.len(),
@@ -890,7 +892,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let pcb = load_board(&board)?;
             let exp = PickAndPlaceExporter::new(PickAndPlaceOptions::default());
             let csv = exp.export(&pcb)?;
-            std::fs::write(&out, csv)?;
+            oxide_types::atomic_io::atomic_write(&out, csv.as_bytes())?;
             println!("Exported Centroid Pick-and-Place file to {}", out.display());
         }
         Commands::Bom { board, out, golden } => {
@@ -948,7 +950,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             if let Some(out_path) = out {
                 let json = serde_json::to_string_pretty(&items)?;
-                std::fs::write(&out_path, json)?;
+                oxide_types::atomic_io::atomic_write(&out_path, json.as_bytes())?;
                 println!("Wrote BOM to {}", out_path.display());
             }
         }
@@ -1009,13 +1011,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::fs::create_dir_all(&out_dir)?;
             let artifacts = oxide_output::mcad_bundle::export_mcad_bundle(&pcb)?;
             let step_path = out_dir.join("board.step");
-            std::fs::write(&step_path, &artifacts.step)?;
+            oxide_types::atomic_io::atomic_write(&step_path, artifacts.step.as_bytes())?;
             println!("Exported STEP AP242 B-Rep: {}", step_path.display());
             let dxf_path = out_dir.join("board.dxf");
-            std::fs::write(&dxf_path, &artifacts.dxf)?;
+            oxide_types::atomic_io::atomic_write(&dxf_path, artifacts.dxf.as_bytes())?;
             println!("Exported DXF (AutoCAD R12): {}", dxf_path.display());
             let idx_path = out_dir.join("board.idx");
-            std::fs::write(&idx_path, &artifacts.idx)?;
+            oxide_types::atomic_io::atomic_write(&idx_path, artifacts.idx.as_bytes())?;
             println!("Exported IDX V6 (OrCAD exchange): {}", idx_path.display());
         }
         Commands::Dru { file, toml } => {
@@ -1048,10 +1050,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
             if let Some(out) = toml {
-                std::fs::write(
-                    &out,
-                    parsed.to_toml().map_err(|e| format!("dru toml: {e}"))?,
-                )?;
+                let toml_text =
+                    parsed.to_toml().map_err(|e| format!("dru toml: {e}"))?;
+                oxide_types::atomic_io::atomic_write(&out, toml_text.as_bytes())?;
                 println!("Wrote TOML carrier: {}", out.display());
             }
         }
@@ -1068,7 +1069,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &config,
             )
             .build();
-            std::fs::write(&out, &deck)?;
+            oxide_types::atomic_io::atomic_write(&out, deck.as_bytes())?;
             println!(
                 "  deck: {} ({} bytes, {} net(s), {} symbol(s))",
                 out.display(),
@@ -1150,7 +1151,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let svg = draftsman
                 .generate_sheet_svg(0, &pcb)
                 .map_err(|e| format!("draftsman svg: {e}"))?;
-            std::fs::write(&out, &svg)?;
+            oxide_types::atomic_io::atomic_write(&out, svg.as_bytes())?;
             println!(
                 "  sheet 0: {} ({} bytes, {} GD&T frame(s))",
                 out.display(),
@@ -1177,11 +1178,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             let html = oxide_output::review::render_review_html(&pcb, sheet.as_ref());
             let dest = out.unwrap_or_else(|| board.with_extension("review.html"));
-            std::fs::write(&dest, &html)?;
+            oxide_types::atomic_io::atomic_write(&dest, html.as_bytes())?;
             println!("  wrote {}: {} bytes", dest.display(), html.len());
         }
-        Commands::Upgrade { file, out } => {
-            println!("Oxide EDA Format Upgrade");
+        Commands::Migrate { file, out } => {
+            println!("Oxide EDA Format Migrate");
             let content = std::fs::read_to_string(&file)?;
             let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
             let upgraded = match ext {
@@ -1212,7 +1213,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map_err(|e| format!("snxpcb write: {e}"))?
                 }
                 other => {
-                    return Err(format!("upgrade expects .snxsch/.snxpcb, got .{other}").into());
+                    return Err(format!("migrate expects .snxsch/.snxpcb, got .{other}").into());
                 }
             };
             let dest = out.unwrap_or_else(|| file.clone());
@@ -1220,8 +1221,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // the write goes through the shared crash-safe atomic writer.
             oxide_types::atomic_io::atomic_write(&dest, upgraded.as_bytes())?;
             println!("  wrote {}: {} bytes", dest.display(), upgraded.len());
-            // Round-trip proof: the migrated payload re-parses.
-            let reparsed = match dest.extension().and_then(|e| e.to_str()).unwrap_or("") {
+            // Round-trip proof: the migrated payload re-parses. The
+            // payload's shape follows the INPUT file's format, not the
+            // output path's extension (`--out foo.txt` of a schematic
+            // is still schematic TOML).
+            let reparsed = match ext {
                 "snxsch" => oxide_types::format::SnxSchematic::parse(&upgraded)
                     .map(|s| s.sheet.version)
                     .map_err(|e| format!("round-trip: {e}"))?,
@@ -1239,7 +1243,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             let glb =
                 oxide_renderer::pcb3d::write_glb(&mesh).map_err(|e| format!("GLB export: {e}"))?;
-            std::fs::write(&out, &glb)?;
+            oxide_types::atomic_io::atomic_write(&out, &glb)?;
             println!(
                 "Exported GLB: {} ({} vertices, {} indices)",
                 out.display(),
@@ -1307,7 +1311,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             let glb =
                 oxide_renderer::pcb3d::write_glb(&mesh).map_err(|e| format!("GLB export: {e}"))?;
-            std::fs::write(&out, &glb)?;
+            oxide_types::atomic_io::atomic_write(&out, &glb)?;
             println!(
                 "Exported flex preview @ {angle_deg}°: {} ({} bend zones)",
                 out.display(),
