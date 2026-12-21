@@ -31,6 +31,14 @@ pub struct McuConsolePanelState {
     pub eth_packet_count: usize,
     pub wifi_rssi_dbm: f64,
     pub ble_connected: bool,
+    /// S2 — firmware image flashed onto the virtual core (path kept so
+    /// `CoSimOrchestrator::flash_firmware` can load it; `None` until the
+    /// user picks an image via "Load Firmware…").
+    pub firmware_path: Option<std::path::PathBuf>,
+    /// S2 — GPIO pin levels mirrored from the flashed firmware after
+    /// each co-sim run (`(pin_name, "High"|"Low")`), rendered in the
+    /// panel so the user observes firmware behaviour without a scope.
+    pub gpio_levels: Vec<(String, String)>,
 }
 
 pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
@@ -78,6 +86,19 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             ),)
             .padding([3, 8])
             .on_press(PanelMsg::SetMcuConsoleTab(McuConsoleTab::NetworkStatus))
+            .style(crate::styles::menu_item(&ctx.tokens)),
+            Space::new().width(8).height(Length::Shrink),
+            button(
+                text(if state.firmware_path.is_some() {
+                    "Reload Firmware"
+                } else {
+                    "Load Firmware…"
+                })
+                .size(10)
+                .color(theme_ext::accent(&ctx.tokens)),
+            )
+            .padding([3, 8])
+            .on_press(PanelMsg::OpenFirmwareDialog)
             .style(crate::styles::menu_item(&ctx.tokens)),
             Space::new().width(8).height(Length::Shrink),
             if state.is_qemu_running {
@@ -151,6 +172,41 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     .padding([2, 6]);
 
     col = col.push(container(status_row).style(crate::styles::panel_card(&ctx.tokens)));
+
+    // S2 — firmware + GPIO observation strip: shows which image is
+    // flashed and the pin levels the firmware last drove (mirrored
+    // from the co-sim pin bridge into panel state).
+    if state.firmware_path.is_some() || !state.gpio_levels.is_empty() {
+        let mut fw_row = row![
+            text(
+                state
+                    .firmware_path
+                    .as_ref()
+                    .map(|p| format!("Firmware: {}", p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string_lossy().to_string())))
+                    .unwrap_or_else(|| "Firmware: —".to_string())
+            )
+            .size(10)
+            .color(theme_ext::text_secondary(&ctx.tokens)),
+            Space::new().width(12).height(Length::Shrink),
+        ];
+        for (pin, level) in &state.gpio_levels {
+            let color = if level == "High" {
+                iced::Color::from_rgb(0.2, 0.8, 0.2)
+            } else {
+                theme_ext::text_secondary(&ctx.tokens)
+            };
+            fw_row = fw_row.push(
+                row![
+                    iced::widget::svg(crate::styles::glyph::dot(color)).width(8).height(8),
+                    Space::new().width(3),
+                    text(format!("{pin}={level}")).size(10).color(color),
+                    Space::new().width(8).height(Length::Shrink),
+                ]
+                .align_y(iced::Alignment::Center),
+            );
+        }
+        col = col.push(container(fw_row).style(crate::styles::panel_card(&ctx.tokens)));
+    }
 
     // Tab Body
     let body_element: Element<'a, PanelMsg> = match state.active_tab {

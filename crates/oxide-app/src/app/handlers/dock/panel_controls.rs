@@ -1440,6 +1440,41 @@ impl Oxide {
                     .push("[Oxide CoSim] QEMU target terminated.".to_string());
                 self.refresh_panel_ctx();
             }
+            crate::panels::PanelMsg::OpenFirmwareDialog => {
+                follow = Task::perform(
+                    async {
+                        rfd::AsyncFileDialog::new()
+                            .set_title("Load Firmware Image")
+                            .add_filter(
+                                "Firmware (*.elf, *.bin, *.axf, *.hex)",
+                                &["elf", "bin", "axf", "hex"],
+                            )
+                            .pick_file()
+                            .await
+                            .map(|f| f.path().to_path_buf())
+                    },
+                    |path| {
+                        // Cancelled pick lands as an empty path; the
+                        // FlashFirmware arm below ignores it.
+                        Message::Dock(crate::dock::DockMessage::Panel(
+                            crate::panels::PanelMsg::FlashFirmware(
+                                path.unwrap_or_default(),
+                            ),
+                        ))
+                    },
+                );
+            }
+            crate::panels::PanelMsg::FlashFirmware(path) => {
+                if !path.as_os_str().is_empty() {
+                    let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
+                    mcu.firmware_path = Some(path.clone());
+                    mcu.uart_output.push(format!(
+                        "[Oxide CoSim] Firmware loaded: {}",
+                        path.display()
+                    ));
+                }
+                self.refresh_panel_ctx();
+            }
             crate::panels::PanelMsg::SetUartInputBuffer(buf) => {
                 self.document_state
                     .panel_ctx

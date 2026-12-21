@@ -1044,6 +1044,15 @@ pub enum PanelMsg {
     SetMcuConsoleTab(super::mcu_console::McuConsoleTab),
     /// Start QEMU MCU and Multi-Domain Co-Simulation
     RunCoSimulation,
+    /// S2 — "Load Firmware…" button: opens the native file dialog
+    /// (rfd) for a firmware image (`.bin` / `.hex` / `.elf`); the
+    /// picked path returns through the Task boundary as
+    /// `FlashFirmware`.
+    OpenFirmwareDialog,
+    /// S2 — firmware image picked (or re-picked): stored on the panel
+    /// state; the next `RunCoSimulation` flashes it onto the virtual
+    /// core, runs it, and mirrors GPIO levels + UART output.
+    FlashFirmware(std::path::PathBuf),
     /// Co-sim result returning through the Task boundary (E6): the
     /// orchestrator steps and the qemu probe run off the canvas
     /// thread; this carries the summary back.
