@@ -6,7 +6,8 @@ license.workspace = true
 
 [dependencies]
 oxide-types = { workspace = true }
-rstar = "0.12"
+rstar = "0.14.0"
+uuid = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
