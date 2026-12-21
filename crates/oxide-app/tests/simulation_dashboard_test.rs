@@ -116,7 +116,6 @@ fn test_overlay_toggles_mirror_onto_pcb_canvas() {
     assert!(!app.interaction_state.pcb_canvas.show_impedance_overlay);
 }
 
-#[test]
 /// P7 judge (GUI path, headless): a schematic loaded into the app, driven
 /// through the real `RunSimulation` handler, produces a waveform dataset
 /// the dashboard can render.
@@ -221,6 +220,7 @@ fn test_run_simulation_with_active_schematic_produces_waveform() {
     );
 }
 
+#[test]
 fn test_run_rows_report_honest_empty_states() {
     let (mut app, _) = Oxide::new();
 

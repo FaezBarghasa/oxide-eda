@@ -242,7 +242,7 @@ fn topoflow_si_audit_meets_all_targets() {
 
             // Spacing measured from the ROUTED geometry, not assumed.
             let spacing = min_polyline_distance(&trace.points, &partner.points);
-            let (z0, zdiff) = z0_at(trace.width_mm, Some(spacing));
+            let (_, zdiff) = z0_at(trace.width_mm, Some(spacing));
             let zdiff = zdiff.expect("spacing present → Z_diff");
             assert!(
                 (zdiff - ZDIFF_TARGET).abs() / ZDIFF_TARGET <= 0.05,

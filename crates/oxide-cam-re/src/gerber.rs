@@ -122,7 +122,9 @@ pub fn parse_gerber(name: &str, text: &str) -> Result<GerberLayer, CamReError> {
                         message: format!("malformed FS code `{rest}`"),
                     })?;
                 } else if let Some(rest) = part.strip_prefix("MO") {
-                    unit_nm_per_raw = if rest.trim().eq_ignore_ascii_case("IN") {
+                    // Standard `%MOIN*%`; tolerate the `%MO:IN*%` variant.
+                    let rest = rest.trim().trim_start_matches(':');
+                    unit_nm_per_raw = if rest.eq_ignore_ascii_case("IN") {
                         25.4e6
                     } else {
                         1e6
@@ -325,11 +327,13 @@ fn parse_command(
                         *last_pos = Some((x, y));
                     }
                     3 => {
-                        // D03: flash at the current position.
+                        // D03: flash at the current position. The position
+                        // is recorded — subsequent D01s draw from here.
                         let (x, y) = parse_coords(x_tok.as_deref(), y_tok.as_deref(), fs, unit_nm_per_raw, last_pos.as_ref());
                         if let Some(code) = *current_dcode {
                             flashes.push(Flash { aperture_dcode: code, x_nm: x, y_nm: y });
                         }
+                        *last_pos = Some((x, y));
                     }
                     10..=99 => {
                         // Aperture select: no coordinates; reset position.

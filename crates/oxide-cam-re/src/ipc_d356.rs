@@ -72,8 +72,8 @@ pub fn parse_ipc_d356(text: &str) -> Result<Vec<Ipcd356Record>, CamReError> {
                 // REF-PIN combined token.
                 terminals.push((pre.to_string(), post.to_string()));
                 i += 1;
-            } else if i + 1 < fields.len() && !fields[i + 1].contains('-') {
-                // REF PIN pair.
+            } else if i + 1 < fields.len() {
+                // REF PIN pair (the PIN may itself contain characters).
                 terminals.push((token.to_string(), fields[i + 1].to_string()));
                 i += 2;
             } else {
@@ -97,12 +97,14 @@ mod tests {
 
     #[test]
     fn parses_named_and_unnamed_nets() {
-        let text = "%356-NETLIST*\n\
-                     * comment line\n\
-                     ! alternate comment\n\
-                     GND R1-1 R2-2 U1-7\n\
-                     /RESET U1-1 J3-1\n\
-                      UNNAMED-REF-ONLY U5-3\n";
+        let text = concat!(
+            "%356-NETLIST*\n",
+            "* comment line\n",
+            "! alternate comment\n",
+            "GND R1-1 R2-2 U1-7\n",
+            "/RESET U1-1 J3-1\n",
+            " SOLO U5-3\n",
+        );
         let records = parse_ipc_d356(text).expect("parse");
         assert_eq!(records.len(), 3);
         assert_eq!(records[0].name, "GND");
@@ -112,7 +114,8 @@ mod tests {
             ("U1".to_string(), "7".to_string()),
         ]);
         assert_eq!(records[1].name, "/RESET");
-        // Altium missing-net case: unnamed record, kept not dropped.
+        // Altium missing-net case: leading whitespace → empty net name,
+        // kept not dropped.
         assert_eq!(records[2].name, "");
         assert_eq!(records[2].terminals.len(), 1);
         let extracted = records[2].to_extracted();
@@ -131,7 +134,8 @@ mod tests {
 
     #[test]
     fn dangling_terminal_errors() {
-        let text = "NET_B R1-\n";
+        // A bare REF with no PIN and no following pair is dangling.
+        let text = "NET_B R1\n";
         let err = parse_ipc_d356(text).unwrap_err();
         assert!(matches!(err, CamReError::Parse { .. }));
     }

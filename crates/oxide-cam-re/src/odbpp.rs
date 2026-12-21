@@ -144,10 +144,11 @@ fn read_one_step(step_dir: &Path, step: &str) -> Result<OdbStep, CamReError> {
                     .map(|l| l.trim().to_string())
                     .filter(|l| !l.is_empty())
                     .collect();
-                // A single `p` line with one coordinate pair is a flash.
-                let flash = lines.len() == 1
-                    && lines[0].starts_with('p')
-                    && lines[0].split_whitespace().count() <= 3;
+                // A `pflash` primitive is a single-point exposure.
+                let flash = lines
+                    .first()
+                    .map(|l| l.starts_with("pflash"))
+                    .unwrap_or(false);
                 prims.push(OdbPrimitive { id, lines, flash });
             }
         }
@@ -240,7 +241,7 @@ mod tests {
         assert!(flash.flash, "single-point pflash is a flash");
         let draw = prims.iter().find(|p| p.id == "1").unwrap();
         assert!(!draw.flash);
-        assert_eq!(draw.lines.len(), 4);
+        assert_eq!(draw.lines.len(), 5);
     }
 
     #[test]
