@@ -8988,6 +8988,7 @@ dependencies = [
  "oxide-erc-dsl",
  "oxide-gfx",
  "oxide-library",
+ "oxide-mcu",
  "oxide-ml",
  "oxide-net",
  "oxide-output",

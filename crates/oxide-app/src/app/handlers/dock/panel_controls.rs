@@ -1348,7 +1348,145 @@ impl Oxide {
                 self.document_state.panel_ctx.mcu_console_state.active_tab = *tab;
                 self.refresh_panel_ctx();
             }
+            crate::panels::PanelMsg::OpenFirmwareDialog => {
+                // S2 — native file dialog for a firmware image. The
+                // picked path returns through the Task boundary as
+                // `FlashFirmware` (same pattern as the keymap import).
+                follow = Task::future(async {
+                    let picked = rfd::AsyncFileDialog::new()
+                        .set_title("Load MCU Firmware")
+                        .add_filter("Firmware image", &["bin", "hex", "elf"])
+                        .pick_file()
+                        .await;
+                    match picked {
+                        Some(f) => Message::Dock(crate::dock::DockMessage::Panel(
+                            crate::panels::PanelMsg::FlashFirmware(f.path().to_path_buf()),
+                        )),
+                        None => Message::Noop,
+                    }
+                });
+            }
+            crate::panels::PanelMsg::FlashFirmware(path) => {
+                // S2 — record the image; the flash itself happens on
+                // the next `RunCoSimulation` (which also runs the
+                // firmware and mirrors GPIO/UART into panel state).
+                let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
+                match std::fs::metadata(path) {
+                    Ok(meta) => {
+                        mcu.firmware_path = Some(path.clone());
+                        mcu.gpio_levels.clear();
+                        let name = path
+                            .file_name()
+                            .map(|f| f.to_string_lossy().to_string())
+                            .unwrap_or_else(|| path.to_string_lossy().to_string());
+                        mcu.uart_output.push(format!(
+                            "[Oxide CoSim] Firmware loaded: {name} ({} bytes) — press Start Co-Sim to flash & run.",
+                            meta.len()
+                        ));
+                    }
+                    Err(e) => {
+                        mcu.uart_output
+                            .push(format!("[Oxide CoSim] Firmware load failed: {e}"));
+                    }
+                }
+                self.refresh_panel_ctx();
+            }
             crate::panels::PanelMsg::RunCoSimulation => {
+                // S2 — flash + run the loaded firmware synchronously
+                // first: loading and executing a few hundred
+                // instructions is deterministic and fast, so the
+                // canvas thread does it directly and the observable
+                // behaviour (GPIO levels, UART bytes) lands in panel
+                // state without a Task boundary. The qemu probe and
+                // the timeline stepping still run off-thread below.
+                let firmware_path = self
+                    .document_state
+                    .panel_ctx
+                    .mcu_console_state
+                    .firmware_path
+                    .clone();
+                if let Some(path) = firmware_path {
+                    let mut orch = oxide_cosim::CoSimOrchestrator::new(1e-6);
+                    // Register PA0..PA7 / PB0..PB7 bridges so firmware
+                    // GPIO writes have somewhere to land.
+                    for i in 0..8usize {
+                        orch.pin_bridge.register_pin(
+                            format!("PA{i}"),
+                            oxide_cosim::PinFunction::GpioOutput,
+                            None,
+                        );
+                        orch.pin_bridge.register_pin(
+                            format!("PB{i}"),
+                            oxide_cosim::PinFunction::GpioOutput,
+                            None,
+                        );
+                    }
+                    let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
+                    match oxide_mcu::firmware::FirmwareImage::inspect(
+                        &path,
+                        oxide_mcu::firmware::McuTarget::Stm32F4,
+                    ) {
+                        Ok(image) => {
+                            match orch.flash_firmware(&image) {
+                                Ok(()) => {
+                                    orch.run_firmware(512);
+                                    orch.sync_gpio_to_pin_bridge();
+                                    orch.sync_uart_from_cpu();
+                                    mcu.gpio_levels = orch
+                                        .pin_bridge
+                                        .pins
+                                        .iter()
+                                        .filter(|(_, p)| {
+                                            p.function == oxide_cosim::PinFunction::GpioOutput
+                                        })
+                                        .map(|(name, p)| {
+                                            (
+                                                name.clone(),
+                                                if p.level == oxide_cosim::LogicLevel::High {
+                                                    "High"
+                                                } else {
+                                                    "Low"
+                                                }
+                                                .to_string(),
+                                            )
+                                        })
+                                        .collect();
+                                    mcu.gpio_levels.sort();
+                                    let bytes: Vec<u8> =
+                                        orch.virtual_uart.tx_buffer.iter().copied().collect();
+                                    if !bytes.is_empty() {
+                                        mcu.uart_output.push(String::from_utf8_lossy(&bytes).to_string());
+                                    }
+                                    let high: Vec<&str> = mcu
+                                        .gpio_levels
+                                        .iter()
+                                        .filter(|(_, l)| l == "High")
+                                        .map(|(n, _)| n.as_str())
+                                        .collect();
+                                    mcu.uart_output.push(format!(
+                                        "[Oxide CoSim] Flashed & ran firmware ({} instructions, {} GPIO bridges; High: {}).",
+                                        orch.stats.mcu_cycles,
+                                        orch.pin_bridge.pins.len(),
+                                        if high.is_empty() {
+                                            "none".to_string()
+                                        } else {
+                                            high.join(", ")
+                                        },
+                                    ));
+                                }
+                                Err(e) => {
+                                    mcu.uart_output
+                                        .push(format!("[Oxide CoSim] Flash failed: {e}"));
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            mcu.uart_output
+                                .push(format!("[Oxide CoSim] Firmware inspect failed: {e}"));
+                        }
+                    }
+                    self.refresh_panel_ctx();
+                }
                 // E hard invariant: orchestrator stepping and the
                 // qemu-system-arm probe run off the canvas thread in
                 // a `spawn_blocking` task; the summary returns through
