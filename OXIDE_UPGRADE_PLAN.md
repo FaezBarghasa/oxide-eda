@@ -52,12 +52,12 @@ Pending (defined, gated, not built): B6, B8, B9, B10, B11, B12, C1–C6, D1–D6
 | **P14** | Altium write-back | ✅ | exporter.rs CFB writer; round-trip test passes; CLI export-altium |
 | **P15** | Niche capabilities | ✅ | docs/NICHE_CAPABILITIES.md defers all 4 with reasons |
 | **P16** | Engineering rigour | ✅ | fmt/clippy/async/loom/miri all green (miri on nightly: 3+2 passed, 39s loom-sync) |
-| **D1** | TopoFlow-GPU Phase 1 | 🟡 | Sinkhorn anneal solver done (oxide-topoflow); PDHG transport loop pending |
+| **D1** | TopoFlow-GPU Phase 1 | ✅ | oxide-topoflow 12 tests; 400-pin BGA + DDR bus Phase 1 <5 s with flux + locked pin-swaps + vias, plane-mask & via-stackup invariants hold |
 | **D2** | TopoFlow-GPU Phase 2 | ✅ | topoflow_e2e_test 3 passed (0 DRC, 100% completion, certificate) |
-| **D3** | Native integration | 🟡 | Router tests pass + TopoFlow route end-to-end native |
-| **D4** | Verification bar | 🟡 | `kicad-cli pcb drc` 0 errors; <60 s; SI audit passes |
+| **D3** | Native integration | ✅ | bridge 3 tests incl. native `RoutingEngine::route_topoflow`; oxide-router 50 lib tests green |
+| **D4** | Verification bar | ✅ | kicad-cli 10.0.9 DRC 0 errors/0 unconnected; <60 s gates; SI audit (BemFieldSolver) passes; baseline vs FreeRouting 2.5.0 in docs/TOPOFLOW_BASELINE.md |
 | **D5** | Honest floor | ✅ | oxide-topoflow: escape bound + InfeasibilityCertificate; 6 tests pass |
-| **D6** | Prototype → Rust/wgpu | 🟡 | Rust reproduces Python results; `.py` solver deleted |
+| **D6** | Prototype → Rust/wgpu | ✅ | numpy/CPU scaffold validated Rust≡Python (poses ≤0.05 mm, pin-swaps exact, via membership, flux plane-mask pattern); golden_phase1_test permanent; scaffold deleted (D6.5) |
 | **E1** | `oxide-doc` .doc* codec + gzip | ✅ | Round-trip gzipped `.docsch` token-for-token; 6 tests green, clippy clean |
 | **E2** | Engine save/load wiring | ✅ | Engine open/save .docsch subset round-trip; doc_io 2 tests |
 | **E3** | DCR sanity-check hook | ✅ | validate_clearance ERR clr lines; oxide-doc 8 tests |
