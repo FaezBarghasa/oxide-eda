@@ -27,7 +27,10 @@ pub enum Aperture {
     Rect { width_nm: i64, height_nm: i64 },
     /// Polygonal aperture — `P<vertices>,<rotation>,…` (macro body vertices
     /// are not expanded; the vertex count and rotation are kept).
-    Polygon { vertex_count: usize, rotation_deg: f64 },
+    Polygon {
+        vertex_count: usize,
+        rotation_deg: f64,
+    },
 }
 
 /// A D03 flash (exposure of one aperture at one position).
@@ -146,8 +149,15 @@ pub fn parse_gerber(name: &str, text: &str) -> Result<GerberLayer, CamReError> {
                 continue;
             }
             parse_command(
-                part, &fs, unit_nm_per_raw, &mut current_dcode, &mut last_pos,
-                &mut mode_linear, &mut arc_cw, &mut flashes, &mut draws,
+                part,
+                &fs,
+                unit_nm_per_raw,
+                &mut current_dcode,
+                &mut last_pos,
+                &mut mode_linear,
+                &mut arc_cw,
+                &mut flashes,
+                &mut draws,
             );
         }
     }
@@ -188,8 +198,10 @@ fn parse_fs(rest: &str) -> Option<FsState> {
             'A' => fs.absolute = true,
             'I' => fs.absolute = false,
             'X' | 'Y' => {
-                let int_digits = chars.get(i + 1).and_then(|c| c.to_digit(10)).unwrap_or(6) as usize;
-                let dec_digits = chars.get(i + 2).and_then(|c| c.to_digit(10)).unwrap_or(0) as usize;
+                let int_digits =
+                    chars.get(i + 1).and_then(|c| c.to_digit(10)).unwrap_or(6) as usize;
+                let dec_digits =
+                    chars.get(i + 2).and_then(|c| c.to_digit(10)).unwrap_or(0) as usize;
                 if chars[i] == 'X' {
                     fs.x_int = int_digits;
                     fs.x_dec = dec_digits;
@@ -282,11 +294,20 @@ fn parse_command(
                 }
             }
             b'G' => {
-                let code: String = part[i + 1..].chars().take_while(|c| c.is_ascii_digit()).collect();
+                let code: String = part[i + 1..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect();
                 match code.as_str() {
                     "01" => *mode_linear = true,
-                    "02" => { *mode_linear = false; *arc_cw = true; }
-                    "03" => { *mode_linear = false; *arc_cw = false; }
+                    "02" => {
+                        *mode_linear = false;
+                        *arc_cw = true;
+                    }
+                    "03" => {
+                        *mode_linear = false;
+                        *arc_cw = false;
+                    }
                     _ => {}
                 }
                 i += 1 + code.len();
@@ -304,7 +325,13 @@ fn parse_command(
                         // D01: expose at the current position. After a
                         // previous position this is a DRAW segment; without
                         // one it is a flash.
-                        let (x, y) = parse_coords(x_tok.as_deref(), y_tok.as_deref(), fs, unit_nm_per_raw, last_pos.as_ref());
+                        let (x, y) = parse_coords(
+                            x_tok.as_deref(),
+                            y_tok.as_deref(),
+                            fs,
+                            unit_nm_per_raw,
+                            last_pos.as_ref(),
+                        );
                         if let Some(code) = *current_dcode {
                             if let Some((px, py)) = *last_pos {
                                 if px != x || py != y {
@@ -316,22 +343,42 @@ fn parse_command(
                                     });
                                 }
                             } else {
-                                flashes.push(Flash { aperture_dcode: code, x_nm: x, y_nm: y });
+                                flashes.push(Flash {
+                                    aperture_dcode: code,
+                                    x_nm: x,
+                                    y_nm: y,
+                                });
                             }
                         }
                         *last_pos = Some((x, y));
                     }
                     2 => {
                         // D02: stroke to the current position (no geometry).
-                        let (x, y) = parse_coords(x_tok.as_deref(), y_tok.as_deref(), fs, unit_nm_per_raw, last_pos.as_ref());
+                        let (x, y) = parse_coords(
+                            x_tok.as_deref(),
+                            y_tok.as_deref(),
+                            fs,
+                            unit_nm_per_raw,
+                            last_pos.as_ref(),
+                        );
                         *last_pos = Some((x, y));
                     }
                     3 => {
                         // D03: flash at the current position. The position
                         // is recorded — subsequent D01s draw from here.
-                        let (x, y) = parse_coords(x_tok.as_deref(), y_tok.as_deref(), fs, unit_nm_per_raw, last_pos.as_ref());
+                        let (x, y) = parse_coords(
+                            x_tok.as_deref(),
+                            y_tok.as_deref(),
+                            fs,
+                            unit_nm_per_raw,
+                            last_pos.as_ref(),
+                        );
                         if let Some(code) = *current_dcode {
-                            flashes.push(Flash { aperture_dcode: code, x_nm: x, y_nm: y });
+                            flashes.push(Flash {
+                                aperture_dcode: code,
+                                x_nm: x,
+                                y_nm: y,
+                            });
                         }
                         *last_pos = Some((x, y));
                     }
@@ -421,11 +468,16 @@ mod tests {
         assert_eq!(layer.apertures.len(), 2);
         assert!(matches!(
             layer.apertures.get(&10),
-            Some(Aperture::Circle { diameter_nm: 500_000 })
+            Some(Aperture::Circle {
+                diameter_nm: 500_000
+            })
         ));
         assert!(matches!(
             layer.apertures.get(&11),
-            Some(Aperture::Rect { width_nm: 1_000_000, height_nm: 500_000 })
+            Some(Aperture::Rect {
+                width_nm: 1_000_000,
+                height_nm: 500_000
+            })
         ));
         // Two D03 flashes (0 and 1.0 mm) + one D01 draw (the D01 after a
         // D02 is a segment, not a flash).
@@ -456,12 +508,18 @@ mod tests {
         assert_eq!(code, 12);
         assert!(matches!(
             ap,
-            Aperture::Oval { width_nm: 300_000, height_nm: 600_000 }
+            Aperture::Oval {
+                width_nm: 300_000,
+                height_nm: 600_000
+            }
         ));
         let (_, ap) = parse_add("13P,16,90").expect("polygon");
         assert!(matches!(
             ap,
-            Aperture::Polygon { vertex_count: 16, rotation_deg: 90.0 }
+            Aperture::Polygon {
+                vertex_count: 16,
+                rotation_deg: 90.0
+            }
         ));
     }
 

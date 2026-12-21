@@ -6,9 +6,9 @@
 //! co-simulation is deterministic — two runs of the same image produce
 //! byte-identical observable state, because nothing depends on a wall clock.
 
+use oxide_cosim::CoSimOrchestrator;
 use oxide_mcu::firmware::{FirmwareImage, McuTarget};
 use oxide_mcu::pin_bridge::{LogicLevel, PinFunction};
-use oxide_cosim::CoSimOrchestrator;
 use std::path::PathBuf;
 
 /// LED firmware: `LDR R0,=GPIOA_BSRR ; MOVS R1,#(1<<5) ; STR R1,[R0] ; B .`
@@ -48,11 +48,8 @@ fn test_firmware_runs_against_simulated_gpio_and_output_asserted() {
         FirmwareImage::inspect(&path, McuTarget::Stm32F4).expect("inspect LED firmware image");
 
     let mut orch = CoSimOrchestrator::new(1e-6);
-    orch.pin_bridge.register_pin(
-        "PA5",
-        PinFunction::GpioOutput,
-        Some("NET_LED".to_string()),
-    );
+    orch.pin_bridge
+        .register_pin("PA5", PinFunction::GpioOutput, Some("NET_LED".to_string()));
 
     // Flash + run: the core really executes the instructions.
     orch.flash_firmware(&image).expect("flash firmware");
@@ -88,7 +85,11 @@ fn test_firmware_uart_output_reaches_virtual_terminal() {
     orch.sync_uart_from_cpu();
 
     let bytes: Vec<u8> = orch.virtual_uart.tx_buffer.iter().copied().collect();
-    assert_eq!(bytes, vec![b'H', b'I'], "USART DR writes must reach the virtual UART");
+    assert_eq!(
+        bytes,
+        vec![b'H', b'I'],
+        "USART DR writes must reach the virtual UART"
+    );
 }
 
 #[test]
@@ -99,7 +100,8 @@ fn test_cosimulation_is_deterministic_no_wall_clock() {
 
     let run = || {
         let mut orch = CoSimOrchestrator::new(1e-6);
-        orch.pin_bridge.register_pin("PA5", PinFunction::GpioOutput, None);
+        orch.pin_bridge
+            .register_pin("PA5", PinFunction::GpioOutput, None);
         orch.flash_firmware(&image).unwrap();
         orch.run_firmware(32);
         orch.sync_gpio_to_pin_bridge();
@@ -127,7 +129,11 @@ fn test_flash_and_reset_lifecycle() {
     let image = FirmwareImage::inspect(&path, McuTarget::Stm32F4).unwrap();
 
     let mut orch = CoSimOrchestrator::new(1e-6);
-    assert_eq!(orch.run_firmware(16), 0, "no firmware flashed → nothing executes");
+    assert_eq!(
+        orch.run_firmware(16),
+        0,
+        "no firmware flashed → nothing executes"
+    );
 
     orch.flash_firmware(&image).unwrap();
     assert!(orch.cpu.is_some(), "flash must install the virtual core");

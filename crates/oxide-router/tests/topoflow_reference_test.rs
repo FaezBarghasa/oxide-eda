@@ -16,7 +16,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use oxide_router::topoflow::{
-    Board, BgaSpec, Component, DesignRules, LayerKind, Net, Pad, Phase1Config, StackupLayer,
+    BgaSpec, Board, Component, DesignRules, LayerKind, Net, Pad, Phase1Config, StackupLayer,
     run_topoflow,
 };
 
@@ -63,7 +63,10 @@ fn grid_pos(row: usize, col: usize) -> (f64, f64) {
     // BGA centred at (50, 40) on a 100×80 board.
     let origin_x = 50.0 - (BGA_COLS as f64 - 1.0) * PITCH_MM / 2.0;
     let origin_y = 40.0 - (BGA_ROWS as f64 - 1.0) * PITCH_MM / 2.0;
-    (origin_x + col as f64 * PITCH_MM, origin_y + row as f64 * PITCH_MM)
+    (
+        origin_x + col as f64 * PITCH_MM,
+        origin_y + row as f64 * PITCH_MM,
+    )
 }
 
 /// D4.1 reference-board fixture: 40×40 BGA + 360-net documented netlist
@@ -124,13 +127,34 @@ fn reference_board() -> Board {
 
     // 64-bit DDR4: DQ0..DQ63 single-ended.
     for i in 0..64 {
-        push_net(format!("DDR_DQ{i}"), 0.1016, true, None, &mut nets, &mut pads);
+        push_net(
+            format!("DDR_DQ{i}"),
+            0.1016,
+            true,
+            None,
+            &mut nets,
+            &mut pads,
+        );
     }
     // 8× DQS differential pairs.
     for i in 0..8 {
         let t = nets.len();
-        push_net(format!("DDR_DQS{i}"), 0.1016, true, None, &mut nets, &mut pads);
-        push_net(format!("DDR_DQS{i}B"), 0.1016, true, Some(t), &mut nets, &mut pads);
+        push_net(
+            format!("DDR_DQS{i}"),
+            0.1016,
+            true,
+            None,
+            &mut nets,
+            &mut pads,
+        );
+        push_net(
+            format!("DDR_DQS{i}B"),
+            0.1016,
+            true,
+            Some(t),
+            &mut nets,
+            &mut pads,
+        );
         if let Some(first) = nets.get_mut(t) {
             first.diff_pair_partner = Some(t + 1);
         }
@@ -138,8 +162,22 @@ fn reference_board() -> Board {
     // 8× SerDes differential pairs.
     for i in 0..8 {
         let t = nets.len();
-        push_net(format!("SERDES{i}P"), 0.1016, true, None, &mut nets, &mut pads);
-        push_net(format!("SERDES{i}N"), 0.1016, true, Some(t), &mut nets, &mut pads);
+        push_net(
+            format!("SERDES{i}P"),
+            0.1016,
+            true,
+            None,
+            &mut nets,
+            &mut pads,
+        );
+        push_net(
+            format!("SERDES{i}N"),
+            0.1016,
+            true,
+            Some(t),
+            &mut nets,
+            &mut pads,
+        );
         if let Some(first) = nets.get_mut(t) {
             first.diff_pair_partner = Some(t + 1);
         }
@@ -393,7 +431,10 @@ fn pad_pin_names(board: &Board) -> std::collections::HashMap<usize, String> {
     let mut map = std::collections::HashMap::new();
     for net in &board.nets {
         for (i, pid) in net.pad_ids.iter().enumerate() {
-            map.insert(*pid, format!("P{}{}", net.id, if i == 0 { 'a' } else { 'b' }));
+            map.insert(
+                *pid,
+                format!("P{}{}", net.id, if i == 0 { 'a' } else { 'b' }),
+            );
         }
     }
     map
@@ -446,15 +487,16 @@ fn parse_ses_metrics(ses: &str) -> (usize, usize, f64) {
                     let mut k = start + 4;
                     let mut pts: Vec<(f64, f64)> = Vec::new();
                     while k + 1 < tokens.len() && tokens[k] != ")" {
-                        if let (Some(x), Some(y)) = (tokens.get(k), tokens.get(k + 1)) {
-                            if let (Ok(xv), Ok(yv)) = (x.parse::<f64>(), y.parse::<f64>()) {
-                                pts.push((xv, yv));
-                            }
+                        if let (Some(x), Some(y)) = (tokens.get(k), tokens.get(k + 1))
+                            && let (Ok(xv), Ok(yv)) = (x.parse::<f64>(), y.parse::<f64>())
+                        {
+                            pts.push((xv, yv));
                         }
                         k += 2;
                     }
                     for w in pts.windows(2) {
-                        wirelength_um += ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2)).sqrt();
+                        wirelength_um +=
+                            ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2)).sqrt();
                     }
                 }
             }

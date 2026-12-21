@@ -233,7 +233,14 @@ impl Oxide {
         // the on-disk INCOMPLETE header describing a different project state than
         // the file it is attached to — the very fab hazard #431 exists to
         // prevent, just relocated from "no header" to "wrong header".
+        //
+        // Format: the INCOMPLETE header is a `# `-marked comment block, and the
+        // Protel machine format has no comment syntax (its contract is that an
+        // incomplete note never puts a comment in the file). The partial export
+        // is exactly the human/importer-facing case — "do not import as if it
+        // were complete" — so it is written as the annotated Listing instead.
         let options = NetlistOptions {
+            format: oxide_output::NetlistFormat::Listing,
             incomplete_note: Some(prompt.messages),
             ..NetlistOptions::default()
         };

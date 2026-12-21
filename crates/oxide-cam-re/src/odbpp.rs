@@ -14,10 +14,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use oxide_types::CamLayerType;
 use serde::{Deserialize, Serialize};
 
-use crate::{CamReError, detect_layer_type};
+use crate::CamReError;
 
 /// One ODB++ layer inventory entry from `matrix/matrix`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -94,7 +93,11 @@ pub fn read_odbpp(root: &Path, step: Option<&str>) -> Result<OdbStep, CamReError
             line: 0,
             message: format!("no ODB++ step with matrix/ found under {}", root.display()),
         })?;
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         read_one_step(&path, &name)?
     };
     Ok(steps_dir)
@@ -172,7 +175,9 @@ fn read_one_step(step_dir: &Path, step: &str) -> Result<OdbStep, CamReError> {
                 if let Some(rest) = first.strip_prefix('N') {
                     let net_name = format!("net-{rest}");
                     for prim in fields {
-                        map.entry(net_name.clone()).or_default().push(prim.to_string());
+                        map.entry(net_name.clone())
+                            .or_default()
+                            .push(prim.to_string());
                     }
                 }
             }
@@ -180,7 +185,8 @@ fn read_one_step(step_dir: &Path, step: &str) -> Result<OdbStep, CamReError> {
         nets.insert(layer.name.clone(), map);
     }
 
-    let _ = detect_layer_type(step); // ODB++ names its own layers; detection skipped.
+    // ODB++ names its own layers in the matrix file, so filename-based
+    // layer detection (used by the Gerber/Excellon paths) is skipped here.
 
     Ok(OdbStep {
         step: step.to_string(),
@@ -214,11 +220,7 @@ mod tests {
             "pline 1\n0 0\n1 0\n1 1\n0 0\n",
         )
         .unwrap();
-        std::fs::write(
-            root.join("top/top/netlist"),
-            "N1 0\nN1 1\nN2 1\n",
-        )
-        .unwrap();
+        std::fs::write(root.join("top/top/netlist"), "N1 0\nN1 1\nN2 1\n").unwrap();
         std::fs::create_dir_all(root.join("top/L2_GND")).unwrap();
         std::fs::create_dir_all(root.join("top/bot")).unwrap();
     }

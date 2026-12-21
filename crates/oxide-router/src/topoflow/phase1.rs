@@ -121,11 +121,7 @@ pub fn run_phase1(board: &Board, cfg: &Phase1Config) -> Result<Phase1Output, Top
                 flux_x[idx] += dx;
                 flux_y[idx] += dy;
             }
-            if net.high_speed
-                && num_layers > 1
-                && layer_slot > 0
-                && layer_id != signal_layers[0]
-            {
+            if net.high_speed && num_layers > 1 && layer_slot > 0 && layer_id != signal_layers[0] {
                 vias.push(ViaCandidate {
                     net_id: net.id,
                     x_mm: (p0.x_mm + p1.x_mm) * 0.5,

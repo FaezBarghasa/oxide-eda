@@ -113,7 +113,11 @@ pub enum Phase1Error {
     /// A high-speed net's flux crossed a plane split (plane-mask violation).
     PlaneMaskViolation { net_id: usize },
     /// A flux jumped a disallowed layer pair (via-stackup violation).
-    ViaStackupViolation { net_id: usize, from: usize, to: usize },
+    ViaStackupViolation {
+        net_id: usize,
+        from: usize,
+        to: usize,
+    },
     /// PDHG did not converge within the iteration budget.
     NotConverged { residual: f32 },
 }
@@ -173,11 +177,13 @@ pub fn run_phase1(
 /// Solves ∇²ψ = −ρ_comp (electrostatics) and −κ∇²T = Q (thermal) via the
 /// same 2D FFT Poisson solver, then nudges non-fixed components down the
 /// electrostatic gradient (overlap removal) and toward cooler regions.
-fn electrostatic_thermal_place(components: &[ComponentSpec], n: usize, cfg: &Phase1Config) -> Vec<(f64, f64, f64)> {
-    let mut poses: Vec<(f64, f64, f64)> = components
-        .iter()
-        .map(|c| (c.x_mm, c.y_mm, 0.0))
-        .collect();
+fn electrostatic_thermal_place(
+    components: &[ComponentSpec],
+    n: usize,
+    cfg: &Phase1Config,
+) -> Vec<(f64, f64, f64)> {
+    let mut poses: Vec<(f64, f64, f64)> =
+        components.iter().map(|c| (c.x_mm, c.y_mm, 0.0)).collect();
     if components.is_empty() {
         return poses;
     }
@@ -210,10 +216,8 @@ fn electrostatic_thermal_place(components: &[ComponentSpec], n: usize, cfg: &Pha
         if c.fixed {
             continue;
         }
-        let gx = ((c.x_mm / board_w) * (n as f64 - 1.0))
-            .clamp(1.0, (n - 2) as f64) as usize;
-        let gy = ((c.y_mm / board_h) * (n as f64 - 1.0))
-            .clamp(1.0, (n - 2) as f64) as usize;
+        let gx = ((c.x_mm / board_w) * (n as f64 - 1.0)).clamp(1.0, (n - 2) as f64) as usize;
+        let gy = ((c.y_mm / board_h) * (n as f64 - 1.0)).clamp(1.0, (n - 2) as f64) as usize;
         let cell = gy * n + gx;
         // Electrostatic gradient pushes overlapping components apart.
         let grad_x = (elec[cell + 1].re - elec[cell - 1].re) * 0.5;
@@ -221,10 +225,12 @@ fn electrostatic_thermal_place(components: &[ComponentSpec], n: usize, cfg: &Pha
         // Thermal gradient pulls toward cooler regions (negative of T grad).
         let tgrad_x = (therm[cell + 1].re - therm[cell - 1].re) * 0.5;
         let tgrad_y = (therm[cell + n].re - therm[cell - n].re) * 0.5;
-        poses[idx].0 = (c.x_mm - grad_x as f64 * cfg.lambda_elec as f64 * 0.05
+        poses[idx].0 = (c.x_mm
+            - grad_x as f64 * cfg.lambda_elec as f64 * 0.05
             - tgrad_x as f64 * cfg.lambda_therm as f64 * 0.02)
             .clamp(0.0, board_w);
-        poses[idx].1 = (c.y_mm - grad_y as f64 * cfg.lambda_elec as f64 * 0.05
+        poses[idx].1 = (c.y_mm
+            - grad_y as f64 * cfg.lambda_elec as f64 * 0.05
             - tgrad_y as f64 * cfg.lambda_therm as f64 * 0.02)
             .clamp(0.0, board_h);
     }
@@ -300,11 +306,7 @@ fn pdhg_transport(
                         let fy = flux_y[off + cell] - cfg.tau * gy;
                         // Beckmann shrinkage: soft-threshold by cost.
                         let mag = (fx * fx + fy * fy).sqrt();
-                        let shrink = if mag > cost {
-                            (mag - cost) / mag
-                        } else {
-                            0.0
-                        };
+                        let shrink = if mag > cost { (mag - cost) / mag } else { 0.0 };
                         flux_x[off + cell] = fx * shrink;
                         flux_y[off + cell] = fy * shrink;
                     }
@@ -460,7 +462,7 @@ fn check_plane_masks(
                     .zip(&flux_y[off..off + cells])
                     .map(|(a, b)| a * a + b * b)
                     .sum::<f32>())
-                    .sqrt();
+                .sqrt();
                 if flux > 1e-2 {
                     return Err(Phase1Error::PlaneMaskViolation { net_id });
                 }
@@ -520,7 +522,7 @@ fn fft_2d_poisson_in_place(buf: &mut [Complex<f32>], n: usize) {
             let lambda = 2.0 * (1.0 - (2.0 * std::f32::consts::PI * kx as f32 / n as f32).cos())
                 + 2.0 * (1.0 - (2.0 * std::f32::consts::PI * ky as f32 / n as f32).cos());
             if lambda > 1e-6 {
-                buf[r * n + c] = buf[r * n + c] / lambda;
+                buf[r * n + c] /= lambda;
             }
         }
     }

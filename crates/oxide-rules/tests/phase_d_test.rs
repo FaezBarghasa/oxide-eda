@@ -297,40 +297,50 @@ fn shipped_default_rules_validate_wire_bonds() {
     let rf = cm
         .resolve_wire_bonding_rule("RF_IN", Some("RF"), None)
         .expect("RF net-class rule must resolve");
-    assert_eq!(rf.max_length_um, 1500, "RF override narrows max loop length");
+    assert_eq!(
+        rf.max_length_um, 1500,
+        "RF override narrows max loop length"
+    );
 
     // In-window bond passes DRC.
     assert!(
-        cm.validate_wire_bond("BOND_1", None, None, 1200, 150).is_ok(),
+        cm.validate_wire_bond("BOND_1", None, None, 1200, 150)
+            .is_ok(),
         "in-window bond passes"
     );
     // Too short / too long fail.
     assert!(
-        cm.validate_wire_bond("BOND_1", None, None, 300, 150).is_err(),
+        cm.validate_wire_bond("BOND_1", None, None, 300, 150)
+            .is_err(),
         "short bond fails"
     );
     assert!(
-        cm.validate_wire_bond("BOND_1", None, None, 4000, 150).is_err(),
+        cm.validate_wire_bond("BOND_1", None, None, 4000, 150)
+            .is_err(),
         "long bond fails"
     );
     // Pitch below the floor fails.
     assert!(
-        cm.validate_wire_bond("BOND_1", None, None, 1200, 50).is_err(),
+        cm.validate_wire_bond("BOND_1", None, None, 1200, 50)
+            .is_err(),
         "tight pitch fails"
     );
     // The global window honours 2000 µm:
     assert!(
-        cm.validate_wire_bond("BOND_1", None, None, 2000, 200).is_ok(),
+        cm.validate_wire_bond("BOND_1", None, None, 2000, 200)
+            .is_ok(),
         "2000 µm fits the global window"
     );
     // …but the same bond is too long for the RF class window:
     assert!(
-        cm.validate_wire_bond("RF_IN", Some("RF"), None, 2000, 200).is_err(),
+        cm.validate_wire_bond("RF_IN", Some("RF"), None, 2000, 200)
+            .is_err(),
         "2000 µm exceeds the RF window"
     );
     // …and RF's tighter pitch floor rejects a 100 µm pitch:
     assert!(
-        cm.validate_wire_bond("RF_IN", Some("RF"), None, 1200, 100).is_err(),
+        cm.validate_wire_bond("RF_IN", Some("RF"), None, 1200, 100)
+            .is_err(),
         "100 µm pitch is below the RF floor"
     );
 }

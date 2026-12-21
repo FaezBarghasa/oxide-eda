@@ -77,12 +77,11 @@ pub fn parse_excellon(name: &str, text: &str) -> Result<ExcellonDrill, CamReErro
     let mut file_format: Option<(usize, usize)> = None;
     for raw_line in text.lines() {
         let line = raw_line.trim();
-        if let Some(fmt) = line.strip_prefix(";FILE_FORMAT=") {
-            if let Some((a, b)) = fmt.trim_end_matches('%').trim().split_once(':')
-                && let (Some(i), Some(m)) = (a.trim().parse().ok(), b.trim().parse().ok())
-            {
-                file_format = Some((i, m));
-            }
+        if let Some(fmt) = line.strip_prefix(";FILE_FORMAT=")
+            && let Some((a, b)) = fmt.trim_end_matches('%').trim().split_once(':')
+            && let (Some(i), Some(m)) = (a.trim().parse().ok(), b.trim().parse().ok())
+        {
+            file_format = Some((i, m));
         }
     }
 

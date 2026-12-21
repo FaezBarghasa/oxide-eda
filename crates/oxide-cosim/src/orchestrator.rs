@@ -1,9 +1,9 @@
 //! Hybrid Continuous-Discrete Co-Simulation Orchestrator.
 
+use oxide_mcu::ThumbCpu;
 use oxide_mcu::firmware::{FirmwareError, FirmwareImage};
 use oxide_mcu::pin_bridge::{LogicLevel, PinBridge, PinFunction};
 use oxide_mcu::uart::VirtualUart;
-use oxide_mcu::ThumbCpu;
 use oxide_proto::ethernet::VirtualEthernetBus;
 use oxide_proto::mqtt::EmbeddedMqttBroker;
 use oxide_types::sim::WaveformDataset;

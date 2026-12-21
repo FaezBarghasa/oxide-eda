@@ -90,7 +90,9 @@ impl Ipcd356Netlist {
                 } else {
                     return Err(Ipcd356Error::Parse {
                         line: line_no,
-                        message: format!("dangling terminal field `{token}` (expected `REF-PIN` or `REF PIN`)"),
+                        message: format!(
+                            "dangling terminal field `{token}` (expected `REF-PIN` or `REF PIN`)"
+                        ),
                     });
                 }
             }
@@ -144,12 +146,22 @@ impl NetlistCompareReport {
     /// Renders the report in Altium `Netlist-Compare.rpt` style.
     pub fn format_report(&self) -> String {
         let mut out = String::new();
-        out.push_str("Netlist Compare Report (IPC-D-356 reference vs extracted board connectivity)\n");
-        out.push_str("===========================================================================\n");
+        out.push_str(
+            "Netlist Compare Report (IPC-D-356 reference vs extracted board connectivity)\n",
+        );
+        out.push_str(
+            "===========================================================================\n",
+        );
         out.push_str(&format!("Matched nets:        {}\n", self.matched.len()));
-        out.push_str(&format!("Missing nets:        {}\n", self.missing_nets.len()));
+        out.push_str(&format!(
+            "Missing nets:        {}\n",
+            self.missing_nets.len()
+        ));
         out.push_str(&format!("Extra nets:          {}\n", self.extra_nets.len()));
-        out.push_str(&format!("Missing (1-pin):     {}\n", self.single_pin_nets.len()));
+        out.push_str(&format!(
+            "Missing (1-pin):     {}\n",
+            self.single_pin_nets.len()
+        ));
         out.push_str(&format!(
             "Terminal mismatches: {}\n\n",
             self.terminal_mismatches.len()
@@ -256,8 +268,11 @@ fn terminal_set(terms: &[(String, String)]) -> BTreeSet<(String, String)> {
 pub fn compare_netlists(reference: &Ipcd356Netlist, extracted: &Netlist) -> NetlistCompareReport {
     let mut report = NetlistCompareReport::default();
 
-    let ext_by_name: HashMap<&str, &Net> =
-        extracted.nets.iter().map(|n| (n.name.as_str(), n)).collect();
+    let ext_by_name: HashMap<&str, &Net> = extracted
+        .nets
+        .iter()
+        .map(|n| (n.name.as_str(), n))
+        .collect();
     let mut ext_unmatched: Vec<&Net> = Vec::new();
     let mut ref_unmatched: Vec<&Ipcd356Net> = Vec::new();
 
@@ -327,13 +342,11 @@ pub fn compare_netlists(reference: &Ipcd356Netlist, extracted: &Netlist) -> Netl
     }
     for ext_net in &ext_unmatched {
         if ext_net.terminals.len() == 1 {
-            report
-                .single_pin_nets
-                .push(if ext_net.name.is_empty() {
-                    format!("<unnamed>.{}", ext_net.terminals[0].reference)
-                } else {
-                    ext_net.name.clone()
-                });
+            report.single_pin_nets.push(if ext_net.name.is_empty() {
+                format!("<unnamed>.{}", ext_net.terminals[0].reference)
+            } else {
+                ext_net.name.clone()
+            });
         } else {
             report.extra_nets.push(ext_net.name.clone());
         }
@@ -379,10 +392,7 @@ SIG_B\tU1-2
         assert_eq!(sig_a.terminals.len(), 2);
 
         let sig_b = nl.nets.iter().find(|n| n.name == "SIG_B").unwrap();
-        assert_eq!(
-            sig_b.terminals,
-            vec![("U1".to_string(), "2".to_string())]
-        );
+        assert_eq!(sig_b.terminals, vec![("U1".to_string(), "2".to_string())]);
     }
 
     #[test]
@@ -391,7 +401,10 @@ SIG_B\tU1-2
         let nl = Ipcd356Netlist::parse("  J1-1\n").unwrap();
         assert_eq!(nl.nets.len(), 1);
         assert_eq!(nl.nets[0].name, "");
-        assert_eq!(nl.nets[0].terminals, vec![("J1".to_string(), "1".to_string())]);
+        assert_eq!(
+            nl.nets[0].terminals,
+            vec![("J1".to_string(), "1".to_string())]
+        );
     }
 
     #[test]
@@ -457,7 +470,12 @@ SIG_B\tU1-2
         let report = compare_netlists(&reference, &extracted);
         assert!(report.missing_nets.is_empty());
         assert_eq!(report.single_pin_nets.len(), 2);
-        assert!(report.single_pin_nets.iter().any(|n| n.starts_with("<unnamed>")));
+        assert!(
+            report
+                .single_pin_nets
+                .iter()
+                .any(|n| n.starts_with("<unnamed>"))
+        );
         assert!(report.single_pin_nets.iter().any(|n| n == "TP_STUB"));
     }
 
@@ -491,41 +509,43 @@ SIG_B\tU1-2
     fn test_extract_connectivity_from_board() {
         use oxide_types::pcb::{Footprint, Pad, PadShape, PadType, Point};
         let mut board = PcbBoard::default();
-        let mut fp = Footprint::default();
-        fp.uuid = Uuid::new_v4();
-        fp.reference = "R1".to_string();
-        fp.pads = vec![
-            Pad {
-                uuid: Uuid::new_v4(),
-                number: "1".to_string(),
-                pad_type: PadType::Smd,
-                shape: PadShape::Rect,
-                position: Point::new(0.0, 0.0),
-                size: Point::new(0.6, 0.8),
-                drill: None,
-                layers: vec!["TopCopper".to_string()],
-                net: Some(oxide_types::pcb::PadNet {
-                    number: 1,
-                    name: "SIG_A".to_string(),
-                }),
-                roundrect_ratio: 0.0,
-            },
-            Pad {
-                uuid: Uuid::new_v4(),
-                number: "2".to_string(),
-                pad_type: PadType::Smd,
-                shape: PadShape::Rect,
-                position: Point::new(1.0, 0.0),
-                size: Point::new(0.6, 0.8),
-                drill: None,
-                layers: vec!["TopCopper".to_string()],
-                net: Some(oxide_types::pcb::PadNet {
-                    number: 2,
-                    name: "GND".to_string(),
-                }),
-                roundrect_ratio: 0.0,
-            },
-        ];
+        let fp = Footprint {
+            uuid: Uuid::new_v4(),
+            reference: "R1".to_string(),
+            pads: vec![
+                Pad {
+                    uuid: Uuid::new_v4(),
+                    number: "1".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::Rect,
+                    position: Point::new(0.0, 0.0),
+                    size: Point::new(0.6, 0.8),
+                    drill: None,
+                    layers: vec!["TopCopper".to_string()],
+                    net: Some(oxide_types::pcb::PadNet {
+                        number: 1,
+                        name: "SIG_A".to_string(),
+                    }),
+                    roundrect_ratio: 0.0,
+                },
+                Pad {
+                    uuid: Uuid::new_v4(),
+                    number: "2".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::Rect,
+                    position: Point::new(1.0, 0.0),
+                    size: Point::new(0.6, 0.8),
+                    drill: None,
+                    layers: vec!["TopCopper".to_string()],
+                    net: Some(oxide_types::pcb::PadNet {
+                        number: 2,
+                        name: "GND".to_string(),
+                    }),
+                    roundrect_ratio: 0.0,
+                },
+            ],
+            ..Default::default()
+        };
         board.footprints.push(fp);
 
         let extracted = extract_connectivity(&board);

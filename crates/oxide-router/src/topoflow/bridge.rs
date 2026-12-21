@@ -12,11 +12,11 @@
 //! The bridge reuses the board's own pads/nets — no duplicate geometry, no
 //! second source of truth (D3.2 invariant).
 
+use super::TopoFlowResult;
 use super::core::{
     BgaSpec, Board, Component, DesignRules, LayerKind, Net, Pad, StackupLayer, TopoFlowError,
 };
 use super::phase1::Phase1Config;
-use super::TopoFlowResult;
 use oxide_types::pcb::PcbBoard;
 use oxide_types::schematic::Point;
 
@@ -154,13 +154,18 @@ fn board_outline_size(board: &PcbBoard) -> (f64, f64) {
 /// clock, differential) gets the plane-mask constraint.
 fn is_high_speed_name(name: &str) -> bool {
     let up = name.to_uppercase();
-    ["DDR", "USB", "PCIE", "SERDES", "LAN", "MII", "RMII", "CLK", "DQ", "DQS", "_P", "_N"]
-        .iter()
-        .any(|pat| up.contains(pat))
+    [
+        "DDR", "USB", "PCIE", "SERDES", "LAN", "MII", "RMII", "CLK", "DQ", "DQS", "_P", "_N",
+    ]
+    .iter()
+    .any(|pat| up.contains(pat))
 }
 
 /// End-to-end TopoFlow on a shipping board: convert → solve → return.
-pub fn run_topoflow_board(board: &PcbBoard, cfg: &Phase1Config) -> Result<TopoFlowResult, TopoFlowError> {
+pub fn run_topoflow_board(
+    board: &PcbBoard,
+    cfg: &Phase1Config,
+) -> Result<TopoFlowResult, TopoFlowError> {
     let spec = board_to_spec(board)?;
     spec.check_bga_feasibility()?;
     let phase1 = super::phase1::run_phase1(&spec, cfg)?;
@@ -211,7 +216,11 @@ pub fn apply_traces(board: &mut PcbBoard, result: &TopoFlowResult) -> usize {
             .get(via.to_layer)
             .map(|l| l.name.clone())
             .unwrap_or_else(|| "Bottom".to_string());
-        let layers = if from == to { vec![from] } else { vec![from, to] };
+        let layers = if from == to {
+            vec![from]
+        } else {
+            vec![from, to]
+        };
         board.vias.push(oxide_types::pcb::Via {
             uuid: uuid::Uuid::now_v7(),
             position: Point::new(via.x_mm, via.y_mm),
@@ -244,13 +253,31 @@ pub(crate) mod tests {
                 Point::new(0.0, 80.0),
             ],
             layers: vec![
-                LayerDef { id: 0, name: "Top".to_string(), layer_type: "copper".to_string() },
-                LayerDef { id: 1, name: "GND".to_string(), layer_type: "plane".to_string() },
-                LayerDef { id: 2, name: "Bottom".to_string(), layer_type: "copper".to_string() },
+                LayerDef {
+                    id: 0,
+                    name: "Top".to_string(),
+                    layer_type: "copper".to_string(),
+                },
+                LayerDef {
+                    id: 1,
+                    name: "GND".to_string(),
+                    layer_type: "plane".to_string(),
+                },
+                LayerDef {
+                    id: 2,
+                    name: "Bottom".to_string(),
+                    layer_type: "copper".to_string(),
+                },
             ],
             nets: vec![
-                NetDef { number: 0, name: "GND".to_string() },
-                NetDef { number: 1, name: "DDR_DQ0".to_string() },
+                NetDef {
+                    number: 0,
+                    name: "GND".to_string(),
+                },
+                NetDef {
+                    number: 1,
+                    name: "DDR_DQ0".to_string(),
+                },
             ],
             footprints: vec![
                 Footprint {
@@ -272,7 +299,10 @@ pub(crate) mod tests {
                             size: Point::new(0.5, 0.5),
                             drill: None,
                             layers: vec!["Top".to_string()],
-                            net: Some(PadNet { number: 1, name: "DDR_DQ0".to_string() }),
+                            net: Some(PadNet {
+                                number: 1,
+                                name: "DDR_DQ0".to_string(),
+                            }),
                             roundrect_ratio: 0.0,
                         },
                         Pad {
@@ -284,7 +314,10 @@ pub(crate) mod tests {
                             size: Point::new(0.5, 0.5),
                             drill: None,
                             layers: vec!["Top".to_string()],
-                            net: Some(PadNet { number: 0, name: "GND".to_string() }),
+                            net: Some(PadNet {
+                                number: 0,
+                                name: "GND".to_string(),
+                            }),
                             roundrect_ratio: 0.0,
                         },
                     ],
@@ -311,7 +344,10 @@ pub(crate) mod tests {
                             size: Point::new(0.5, 0.5),
                             drill: None,
                             layers: vec!["Top".to_string()],
-                            net: Some(PadNet { number: 1, name: "DDR_DQ0".to_string() }),
+                            net: Some(PadNet {
+                                number: 1,
+                                name: "DDR_DQ0".to_string(),
+                            }),
                             roundrect_ratio: 0.0,
                         },
                         Pad {
@@ -323,7 +359,10 @@ pub(crate) mod tests {
                             size: Point::new(0.5, 0.5),
                             drill: None,
                             layers: vec!["Top".to_string()],
-                            net: Some(PadNet { number: 0, name: "GND".to_string() }),
+                            net: Some(PadNet {
+                                number: 0,
+                                name: "GND".to_string(),
+                            }),
                             roundrect_ratio: 0.0,
                         },
                     ],
@@ -349,7 +388,10 @@ pub(crate) mod tests {
         let spec = board_to_spec(&board).expect("convert");
         assert_eq!(spec.stackup.len(), 3);
         assert_eq!(
-            spec.stackup.iter().filter(|l| l.kind == LayerKind::Plane).count(),
+            spec.stackup
+                .iter()
+                .filter(|l| l.kind == LayerKind::Plane)
+                .count(),
             1,
             "GND plane layer preserved"
         );
@@ -358,7 +400,14 @@ pub(crate) mod tests {
         // DDR_DQ0 is high-speed by name.
         let dq = spec.nets.iter().find(|n| n.name == "DDR_DQ0").expect("net");
         assert!(dq.high_speed, "DDR_DQ0 must be high-speed");
-        assert!(!spec.nets.iter().find(|n| n.name == "GND").unwrap().high_speed);
+        assert!(
+            !spec
+                .nets
+                .iter()
+                .find(|n| n.name == "GND")
+                .unwrap()
+                .high_speed
+        );
     }
 
     #[test]

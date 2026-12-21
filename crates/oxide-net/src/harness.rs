@@ -158,8 +158,7 @@ mod tests {
             "serialized shape must match the schema's canonical JSON"
         );
 
-        let back: SignalHarness =
-            serde_json::from_value(json).expect("harness round-trips");
+        let back: SignalHarness = serde_json::from_value(json).expect("harness round-trips");
         assert_eq!(back, h, "round-trip must be lossless");
     }
 }

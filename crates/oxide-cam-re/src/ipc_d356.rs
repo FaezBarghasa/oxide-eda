@@ -108,11 +108,14 @@ mod tests {
         let records = parse_ipc_d356(text).expect("parse");
         assert_eq!(records.len(), 3);
         assert_eq!(records[0].name, "GND");
-        assert_eq!(records[0].terminals, vec![
-            ("R1".to_string(), "1".to_string()),
-            ("R2".to_string(), "2".to_string()),
-            ("U1".to_string(), "7".to_string()),
-        ]);
+        assert_eq!(
+            records[0].terminals,
+            vec![
+                ("R1".to_string(), "1".to_string()),
+                ("R2".to_string(), "2".to_string()),
+                ("U1".to_string(), "7".to_string()),
+            ]
+        );
         assert_eq!(records[1].name, "/RESET");
         // Altium missing-net case: leading whitespace → empty net name,
         // kept not dropped.

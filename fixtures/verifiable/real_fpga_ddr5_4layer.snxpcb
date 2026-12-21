@@ -1,5 +1,5 @@
 format = "snxpcb/1"
-pcb_id = "f75bf0de-153c-4517-a77d-7446e82755e4"
+pcb_id = "6435c1d4-b468-493a-833d-d2bf91c1b9a3"
 version = 1
 generator = "Oxide EDA Verifiable Test Suite"
 thickness = 1.6
@@ -36,54 +36,54 @@ name = "DDR5_DQ0"
 [footprints]
 content = """
 uuid                                  ref      library                               pos_x     pos_y     rotation  layer      value
-8d2c3517-7e20-435d-8724-010a2153f04d  U1_FPGA  Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  35000000  50000000  0         TopCopper  TL074_Quad_OpAmp
-1b82a135-45d4-4da0-b06d-0a82ed48bce4  U2_DDR5  Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  65000000  50000000  0         TopCopper  TL074_Quad_OpAmp
-2f3bb0fa-96ae-4dc2-8d69-302b7d0d5e2f  C1       Resistor_SMD:R_0805_2012Metric        35000000  35000000  0         TopCopper  100nF
-a0212e7e-c43d-4c09-a520-5f6d73cda434  C2       Resistor_SMD:R_0805_2012Metric        65000000  35000000  0         TopCopper  100nF
+e9b16e15-8b99-4928-a66c-3cf96624d04b  U1_FPGA  Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  35000000  50000000  0         TopCopper  TL074_Quad_OpAmp
+b1bb906c-11f5-4eb1-9b13-bfa77e7efcd6  U2_DDR5  Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  65000000  50000000  0         TopCopper  TL074_Quad_OpAmp
+df08171c-a94c-41b9-80b6-5dcda7984526  C1       Resistor_SMD:R_0805_2012Metric        35000000  35000000  0         TopCopper  100nF
+75676b32-9213-4796-8ef2-5d873ba6ffaf  C2       Resistor_SMD:R_0805_2012Metric        65000000  35000000  0         TopCopper  100nF
 """
 
 [pads]
 content = """
 uuid                                  footprint_ref  pin  pos_x     pos_y     size_x   size_y   pad_type  shape      layers     drill  net_number  net_name  roundrect_ratio
-511d3ed3-49de-4413-aaae-79c7874606e4  U1_FPGA        1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
-1f5dc862-16b0-4e73-80d3-de380360b0e2  U1_FPGA        14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
-206047dc-942b-4cac-8f80-5e665a8b5d4d  U1_FPGA        2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
-5946b438-a93f-436a-a853-351541545ce7  U1_FPGA        13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
-510383a1-68f4-48d3-99f3-9d7f1cb7f228  U1_FPGA        3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
-4883bb11-c0c0-43bf-8e95-1864b761c347  U1_FPGA        12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
-ae8ee295-5515-4d82-99b7-04cd3a00b16f  U1_FPGA        4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
-ab3ece67-314b-4844-9835-a6448fa70a5e  U1_FPGA        11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
-b6583601-b2b4-4772-bc34-6427bccd32eb  U1_FPGA        5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
-2035e681-6af1-49ee-a3cb-6f220fb4009e  U1_FPGA        10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
-43680666-597b-4ecb-8f3d-df2d16f43157  U1_FPGA        6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
-ca96f0e1-365b-4fad-8b80-320327c2207d  U1_FPGA        9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
-a4b84d3e-10bf-49d8-8f52-621f1acd0e74  U1_FPGA        7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
-cd5b87aa-ef83-46b2-9c01-d29751c271f7  U1_FPGA        8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
-a884bdc4-46cb-4347-bc81-4f8aba67d667  U2_DDR5        1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
-148ddc8e-aaf0-44f9-a626-12b5df08a72b  U2_DDR5        14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
-0d4f5909-a561-4f6a-8648-fb418ab905c5  U2_DDR5        2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
-c94eec20-9b84-414f-9993-5d1d73fa5e47  U2_DDR5        13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
-601488d0-0bfd-4f07-9993-6f3e1a921fb1  U2_DDR5        3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
-503cd19c-1c19-47bf-ad82-e7ffee951ca7  U2_DDR5        12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
-37f1f0a4-39cf-491a-bd66-8d45337810c7  U2_DDR5        4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
-9cca8661-3d91-495b-b44a-9f4120a0d2d4  U2_DDR5        11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
-e2472299-2eef-47ae-ab31-f25d7ac5a59a  U2_DDR5        5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
-7faf105a-1e5e-40a9-a1f0-f7d930602436  U2_DDR5        10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
-93294339-5a54-48be-befe-3feb84a595a6  U2_DDR5        6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
-6fab185f-ab2f-41f9-8432-d541f40a5819  U2_DDR5        9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
-93962c3a-efc3-44bd-a2f8-5bc6cb7c66d9  U2_DDR5        7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
-355746c4-100c-426c-b249-2fb2b06d577a  U2_DDR5        8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
-c2b50138-6e8e-46f4-9732-73eb0d1f5b57  C1             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
-165e1170-e5e0-459f-83a4-5317b513d205  C1             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      2           +1V8      0.25
-423c499e-0a46-4bb2-b484-cd745e9d1595  C2             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
-eba79bdf-e029-419e-87ca-977e88079b5f  C2             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      2           +1V8      0.25
+016f00ec-5088-433d-8ca8-74ea05c9cc29  U1_FPGA        1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
+ef3fc985-0788-4418-a9d7-6b2621d112d3  U1_FPGA        14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
+3bb64581-0fb2-438f-b3ed-d831cc06f8ae  U1_FPGA        2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
+27310a55-e167-4bf4-a571-b5dd615d0ce0  U1_FPGA        13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
+8b4e5461-3096-4476-bc7d-57ed78997056  U1_FPGA        3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
+7a720213-09a0-4e2a-89c2-ef89e058a6bf  U1_FPGA        12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
+884577bb-837c-45ec-b0e4-610c966f4cc9  U1_FPGA        4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
+df608521-67c3-494b-bb56-61974274e227  U1_FPGA        11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
+e9c2119b-90ad-4a8e-9a1a-e1f85964f8ad  U1_FPGA        5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
+b372cf4f-b313-4f5e-bbf8-a756dab595d1  U1_FPGA        10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
+ff8166d2-ad90-4936-9429-9bcd287352a2  U1_FPGA        6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
+c8e48230-8c3a-4eba-890c-1e138b93ad62  U1_FPGA        9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
+b9565995-1f44-460f-8cbf-3e43b6cf3daf  U1_FPGA        7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
+31b644ac-fa90-47fb-ad4b-eb45676bd0f4  U1_FPGA        8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
+60449d86-4d3c-4787-973c-3a42f316e71b  U2_DDR5        1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
+70d33375-d4e8-4ab2-b3f2-46ffcd7b1759  U2_DDR5        14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
+674da44f-11f3-48fc-a854-f67a353aca9a  U2_DDR5        2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
+16091847-9fd1-4035-8851-782b595b8c10  U2_DDR5        13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
+042ecd90-a095-4c70-b197-7e89524bdaff  U2_DDR5        3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
+42865eae-55d1-4cab-adb2-9dbf097bbef6  U2_DDR5        12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
+6c09dd4a-3f8d-4c91-83cc-00735c3e38ac  U2_DDR5        4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
+4a8e4f40-8b3a-4157-9625-66c28903043d  U2_DDR5        11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
+b8491427-89d7-413d-b4d9-a4a02f772f59  U2_DDR5        5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
+c49ad296-fe23-4962-b0e5-c0d48f906c1d  U2_DDR5        10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
+92add22a-1e37-4b0c-97f2-e3ce7360380a  U2_DDR5        6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
+09766e86-a187-40ba-86aa-b5d6617a8b46  U2_DDR5        9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
+19830a4e-dc24-43bf-9c88-0464b00e8697  U2_DDR5        7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
+ad6f05f7-9f89-4473-b5df-acc01b7cfa4a  U2_DDR5        8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
+7408292d-7429-4444-8ff9-90ac707f4698  C1             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
+8da550f7-a610-4305-8892-6a9e366608b1  C1             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      2           +1V8      0.25
+d7bb7c77-b6e1-4bb4-8b2f-8d1f4fe7aeed  C2             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
+b3fea487-ca84-4a97-8e35-773268bcce09  C2             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      2           +1V8      0.25
 """
 
 [tracks]
 content = """
 uuid                                  net  layer      width   start_x   start_y   end_x     end_y
-5b7bf7b7-ddec-489e-ab94-abdf80cbe729  3    TopCopper  200000  40000000  52000000  60000000  52000000
-2209660b-2b2d-468b-adea-1efc70a15e88  4    TopCopper  200000  40000000  52300000  60000000  52300000
+1043e0e4-65a7-4041-8efc-8edad671ab58  3    TopCopper  200000  40000000  52000000  60000000  52000000
+d7dac919-4a18-430b-be62-1c153d558479  4    TopCopper  200000  40000000  52300000  60000000  52300000
 """
 
 [vias]
@@ -91,26 +91,26 @@ content = """
 uuid  net  pos_x  pos_y  drill  diameter  layers  via_type
 """
 
-[extras.footprints.1b82a135-45d4-4da0-b06d-0a82ed48bce4]
-footprint_id = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
-locked = false
-graphics = []
-properties = []
-
-[extras.footprints.2f3bb0fa-96ae-4dc2-8d69-302b7d0d5e2f]
+[extras.footprints.75676b32-9213-4796-8ef2-5d873ba6ffaf]
 footprint_id = "Resistor_SMD:R_0805_2012Metric"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.8d2c3517-7e20-435d-8724-010a2153f04d]
+[extras.footprints.b1bb906c-11f5-4eb1-9b13-bfa77e7efcd6]
 footprint_id = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.a0212e7e-c43d-4c09-a520-5f6d73cda434]
+[extras.footprints.df08171c-a94c-41b9-80b6-5dcda7984526]
 footprint_id = "Resistor_SMD:R_0805_2012Metric"
+locked = false
+graphics = []
+properties = []
+
+[extras.footprints.e9b16e15-8b99-4928-a66c-3cf96624d04b]
+footprint_id = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 locked = false
 graphics = []
 properties = []

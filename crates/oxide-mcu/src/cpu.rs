@@ -149,9 +149,9 @@ impl ThumbCpu {
             if line.is_empty() {
                 continue;
             }
-            let record = line.strip_prefix(':').ok_or_else(|| {
-                FirmwareError::ParseError(format!("HEX line lacks ':': {line}"))
-            })?;
+            let record = line
+                .strip_prefix(':')
+                .ok_or_else(|| FirmwareError::ParseError(format!("HEX line lacks ':': {line}")))?;
             let raw: Vec<u8> = record
                 .as_bytes()
                 .chunks(2)
@@ -354,7 +354,7 @@ impl ThumbCpu {
             }
             return 0; // BSRR/BRR are write-only; unknown offsets read 0
         }
-        if addr >= USART1_BASE && addr < USART1_BASE + 0x20 {
+        if (USART1_BASE..USART1_BASE + 0x20).contains(&addr) {
             return 0; // USART DR reads as idle
         }
         self.read32(addr)
@@ -393,12 +393,9 @@ impl ThumbCpu {
     }
 
     fn mmio_base(&self, addr: u32) -> Option<u32> {
-        for base in [GPIOA_BASE, GPIOB_BASE] {
-            if addr >= base && addr < base + 0x20 {
-                return Some(base);
-            }
-        }
-        None
+        [GPIOA_BASE, GPIOB_BASE]
+            .into_iter()
+            .find(|&base| (base..base + 0x20).contains(&addr))
     }
 
     fn port_for(&self, base: u32) -> &GpioPort {
@@ -428,18 +425,18 @@ impl ThumbCpu {
 
     fn condition_holds(&self, cc: u32) -> bool {
         match cc {
-            0x0 => self.z,                // EQ
-            0x1 => !self.z,               // NE
-            0x2 => !self.c,               // CC / LO
-            0x3 => self.c,                // CS / HS
-            0x4 => self.n,                // MI
-            0x5 => !self.n,               // PL
-            0x6 => self.v,                // VS
-            0x7 => !self.v,               // VC
-            0x8 => self.c && !self.z,     // HI
-            0x9 => !self.c || self.z,     // LS
-            0xA => self.n == self.v,      // GE
-            0xB => self.n != self.v,      // LT
+            0x0 => self.z,                      // EQ
+            0x1 => !self.z,                     // NE
+            0x2 => !self.c,                     // CC / LO
+            0x3 => self.c,                      // CS / HS
+            0x4 => self.n,                      // MI
+            0x5 => !self.n,                     // PL
+            0x6 => self.v,                      // VS
+            0x7 => !self.v,                     // VC
+            0x8 => self.c && !self.z,           // HI
+            0x9 => !self.c || self.z,           // LS
+            0xA => self.n == self.v,            // GE
+            0xB => self.n != self.v,            // LT
             0xC => !self.z && self.n == self.v, // GT
             0xD => self.z || self.n != self.v,  // LE
             _ => true,
@@ -482,7 +479,7 @@ impl ThumbCpu {
                 Ok(())
             }
             // LSL imm (00000) / LSR (00001) / ASR (00010); imm5 == 0 on LSL is MOV.
-            0b00000 | 0b00001 | 0b00010 => {
+            0b00000..=0b00010 => {
                 let op = hw >> 11;
                 let imm5 = ((hw >> 6) & 0x1F) as u32;
                 let rm = ((hw >> 3) & 7) as usize;
@@ -576,7 +573,9 @@ impl ThumbCpu {
             0b01001 => {
                 let rt = ((hw >> 8) & 7) as usize;
                 let imm8 = (hw & 0xFF) as u32;
-                let addr = fetch_addr.wrapping_add(4).wrapping_add(imm8.wrapping_mul(4));
+                let addr = fetch_addr
+                    .wrapping_add(4)
+                    .wrapping_add(imm8.wrapping_mul(4));
                 self.regs[rt] = self.read_mmio32(addr);
                 Ok(())
             }
@@ -679,10 +678,8 @@ impl ThumbCpu {
                 let j2 = (h2 >> 12) & 1;
                 let i1 = ((!j1) ^ s) & 1; // one-bit NOT, XOR with S
                 let i2 = ((!j2) ^ s) & 1;
-                let mut val = ((i2 as i64) << 25)
-                    | ((i1 as i64) << 24)
-                    | ((s as i64) << 23)
-                    | (imm10 << 1);
+                let mut val =
+                    ((i2 as i64) << 25) | ((i1 as i64) << 24) | ((s as i64) << 23) | (imm10 << 1);
                 if val & (1 << 25) != 0 {
                     val |= -(1i64 << 26); // sign-extend from bit 25
                 }
@@ -748,7 +745,11 @@ mod tests {
             0x00, 0x20, // landing pad: MOVS R0, #0
         ]);
         cpu.run(0x0800_0000, 8);
-        assert_eq!(cpu.reg(2), 0, "BNE must skip the MOVS when flags say not-equal");
+        assert_eq!(
+            cpu.reg(2),
+            0,
+            "BNE must skip the MOVS when flags say not-equal"
+        );
     }
 
     #[test]
@@ -796,7 +797,11 @@ mod tests {
         ]);
         cpu.run(0x0800_0000, 8);
         assert_eq!(cpu.reg(2), 9, "BL must reach the subroutine");
-        assert_eq!(cpu.lr(), 0x0800_0004, "LR = return address (first halfword + 4)");
+        assert_eq!(
+            cpu.lr(),
+            0x0800_0004,
+            "LR = return address (first halfword + 4)"
+        );
     }
 
     #[test]

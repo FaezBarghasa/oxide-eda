@@ -75,7 +75,10 @@ mod tests {
     fn layer_detection_matches_camtastic_rules() {
         assert_eq!(detect_layer_type("board.drl"), CamLayerType::Drill);
         assert_eq!(detect_layer_type("board_outline.gko"), CamLayerType::Border);
-        assert_eq!(detect_layer_type("L2_GND_plane.gbr"), CamLayerType::NegativePlane);
+        assert_eq!(
+            detect_layer_type("L2_GND_plane.gbr"),
+            CamLayerType::NegativePlane
+        );
         assert_eq!(detect_layer_type("F_Cu.gtl"), CamLayerType::Signal);
     }
 }

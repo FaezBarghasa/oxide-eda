@@ -15,9 +15,7 @@
 //!   f32 overflows where f64 stays finite, so magnitudes are not portable
 //!   but the plane-mask fingerprint is.
 
-use oxide_topoflow::phase1::{
-    ComponentSpec, NetSpec, Phase1Config, PinBank, run_phase1,
-};
+use oxide_topoflow::phase1::{ComponentSpec, NetSpec, Phase1Config, PinBank, run_phase1};
 
 #[derive(serde::Deserialize)]
 struct GoldenVia {
@@ -45,20 +43,57 @@ struct Golden {
 }
 
 fn load_golden() -> Golden {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/phase1_golden.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/golden/phase1_golden.json"
+    );
     let text = std::fs::read_to_string(path).expect("read golden JSON");
     serde_json::from_str(&text).expect("parse golden JSON")
 }
 
+/// Board fixture shape: (components, nets, fixed-component indices,
+/// per-layer plane masks, pin banks).
+type BoardFixture = (
+    Vec<ComponentSpec>,
+    Vec<NetSpec>,
+    Vec<usize>,
+    Vec<Vec<bool>>,
+    Vec<PinBank>,
+);
+
 /// Mirror of the Rust `phase1_tests::test_board()` fixture.
-fn small_board() -> (Vec<ComponentSpec>, Vec<NetSpec>, Vec<usize>, Vec<Vec<bool>>, Vec<PinBank>) {
+fn small_board() -> BoardFixture {
     let components = vec![
-        ComponentSpec { x_mm: 40.0, y_mm: 30.0, width_mm: 13.0, height_mm: 13.0, fixed: true, power_w: 5.0 },
-        ComponentSpec { x_mm: 60.0, y_mm: 50.0, width_mm: 8.0, height_mm: 8.0, fixed: false, power_w: 1.0 },
+        ComponentSpec {
+            x_mm: 40.0,
+            y_mm: 30.0,
+            width_mm: 13.0,
+            height_mm: 13.0,
+            fixed: true,
+            power_w: 5.0,
+        },
+        ComponentSpec {
+            x_mm: 60.0,
+            y_mm: 50.0,
+            width_mm: 8.0,
+            height_mm: 8.0,
+            fixed: false,
+            power_w: 1.0,
+        },
     ];
     let nets = vec![
-        NetSpec { driver: (40.0, 30.0), receiver: (60.0, 50.0), width_mm: 0.1016, high_speed: true },
-        NetSpec { driver: (10.0, 10.0), receiver: (30.0, 30.0), width_mm: 0.15, high_speed: false },
+        NetSpec {
+            driver: (40.0, 30.0),
+            receiver: (60.0, 50.0),
+            width_mm: 0.1016,
+            high_speed: true,
+        },
+        NetSpec {
+            driver: (10.0, 10.0),
+            receiver: (30.0, 30.0),
+            width_mm: 0.15,
+            high_speed: false,
+        },
     ];
     let signal_layers = vec![0usize, 3];
     let plane_masks = vec![vec![true; 64 * 64], vec![false; 64 * 64]];
@@ -70,10 +105,24 @@ fn small_board() -> (Vec<ComponentSpec>, Vec<NetSpec>, Vec<usize>, Vec<Vec<bool>
 }
 
 /// Mirror of the D1 judge test's 400-pin BGA + DDR bus board.
-fn bga400_board() -> (Vec<ComponentSpec>, Vec<NetSpec>, Vec<usize>, Vec<Vec<bool>>, Vec<PinBank>) {
+fn bga400_board() -> BoardFixture {
     let components = vec![
-        ComponentSpec { x_mm: 50.0, y_mm: 50.0, width_mm: 16.0, height_mm: 16.0, fixed: true, power_w: 5.0 },
-        ComponentSpec { x_mm: 78.0, y_mm: 50.0, width_mm: 10.0, height_mm: 14.0, fixed: false, power_w: 1.5 },
+        ComponentSpec {
+            x_mm: 50.0,
+            y_mm: 50.0,
+            width_mm: 16.0,
+            height_mm: 16.0,
+            fixed: true,
+            power_w: 5.0,
+        },
+        ComponentSpec {
+            x_mm: 78.0,
+            y_mm: 50.0,
+            width_mm: 10.0,
+            height_mm: 14.0,
+            fixed: false,
+            power_w: 1.5,
+        },
     ];
     let mut nets: Vec<NetSpec> = (0..16)
         .map(|i| NetSpec {
@@ -123,7 +172,12 @@ fn rust_reproduces_python_prototype() {
             bga400_board()
         };
         let out = run_phase1(
-            &components, &nets, &layers, &masks, &banks, &Phase1Config::default(),
+            &components,
+            &nets,
+            &layers,
+            &masks,
+            &banks,
+            &Phase1Config::default(),
         )
         .expect("phase1");
 
@@ -133,7 +187,10 @@ fn rust_reproduces_python_prototype() {
             assert!(
                 (r.0 - gg[0]).abs() <= 0.05 && (r.1 - gg[1]).abs() <= 0.05,
                 "{name}: pose {i} rust ({}, {}) vs python ({}, {})",
-                r.0, r.1, gg[0], gg[1]
+                r.0,
+                r.1,
+                gg[0],
+                gg[1]
             );
         }
 

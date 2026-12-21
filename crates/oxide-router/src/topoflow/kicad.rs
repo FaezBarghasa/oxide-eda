@@ -17,7 +17,10 @@ pub fn to_kicad_pcb(board: &PcbBoard) -> String {
 
     let mut out = String::new();
     out.push_str("(kicad_pcb\n\t(version 20241111)\n\t(generator \"oxide-eda\")\n");
-    out.push_str(&format!("\t(general\n\t\t(thickness {})\n\t)\n", board.thickness));
+    out.push_str(&format!(
+        "\t(general\n\t\t(thickness {})\n\t)\n",
+        board.thickness
+    ));
 
     // Layers — KiCad index scheme: F.Cu=0, B.Cu=2, InN.Cu=4+4k.
     // KiCad 10 syntax: `(layers (0 "F.Cu" signal) ...)` — no `layer` keyword,
@@ -35,7 +38,11 @@ pub fn to_kicad_pcb(board: &PcbBoard) -> String {
     // Board outline as Edge.Cuts graphics (closes the loop).
     if board.outline.len() >= 2 {
         let pts = &board.outline;
-        let edges = if pts.len() >= 3 { pts.len() } else { pts.len() - 1 };
+        let edges = if pts.len() >= 3 {
+            pts.len()
+        } else {
+            pts.len() - 1
+        };
         for i in 0..edges {
             let a = &pts[i];
             let b = &pts[(i + 1) % pts.len()];
@@ -78,19 +85,16 @@ pub fn to_kicad_pcb(board: &PcbBoard) -> String {
         let fp_layer = map_layer_name(fp.layer.as_str(), &layers);
         out.push_str(&format!(
             "\t(footprint \"{}\"\n\t\t(layer \"{}\")\n\t\t(uuid \"{}\")\n\t\t(at {} {})\n",
-            fp.footprint_id,
-            fp_layer,
-            fp.uuid,
-            fp.position.x,
-            fp.position.y
+            fp.footprint_id, fp_layer, fp.uuid, fp.position.x, fp.position.y
         ));
         for pad in &fp.pads {
             let at_x = pad.position.x - fp.position.x;
             let at_y = pad.position.y - fp.position.y;
             // KiCad 10 references nets by name: `(net "SIG")`.
-            let net_ref = pad.net.as_ref().map(|n| {
-                format!("\n\t\t\t(net \"{}\")", n.name)
-            });
+            let net_ref = pad
+                .net
+                .as_ref()
+                .map(|n| format!("\n\t\t\t(net \"{}\")", n.name));
             match pad.pad_type {
                 PadType::Thru | PadType::NpThru => {
                     let drill = pad.drill.as_ref().map(|d| d.diameter).unwrap_or(0.3);
@@ -203,15 +207,27 @@ fn kicad_layers(board: &PcbBoard) -> Vec<KiCadLayer> {
     for l in &board.layers {
         let lower = l.name.to_ascii_lowercase();
         if lower == "top" || lower == "top layer" || lower == "f.cu" {
-            out.push(KiCadLayer { index: 0, name: "F.Cu".into(), kind: "signal" });
+            out.push(KiCadLayer {
+                index: 0,
+                name: "F.Cu".into(),
+                kind: "signal",
+            });
         } else if lower == "bottom" || lower == "bottom layer" || lower == "b.cu" {
-            out.push(KiCadLayer { index: 2, name: "B.Cu".into(), kind: "signal" });
+            out.push(KiCadLayer {
+                index: 2,
+                name: "B.Cu".into(),
+                kind: "signal",
+            });
         } else {
             inner_n += 1;
             out.push(KiCadLayer {
                 index: 4 + 4 * (inner_n - 1),
                 name: format!("In{inner_n}.Cu"),
-                kind: if l.layer_type.eq_ignore_ascii_case("plane") { "plane" } else { "signal" },
+                kind: if l.layer_type.eq_ignore_ascii_case("plane") {
+                    "plane"
+                } else {
+                    "signal"
+                },
             });
         }
     }
@@ -266,12 +282,26 @@ mod tests {
                 Point::new(0.0, 80.0),
             ],
             layers: vec![
-                LayerDef { id: 0, name: "Top".to_string(), layer_type: "signal".to_string() },
-                LayerDef { id: 1, name: "GND".to_string(), layer_type: "plane".to_string() },
+                LayerDef {
+                    id: 0,
+                    name: "Top".to_string(),
+                    layer_type: "signal".to_string(),
+                },
+                LayerDef {
+                    id: 1,
+                    name: "GND".to_string(),
+                    layer_type: "plane".to_string(),
+                },
             ],
             nets: vec![
-                NetDef { number: 0, name: "GND".to_string() },
-                NetDef { number: 1, name: "SIG".to_string() },
+                NetDef {
+                    number: 0,
+                    name: "GND".to_string(),
+                },
+                NetDef {
+                    number: 1,
+                    name: "SIG".to_string(),
+                },
             ],
             footprints: vec![Footprint {
                 uuid: uuid::Uuid::now_v7(),
@@ -291,7 +321,10 @@ mod tests {
                     size: Point::new(0.5, 1.0),
                     drill: None,
                     layers: vec!["Top".to_string()],
-                    net: Some(PadNet { number: 1, name: "SIG".to_string() }),
+                    net: Some(PadNet {
+                        number: 1,
+                        name: "SIG".to_string(),
+                    }),
                     roundrect_ratio: 0.0,
                 }],
                 graphics: Vec::new(),
@@ -416,7 +449,10 @@ mod tests {
             errors, 0,
             "kicad-cli DRC found {errors} error(s) ({warnings} warning(s))\n{report}"
         );
-        assert_eq!(unconnected, 0, "kicad-cli found {unconnected} unconnected item(s)\n{stdout}");
+        assert_eq!(
+            unconnected, 0,
+            "kicad-cli found {unconnected} unconnected item(s)\n{stdout}"
+        );
 
         // D4.5 — the whole export + external DRC must stay under 60 s.
         let elapsed = started.elapsed();
@@ -441,9 +477,15 @@ mod tests {
                 shape: PadShape::Rect,
                 position: Point::new(at.0, at.1),
                 size: Point::new(1.0, 1.0),
-                drill: Some(DrillDef { diameter: 0.3, shape: String::new() }),
+                drill: Some(DrillDef {
+                    diameter: 0.3,
+                    shape: String::new(),
+                }),
                 layers: vec!["*.Cu".to_string()],
-                net: Some(PadNet { number: net.0, name: net.1.to_string() }),
+                net: Some(PadNet {
+                    number: net.0,
+                    name: net.1.to_string(),
+                }),
                 roundrect_ratio: 0.0,
             }
         }
@@ -460,13 +502,31 @@ mod tests {
                 Point::new(0.0, 80.0),
             ],
             layers: vec![
-                LayerDef { id: 0, name: "Top".to_string(), layer_type: "signal".to_string() },
-                LayerDef { id: 1, name: "GND".to_string(), layer_type: "plane".to_string() },
-                LayerDef { id: 2, name: "Bottom".to_string(), layer_type: "signal".to_string() },
+                LayerDef {
+                    id: 0,
+                    name: "Top".to_string(),
+                    layer_type: "signal".to_string(),
+                },
+                LayerDef {
+                    id: 1,
+                    name: "GND".to_string(),
+                    layer_type: "plane".to_string(),
+                },
+                LayerDef {
+                    id: 2,
+                    name: "Bottom".to_string(),
+                    layer_type: "signal".to_string(),
+                },
             ],
             nets: vec![
-                NetDef { number: 0, name: "GND".to_string() },
-                NetDef { number: 1, name: "DDR_DQ0".to_string() },
+                NetDef {
+                    number: 0,
+                    name: "GND".to_string(),
+                },
+                NetDef {
+                    number: 1,
+                    name: "DDR_DQ0".to_string(),
+                },
             ],
             footprints: vec![
                 Footprint {
