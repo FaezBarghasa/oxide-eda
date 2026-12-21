@@ -36,58 +36,88 @@ pub fn ear_clip(polygon: &[Point2]) -> Vec<[usize; 3]> {
     }
     let ccw = area > 0.0;
 
-    // Working index ring. We'll repeatedly pop ears off this list.
-    // Stored in CCW order — for CW input we walk in reverse.
-    let mut indices: Vec<usize> = if ccw {
-        (0..polygon.len()).collect()
+    let n = polygon.len();
+    // Doubly-linked index ring in CCW order (O(1) ear removal, ported from alplabai/signex:trunk #3832).
+    let (mut prev, mut next): (Vec<usize>, Vec<usize>) = if ccw {
+        (
+            (0..n).map(|i| (i + n - 1) % n).collect(),
+            (0..n).map(|i| (i + 1) % n).collect(),
+        )
     } else {
-        (0..polygon.len()).rev().collect()
+        (
+            (0..n).map(|i| (i + 1) % n).collect(),
+            (0..n).map(|i| (i + n - 1) % n).collect(),
+        )
     };
+    let mut alive = vec![true; n];
+    let mut count = n;
 
-    let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(polygon.len().saturating_sub(2));
+    // Only non-convex vertices can block an ear in a simple polygon.
+    let non_convex: Vec<usize> = (0..n)
+        .filter(|&i| {
+            !matches!(
+                orient2d(polygon[prev[i]], polygon[i], polygon[next[i]]),
+                Sign::Positive
+            )
+        })
+        .collect();
 
-    // Bounded loop — every successful ear-clip removes one vertex,
-    // so the loop terminates in at most n iterations. The `safety`
-    // counter catches the pathological case where no ear is found
-    // (degenerate input) so we don't infinite-loop.
-    let mut safety = polygon.len() * polygon.len();
-    while indices.len() > 3 {
-        if safety == 0 {
-            return Vec::new();
-        }
-        safety -= 1;
+    let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(n.saturating_sub(2));
+    let mut cursor = 0usize;
 
+    while count > 3 {
         let mut ear: Option<usize> = None;
-        let n = indices.len();
-        for i in 0..n {
-            let i_prev = indices[(i + n - 1) % n];
-            let i_curr = indices[i];
-            let i_next = indices[(i + 1) % n];
-            if is_ear(polygon, &indices, i_prev, i_curr, i_next) {
-                ear = Some(i);
+        let mut v = cursor;
+        for _ in 0..count {
+            let i_prev = prev[v];
+            let i_next = next[v];
+            let a = polygon[i_prev];
+            let b = polygon[v];
+            let c = polygon[i_next];
+            if matches!(orient2d(a, b, c), Sign::Positive)
+                && !non_convex.iter().any(|&k| {
+                    alive[k] && k != i_prev && k != v && k != i_next && point_in_triangle_or_edge(polygon[k], a, b, c)
+                })
+            {
+                ear = Some(v);
                 break;
             }
+            v = next[v];
         }
 
         match ear {
-            Some(idx) => {
-                let n = indices.len();
-                let i_prev = indices[(idx + n - 1) % n];
-                let i_curr = indices[idx];
-                let i_next = indices[(idx + 1) % n];
+            Some(v) => {
+                let i_prev = prev[v];
+                let i_next = next[v];
                 if ccw {
-                    triangles.push([i_prev, i_curr, i_next]);
+                    triangles.push([i_prev, v, i_next]);
                 } else {
-                    // Mirror back to the input's CW orientation so
-                    // each output triangle winds the same way as
-                    // the original polygon.
-                    triangles.push([i_next, i_curr, i_prev]);
+                    triangles.push([i_next, v, i_prev]);
                 }
-                indices.remove(idx);
+                alive[v] = false;
+                next[i_prev] = i_next;
+                prev[i_next] = i_prev;
+                count -= 1;
+                cursor = i_next;
             }
             None => return Vec::new(),
         }
     }
+
+    if count == 3 {
+        let i_prev = prev[cursor];
+        let i_next = next[cursor];
+        if ccw {
+            triangles.push([i_prev, cursor, i_next]);
+        } else {
+            triangles.push([i_next, cursor, i_prev]);
+        }
+    }
+    return triangles;
+}
+
+#[allow(unreachable_code)]
+fn _unused_legacy_stub() {
 
     // Three indices remain — emit the final triangle.
     if indices.len() == 3 {

@@ -9670,6 +9670,7 @@ version = "1.5.0"
 dependencies = [
  "oxide-types",
  "proptest",
+ "rstar 0.12.2",
 ]
 
 [[package]]
