@@ -102,6 +102,7 @@ pub fn pdn_target_z_and_srf(ripple_v: f64, step_i_a: f64, cap_f: f64, esl_h: f64
 }
 
 /// $O(1)$ Liang–Barsky exact segment-vs-AABB-slot clipping for return-path split-plane detection.
+#[allow(clippy::too_many_arguments)]
 pub fn liang_barsky_crosses_slot(
     ax: f64,
     ay: f64,

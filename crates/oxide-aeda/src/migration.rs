@@ -9,15 +9,17 @@ use crate::model::{
 /// Convert an `oxide_types::schematic::SchematicSheet` (`.snxsch` / in-memory)
 /// into a canonical [`AedaDocument`] (`#!aeda/2 u=100um`).
 pub fn sheet_to_aeda(sheet: &SchematicSheet, name: &str) -> AedaDocument {
-    let mut doc = AedaDocument::default();
-    doc.board = BoardHeader {
-        name: name.to_string(),
-        revision: "1.0".to_string(),
-        layers: 2,
-        size_u: "500x300".to_string(),
-        corner_radius: "r10".to_string(),
-        thickness: "th16".to_string(),
-        stackup: String::new(),
+    let mut doc = AedaDocument {
+        board: BoardHeader {
+            name: name.to_string(),
+            revision: "1.0".to_string(),
+            layers: 2,
+            size_u: "500x300".to_string(),
+            corner_radius: "r10".to_string(),
+            thickness: "th16".to_string(),
+            stackup: String::new(),
+        },
+        ..Default::default()
     };
 
     for sym in &sheet.symbols {
@@ -162,15 +164,17 @@ pub fn aeda_to_sheet(doc: &AedaDocument) -> SchematicSheet {
 
 /// Migrate a legacy `oxide_types::pcb::PcbBoard` (`.snxpcb`) into [`AedaDocument`].
 pub fn board_to_aeda(board: &PcbBoard, name: &str) -> AedaDocument {
-    let mut doc = AedaDocument::default();
-    doc.board = BoardHeader {
-        name: name.to_string(),
-        revision: "1.0".to_string(),
-        layers: 4,
-        size_u: "500x300".to_string(),
-        corner_radius: "r10".to_string(),
-        thickness: "th16".to_string(),
-        stackup: String::new(),
+    let mut doc = AedaDocument {
+        board: BoardHeader {
+            name: name.to_string(),
+            revision: "1.0".to_string(),
+            layers: 4,
+            size_u: "500x300".to_string(),
+            corner_radius: "r10".to_string(),
+            thickness: "th16".to_string(),
+            stackup: String::new(),
+        },
+        ..Default::default()
     };
 
     for fp in &board.footprints {

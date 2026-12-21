@@ -69,15 +69,15 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
 
         if line.starts_with(b"@") {
             let s = std::str::from_utf8(line)?;
-            if s.starts_with("@B ") {
+            if let Some(rest) = s.strip_prefix("@B ") {
                 active_section = None;
-                doc.board = parse_board_line(&s[3..]);
-            } else if s.starts_with("@D ") {
+                doc.board = parse_board_line(rest);
+            } else if let Some(rest) = s.strip_prefix("@D ") {
                 active_section = None;
-                doc.defaults = parse_defaults_line(&s[3..]);
-            } else if s.starts_with("@H ") {
+                doc.defaults = parse_defaults_line(rest);
+            } else if let Some(rest) = s.strip_prefix("@H ") {
                 active_section = None;
-                doc.hashes = parse_hash_line(&s[3..]);
+                doc.hashes = parse_hash_line(rest);
             } else if s.starts_with("@M") && s.ends_with('{') {
                 active_section = None;
                 active_module = Some(parse_module_header(s, line_no)?);
