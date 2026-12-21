@@ -132,6 +132,11 @@ pub enum McuTarget {
     Msp430F5529,
     C2000Tms320F28379D,
 
+    // Intel MCS-51 family (8-bit CISC)
+    At89C51,
+    At89C52,
+    Mcs51Generic,
+
     // STMicroelectronics STM32
     Stm32F0,
     Stm32G0,
@@ -411,6 +416,55 @@ impl McuTarget {
                 qemu_executable: "qemu-system-misc",
                 qemu_cpu: "c28x",
                 qemu_machine: "c2000_board",
+            },
+            // Intel MCS-51 family (8051 CISC)
+            McuTarget::At89C51 => CoreProfile {
+                name: "Atmel AT89C51 (MCS-51, 4K flash)".to_string(),
+                arch: ArchClass::Mcs51,
+                vendor: McuVendor::MicrochipAtmel,
+                bit_width: 8,
+                memory_model: MemoryModel::HarvardSplit {
+                    flash_word_size_bytes: 4096,
+                    sram_size_bytes: 128,
+                    eeprom_size_bytes: 0,
+                },
+                num_cores: 1,
+                max_frequency_hz: 24_000_000,
+                qemu_executable: "qemu-system-8051",
+                qemu_cpu: "mcs51",
+                qemu_machine: "at89c51",
+            },
+            McuTarget::At89C52 => CoreProfile {
+                name: "Atmel AT89C52 (MCS-51, 8K flash)".to_string(),
+                arch: ArchClass::Mcs51,
+                vendor: McuVendor::MicrochipAtmel,
+                bit_width: 8,
+                memory_model: MemoryModel::HarvardSplit {
+                    flash_word_size_bytes: 8192,
+                    sram_size_bytes: 256,
+                    eeprom_size_bytes: 0,
+                },
+                num_cores: 1,
+                max_frequency_hz: 24_000_000,
+                qemu_executable: "qemu-system-8051",
+                qemu_cpu: "mcs51",
+                qemu_machine: "at89c52",
+            },
+            McuTarget::Mcs51Generic => CoreProfile {
+                name: "Generic MCS-51 8-bit Microcontroller".to_string(),
+                arch: ArchClass::Mcs51,
+                vendor: McuVendor::Generic,
+                bit_width: 8,
+                memory_model: MemoryModel::HarvardSplit {
+                    flash_word_size_bytes: 4096,
+                    sram_size_bytes: 128,
+                    eeprom_size_bytes: 0,
+                },
+                num_cores: 1,
+                max_frequency_hz: 12_000_000,
+                qemu_executable: "qemu-system-8051",
+                qemu_cpu: "mcs51",
+                qemu_machine: "mcs51-generic",
             },
             // STMicroelectronics STM32 (ARM Cortex-M)
             McuTarget::Stm32F0 => CoreProfile {

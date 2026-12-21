@@ -61,6 +61,8 @@ pub fn configure_protected(cfg: &mut web::ServiceConfig) {
     routes::tables::configure(cfg);
     routes::rows::configure(cfg);
     routes::locks::configure(cfg);
+    routes::lifecycle::configure(cfg);
+    routes::part_requests::configure(cfg);
     routes::symbols::configure(cfg);
     routes::footprints::configure(cfg);
     routes::sims::configure(cfg);

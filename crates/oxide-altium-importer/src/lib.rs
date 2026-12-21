@@ -18,7 +18,7 @@ pub mod verification;
 
 pub use cfb::CfbContainer;
 pub use error::AltiumImportError;
-pub use exporter::export_pcbdoc_bytes;
+pub use exporter::{export_pcbdoc_bytes, export_schdoc_bytes};
 pub use intlib_importer::{ExtractedIntLib, import_intlib_bytes};
 pub use pcb_importer::import_pcbdoc_bytes;
 pub use pcblib_importer::import_pcblib_bytes;

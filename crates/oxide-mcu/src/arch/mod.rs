@@ -23,6 +23,8 @@ pub enum ArchClass {
     Msp430,
     /// Texas Instruments C2000 (32-bit Real-Time DSP/MCU TMS320F28x)
     C2000,
+    /// Intel MCS-51 family (8051, 80C31, AT89C51/52, …) — 8-bit CISC
+    Mcs51,
 }
 
 /// Target Microcontroller Silicon Vendor.

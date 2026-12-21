@@ -787,7 +787,12 @@ fn test_cli_migrate_over_every_fixture_without_loss() {
         ));
         let _ = std::fs::remove_file(&out);
         let output = Command::new(env!("CARGO_BIN_EXE_oxide-cli"))
-            .args(["migrate", fixture.to_str().unwrap(), "--out", out.to_str().unwrap()])
+            .args([
+                "migrate",
+                fixture.to_str().unwrap(),
+                "--out",
+                out.to_str().unwrap(),
+            ])
             .output()
             .expect("Failed to execute oxide-cli migrate");
         assert!(
@@ -821,12 +826,122 @@ fn test_cli_upgrade_alias_still_works() {
     let out = std::env::temp_dir().join("oxide_cli_upgrade_alias_test.snxsch");
     let _ = std::fs::remove_file(&out);
     let output = Command::new(env!("CARGO_BIN_EXE_oxide-cli"))
-        .args(["upgrade", sch.to_str().unwrap(), "--out", out.to_str().unwrap()])
+        .args([
+            "upgrade",
+            sch.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+        ])
         .output()
         .expect("Failed to execute oxide-cli upgrade");
     assert!(output.status.success(), "upgrade alias must succeed");
     assert!(out.exists(), "upgrade alias writes the migrated payload");
     let _ = std::fs::remove_file(&out);
+}
+
+#[test]
+fn test_cli_export_schdoc_writes_reimportable_cfb() {
+    // P3 judge: `oxide-cli export-schdoc` produces a `.SchDoc` the
+    // importer reads back — from both the legacy `.snxsch` input and
+    // the F1 canonical `.oxsch` input path.
+    let tmp = std::env::temp_dir();
+    let out = tmp.join("oxide_cli_export_schdoc_test.SchDoc");
+    let _ = std::fs::remove_file(&out);
+
+    // Self-contained input: a real `.snxsch` with one symbol + title
+    // block (the flagship fixture's component TSV is header-only).
+    let mut sheet = oxide_types::schematic::SchematicSheet {
+        uuid: uuid::Uuid::new_v4(),
+        version: 1,
+        generator: "oxide-cli-test".into(),
+        generator_version: "1.0".into(),
+        paper_size: "A4".into(),
+        root_sheet_page: "1".into(),
+        symbols: Vec::new(),
+        wires: Vec::new(),
+        junctions: Vec::new(),
+        labels: Vec::new(),
+        child_sheets: Vec::new(),
+        no_connects: Vec::new(),
+        text_notes: Vec::new(),
+        buses: Vec::new(),
+        bus_entries: Vec::new(),
+        drawings: Vec::new(),
+        no_erc_directives: Vec::new(),
+        title_block: [("title".to_string(), "CLI Export Test".to_string())]
+            .into_iter()
+            .collect(),
+        lib_symbols: Default::default(),
+    };
+    let mut sym = oxide_types::schematic::Symbol::empty();
+    sym.lib_id = "LDO".into();
+    sym.reference = "U1".into();
+    sym.value = "3.3V".into();
+    sym.footprint = "SOT23-5".into();
+    sym.position = oxide_types::schematic::Point::new(40.0, 50.0);
+    sheet.symbols.push(sym);
+    let snxsch = tmp.join("oxide_cli_export_schdoc_input.snxsch");
+    let text = oxide_types::format::SnxSchematic::new(sheet)
+        .write_string()
+        .expect("serialise .snxsch");
+    fs::write(&snxsch, text).expect("write .snxsch input");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_oxide-cli"))
+        .args([
+            "export-schdoc",
+            "--schematic",
+            snxsch.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+        ])
+        .output()
+        .expect("Failed to execute oxide-cli export-schdoc");
+    assert!(
+        output.status.success(),
+        "export-schdoc must succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bytes = fs::read(&out).expect("read .SchDoc");
+    assert_eq!(
+        &bytes[0..8],
+        &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1],
+        "output is a CFB container"
+    );
+    let back = oxide_altium_importer::import_schdoc_bytes(&bytes).expect("reimport .SchDoc");
+    assert_eq!(
+        back.title_block.get("title").map(String::as_str),
+        Some("CLI Export Test")
+    );
+    assert_eq!(back.symbols.len(), 1);
+    assert_eq!(back.symbols[0].reference, "U1");
+    assert_eq!(back.symbols[0].value, "3.3V");
+
+    // F1 input path: an `.oxsch` (AEDA v2.0) schematic exports too.
+    let oxsch = tmp.join("oxide_cli_export_schdoc_input.oxsch");
+    let doc = oxide_aeda::sheet_to_aeda(&back, "cli-test");
+    oxide_aeda::write_aeda_atomic(&oxsch, &doc).expect("write .oxsch input");
+    let out2 = tmp.join("oxide_cli_export_schdoc_test2.SchDoc");
+    let output = Command::new(env!("CARGO_BIN_EXE_oxide-cli"))
+        .args([
+            "export-schdoc",
+            "--schematic",
+            oxsch.to_str().unwrap(),
+            "--out",
+            out2.to_str().unwrap(),
+        ])
+        .output()
+        .expect("Failed to execute oxide-cli export-schdoc (.oxsch input)");
+    assert!(
+        output.status.success(),
+        ".oxsch input must export: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(out2.exists());
+
+    let _ = std::fs::remove_file(&out);
+    let _ = std::fs::remove_file(&out2);
+    let _ = std::fs::remove_file(&oxsch);
+    let _ = std::fs::remove_file(&snxsch);
 }
 
 #[test]

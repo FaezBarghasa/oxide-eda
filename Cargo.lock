@@ -9070,6 +9070,8 @@ dependencies = [
  "oxide-ai",
  "oxide-altium-importer",
  "oxide-bom",
+ "oxide-doc",
+ "oxide-engine",
  "oxide-erc",
  "oxide-gerber-import",
  "oxide-gfx",

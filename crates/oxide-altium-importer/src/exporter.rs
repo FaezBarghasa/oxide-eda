@@ -1,5 +1,6 @@
 //! P14/B11 — Altium `.PcbDoc` write-back (bidirectional counterpart of
-//! [`crate::pcb_importer`]).
+//! [`crate::pcb_importer`]). P3 — `.SchDoc` write-back (bidirectional
+//! counterpart of [`crate::sch_importer`], [`export_schdoc_bytes`]).
 //!
 //! Writes a minimal OLE2/CFB container (512-byte sectors, no MiniFAT —
 //! every stream uses a regular FAT chain) holding `Components`, `Pads`,
@@ -16,6 +17,7 @@
 //!   Altium's internal units.
 
 use oxide_types::pcb::PcbBoard;
+use oxide_types::schematic::{LabelType, SchematicSheet};
 
 use crate::error::AltiumImportError;
 
@@ -106,6 +108,190 @@ pub fn export_pcbdoc_bytes(board: &PcbBoard) -> Result<Vec<u8>, AltiumImportErro
         ("Vias", record_stream(&via_records)),
     ];
     write_cfb(&streams)
+}
+
+/// Export a [`SchematicSheet`] to `.SchDoc` bytes (CFB container).
+///
+/// P3 — the write-back counterpart of [`crate::sch_importer::import_schdoc_bytes`].
+/// Writes a single `FileHeader` stream of length-prefixed pipe-delimited
+/// records — the exact shapes the importer reads:
+///
+/// | Record | Carries |
+/// |--------|---------|
+/// | `RECORD=31` | title block (`TITLE`/`REVISION`/`DOCUMENTNUMBER`) |
+/// | `RECORD=1`  | component instances (`LIBREFERENCE`, `DESIGNATOR`, `LOCATION.X/Y`, `ROTATION`, `MIRRORED`) |
+/// | `RECORD=34` | parameters (`Comment` → value, `Footprint`, custom fields) linked by `OWNERINDEX` |
+/// | `RECORD=27` | wire segments (`LOCATIONCOUNT` + `X1/Y1/X2/Y2`) |
+/// | `RECORD=29` | junctions |
+/// | `RECORD=4`  | net labels |
+/// | `RECORD=17` | power ports |
+/// | `RECORD=26` | buses |
+/// | `RECORD=25` | bus entries |
+/// | `RECORD=14` | child sheets (`SHEETNAME`/`FILENAME`/`XSIZE`/`YSIZE`) |
+///
+/// # Honest floor
+///
+/// * Coordinates are integer DXP units (0.254 mm — the importer's bare
+///   number convention), so round-trips carry up to ±0.127 mm.
+/// * `LabelType::Global` / `LabelType::Hierarchical` labels come back as
+///   `LabelType::Net` — the importer has no record shape for them.
+/// * Junctions come back with `diameter: 0.0`, `minted: false` (the
+///   importer's fixed values).
+/// * Wire `stroke_width` does not round-trip (importer fixes 0.0).
+pub fn export_schdoc_bytes(sheet: &SchematicSheet) -> Result<Vec<u8>, AltiumImportError> {
+    let mut records: Vec<String> = Vec::new();
+
+    // RECORD=31 — sheet header & title block.
+    let title = sheet
+        .title_block
+        .get("title")
+        .map(String::as_str)
+        .unwrap_or("");
+    let revision = sheet
+        .title_block
+        .get("rev")
+        .map(String::as_str)
+        .unwrap_or("");
+    let doc_number = sheet
+        .title_block
+        .get("doc_number")
+        .map(String::as_str)
+        .unwrap_or("");
+    records.push(format!(
+        "|RECORD=31|TITLE={}|REVISION={}|DOCUMENTNUMBER={}",
+        esc(title),
+        esc(revision),
+        esc(doc_number),
+    ));
+
+    // RECORD=1 — component instances. Positions use the importer's
+    // DXP convention: bare number × 0.254 = mm, Y measured up from the
+    // bottom (importer flips with `210.0 - y`).
+    let mut comp_indices: Vec<usize> = Vec::with_capacity(sheet.symbols.len());
+    for sym in &sheet.symbols {
+        comp_indices.push(records.len());
+        records.push(format!(
+            "|RECORD=1|LIBREFERENCE={}|DESIGNATOR={}|LOCATION.X={}|LOCATION.Y={}|ROTATION={}|MIRRORED={}",
+            esc(&sym.lib_id),
+            esc(&sym.reference),
+            dxp(sym.position.x),
+            dxp(210.0 - sym.position.y),
+            sym.rotation,
+            sym.mirror_x,
+        ));
+    }
+    // RECORD=34 — parameters, emitted after their component so the
+    // importer's `component_indices` map (keyed by record index) is
+    // already populated. `Comment` → value, `Footprint` → footprint,
+    // anything else → a custom field. Sorted by name for determinism.
+    for (sym, &idx) in sheet.symbols.iter().zip(&comp_indices) {
+        if !sym.value.is_empty() {
+            records.push(format!(
+                "|RECORD=34|NAME=Comment|TEXT={}|OWNERINDEX={}",
+                esc(&sym.value),
+                idx
+            ));
+        }
+        if !sym.footprint.is_empty() {
+            records.push(format!(
+                "|RECORD=34|NAME=Footprint|TEXT={}|OWNERINDEX={}",
+                esc(&sym.footprint),
+                idx
+            ));
+        }
+        let mut fields: Vec<(&String, &String)> = sym.fields.iter().collect();
+        fields.sort_by(|a, b| a.0.cmp(b.0));
+        for (name, text) in fields {
+            records.push(format!(
+                "|RECORD=34|NAME={}|TEXT={}|OWNERINDEX={}",
+                esc(name),
+                esc(text),
+                idx
+            ));
+        }
+    }
+
+    // RECORD=27 — wire segments (two-point polylines).
+    for wire in &sheet.wires {
+        records.push(format!(
+            "|RECORD=27|LOCATIONCOUNT=2|X1={}|Y1={}|X2={}|Y2={}",
+            dxp(wire.start.x),
+            dxp(210.0 - wire.start.y),
+            dxp(wire.end.x),
+            dxp(210.0 - wire.end.y),
+        ));
+    }
+
+    // RECORD=29 — junctions.
+    for junction in &sheet.junctions {
+        records.push(format!(
+            "|RECORD=29|LOCATION.X={}|LOCATION.Y={}",
+            dxp(junction.position.x),
+            dxp(210.0 - junction.position.y),
+        ));
+    }
+
+    // RECORD=4 / RECORD=17 — net labels vs power ports. Global and
+    // hierarchical labels fall back to RECORD=4 (honest floor above).
+    for label in &sheet.labels {
+        let record_type = if label.label_type == LabelType::Power {
+            17
+        } else {
+            4
+        };
+        records.push(format!(
+            "|RECORD={record_type}|TEXT={}|LOCATION.X={}|LOCATION.Y={}|ROTATION={}",
+            esc(&label.text),
+            dxp(label.position.x),
+            dxp(210.0 - label.position.y),
+            label.rotation,
+        ));
+    }
+
+    // RECORD=26 — buses.
+    for bus in &sheet.buses {
+        records.push(format!(
+            "|RECORD=26|LOCATIONCOUNT=2|X1={}|Y1={}|X2={}|Y2={}",
+            dxp(bus.start.x),
+            dxp(210.0 - bus.start.y),
+            dxp(bus.end.x),
+            dxp(210.0 - bus.end.y),
+        ));
+    }
+
+    // RECORD=25 — bus entries (location + corner).
+    for entry in &sheet.bus_entries {
+        let corner_x = entry.position.x + entry.size.0;
+        let corner_y = entry.position.y + entry.size.1;
+        records.push(format!(
+            "|RECORD=25|LOCATION.X={}|LOCATION.Y={}|CORNER.X={}|CORNER.Y={}",
+            dxp(entry.position.x),
+            dxp(210.0 - entry.position.y),
+            dxp(corner_x),
+            dxp(210.0 - corner_y),
+        ));
+    }
+
+    // RECORD=14 — child sheets / hierarchical sheet symbols.
+    for child in &sheet.child_sheets {
+        records.push(format!(
+            "|RECORD=14|SHEETNAME={}|FILENAME={}|LOCATION.X={}|LOCATION.Y={}|XSIZE={}|YSIZE={}",
+            esc(&child.name),
+            esc(&child.filename),
+            dxp(child.position.x),
+            dxp(210.0 - child.position.y),
+            dxp(child.size.0),
+            dxp(child.size.1),
+        ));
+    }
+
+    write_cfb(&[("FileHeader", record_stream(&records))])
+}
+
+/// mm → Altium schematic DXP internal units (0.254 mm per unit — the
+/// importer's bare-number convention: `val × 0.254 = mm`).
+fn dxp(mm: f64) -> i64 {
+    (mm / 0.254).round() as i64
 }
 
 /// Write named streams into a minimal CFB container.
@@ -323,5 +509,168 @@ mod tests {
         // Pads attach to last (only) footprint — the round-trip slice.
         assert_eq!(fp.pads.len(), 1);
         assert_eq!(back.vias.len(), 1);
+    }
+
+    #[test]
+    fn schdoc_round_trip_sheet_content() {
+        use oxide_types::schematic::{
+            Bus, BusEntry, ChildSheet, FillType, HAlign, Junction, Label, LabelType, Point, Symbol,
+            VAlign, Wire,
+        };
+
+        let mut sheet = SchematicSheet {
+            uuid: uuid::Uuid::new_v4(),
+            version: 1,
+            generator: "oxide-test".into(),
+            generator_version: "1.0".into(),
+            paper_size: "A4".into(),
+            root_sheet_page: "1".into(),
+            symbols: Vec::new(),
+            wires: Vec::new(),
+            junctions: Vec::new(),
+            labels: Vec::new(),
+            child_sheets: Vec::new(),
+            no_connects: Vec::new(),
+            text_notes: Vec::new(),
+            buses: Vec::new(),
+            bus_entries: Vec::new(),
+            drawings: Vec::new(),
+            no_erc_directives: Vec::new(),
+            title_block: [
+                ("title".to_string(), "Sensor Node".to_string()),
+                ("rev".to_string(), "B".to_string()),
+                ("doc_number".to_string(), "SN-001".to_string()),
+            ]
+            .into_iter()
+            .collect(),
+            lib_symbols: Default::default(),
+        };
+
+        let mut sym = Symbol::empty();
+        sym.lib_id = "LDO".into();
+        sym.reference = "U1".into();
+        sym.value = "3.3V".into();
+        sym.footprint = "SOT23-5".into();
+        sym.position = Point::new(40.0, 50.0);
+        sym.rotation = 90.0;
+        sym.mirror_x = true;
+        sym.fields.insert("Tolerance".into(), "1%".into());
+        sheet.symbols.push(sym);
+
+        sheet.wires.push(Wire {
+            uuid: uuid::Uuid::new_v4(),
+            start: Point::new(10.0, 20.0),
+            end: Point::new(30.0, 20.0),
+            stroke_width: 0.0,
+        });
+        sheet.junctions.push(Junction {
+            uuid: uuid::Uuid::new_v4(),
+            position: Point::new(10.0, 20.0),
+            diameter: 0.0,
+            minted: false,
+        });
+        sheet.labels.push(Label {
+            uuid: uuid::Uuid::new_v4(),
+            text: "VBUS".into(),
+            position: Point::new(5.0, 5.0),
+            rotation: 0.0,
+            label_type: LabelType::Net,
+            shape: String::new(),
+            font_size: 0.0,
+            justify: HAlign::Left,
+            justify_v: VAlign::Bottom,
+        });
+        sheet.labels.push(Label {
+            uuid: uuid::Uuid::new_v4(),
+            text: "GND".into(),
+            position: Point::new(6.0, 6.0),
+            rotation: 0.0,
+            label_type: LabelType::Power,
+            shape: String::new(),
+            font_size: 0.0,
+            justify: HAlign::Left,
+            justify_v: VAlign::Bottom,
+        });
+        sheet.buses.push(Bus {
+            uuid: uuid::Uuid::new_v4(),
+            start: Point::new(1.0, 2.0),
+            end: Point::new(3.0, 4.0),
+        });
+        sheet.bus_entries.push(BusEntry {
+            uuid: uuid::Uuid::new_v4(),
+            position: Point::new(7.0, 8.0),
+            size: (2.54, 2.54),
+        });
+        sheet.child_sheets.push(ChildSheet {
+            uuid: uuid::Uuid::new_v4(),
+            name: "Power Tree".into(),
+            filename: "power.snxsch".into(),
+            position: Point::new(15.0, 25.0),
+            size: (50.0, 30.0),
+            stroke_width: 0.0,
+            fill: FillType::None,
+            stroke_color: None,
+            fill_color: None,
+            fields_autoplaced: false,
+            pins: Vec::new(),
+            instances: Vec::new(),
+        });
+
+        let bytes = export_schdoc_bytes(&sheet).expect("export .SchDoc");
+        assert_eq!(&bytes[0..8], &CFB_MAGIC);
+
+        let back = crate::sch_importer::import_schdoc_bytes(&bytes).expect("reimport");
+
+        // Title block survives.
+        assert_eq!(
+            back.title_block.get("title").map(String::as_str),
+            Some("Sensor Node")
+        );
+        assert_eq!(back.title_block.get("rev").map(String::as_str), Some("B"));
+        assert_eq!(
+            back.title_block.get("doc_number").map(String::as_str),
+            Some("SN-001")
+        );
+
+        // Component survives — DXP units round-trip within ±0.127 mm.
+        assert_eq!(back.symbols.len(), 1);
+        let s = &back.symbols[0];
+        assert_eq!(s.lib_id, "LDO");
+        assert_eq!(s.reference, "U1");
+        assert_eq!(s.value, "3.3V");
+        assert_eq!(s.footprint, "SOT23-5");
+        assert!((s.position.x - 40.0).abs() < 0.13, "x={}", s.position.x);
+        assert!((s.position.y - 50.0).abs() < 0.13, "y={}", s.position.y);
+        assert!((s.rotation - 90.0).abs() < 1e-9);
+        assert!(s.mirror_x, "mirror flag survives");
+        assert_eq!(
+            s.fields.get("Tolerance").map(String::as_str),
+            Some("1%"),
+            "custom parameter survives"
+        );
+
+        // Wires / junctions / labels / buses / bus entries / child sheets.
+        assert_eq!(back.wires.len(), 1);
+        assert!((back.wires[0].end.x - 30.0).abs() < 0.13);
+        assert_eq!(back.junctions.len(), 1);
+        assert_eq!(back.labels.len(), 2);
+        let net = back
+            .labels
+            .iter()
+            .find(|l| l.label_type == LabelType::Net)
+            .expect("net label survives");
+        assert_eq!(net.text, "VBUS");
+        let power = back
+            .labels
+            .iter()
+            .find(|l| l.label_type == LabelType::Power)
+            .expect("power port survives");
+        assert_eq!(power.text, "GND");
+        assert_eq!(back.buses.len(), 1);
+        assert_eq!(back.bus_entries.len(), 1);
+        assert_eq!(back.child_sheets.len(), 1);
+        assert_eq!(back.child_sheets[0].name, "Power Tree");
+        assert_eq!(back.child_sheets[0].filename, "power.snxsch");
+        assert!((back.child_sheets[0].size.0 - 50.0).abs() < 0.13);
     }
 }

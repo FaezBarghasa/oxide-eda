@@ -56,6 +56,55 @@ pub struct PrimitiveRecord {
     pub updated_at: String,
 }
 
+/// Vault part-request status (Altium `Part Requests` workflow).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartRequestStatus {
+    /// Open — awaiting librarian approval.
+    Open,
+    /// Approved — the requested row was materialised.
+    Approved,
+}
+
+/// A Vault part request: a designer asks the librarian for a new
+/// component. Altium Vault parity (P4) — `POST /part-requests` opens
+/// one, `PUT /part-requests/{id}/approve` materialises the requested
+/// row (Draft state) and flips the request to `approved`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct PartRequest {
+    pub request_id: Uuid,
+    pub library_id: Uuid,
+    /// Requested library-internal part number.
+    pub requested_pn: String,
+    /// Component class (picks the parameter template).
+    pub class: String,
+    /// Optional manufacturer hint carried onto the materialised row.
+    pub manufacturer: Option<String>,
+    /// Optional MPN hint carried onto the materialised row.
+    pub mpn_hint: Option<String>,
+    /// Who asked.
+    pub requester: String,
+    /// Free-text justification.
+    pub note: Option<String>,
+    /// Category table the approved row lands in (default `components`).
+    pub table_name: String,
+    pub status: PartRequestStatus,
+    pub created_at: String,
+    pub updated_at: String,
+    /// Row id of the materialised row — set on approval.
+    pub approved_row_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct PartRequestRecord {
+    pub library_id: String,
+    pub request_id: String,
+    pub status: String,
+    pub payload: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 /// Server-side state shared across all actix handlers.
 #[derive(Clone)]
 pub struct AppState {
@@ -125,6 +174,10 @@ impl AppState {
             DEFINE TABLE sims SCHEMALESS;
             DEFINE INDEX idx_sims_key ON TABLE sims COLUMNS library_id, uuid UNIQUE;
             DEFINE INDEX idx_sims_lib ON TABLE sims COLUMNS library_id;
+
+            DEFINE TABLE part_requests SCHEMALESS;
+            DEFINE INDEX idx_part_requests_key ON TABLE part_requests COLUMNS library_id, request_id UNIQUE;
+            DEFINE INDEX idx_part_requests_lib ON TABLE part_requests COLUMNS library_id;
         "#;
 
         self.db.query(schema).await.map_err(|e| {
@@ -314,6 +367,103 @@ impl AppState {
             rows.push(row);
         }
         Ok(rows)
+    }
+
+    // ── Vault part requests ───────────────────────────────────────────────
+
+    /// Store a new part request (status `open`).
+    pub async fn insert_part_request(&self, request: &PartRequest) -> Result<(), ApiError> {
+        let payload = serde_json::to_string(request).map_err(decode_err)?;
+        let now = Utc::now().to_rfc3339();
+        self.db
+            .query(
+                "CREATE part_requests CONTENT { library_id: $lib, request_id: $req, status: $status, payload: $payload, created_at: $now, updated_at: $now }",
+            )
+            .bind(("lib", request.library_id.to_string()))
+            .bind(("req", request.request_id.to_string()))
+            .bind(("status", "open".to_string()))
+            .bind(("payload", payload))
+            .bind(("now", now))
+            .await
+            .map_err(ApiError::from)?;
+        Ok(())
+    }
+
+    /// List part requests for `library_id`, optionally filtered by
+    /// status (`"open"` / `"approved"`). Ordered by creation time.
+    pub async fn list_part_requests(
+        &self,
+        library_id: Uuid,
+        status: Option<&str>,
+    ) -> Result<Vec<PartRequest>, ApiError> {
+        let sql = match status {
+            Some(_) => "SELECT * FROM part_requests WHERE library_id = $lib AND status = $status ORDER BY created_at ASC",
+            None => "SELECT * FROM part_requests WHERE library_id = $lib ORDER BY created_at ASC",
+        };
+        let mut q = self.db.query(sql).bind(("lib", library_id.to_string()));
+        if let Some(st) = status {
+            q = q.bind(("status", st.to_string()));
+        }
+        let mut resp = q.await.map_err(ApiError::from)?;
+        let val: surrealdb::types::Value = resp.take(0usize).map_err(ApiError::from)?;
+        let records: Vec<PartRequestRecord> =
+            serde_json::from_value(val.into_json_value()).map_err(decode_err)?;
+        let mut requests = Vec::with_capacity(records.len());
+        for r in records {
+            let req: PartRequest = serde_json::from_str(&r.payload).map_err(decode_err)?;
+            requests.push(req);
+        }
+        Ok(requests)
+    }
+
+    /// Fetch one part request by `(library_id, request_id)`.
+    pub async fn fetch_part_request(
+        &self,
+        library_id: Uuid,
+        request_id: Uuid,
+    ) -> Result<Option<PartRequest>, ApiError> {
+        let mut resp = self
+            .db
+            .query(
+                "SELECT * FROM part_requests WHERE library_id = $lib AND request_id = $req LIMIT 1",
+            )
+            .bind(("lib", library_id.to_string()))
+            .bind(("req", request_id.to_string()))
+            .await
+            .map_err(ApiError::from)?;
+        let val: surrealdb::types::Value = resp.take(0usize).map_err(ApiError::from)?;
+        let records: Vec<PartRequestRecord> =
+            serde_json::from_value(val.into_json_value()).map_err(decode_err)?;
+        if let Some(first) = records.first() {
+            let req: PartRequest = serde_json::from_str(&first.payload).map_err(decode_err)?;
+            return Ok(Some(req));
+        }
+        Ok(None)
+    }
+
+    /// Flip a request to `approved` and record the materialised row id.
+    pub async fn approve_part_request(
+        &self,
+        library_id: Uuid,
+        request: &PartRequest,
+    ) -> Result<bool, ApiError> {
+        let payload = serde_json::to_string(request).map_err(decode_err)?;
+        let now = Utc::now().to_rfc3339();
+        let mut resp = self
+            .db
+            .query("UPDATE part_requests SET status = $status, payload = $payload, approved_row_id = $approved_row, updated_at = $now WHERE library_id = $lib AND request_id = $req")
+            .bind(("status", "approved".to_string()))
+            .bind(("payload", payload))
+            .bind(("approved_row", request.approved_row_id.map(|u| u.to_string())))
+            .bind(("now", now))
+            .bind(("lib", library_id.to_string()))
+            .bind(("req", request.request_id.to_string()))
+            .await
+            .map_err(ApiError::from)?;
+        let val: surrealdb::types::Value = resp.take(0usize).map_err(ApiError::from)?;
+        let updated: Vec<PartRequestRecord> =
+            serde_json::from_value(val.into_json_value()).map_err(decode_err)?;
+        Ok(!updated.is_empty())
     }
 
     // ── Primitive CRUD ────────────────────────────────────────────────────

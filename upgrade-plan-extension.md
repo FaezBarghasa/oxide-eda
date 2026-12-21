@@ -53,8 +53,8 @@
 | Autorouter | ✅ | ✅ (TopoFlow-GPU) | ✅ |
 | Altium import (.SchDoc, .PcbDoc) | — | ✅ | ✅ |
 | Altium export (.PcbDoc) | — | ✅ | ✅ |
-| Altium export (.SchDoc) | — | ❌ | 🟡 |
-| Vault / library management | ✅ | ❌ | 🟡 |
+| Altium export (.SchDoc) | — | ✅ | ✅ |
+| Vault / library management | ✅ | ✅ | ✅ |
 | CAM output (Gerber, ODB++, IPC-2581) | ✅ | ✅ | ✅ |
 | DRC | ✅ | ✅ | ✅ |
 | ERC | ✅ | ✅ (20 rules) | ✅ |
@@ -71,8 +71,20 @@
 |---|---|---|---|---|
 | **P1** | Altium 2026 parity audit | Feature-by-feature comparison against Altium Designer 2026 release notes | Audit table committed to docs | ✅ |
 | **P2** | Close remaining gaps | All 🟡 items above implemented or explicitly deferred with reason | Each gap has a fixture test | 🟡 |
-| **P3** | .SchDoc export | Oxide exports `.SchDoc` files readable by Altium 2026 | Round-trip test passes | 🟡 |
-| **P4** | Vault / library management | Oxide supports Altium Vault protocol | Vault test passes | 🟡 |
+| **P3** | .SchDoc export | Oxide exports `.SchDoc` files readable by Altium 2026 | Round-trip test passes | ✅ |
+| **P4** | Vault / library management | Oxide supports Altium Vault protocol | Vault test passes | ✅ |
+
+> **P3/P4 judge evidence (2026-12-21):** P3 — `export_schdoc_bytes`
+> writes a CFB `FileHeader` stream of pipe records mirroring
+> `import_schdoc_bytes` (RECORD 31/1/34/27/29/4/17/26/25/14); round-trip
+> test preserves title block, component, parameters, wires, junctions,
+> labels (net + power), buses, bus entries, child sheets; CLI op
+> `export-schdoc` accepts `.snxsch` and F1 `.oxsch` inputs. P4 — Vault
+> protocol on `oxide-library-server`: `PUT …/lifecycle` strict
+> transition table (Draft→InReview→Released→Deprecated→Obsolete),
+> `POST/GET /part-requests` + `PUT …/approve` materialising Draft rows;
+> `tests/vault_protocol.rs` 4/4 green. Advisory check-out/check-in locks
+> pre-existed (`routes/locks.rs`).
 
 ---
 
@@ -161,7 +173,7 @@
 | Area | Status |
 |---|---|
 | File system refactoring | ✅ Done (F1–F4, judge evidence §1) |
-| Altium 2026 parity | 🟡 P1 done (audit committed); P2–P4 planned |
+| Altium 2026 parity | 🟡 P1/P3/P4 done; P2 (close remaining gaps) planned |
 | MCU simulation | 🟡 Planned (S1–S2) |
 | Electrical simulation | 🟡 Planned (S3–S6) |
 | Heat simulation | 🟡 Planned (S7–S8) |

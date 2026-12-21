@@ -11,6 +11,7 @@
 
 pub mod arch;
 pub mod cpu;
+pub mod cpu8051;
 pub mod firmware;
 pub mod peripheral;
 pub mod pin_bridge;
@@ -19,6 +20,7 @@ pub mod storage;
 pub mod uart;
 
 pub use cpu::{CpuStop, GpioWhich, ThumbCpu};
+pub use cpu8051::{Cpu8051, Cpu8051Stop};
 
 pub use arch::{ArchClass, CoreProfile, McuVendor, MemoryModel};
 pub use firmware::{

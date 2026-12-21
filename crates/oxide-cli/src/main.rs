@@ -64,6 +64,25 @@ fn outline_bounds(board: &PcbBoard) -> Result<(f64, f64, f64, f64), Box<dyn std:
 fn load_schematic(
     path: &Path,
 ) -> Result<oxide_types::schematic::SchematicSheet, Box<dyn std::error::Error>> {
+    // F1 dispatch — AEDA v2.0 (`.oxsch` canonical, `.aeda` bundle) and
+    // the legacy token codec (`.docsch`) load through their own codecs;
+    // everything else takes the `.snxsch` / JSON path below.
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "oxsch" | "aeda" => {
+            let doc = oxide_aeda::mmap_load_aeda(path)?;
+            return Ok(oxide_aeda::aeda_to_sheet(&doc));
+        }
+        "docsch" => {
+            let doc = oxide_doc::read_doc(path)?;
+            return Ok(oxide_engine::doc_io::doc_to_sheet(&doc));
+        }
+        _ => {}
+    }
     // Phase F niche: mmap + zero-copy slicing for `.snx*` payloads
     // (see `load_board`).
     if let Ok(mapped) = oxide_types::format::mmap_load_bytes(path) {
@@ -174,6 +193,15 @@ enum Commands {
         #[arg(short, long)]
         board: PathBuf,
         /// Output `.PcbDoc` path.
+        #[arg(short, long)]
+        out: PathBuf,
+    },
+    /// Export a schematic to Altium `.SchDoc` (P3 write-back slice).
+    ExportSchdoc {
+        /// Input schematic (`.snxsch`, `.oxsch`, `.docsch`, or JSON).
+        #[arg(short, long)]
+        schematic: PathBuf,
+        /// Output `.SchDoc` path.
         #[arg(short, long)]
         out: PathBuf,
     },
@@ -606,6 +634,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let pcb = load_board(&board)?;
             let bytes = oxide_altium_importer::export_pcbdoc_bytes(&pcb)
                 .map_err(|e| format!("Altium export failed: {e}"))?;
+            oxide_types::atomic_io::atomic_write(&out, &bytes)?;
+            println!("Wrote {} bytes to {}", bytes.len(), out.display());
+        }
+        Commands::ExportSchdoc { schematic, out } => {
+            let sheet = load_schematic(&schematic)?;
+            let bytes = oxide_altium_importer::export_schdoc_bytes(&sheet)
+                .map_err(|e| format!("Altium .SchDoc export failed: {e}"))?;
             oxide_types::atomic_io::atomic_write(&out, &bytes)?;
             println!("Wrote {} bytes to {}", bytes.len(), out.display());
         }
@@ -1050,8 +1085,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
             if let Some(out) = toml {
-                let toml_text =
-                    parsed.to_toml().map_err(|e| format!("dru toml: {e}"))?;
+                let toml_text = parsed.to_toml().map_err(|e| format!("dru toml: {e}"))?;
                 oxide_types::atomic_io::atomic_write(&out, toml_text.as_bytes())?;
                 println!("Wrote TOML carrier: {}", out.display());
             }
