@@ -33,7 +33,7 @@ separate products implemented in separate repositories.**
 
 This matters for three reasons:
 
-- Native `.snx*` parser/writer logic must not fork
+- Native `.aeda` / `.ox*` (AEDA v2.0) parser/writer logic must not fork (with automatic `v1` `.snx*` / `.doc*` migration)
 - The editing engine must not diverge between editions
 - Community and Pro must open the same projects without format drift or feature
   fragmentation in the core editor
@@ -45,8 +45,7 @@ This matters for three reasons:
 This repository is responsible for:
 
 - The desktop application shell
-- Native `.snx*` file parsing and writing (`.snxsch`, `.snxpcb`, `.snxlib`,
-  `.snxsym`, `.snxfpt`, `.snxpro`, etc.)
+- Native `.aeda` / `.ox*` file parsing and writing (`.aeda`, `.oxsch`, `.oxpcb`, `.oxlib`, `.oxsym`, `.oxfp`, `.oxprj`, etc.) plus `v1` `.snx*` / `.doc*` migration
 - Domain types and editor-facing data structures
 - Rendering and hit-testing
 - Reusable widgets used by the editor UI
@@ -103,7 +102,7 @@ Pro-specific integrations should remain separable from the editor core so that:
 
 ### 3.3. Hard rule
 
-If a subsystem is required for basic local editing of native `.snx*` projects,
+If a subsystem is required for basic local editing of native `.aeda` / `.ox*` (and legacy `.snx*`) projects,
 it belongs in the shared core, not in a Pro-only layer.
 
 If a subsystem depends on paid infrastructure, account-backed multi-user state,
@@ -121,6 +120,7 @@ oxide/
 ├── README.md
 ├── LICENSE
 ├── crates/
+│   ├── oxide-aeda/                # AEDA v2.0 (#!aeda/2) canonical IR, SIMD parser, delta applier & ledger
 │   ├── oxide-app/                 # desktop application shell (apex)
 │   ├── oxide-types/               # shared domain types (foundation)
 │   ├── oxide-engine/              # command / patch / undo engine

@@ -31,7 +31,7 @@ Oxide is open-source EDA tooling built in Rust with GPU-accelerated
 rendering and an Altium Designer-quality UI — schematic editor, live PCB
 canvas with push-and-shove routing, DRC, CAM output, and a clean-room
 Altium/KiCad/CAMtastic-grade reverse-engineering foundation (`oxide-cam-re`,
-128 signal + 16 plane layers). Native file formats (`.snxsch`, `.snxpcb`)
+128 signal + 16 plane layers). Native file formats (`.aeda`, `.oxsch`, `.oxpcb`, with legacy `.snx*` import)
 are line-diffable in git and ~5× smaller than the equivalent JSON.
 
 **Migrating from KiCad?** The optional [oxide-kicad-import](https://github.com/alplabai/oxide-kicad-import)
@@ -223,7 +223,7 @@ oxide/
 
 **Design principles:**
 
-- **Native `.snx*` formats first.** `.snxsch` / `.snxpcb` / `.snxprj` are the canonical format (TOML envelope + TSV bulk blocks, line-diffable, ~5× smaller than JSON). One-way KiCad → Oxide import is an optional, independently-distributed companion tool.
+- **Native `.aeda` / `.ox*` formats first.** `#!aeda/2` (`.aeda`, `.oxsch`, `.oxpcb`, `.oxprj`) is the canonical AEDA v2.0 format (pipe-delimited `u=100um` IR, Merkle-hashed, line-diffable, ~4.5×–35.8× smaller than KiCad/JSON), with automatic `v1` `.snx*`/`.doc*` migration. One-way KiCad → Oxide import is an optional, independently-distributed companion tool.
 - **Elm architecture (MVU).** iced's `state → view → Message → update` cycle; `view` is pure, `update` is the only mutation site and never blocks — all IO returns as a `Task`. No process-global mutable state. Enforced by `tests/elm_architecture_test.rs`, not just convention.
 - **Headless-first verification.** Every GUI surface is tested without a display server: widget-tree + keyboard/mouse simulation (`iced_test`), `.ice` scenario replay (`record-scenarios` feature), deterministic pixel snapshots (`tests/golden/snapshots/`), and in-process Burn local AI (`oxide-ml::burn_nets` — pure-Rust CPU, deterministic, no cloud).
 - **Domain logic in domain crates.** Types and engines below `oxide-app` carry zero `iced`/`wgpu` deps (Cargo-enforced); connectivity is derived once in `oxide-net` and read everywhere else, never re-derived.

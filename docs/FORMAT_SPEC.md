@@ -1,211 +1,93 @@
 # Oxide EDA Native File Format Specification v2.0 (AEDA v2.0)
 
 **Document Version:** 2.0.0  
-**Specification Status:** Active (`oxide-aeda`)  
+**Specification Status:** Active (`crates/oxide-aeda`)  
 **Classification:** Core Standard  
 **File Formats Covered:** `.aeda`, `.oxprj`, `.oxsch`, `.oxpcb`, `.oxblk`, `.oxsym`, `.oxfp`, `.oxlib`, `.oxbom`, `.oxrule`, `.oxdraft`, `.oxwv` (with automatic `v1` `.snx*` / `.doc*` migration)
 
 ---
 
-## 1. Architectural Philosophy: TOML Envelope + TSV Bulk Data
+## 1. Architectural Philosophy: Neuro-Symbolic Canonical Text (`#!aeda/2`)
 
-Oxide EDA uses a dual-layer serialization model designed for:
-1. **Deterministic Git Diffability:** Every primitive (wires, components, tracks, vias, pads) is a single line with fixed column positions. Changes to one track do not modify adjacent lines or indentation.
-2. **Human Readability:** TOML envelopes provide clear top-level metadata, layer definitions, rule scopes, and environment configurations.
-3. **High-Throughput Streaming Parse:** Bulk data blocks parse in $O(N)$ with zero JSON/XML nested tokenization overhead.
-4. **Integer Coordinate Storage:** High-precision geometric coordinates are stored as exact integers (nanometers or microns) to prevent floating-point drift across platforms and compilers.
+Oxide EDA v2.0 unifies legacy `.snx*` (TOML+TSV) and `.doc*` (gzipped comma-CSV) into a single **token-compact, deterministic, line-oriented canonical IR** designed for both human Git diffs and LLM agent workflows:
 
----
-
-## 2. File Formats Overview
-
-| Extension | Purpose | Container / Format |
-|-----------|---------|--------------------|
-| `.snxsch` | Schematic Sheet document | TOML Envelope + TSV tables (`components`, `wires`, `labels`, `junctions`) |
-| `.snxpcb` | Printed Circuit Board layout | TOML Envelope + TSV tables (`tracks`, `vias`, `pads`, `footprints`) + TOML sub-tables (`zones`, `stackup`) |
-| `.snxblk` | Reusable Schematic / Layout Snippet | TOML Envelope + embedded `.snxsch` / `.snxpcb` payload |
-| `.snxsym` | Schematic Symbol definition | TOML Envelope + TSV pin/shape definitions |
-| `.snxfp`  | PCB Footprint definition | TOML Envelope + TSV pad/shape definitions |
-| `.snxlib` | Component Library Table Manifest & DBLib Row Database | TOML Manifest + TSV component table + primitive refs (`.snxsym`, `.snxfpt`, `.snxsim`) |
-| `.snxprj` | Project Manifest & Workspace Settings | Pure TOML Manifest with sheet/PCB file lists and rule references |
-| `.snxdraft` | Associative Manufacturing & Draftsman Document | TOML Manifest + drawing sheets, views, GD&T callouts, and drill tables |
-| `.snxwv`  | High-Throughput Binary Columnar Waveform Stream | Binary Columnar Container + LZ4/ZSTD chunked pages + decimation envelopes |
+1. **BPE-Aligned Fixed-Point Grid (`u=100um`)**: Coordinates on the `100 µm` grid stay inside `0..999` (1 BPE token per scalar), appending `.5` only for `50 µm` fine-pitch pads while compiling to exact `i64` nanometers (`GridScalar`).
+2. **Pipe-Delimited Positional Tables (`|`)**: Minimizes tokenizer boundary merges and avoids CSV comma-escaping fragility.
+3. **Zero-Copy SIMD Parsing (`memmap2` + `memchr`)**: Files are memory-mapped read-only and sliced in place without per-token heap allocations.
+4. **Deterministic Canonicalization & Merkle Provenance (`@H` + UUIDv5)**: Sections are sorted canonically (`@F` by ID, `@P`/`@L` by refdes, `@N`/`@T` by net), entity UUIDs derive deterministically via UUIDv5, and `@H` records 8-hex SHA-256 digests per functional group and overall `root`.
 
 ---
 
-## 3. Schematic File Format (`.snxsch`)
+## 2. Unified File Extensions Overview
 
-### 3.1 Format Identifier
-Header line:
-```toml
-format = "snxsch/1"
-uuid = "0192a8c0-0001-7000-8000-000000000001"
-title = "Main Controller Sheet"
-sheet_number = 1
-total_sheets = 4
-```
-
-### 3.2 TSV Bulk Tables
-
-#### `[components]`
-Column layout:
-`uuid` \t `reference` \t `value` \t `footprint` \t `pos_x_nm` \t `pos_y_nm` \t `rotation_deg` \t `mirror`
-
-#### `[wires]`
-Column layout:
-`uuid` \t `start_x_nm` \t `start_y_nm` \t `end_x_nm` \t `end_y_nm` \t `net_id`
-
-#### `[labels]`
-Column layout:
-`uuid` \t `text` \t `pos_x_nm` \t `pos_y_nm` \t `kind` \t `net_id` \t `orientation`
-
-#### `[junctions]`
-Column layout:
-`uuid` \t `pos_x_nm` \t `pos_y_nm` \t `diameter_nm` \t `net_id`
+| Extension (v2.0) | Legacy v1 Aliases | Purpose | Format |
+|------------------|-------------------|---------|--------|
+| `.aeda` | — | Unified single-file board + schematic + SPICE bundle | `#!aeda/2` canonical text |
+| `.oxprj` | `.snxprj`, `.docprj` | Project manifest & workspace settings | JSON / directory probe |
+| `.oxsch` | `.snxsch`, `.docsch` | Schematic sheet document | `#!aeda/2` canonical text |
+| `.oxpcb` | `.snxpcb`, `.docpcb` | Printed circuit board layout | `#!aeda/2` canonical text |
+| `.oxblk` | `.snxblk` | Reusable parameterized `@M` block | `#!aeda/2` canonical text |
+| `.oxsym` | `.snxsym` | Schematic symbol definition | `#!aeda/2` / TOML+TSV |
+| `.oxfp` | `.snxfp`, `.snxfpt` | PCB footprint & `@F` 32-role pin ontology | `#!aeda/2` / TOML+TSV |
+| `.oxlib` | `.snxlib` | Component library manifest & database | TOML + TSV / `#!aeda/2` |
+| `.oxbom` | `.docbom`, `.snxbom` | Bill of materials | `#!aeda/2` / CSV |
+| `.oxrule` | `.docrule` | Design rules & `@C` constraints | `#!aeda/2` |
+| `.oxdraft` | `.snxdraft` | Associative manufacturing & Draftsman drawing | TOML manifest |
+| `.oxwv` | `.snxwv` | Binary columnar waveform stream | LZ4/ZSTD chunked pages |
 
 ---
 
-## 4. PCB File Format (`.snxpcb`)
+## 3. Canonical `#!aeda/2` Grammar
 
-### 4.1 Format Identifier & Setup
-```toml
-format = "snxpcb/1"
-uuid = "0192a8c0-0002-7000-8000-000000000001"
-
-[setup]
-grid_size_nm = 254000
-trace_width_nm = 200000
-clearance_nm = 150000
-via_diameter_nm = 600000
-via_drill_nm = 300000
-```
-
-### 4.2 Stackup Sub-Table
-```toml
-[[stackup.layers]]
-id = 0
-name = "Top Layer"
-type = "signal"
-thickness_nm = 35000
-material = "copper"
-
-[[stackup.layers]]
-id = 1
-name = "Dielectric 1"
-type = "dielectric"
-thickness_nm = 100000
-material = "FR4"
-er = 4.4
-loss_tangent = 0.02
-```
-
-### 4.3 TSV Bulk Tables
-
-#### `[tracks]`
-Column layout:
-`uuid` \t `start_x_nm` \t `start_y_nm` \t `end_x_nm` \t `end_y_nm` \t `width_nm` \t `layer` \t `net_id`
-
-#### `[vias]`
-Column layout:
-`uuid` \t `net_id` \t `pos_x_nm` \t `pos_y_nm` \t `drill_nm` \t `diameter_nm` \t `layers` \t `via_type`
-
-- `layers`: Comma-separated or hyphen-separated layer string (e.g. `TopCopper-BottomCopper`).
-- `via_type`: `through`, `blind`, `buried`, `micro`.
-
-#### `[pads]`
-Column layout:
-`uuid` \t `footprint_uuid` \t `number` \t `pos_x_nm` \t `pos_y_nm` \t `size_x_nm` \t `size_y_nm` \t `drill_nm` \t `shape` \t `layer` \t `net_id`
-
-#### `[footprints]`
-Column layout:
-`uuid` \t `reference` \t `value` \t `footprint_id` \t `pos_x_nm` \t `pos_y_nm` \t `rotation_deg` \t `layer` \t `locked`
-
----
-
-## 5. Constraint & Snippet Formats (`.snxblk` & Rules)
-
-### 5.1 Block / Snippet Format (`.snxblk`)
-```toml
-format = "snxblk/1"
-uuid = "0192a8c0-0010-7000-8000-000000000001"
-name = "STM32F4_Decoupling_Array"
-description = "Standard 4x 100nF + 1x 4.7uF decoupling cluster for STM32 VDD pins"
-domain = "hierarchical_snippet"
-
-[schematic]
-# Embedded .snxsch payload or relative path
-
-[layout]
-# Embedded .snxpcb payload or relative path
+```text
+#!aeda/2 u=100um
+@B iot-gateway-v2|2.0|4|450x300|r15|th16|F:35/110:4.2/In1:GND:18/1200:4.4/In2:V3V3:18/110:4.2/B:35
+@D trace=1.5|space=1.5|drill=3|clr=1.5
+@F[1]{id|pins}:
+SOT23-5|VIN:vin VOUT:vout GND:gnd EN:en NC:nc
+@M led_ch(IN,GND) {
+  P: R|R0603|1k|RC0603FR-071KL|1% ; D|LED0603|GRN|LTST-C191KGKT|2Vf/20mA
+  N: A|sig|R.2 D.A
+  L: R|0,0,0,F ; D|40,0,0,F
+}
+@P[2]{id|fp|val|mpn|spec|grp}:
+U1|SOT23-5|3.3V|AP2112K-3.3TRG1|600mA/6Vmax/250mVdo|PWR
+L[0..3]|@M:led_ch|-|4ch_grid|dy=35|LED
+@N[1]{net|class|pins}:
+V3V3|pwr:w40:3.3V:300mA|U1.VOUT
+@S[2]{kind|target|expr}:
+mod|U1|LDO(v=3.3,vdo=0.25,imax=0.6,iq=55u)
+tb|tran_step|I_V3V3=step(10m,250m,10u) -> V(V3V3)in[3.15,3.45]
+@L[2]{id|x|y|rot|s|lk}:
+U1|165|220|0|F|0
+L[0..3]|350|70+35i|0|F|0
+@T[1]{net|w|path}:
+USB_DP|1.5|F:J1.DP h50 D_ESD.IO1
+@H root=<8hex> F=<8hex> LED=<8hex> PWR=<8hex> SIM=<8hex>
 ```
 
 ---
 
-## 6. Manufacturing & Drafting Document Format (`.snxdraft`)
+## 4. Atomic Keyed Deltas & Provenance Ledger
 
-```toml
-format = "snxdraft/1"
-uuid = "0192a8c0-0020-7000-8000-000000000001"
-project_name = "Server_Motherboard_RevA"
-revision = "2.1"
-company = "Oxide Systems Inc."
+Agents emit keyed deltas targeting the active Merkle root rather than rewriting entire files:
 
-[[sheets]]
-sheet_number = 1
-title = "Fabrication Drawing & Drill Legend"
-size = "A3Landscape"
-
-[[sheets.views]]
-type = "FabricationView"
-title = "PRIMARY FABRICATION VIEW"
-pos_x_mm = 150.0
-pos_y_mm = 150.0
-scale = 1.0
-
-[[sheets.views]]
-type = "DrillLegend"
-pos_x_mm = 320.0
-pos_y_mm = 30.0
-
-[[sheets.dimensions]]
-type = "Ordinate"
-datum_x_mm = 0.0
-datum_y_mm = 0.0
-target_x_mm = 240.0
-target_y_mm = 180.0
-is_horizontal = true
-
-[[sheets.dimensions]]
-type = "GdtCallout"
-anchor_x_mm = 20.0
-anchor_y_mm = 20.0
-characteristic = "Position"
-tolerance_mm = 0.05
-datum_primary = "A"
-datum_secondary = "B"
+```text
+@H base=<8hex>
+~P U1 mpn=TPS7A2033PDBVR val=3.3V
+~N USB_DP pins-=U2.DM pins+=U2.DP
 ```
 
----
-
-## 7. Out-of-Core Binary Waveform Stream Format (`.snxwv`)
-
-High-performance binary columnar container format with fast memory-mapped headers and LZ4 chunked pages:
-
-- **Magic Header (6 bytes):** `b"SNXWV1"`
-- **Fixed Metadata Block (64 bytes):**
-  - `sample_count: u64` (Little Endian)
-  - `channel_count: u32`
-  - `time_min_s: f64`
-  - `time_max_s: f64`
-  - `chunk_size_samples: u32` (typically 65,536 samples per page)
-- **Channel Descriptors Table:** Name strings, units (`V`, `A`, `W`, `deg`), and signal domains.
-- **Columnar Compressed Chunk Pages:** Sequential time and voltage arrays enabling direct sub-pixel min/max envelope decimation shaders without decompression of off-screen data.
+- Supported ops: `+P`, `-P`, `~P`, `~N`, `~L`, `~T`, and whole-`@M`-module replacement.
+- Every applied delta appends a `ProvenanceEvent` record to `<board>.jsonl` (machine-readable) and renders `DESIGN_LOG.md` (human-readable).
 
 ---
 
-## 8. Precision, Units & Round-Trip Invariants
+## 5. CLI Verification & Patch Loop
 
-1. **Nanometer Coordinate Standard**: `1 mm = 1,000,000 nm`.
-2. **Zero-Loss Round-Trip**: Parsing a file and serializing it back must yield identical TSV and TOML content bit-for-bit (idempotent serialization).
-3. **No Unanchored Primitives**: Every copper segment and via must carry a valid non-zero `net_id` (or `0` for unconnected).
-4. **Deterministic Sorting**: TSV rows are sorted by UUID or primary spatial index upon save to guarantee stable Git diffs regardless of in-memory collection ordering.
+```bash
+oxide-cli aeda verify <file.aeda>
+oxide-cli aeda patch <file.aeda> --delta <delta.txt> [--actor agent] [--rationale "..."]
+```
+
+Both commands expand `@M` modules, run the 5-layer schematic oracle (`oxide-erc::aeda_oracle`), 2.5D dirty-tile `i64` capsule DRC (`pcb-geom::dirty_tile_drc`), 6-equation analytical physics (`oxide-physics::analytical`), and `@S` SPICE/Tier-T4 check (`oxide-sim::aeda_spice`), emitting a single compact `VERDICT` line.
