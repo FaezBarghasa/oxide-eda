@@ -1,8 +1,9 @@
 use oxide_aeda::{
-    AedaDocument, AedaError, BoardHeader, GridScalar, NetEntry, OxideFileKind, PartEntry, PinRole,
-    PlacementEntry, ProvenanceEvent, RouteEntry, SimEntry, append_ledger_event, apply_delta_batch,
-    canonicalize, deterministic_uuid_v5, emit_aeda, parse_aeda_bytes, parse_delta_text,
-    read_ledger_events, render_design_log_md, write_aeda_atomic,
+    AedaDocument, AedaError, BoardHeader, GridScalar, ModuleDef, NetEntry, OxideFileKind,
+    PartEntry, PinRole, PlacementEntry, ProvenanceEvent, RouteEntry, SimEntry, append_ledger_event,
+    apply_delta_batch, canonicalize, deterministic_uuid_v5, emit_aeda, expand_modules,
+    parse_aeda_bytes, parse_delta_text, read_ledger_events, render_design_log_md,
+    write_aeda_atomic,
 };
 use proptest::prelude::*;
 
@@ -159,6 +160,62 @@ fn pin_role_ontology_round_trip() {
     ] {
         assert_eq!(PinRole::parse(role).as_str(), role);
     }
+}
+
+#[test]
+fn module_array_expansion_generates_concrete_channels() {
+    let doc = AedaDocument {
+        modules: vec![ModuleDef {
+            name: "led_ch".into(),
+            ports: vec!["IN".into(), "GND".into()],
+            body_lines: vec![
+                "P: R|R0603|1k|RC0603|1%| ; D|LED0603|GRN|LTST|2Vf".into(),
+                "N: A|sig|R.2 D.A".into(),
+                "L: R|0,0,0,F ; D|40,0,0,F".into(),
+            ],
+        }],
+        parts: vec![PartEntry {
+            id: "L[0..3]".into(),
+            fp: "@M:led_ch".into(),
+            val: "-".into(),
+            mpn: "4ch".into(),
+            spec: "dy=35".into(),
+            grp: "LED".into(),
+        }],
+        placement: vec![PlacementEntry {
+            id: "L[0..3]".into(),
+            x: "350".into(),
+            y: "70+35i".into(),
+            rot: 0,
+            side: "F".into(),
+            locked: false,
+        }],
+        ..Default::default()
+    };
+
+    let expanded = expand_modules(&doc);
+    assert_eq!(expanded.parts.len(), 8);
+    assert_eq!(expanded.nets.len(), 4);
+    assert_eq!(expanded.placement.len(), 8);
+    assert!(expanded.parts.iter().any(|p| p.id == "L3_D"));
+    assert_eq!(
+        expanded
+            .placement
+            .iter()
+            .find(|l| l.id == "L3_D")
+            .unwrap()
+            .x,
+        "390"
+    );
+    assert_eq!(
+        expanded
+            .placement
+            .iter()
+            .find(|l| l.id == "L3_D")
+            .unwrap()
+            .y,
+        "175"
+    );
 }
 
 proptest! {

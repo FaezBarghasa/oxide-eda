@@ -16,6 +16,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 [dependencies]
 clap = { version = "4.5", features = ["derive", "env"] }
 oxide-types = { path = "../oxide-types" }
+oxide-aeda = { workspace = true }
+pcb-geom = { path = "../pcb-geom" }
 oxide-net = { path = "../oxide-net" }
 oxide-sim = { path = "../oxide-sim" }
 oxide-rules = { path = "../oxide-rules" }
@@ -34,6 +36,7 @@ glam = "0.33.7"
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+chrono = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 uuid = { workspace = true }

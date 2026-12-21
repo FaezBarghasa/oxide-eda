@@ -84,7 +84,7 @@ pub fn capsules_violate_clearance(a: &CapsuleNm, b: &CapsuleNm, clearance_nm: i6
     if a.ax.max(a.bx) + (a.radius_nm + clearance_nm) < b.ax.min(b.bx) - b.radius_nm
         || b.ax.max(b.bx) + (b.radius_nm + clearance_nm) < a.ax.min(a.bx) - a.radius_nm
         || a.ay.max(a.by) + (a.radius_nm + clearance_nm) < b.ay.min(b.by) - b.radius_nm
-        || b.ay.max(b.by) + (b.radius_nm + clearance_nm) < a.ay.min(a.ay.min(a.by)) - a.radius_nm
+        || b.ay.max(b.by) + (b.radius_nm + clearance_nm) < a.ay.min(a.by) - a.radius_nm
     {
         return false;
     }
@@ -135,6 +135,7 @@ pub struct DirtyTileDrc {
     seg_tiles: HashMap<u32, Vec<(u8, i64, i64)>>,
     tiles: HashMap<(u8, i64, i64), Vec<u32>>,
     violations: BTreeSet<DrcViolationPair>,
+    seg_violations: HashMap<u32, Vec<DrcViolationPair>>,
 }
 
 impl DirtyTileDrc {
@@ -148,6 +149,7 @@ impl DirtyTileDrc {
             seg_tiles: HashMap::new(),
             tiles: HashMap::new(),
             violations: BTreeSet::new(),
+            seg_violations: HashMap::new(),
         }
     }
 
@@ -158,6 +160,7 @@ impl DirtyTileDrc {
         self.seg_tiles.clear();
         self.tiles.clear();
         self.violations.clear();
+        self.seg_violations.clear();
 
         for &seg in initial {
             self.insert_seg(seg);
@@ -173,7 +176,11 @@ impl DirtyTileDrc {
 
         if let Some(old_ids) = self.by_net.remove(&net_id) {
             for id in old_ids {
-                self.violations.retain(|v| v.a != id && v.b != id);
+                if let Some(pairs) = self.seg_violations.remove(&id) {
+                    for pair in pairs {
+                        self.violations.remove(&pair);
+                    }
+                }
                 if let Some(tlist) = self.seg_tiles.remove(&id) {
                     for tile in tlist {
                         if let Some(bucket) = self.tiles.get_mut(&tile) {
@@ -234,8 +241,11 @@ impl DirtyTileDrc {
                 for &id_b in ids.iter().skip(i + 1) {
                     let b = &self.segments[&id_b];
                     if capsules_violate_clearance(a, b, self.clearance_nm) {
-                        self.violations
-                            .insert(DrcViolationPair::ordered(a.id, b.id));
+                        let pair = DrcViolationPair::ordered(a.id, b.id);
+                        if self.violations.insert(pair) {
+                            self.seg_violations.entry(a.id).or_default().push(pair);
+                            self.seg_violations.entry(b.id).or_default().push(pair);
+                        }
                     }
                 }
             }

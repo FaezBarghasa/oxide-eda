@@ -9060,9 +9060,11 @@ dependencies = [
 name = "oxide-cli"
 version = "1.5.0"
 dependencies = [
+ "chrono",
  "clap",
  "glam 0.33.12",
  "image",
+ "oxide-aeda",
  "oxide-ai",
  "oxide-altium-importer",
  "oxide-bom",
@@ -9076,6 +9078,7 @@ dependencies = [
  "oxide-rules",
  "oxide-sim",
  "oxide-types",
+ "pcb-geom",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -9427,6 +9430,7 @@ dependencies = [
  "oxide-aeda",
  "oxide-library",
  "oxide-net",
+ "oxide-physics",
  "oxide-types",
  "serde",
  "serde_json",
@@ -9665,6 +9669,7 @@ name = "pcb-geom"
 version = "1.5.0"
 dependencies = [
  "oxide-types",
+ "proptest",
 ]
 
 [[package]]

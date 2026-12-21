@@ -8,6 +8,7 @@
 
 pub mod canonical;
 pub mod delta;
+pub mod expand;
 pub mod ledger;
 pub mod migration;
 pub mod model;
@@ -15,6 +16,7 @@ pub mod parser;
 
 pub use canonical::{canonicalize, compute_merkle_digests, deterministic_uuid_v5, emit_aeda};
 pub use delta::{DeltaBatch, DeltaOp, apply_delta_batch, parse_delta_text};
+pub use expand::{expand_modules, parse_range_id};
 pub use ledger::{ProvenanceEvent, append_ledger_event, read_ledger_events, render_design_log_md};
 pub use migration::{aeda_to_sheet, board_to_aeda, sheet_to_aeda};
 pub use model::{

@@ -1,8 +1,10 @@
 //! Headless CLI binary for Oxide EDA CI/CD and automation.
 
+mod aeda_cli;
 mod protocol_cli;
 mod render_cli;
 
+use aeda_cli::{AedaArgs, run_aeda_command};
 use clap::{Parser, Subcommand};
 use oxide_output::{
     ExcellonExporter, GerberExporter, GerberOptions, OutputJobConfig, OutputJobRunner,
@@ -110,6 +112,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// AEDA v2.0 neuro-symbolic file verify & keyed-delta patch loop
+    Aeda(AedaArgs),
     /// Run Design Rule Check (DRC) against PCB board and rules
     Drc {
         #[arg(short, long)]
@@ -371,6 +375,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Aeda(args) => {
+            run_aeda_command(args)?;
+        }
         Commands::Drc { board, rules } => {
             println!("Oxide EDA DRC Validator");
             println!("Loading PCB: {}", board.display());

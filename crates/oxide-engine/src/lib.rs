@@ -120,14 +120,25 @@ impl Engine {
     }
 
     pub fn save_as(&mut self, path: &Path) -> Result<(), EngineError> {
-        // E2: `.docsch` saves through the gzipped token codec; canonical
-        // `.snxsch` keeps the atomic TOML+TSV write below.
-        let is_doc = path
+        let ext = path
             .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("docsch"));
-        if is_doc {
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+        if ext == "docsch" {
             let doc = doc_io::sheet_to_doc(&self.document);
             oxide_doc::write_doc_atomic(path, &doc)
+                .map_err(|e| EngineError::SaveFailed(std::io::Error::other(e.to_string())))?;
+            self.path = Some(path.to_path_buf());
+            return Ok(());
+        }
+        if matches!(ext.as_str(), "aeda" | "oxsch") {
+            let name = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("schematic");
+            let doc = oxide_aeda::sheet_to_aeda(&self.document, name);
+            oxide_aeda::write_aeda_atomic(path, &doc)
                 .map_err(|e| EngineError::SaveFailed(std::io::Error::other(e.to_string())))?;
             self.path = Some(path.to_path_buf());
             return Ok(());

@@ -6,3 +6,6 @@ license.workspace = true
 
 [dependencies]
 oxide-types = { workspace = true }
+
+[dev-dependencies]
+proptest = "1"
