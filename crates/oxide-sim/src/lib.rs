@@ -19,7 +19,11 @@ pub mod persona;
 pub mod simulator;
 
 pub use abm::{AbmExpr, LaplaceTransferFunction};
-pub use analysis::{TraceStats, calculate_rise_time, calculate_stats};
+pub use analysis::{
+    TraceStats, calculate_rise_time, calculate_stats, simulate_schematic_ac,
+    simulate_schematic_dc_operating_point, simulate_schematic_dc_sweep,
+    simulate_schematic_fourier, simulate_schematic_noise,
+};
 pub use deck::PSpiceDeckBuilder;
 pub use engine::{
     ConvergenceCascade, ConvergenceStage, InProcessMnaSolver, IntegrationMethod, LteController,

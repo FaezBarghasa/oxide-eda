@@ -317,7 +317,7 @@ impl Cpu8051 {
         let lo = self.fetch_code(self.pc).unwrap_or(0);
         let hi = self.fetch_code(self.pc.wrapping_add(1)).unwrap_or(0);
         self.pc = self.pc.wrapping_add(2);
-        (hi << 8) | lo as u16
+        ((hi as u16) << 8) | lo as u16
     }
 
     fn set_carry(&mut self, val: bool) {
@@ -388,8 +388,8 @@ impl Cpu8051 {
                 1
             }
             0xC4 => {
-                // SWAP A
-                self.acc = self.acc.swap_nibbles();
+                // SWAP A (u8 swap_bytes swaps the nibbles)
+                self.acc = self.acc.swap_bytes();
                 1
             }
             op if (0x78..=0x7F).contains(&op) => {
@@ -482,21 +482,22 @@ impl Cpu8051 {
                 self.pc = target;
                 2
             }
-            0x11 | 0x21 | 0x31 | 0x41 | 0x51 | 0x61 | 0x71 | 0x81 | 0x91 | 0xA1 | 0xB1 | 0xC1 | 0xD1 | 0xE1 | 0xF1 => {
-                // AJMP addr11 (op low 3 bits + high 5 bits of target)
+            0x01 | 0x11 | 0x21 | 0x31 | 0x41 | 0x51 | 0x61 | 0x71 | 0x81 | 0x91 | 0xA1 | 0xB1
+            | 0xC1 | 0xD1 | 0xE1 | 0xF1 => {
+                // AJMP addr11 (bit 4 clear) or ACALL addr11 (bit 4 set).
                 let hi = self.fetch_code(self.pc).unwrap_or(0);
                 let lo = self.fetch_code(self.pc.wrapping_add(1)).unwrap_or(0);
                 self.pc = self.pc.wrapping_add(2);
                 let addr11 = ((hi as u16 & 0x07) << 8) | lo as u16;
                 let page = self.pc & 0xF800;
-                self.pc = page | addr11;
-                if op & 0x0E == 0x01 {
-                    // ACALL
+                let target = page | addr11;
+                if op & 0x10 != 0 {
+                    // ACALL — push the return address (pc is already
+                    // past the 2-byte operand).
                     self.stack.push((self.pc >> 8) as u8);
                     self.stack.push((self.pc & 0xFF) as u8);
-                    // ACALL target = page | addr11 — recompute:
-                    self.pc = page | addr11;
                 }
+                self.pc = target;
                 2
             }
             0x12 => {
@@ -508,16 +509,13 @@ impl Cpu8051 {
                 2
             }
             0x22 => {
-                // RET
+                // RET — pops the return address; an empty-stack RET is
+                // the firmware running off the end (underflow).
+                let had_entry = !self.stack.is_empty();
                 let hi = self.stack.pop().unwrap_or(0);
                 let lo = self.stack.pop().unwrap_or(0);
-                if self.stack.is_empty() && hi == 0 && lo == 0 && self.stack.pop().is_none() {
-                    // Empty-stack RET — firmware ran off the end only
-                    // when nothing was ever pushed; distinguish below.
-                }
                 self.pc = ((hi as u16) << 8) | lo as u16;
-                if hi == 0 && lo == 0 && self.pc == 0 && self.stack.is_empty() {
-                    // Popped zeros from an empty stack → underflow.
+                if !had_entry {
                     self.stop = Some(Cpu8051Stop::StackUnderflow);
                 }
                 2

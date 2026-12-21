@@ -189,12 +189,12 @@ pub fn stamp_schematic(sheet: &SchematicSheet, netlist: &Netlist) -> Result<Stam
 
         if ref_upper.starts_with('R') {
             let r_ohms = parse_si_value(&sym.value, 1000.0).max(1e-3);
-            let a = n1.unwrap_or(0);
-            let b = n2.unwrap_or(node_count.saturating_sub(1).min(node_count - 1));
             stamp_two_terminal_g(&mut g, n1, n2, 1.0 / r_ohms);
+            // Grounded branches use `node_count` as the sentinel second
+            // node — consumers guard `node < node_count`.
             resistors.push(ResistorBranch {
-                node_a: a,
-                node_b: b,
+                node_a: n1.unwrap_or(0),
+                node_b: n2.unwrap_or(node_count),
                 resistance_ohms: r_ohms,
             });
         } else if ref_upper.starts_with('C') {
@@ -214,10 +214,10 @@ pub fn stamp_schematic(sheet: &SchematicSheet, netlist: &Netlist) -> Result<Stam
             // Diode — collected for the Fourier/THD analysis (Newton);
             // the transient historically ignores D symbols.
             let is_amps = parse_si_value(&sym.value, 1e-14).max(1e-18);
-            if let (Some(a), Some(b)) = (n1, n2) {
+            if let Some(a) = n1 {
                 diodes.push(DiodeBranch {
                     node_a: a,
-                    node_b: b,
+                    node_b: n2.unwrap_or(node_count),
                     is_amps,
                 });
             }

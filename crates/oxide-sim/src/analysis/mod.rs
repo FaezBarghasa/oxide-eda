@@ -3,12 +3,17 @@
 pub mod monte_carlo;
 pub mod smoke;
 pub mod snxwv;
+pub mod spice_analyses;
 
 pub use monte_carlo::{
     DeterministicPrng, MonteCarloEngine, MonteCarloRun, ParameterDistribution, TolerancedParameter,
 };
 pub use smoke::{ComponentLimits, SimulatedStress, SmokeAnalyzer, StressEvaluation};
 pub use snxwv::{DecimationBucket, SnxwvHeader, WaveformDecimator};
+pub use spice_analyses::{
+    AcPoint, ThdResult, simulate_schematic_ac, simulate_schematic_dc_operating_point,
+    simulate_schematic_dc_sweep, simulate_schematic_fourier, simulate_schematic_noise,
+};
 
 use oxide_types::sim::WaveformTrace;
 
