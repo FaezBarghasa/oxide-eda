@@ -1117,7 +1117,10 @@ mod tests {
         engine.save_as(&path).expect("save .oxsch");
         // On disk it is the AEDA v2.0 text format, not TOML.
         let text = std::fs::read_to_string(&path).expect("read .oxsch");
-        assert!(text.starts_with("#!aeda/2"), "must carry the AEDA v2 header");
+        assert!(
+            text.starts_with("#!aeda/2"),
+            "must carry the AEDA v2 header"
+        );
 
         let reopened = Engine::open(&path).expect("open .oxsch");
         assert_eq!(reopened.document().symbols.len(), 1);

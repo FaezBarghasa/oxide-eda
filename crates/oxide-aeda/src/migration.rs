@@ -1,4 +1,4 @@
-use oxide_types::pcb::{Footprint, PcbBoard, Point as PcbPoint, Segment};
+use oxide_types::pcb::{Footprint, NetDef, PcbBoard, Point as PcbPoint, Segment};
 use oxide_types::schematic::{Label, LabelType, Point, SchematicSheet, Symbol, Wire};
 
 use crate::canonical::canonicalize;
@@ -212,14 +212,35 @@ pub fn board_to_aeda(board: &PcbBoard, name: &str) -> AedaDocument {
         });
     }
 
+    // F1 — AEDA is the canonical source of truth, so the board netlist
+    // must survive migration. `NetDef.number` is a 1-based index into
+    // `board.nets`; routes reference nets by name (`@N` rows), because
+    // `canonicalize` sorts `doc.nets` and index refs would go stale.
+    for net in &board.nets {
+        doc.nets.push(NetEntry {
+            net: net.name.clone(),
+            class: "sig".to_string(),
+            pins: Vec::new(),
+        });
+    }
+
     for tr in &board.segments {
         let sx = GridScalar::from_nm((tr.start.x * 1_000_000.0).round() as i64, doc.unit_um);
         let sy = GridScalar::from_nm((tr.start.y * 1_000_000.0).round() as i64, doc.unit_um);
         let ex = GridScalar::from_nm((tr.end.x * 1_000_000.0).round() as i64, doc.unit_um);
         let ey = GridScalar::from_nm((tr.end.y * 1_000_000.0).round() as i64, doc.unit_um);
         let w_u = GridScalar::from_nm((tr.width * 1_000_000.0).round() as i64, doc.unit_um);
+        // `Segment.net` is a 1-based `NetDef.number` (the `.snxpcb`
+        // fixture convention); routes reference nets by name so the
+        // name survives `canonicalize`'s sort.
+        let net_name = board
+            .nets
+            .iter()
+            .find(|n| n.number == tr.net)
+            .map(|n| n.name.clone())
+            .unwrap_or_else(|| format!("N{}", tr.net));
         doc.routes.push(RouteEntry {
-            net: format!("N{}", tr.net),
+            net: net_name,
             width: w_u.format_grid(),
             path: format!(
                 "{},{} {},{}",
@@ -284,11 +305,30 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
         });
     }
 
+    // F1 — rebuild the board netlist from the `@N` rows so a board
+    // round-trips through AEDA v2.0 without losing connectivity.
+    // `NetDef.number` stays a 1-based index into `board.nets`, matching
+    // the legacy `.snxpcb` convention.
+    for n in &doc.nets {
+        board.nets.push(NetDef {
+            number: board.nets.len() as u32 + 1,
+            name: n.net.clone(),
+        });
+    }
+
     for r in &doc.routes {
         let pts: Vec<&str> = r.path.split_whitespace().collect();
         let w_mm = GridScalar::parse_grid(&r.width)
             .map(|g| g.to_nm(doc.unit_um) as f64 / 1_000_000.0)
             .unwrap_or(0.15);
+        // Routes reference nets by name; resolve back to the 1-based
+        // NetDef index (0 = unassigned) against the rebuilt netlist.
+        let net_idx = board
+            .nets
+            .iter()
+            .position(|n| n.name == r.net)
+            .map(|i| i as u32 + 1)
+            .unwrap_or(0);
         if pts.len() >= 2
             && let (Some((x1s, y1s)), Some((x2s, y2s))) =
                 (pts[0].split_once(','), pts[1].split_once(','))
@@ -315,10 +355,142 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
                 },
                 width: w_mm,
                 layer: "F.Cu".to_string(),
-                net: 0,
+                net: net_idx,
             });
         }
     }
 
     board
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oxide_types::pcb::{NetDef, PcbBoard};
+
+    fn sample_board() -> PcbBoard {
+        let mut board = PcbBoard::default();
+        board.nets.push(NetDef {
+            number: 1,
+            name: "GND".into(),
+        });
+        board.nets.push(NetDef {
+            number: 2,
+            name: "VCO_OUT".into(),
+        });
+        board.footprints.push(Footprint {
+            uuid: uuid::Uuid::new_v4(),
+            reference: "U1".into(),
+            value: "TL074".into(),
+            footprint_id: "SOIC-14".into(),
+            position: PcbPoint { x: 40.0, y: 40.0 },
+            rotation: 0.0,
+            layer: "F.Cu".into(),
+            locked: false,
+            pads: Vec::new(),
+            graphics: Vec::new(),
+            properties: Vec::new(),
+            bodies: Vec::new(),
+        });
+        board.segments.push(Segment {
+            uuid: uuid::Uuid::new_v4(),
+            start: PcbPoint { x: 0.0, y: 0.0 },
+            end: PcbPoint { x: 10.0, y: 0.0 },
+            width: 0.35,
+            layer: "F.Cu".into(),
+            net: 2, // 1-based NetDef.number → VCO_OUT
+        });
+        board
+    }
+
+    /// F1 — a board round-trips through AEDA v2.0 without losing its
+    /// netlist, placements, or track-to-net references.
+    #[test]
+    fn board_round_trip_preserves_nets_parts_and_routes() {
+        let board = sample_board();
+        let doc = board_to_aeda(&board, "rt-board");
+        let back = aeda_to_board(&doc);
+
+        assert_eq!(back.nets.len(), 2);
+        let names: Vec<&str> = back.nets.iter().map(|n| n.name.as_str()).collect();
+        assert!(names.contains(&"GND"));
+        assert!(names.contains(&"VCO_OUT"));
+
+        assert_eq!(back.footprints.len(), 1);
+        assert_eq!(back.footprints[0].reference, "U1");
+        assert_eq!(back.footprints[0].value, "TL074");
+        assert_eq!(back.footprints[0].footprint_id, "SOIC-14");
+        assert_eq!(back.footprints[0].position.x, 40.0);
+
+        assert_eq!(back.segments.len(), 1);
+        // The segment's net reference resolves against the rebuilt
+        // netlist back to the right net name (1-based convention).
+        let seg_net = &back.nets[back.segments[0].net as usize - 1];
+        assert_eq!(seg_net.name, "VCO_OUT");
+        assert_eq!(back.segments[0].width, 0.35);
+    }
+
+    /// F1 — a schematic round-trips through AEDA v2.0 preserving
+    /// symbols, net labels, and wires.
+    #[test]
+    fn sheet_round_trip_preserves_symbols_labels_and_wires() {
+        let mut sheet = SchematicSheet {
+            uuid: uuid::Uuid::new_v4(),
+            version: 1,
+            generator: "oxide-test".into(),
+            generator_version: "1.0".into(),
+            paper_size: "A4".into(),
+            root_sheet_page: "1".into(),
+            symbols: Vec::new(),
+            wires: Vec::new(),
+            junctions: Vec::new(),
+            labels: Vec::new(),
+            child_sheets: Vec::new(),
+            no_connects: Vec::new(),
+            text_notes: Vec::new(),
+            buses: Vec::new(),
+            bus_entries: Vec::new(),
+            drawings: Vec::new(),
+            no_erc_directives: Vec::new(),
+            title_block: Default::default(),
+            lib_symbols: Default::default(),
+        };
+        let mut sym = Symbol::empty();
+        sym.lib_id = "LDO".into();
+        sym.reference = "U1".into();
+        sym.value = "3.3V".into();
+        sym.footprint = "SOT23-5".into();
+        sym.position = Point { x: 10.0, y: 5.0 };
+        sheet.symbols.push(sym);
+        sheet.wires.push(Wire {
+            uuid: uuid::Uuid::new_v4(),
+            start: Point { x: 0.0, y: 0.0 },
+            end: Point { x: 5.0, y: 0.0 },
+            stroke_width: 0.0,
+        });
+        sheet.labels.push(Label {
+            uuid: uuid::Uuid::new_v4(),
+            text: "VBUS".into(),
+            position: Point { x: 0.0, y: 0.0 },
+            rotation: 0.0,
+            label_type: LabelType::Net,
+            shape: String::new(),
+            font_size: 0.0,
+            justify: Default::default(),
+            justify_v: Default::default(),
+        });
+
+        let doc = sheet_to_aeda(&sheet, "rt-sheet");
+        let back = aeda_to_sheet(&doc);
+
+        assert_eq!(back.symbols.len(), 1);
+        assert_eq!(back.symbols[0].reference, "U1");
+        assert_eq!(back.symbols[0].value, "3.3V");
+        assert_eq!(back.symbols[0].footprint, "SOT23-5");
+        assert_eq!(back.symbols[0].position.x, 10.0);
+        assert_eq!(back.labels.len(), 1);
+        assert_eq!(back.labels[0].text, "VBUS");
+        assert_eq!(back.wires.len(), 1);
+        assert_eq!(back.wires[0].end.x, 5.0);
+    }
 }

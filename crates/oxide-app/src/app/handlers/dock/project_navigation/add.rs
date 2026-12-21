@@ -245,10 +245,7 @@ impl Oxide {
             oxide_aeda::write_aeda_atomic(&path, &doc).map_err(anyhow::Error::from)
         };
         if let Err(e) = write_result {
-            crate::diagnostics::log_error(
-                "Add New Schematic: write blank sheet",
-                &e,
-            );
+            crate::diagnostics::log_error("Add New Schematic: write blank sheet", &e);
             return;
         }
         if self.register_project_file(project_idx, &path) {
