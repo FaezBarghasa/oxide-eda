@@ -88,7 +88,9 @@ impl Oxide {
             );
         }
 
-        std::fs::write(project_path, b"")
+        // F4: every save is atomic — even the zero-byte project marker
+        // goes through the shared crash-safe writer.
+        oxide_types::atomic_io::atomic_write(project_path, b"")
             .with_context(|| format!("write project file {}", project_path.display()))?;
 
         let sch_path = dir.join(format!("{stem}.snxsch"));

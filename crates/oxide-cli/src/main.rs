@@ -1216,7 +1216,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             };
             let dest = out.unwrap_or_else(|| file.clone());
-            std::fs::write(&dest, &upgraded)?;
+            // F4: the in-place default overwrites a user document, so
+            // the write goes through the shared crash-safe atomic writer.
+            oxide_types::atomic_io::atomic_write(&dest, upgraded.as_bytes())?;
             println!("  wrote {}: {} bytes", dest.display(), upgraded.len());
             // Round-trip proof: the migrated payload re-parses.
             let reparsed = match dest.extension().and_then(|e| e.to_str()).unwrap_or("") {

@@ -89,7 +89,7 @@ impl Oxide {
         }
 
         match PdfExporter.export(&ctx, &options) {
-            Ok(output) => match std::fs::write(&save_path, &output.bytes) {
+            Ok(output) => match oxide_types::atomic_io::atomic_write(&save_path, &output.bytes) {
                 Ok(()) => log::info!(
                     "Wrote {} ({} page(s), {} bytes)",
                     save_path.display(),
@@ -189,7 +189,7 @@ impl Oxide {
         }
 
         match NetlistExporter.export(&ctx, &NetlistOptions::default()) {
-            Ok(output) => match std::fs::write(&save_path, &output.bytes) {
+            Ok(output) => match oxide_types::atomic_io::atomic_write(&save_path, &output.bytes) {
                 Ok(()) => log::info!(
                     "Wrote {} ({} bytes)",
                     save_path.display(),
@@ -245,7 +245,7 @@ impl Oxide {
             ..NetlistOptions::default()
         };
         match NetlistExporter.export(&prompt.ctx, &options) {
-            Ok(output) => match std::fs::write(&save_path, &output.bytes) {
+            Ok(output) => match oxide_types::atomic_io::atomic_write(&save_path, &output.bytes) {
                 Ok(()) => log::info!(
                     "Wrote INCOMPLETE netlist {} ({} bytes) — user chose Export anyway",
                     save_path.display(),

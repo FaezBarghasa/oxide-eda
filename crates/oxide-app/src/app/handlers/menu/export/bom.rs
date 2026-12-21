@@ -354,7 +354,7 @@ impl Oxide {
         };
 
         match BomExporter.export(&ctx, &opts) {
-            Ok(output) => match std::fs::write(&save_path, &output.bytes) {
+            Ok(output) => match oxide_types::atomic_io::atomic_write(&save_path, &output.bytes) {
                 Ok(()) => log::info!(
                     "Wrote {} ({} bytes)",
                     save_path.display(),

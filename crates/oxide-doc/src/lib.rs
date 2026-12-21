@@ -184,14 +184,15 @@ pub fn gunzip_to_text(bytes: &[u8]) -> Result<String, DocError> {
 
 /// Write a `.doc*` document (gzipped) to `path` atomically.
 ///
-/// Mirrors `oxide_types::atomic_io` semantics: write to a sibling `.tmp`,
-/// then rename — a crash mid-save leaves the prior file intact.
+/// F4: delegates to `oxide_types::atomic_io::atomic_write` — the shared
+/// crash-safety contract (unique per-writer temp sibling, `fsync` before
+/// rename, durable parent-directory fsync). A crash mid-save leaves the
+/// prior file intact. The previous fixed `.tmp` sibling could collide
+/// between concurrent writers and skipped the fsyncs.
 pub fn write_doc_atomic(path: &std::path::Path, doc: &DocDocument) -> Result<(), DocError> {
     let text = emit(doc);
     let bytes = gzip(&text)?;
-    let tmp = sibling_tmp(path);
-    std::fs::write(&tmp, &bytes)?;
-    std::fs::rename(&tmp, path)?;
+    oxide_types::atomic_io::atomic_write(path, &bytes)?;
     Ok(())
 }
 
@@ -200,12 +201,6 @@ pub fn read_doc(path: &std::path::Path) -> Result<DocDocument, DocError> {
     let bytes = std::fs::read(path)?;
     let text = gunzip_to_text(&bytes)?;
     parse(&text)
-}
-
-fn sibling_tmp(path: &std::path::Path) -> std::path::PathBuf {
-    let mut tmp = path.as_os_str().to_os_string();
-    tmp.push(".tmp");
-    std::path::PathBuf::from(tmp)
 }
 
 // ─── parser ────────────────────────────────────────────────────────

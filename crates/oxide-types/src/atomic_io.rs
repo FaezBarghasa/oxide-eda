@@ -281,4 +281,71 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"original content");
         assert!(!has_stray_tmp(dir.path()));
     }
+
+    /// F4 judge: a *simulated crash* mid-write. The writer creates its
+    /// temp sibling and gets partway through `write_all` before the
+    /// process "dies" — no fsync, no rename. The crash-safety contract
+    /// says the destination must still hold the ORIGINAL bytes (a
+    /// half-written file is never visible at `path`), and the next
+    /// writer must succeed regardless of the stranded temp.
+    #[test]
+    fn simulated_crash_mid_write_leaves_original_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("board.snxpcb");
+        std::fs::write(&path, b"original payload").unwrap();
+
+        // Simulate the crashed writer by hand: create a unique tmp
+        // sibling exactly as `tmp_path_for` would, write PARTIAL bytes,
+        // then "die" (drop without fsync/rename).
+        let crashed_tmp = tmp_path_for(&path).unwrap();
+        {
+            let mut f = File::create(&crashed_tmp).unwrap();
+            f.write_all(b"partial, un-flushed payload").unwrap();
+            // No sync_all, no rename — this is the crash point.
+        }
+
+        // 1. The destination still holds the original bytes: the partial
+        //    write is invisible at `path`.
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            b"original payload",
+            "a crash mid-write must never expose partial bytes at the destination"
+        );
+
+        // 2. The stranded temp is harmless clutter, not lost data — a
+        //    subsequent atomic_write succeeds and replaces the original
+        //    wholesale, even though a stale sibling is lying around.
+        atomic_write(&path, b"new payload").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new payload");
+
+        // 3. And the crash's stranded sibling did not collide with the
+        //    new writer's unique tmp name (#416 invariant).
+        assert!(crashed_tmp.exists(), "stranded temp survives as clutter");
+    }
+
+    /// F4 judge (stream variant): a writer that fails AFTER producing
+    /// partial output leaves the original intact and cleans its own
+    /// temp — the panic/error path never truncates the destination.
+    #[test]
+    fn simulated_crash_mid_stream_write_preserves_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("schema.docsch");
+        std::fs::write(&path, b"v1 bytes").unwrap();
+
+        let res = atomic_write_stream(&path, |writer| {
+            writer.write_all(b"half-written stream payload")?;
+            Err(std::io::Error::other("simulated crash: power lost"))
+        });
+
+        assert!(res.is_err());
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            b"v1 bytes",
+            "the destination must keep the original bytes after a mid-stream crash"
+        );
+        assert!(
+            !has_stray_tmp(dir.path()),
+            "the failed writer cleaned up its own temp sibling"
+        );
+    }
 }

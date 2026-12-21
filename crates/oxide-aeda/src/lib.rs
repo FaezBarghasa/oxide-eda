@@ -27,17 +27,17 @@ pub use model::{
 pub use parser::{expand_stride_values, mmap_load_aeda, parse_aeda_bytes};
 
 /// Atomically write an [`AedaDocument`] in canonical `#!aeda/2` format.
+///
+/// F4: delegates to [`oxide_types::atomic_io::atomic_write`] so the AEDA
+/// writer honours the same crash-safety contract as every other save
+/// path — unique per-writer temp sibling, `fsync` before rename, and a
+/// durable parent-directory fsync. A crash mid-write leaves the prior
+/// file intact; the old fixed `.aeda.tmp` name could collide between
+/// concurrent writers to the same target.
 pub fn write_aeda_atomic(path: &std::path::Path, doc: &AedaDocument) -> Result<(), AedaError> {
     let mut canonical = doc.clone();
     canonicalize(&mut canonical);
     let text = emit_aeda(&canonical);
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| std::path::Path::new("."));
-    std::fs::create_dir_all(parent)?;
-    let tmp = path.with_extension("aeda.tmp");
-    std::fs::write(&tmp, text.as_bytes())?;
-    std::fs::rename(&tmp, path)?;
+    oxide_types::atomic_io::atomic_write(path, text.as_bytes())?;
     Ok(())
 }
