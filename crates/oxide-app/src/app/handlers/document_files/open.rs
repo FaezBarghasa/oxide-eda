@@ -45,9 +45,12 @@ impl Oxide {
     }
 
     /// Create a brand-new `.snxprj` at `path` plus a blank companion
-    /// `<stem>.snxsch` in the same directory, then load the project and
+    /// `<stem>.oxsch` in the same directory, then load the project and
     /// open the schematic as a tab. The `.snxprj` is written empty —
     /// `parse_project` is directory-driven and ignores file content.
+    ///
+    /// F1: the companion schematic is seeded in AEDA v2.0 (`.oxsch`),
+    /// the canonical source of truth — `.snxsch` stays read-only legacy.
     fn create_new_project(
         &mut self,
         project_path: &std::path::Path,
@@ -93,20 +96,18 @@ impl Oxide {
         oxide_types::atomic_io::atomic_write(project_path, b"")
             .with_context(|| format!("write project file {}", project_path.display()))?;
 
-        let sch_path = dir.join(format!("{stem}.snxsch"));
+        let sch_path = dir.join(format!("{stem}.oxsch"));
         if !sch_path.exists() {
             let sheet = super::blank_schematic_sheet();
-            let serialised = oxide_types::format::SnxSchematic::new(sheet)
-                .write_string()
-                .context("serialise blank schematic")?;
-            oxide_types::atomic_io::atomic_write(&sch_path, serialised.as_bytes())
+            let doc = oxide_aeda::sheet_to_aeda(&sheet, &stem);
+            oxide_aeda::write_aeda_atomic(&sch_path, &doc)
                 .with_context(|| format!("write blank schematic {}", sch_path.display()))?;
         }
 
         // The project itself opens synchronously (a directory-driven
         // `.snxprj` parse, no heavy IO) — only the schematic tab's
         // read+parse below is async, via `open_document_path`'s
-        // `snxsch` branch.
+        // `oxsch` branch.
         let _project_task = self.open_document_path(project_path.to_path_buf())?;
         let schematic_task = if sch_path.exists() {
             // Best-effort: surface the schematic tab so the new project
@@ -160,7 +161,20 @@ impl Oxide {
             ext if ext.ends_with("_sch") || ext == "snxsch" || ext == "standard_sch" => {
                 self.open_schematic_file(path)?
             }
-            ext if ext.ends_with("_pcb") || ext == "snxpcb" || ext == "standard_pcb" => {
+            // F1 — AEDA v2.0 is the canonical source of truth. `.oxsch`
+            // (canonical), `.docsch` (legacy token codec) and `.aeda`
+            // (single-file bundle) all load through the same
+            // `read_and_parse_schematic` dispatch as `.snxsch`; `.oxpcb`
+            // is the canonical board format.
+            ext if matches!(ext, "oxsch" | "docsch" | "aeda") => {
+                self.open_schematic_file(path)?
+            }
+            ext if ext.ends_with("_pcb")
+                || ext == "snxpcb"
+                || ext == "standard_pcb"
+                // F1 — `.oxpcb` is the canonical AEDA v2.0 board format.
+                || ext == "oxpcb" =>
+            {
                 self.open_pcb_file(path)?
             }
             "snxsym" | "snxfpt" => self.handle_open_primitive(path),
@@ -606,32 +620,71 @@ impl Oxide {
     }
 }
 
-/// Read + parse a `.snxsch` off the UI thread (the `spawn_blocking` body
-/// for `open_schematic_file`). Stringifies the full `anyhow` context
-/// chain so the error survives the `Task::perform` boundary (`Message`
-/// is `Clone`; `anyhow::Error` is not) — same shape as `HistoryLoaded`'s
-/// `Result<_, String>`.
+/// Read + parse a schematic off the UI thread (the `spawn_blocking` body
+/// for `open_schematic_file`). Dispatches on extension:
+///
+/// - `.oxsch` / `.aeda` — AEDA v2.0 canonical format (F1):
+///   `oxide_aeda::mmap_load_aeda` + `aeda_to_sheet`.
+/// - `.docsch` — legacy token-oriented codec (gzip `@B→@D→@P→@N→@C→@L→@T`):
+///   `oxide_doc::read_doc` + `oxide_engine::doc_io::doc_to_sheet`.
+/// - `.snxsch` and anything else — legacy TOML envelope, with an
+///   S-expression fallback when the text starts with `(`.
+///
+/// Stringifies the full `anyhow` context chain so the error survives the
+/// `Task::perform` boundary (`Message` is `Clone`; `anyhow::Error` is
+/// not) — same shape as `HistoryLoaded`'s `Result<_, String>`.
 fn read_and_parse_schematic(
     path: &std::path::Path,
 ) -> Result<oxide_types::schematic::SchematicSheet, String> {
-    std::fs::read_to_string(path)
-        .with_context(|| format!("read schematic {}", path.display()))
-        .and_then(|text| {
-            if text.trim_start().starts_with('(') {
-                oxide_sexpr_importer::parse_sexpr_schematic(&text)
-                    .with_context(|| format!("parse S-expression schematic {}", path.display()))
-            } else {
-                oxide_types::format::SnxSchematic::parse(&text)
-                    .with_context(|| format!("parse schematic {}", path.display()))
-                    .map(|schematic| schematic.sheet)
-            }
-        })
-        .map_err(|err| format!("{err:#}"))
+    let ext = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "oxsch" | "aeda" => {
+            let doc = oxide_aeda::mmap_load_aeda(path)
+                .map_err(|err| format!("load AEDA {}: {err}", path.display()))?;
+            Ok(oxide_aeda::aeda_to_sheet(&doc))
+        }
+        "docsch" => {
+            let doc = oxide_doc::read_doc(path)
+                .map_err(|err| format!("read .docsch {}: {err}", path.display()))?;
+            Ok(oxide_engine::doc_io::doc_to_sheet(&doc))
+        }
+        _ => std::fs::read_to_string(path)
+            .with_context(|| format!("read schematic {}", path.display()))
+            .and_then(|text| {
+                if text.trim_start().starts_with('(') {
+                    oxide_sexpr_importer::parse_sexpr_schematic(&text)
+                        .with_context(|| format!("parse S-expression schematic {}", path.display()))
+                } else {
+                    oxide_types::format::SnxSchematic::parse(&text)
+                        .with_context(|| format!("parse schematic {}", path.display()))
+                        .map(|schematic| schematic.sheet)
+                }
+            })
+            .map_err(|err| format!("{err:#}")),
+    }
 }
 
-/// Read + parse a `.snxpcb` off the UI thread — see
-/// `read_and_parse_schematic`.
+/// Read + parse a PCB off the UI thread — see `read_and_parse_schematic`.
+/// `.oxpcb` loads through AEDA v2.0 (`mmap_load_aeda` + `aeda_to_board`);
+/// every other extension takes the legacy `.snxpcb` TOML / S-expression
+/// path. (`.docpcb` has no board conversion yet — `doc_io` is sheet-only —
+/// so it bails with the unsupported-type error from `open_document_path`
+/// until that conversion lands.)
 fn read_and_parse_pcb(path: &std::path::Path) -> Result<oxide_types::pcb::PcbBoard, String> {
+    let ext = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ext == "oxpcb" {
+        let doc = oxide_aeda::mmap_load_aeda(path)
+            .map_err(|err| format!("load AEDA {}: {err}", path.display()))?;
+        return Ok(oxide_aeda::aeda_to_board(&doc));
+    }
     std::fs::read_to_string(path)
         .with_context(|| format!("read pcb {}", path.display()))
         .and_then(|text| {
@@ -645,4 +698,118 @@ fn read_and_parse_pcb(path: &std::path::Path) -> Result<oxide_types::pcb::PcbBoa
             }
         })
         .map_err(|err| format!("{err:#}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one_symbol_sheet() -> oxide_types::schematic::SchematicSheet {
+        let mut sheet = oxide_types::schematic::SchematicSheet {
+            uuid: uuid::Uuid::new_v4(),
+            version: 1,
+            generator: "oxide-test".into(),
+            generator_version: "1.0".into(),
+            paper_size: "A4".into(),
+            root_sheet_page: "1".into(),
+            symbols: Vec::new(),
+            wires: Vec::new(),
+            junctions: Vec::new(),
+            labels: Vec::new(),
+            child_sheets: Vec::new(),
+            no_connects: Vec::new(),
+            text_notes: Vec::new(),
+            buses: Vec::new(),
+            bus_entries: Vec::new(),
+            drawings: Vec::new(),
+            no_erc_directives: Vec::new(),
+            title_block: Default::default(),
+            lib_symbols: Default::default(),
+        };
+        let mut sym = oxide_types::schematic::Symbol::empty();
+        sym.lib_id = "LDO".into();
+        sym.reference = "U1".into();
+        sym.value = "3.3V".into();
+        sym.footprint = "SOT23-5".into();
+        sym.position = oxide_types::schematic::Point::new(10.0, 5.0);
+        sheet.symbols.push(sym);
+        sheet
+    }
+
+    fn one_footprint_board() -> oxide_types::pcb::PcbBoard {
+        let mut board = oxide_types::pcb::PcbBoard::default();
+        board.nets.push(oxide_types::pcb::NetDef {
+            number: 1,
+            name: "GND".into(),
+        });
+        board
+    }
+
+    /// F1 — every canonical + legacy schematic extension parses through
+    /// the app's own reader (the same dispatch the `spawn_blocking` open
+    /// path uses). `.oxsch`/`.aeda` go through AEDA v2.0, `.docsch`
+    /// through the token codec, `.snxsch` through the legacy TOML
+    /// envelope.
+    #[test]
+    fn read_and_parse_schematic_covers_all_extensions() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let sheet = one_symbol_sheet();
+
+        // .oxsch — canonical AEDA v2.0.
+        let oxsch = tmp.path().join("canon.oxsch");
+        oxide_aeda::write_aeda_atomic(&oxsch, &oxide_aeda::sheet_to_aeda(&sheet, "canon"))
+            .expect("write .oxsch");
+        let back = read_and_parse_schematic(&oxsch).expect("parse .oxsch");
+        assert_eq!(back.symbols.len(), 1);
+        assert_eq!(back.symbols[0].reference, "U1");
+
+        // .aeda — single-file bundle, same codec.
+        let aeda = tmp.path().join("bundle.aeda");
+        oxide_aeda::write_aeda_atomic(&aeda, &oxide_aeda::sheet_to_aeda(&sheet, "bundle"))
+            .expect("write .aeda");
+        let back = read_and_parse_schematic(&aeda).expect("parse .aeda");
+        assert_eq!(back.symbols[0].reference, "U1");
+
+        // .docsch — legacy token codec (gzip on disk).
+        let docsch = tmp.path().join("legacy.docsch");
+        oxide_doc::write_doc_atomic(&docsch, &oxide_engine::doc_io::sheet_to_doc(&sheet))
+            .expect("write .docsch");
+        let bytes = std::fs::read(&docsch).expect("read .docsch");
+        assert_eq!(&bytes[..2], &[0x1f, 0x8b], ".docsch is gzip on disk");
+        let back = read_and_parse_schematic(&docsch).expect("parse .docsch");
+        assert_eq!(back.symbols.len(), 1);
+        assert_eq!(back.symbols[0].reference, "U1");
+
+        // .snxsch — legacy TOML envelope (read-only legacy per F1).
+        let snxsch = tmp.path().join("legacy.snxsch");
+        let text = oxide_types::format::SnxSchematic::new(sheet.clone())
+            .write_string()
+            .expect("serialise .snxsch");
+        std::fs::write(&snxsch, text).expect("write .snxsch");
+        let back = read_and_parse_schematic(&snxsch).expect("parse .snxsch");
+        assert_eq!(back.symbols[0].reference, "U1");
+    }
+
+    /// F1 — `.oxpcb` parses through AEDA v2.0; legacy `.snxpcb` keeps
+    /// the TOML path; S-expression PCBs keep their fallback.
+    #[test]
+    fn read_and_parse_pcb_covers_oxpcb_and_legacy() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let board = one_footprint_board();
+
+        let oxpcb = tmp.path().join("canon.oxpcb");
+        oxide_aeda::write_aeda_atomic(&oxpcb, &oxide_aeda::board_to_aeda(&board, "canon"))
+            .expect("write .oxpcb");
+        let back = read_and_parse_pcb(&oxpcb).expect("parse .oxpcb");
+        assert_eq!(back.nets.len(), 1);
+        assert_eq!(back.nets[0].name, "GND");
+
+        let snxpcb = tmp.path().join("legacy.snxpcb");
+        let text = oxide_types::format::SnxPcb::new(board.clone())
+            .write_string()
+            .expect("serialise .snxpcb");
+        std::fs::write(&snxpcb, text).expect("write .snxpcb");
+        let back = read_and_parse_pcb(&snxpcb).expect("parse .snxpcb");
+        assert_eq!(back.nets[0].name, "GND");
+    }
 }

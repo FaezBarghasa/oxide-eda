@@ -24,10 +24,15 @@ impl Oxide {
                     .set_title("Add Existing to Project")
                     .add_filter(
                         "All Supported",
-                        &["snxsch", "snxpcb", "snxlib", "snxsym", "snxfpt"],
+                        &[
+                            "oxsch", "docsch", "aeda", "oxpcb", "snxsch", "snxpcb", "snxlib",
+                            "snxsym", "snxfpt",
+                        ],
                     )
-                    .add_filter("Oxide Schematic", &["snxsch"])
-                    .add_filter("Oxide PCB", &["snxpcb"])
+                    .add_filter("Oxide Schematic (AEDA v2.0)", &["oxsch", "docsch", "aeda"])
+                    .add_filter("Oxide PCB (AEDA v2.0)", &["oxpcb"])
+                    .add_filter("Legacy Oxide Schematic", &["snxsch"])
+                    .add_filter("Legacy Oxide PCB", &["snxpcb"])
                     .add_filter("Oxide Library", &["snxlib"])
                     .add_filter("Oxide Symbol", &["snxsym"])
                     .add_filter("Oxide Footprint", &["snxfpt"])
@@ -46,8 +51,9 @@ impl Oxide {
 
     /// `Add New ▸ Schematic` — Save-As dialog scoped to the project
     /// directory; result returns through [`ProjectMsg::AddNewSchematicPicked`].
-    /// The handler writes a blank `.snxsch`, registers the entry on
-    /// the project, and marks the .snxprj dirty.
+    /// The handler writes a blank `.oxsch` (AEDA v2.0 — F1 canonical
+    /// source of truth), registers the entry on the project, and marks
+    /// the .snxprj dirty.
     pub(crate) fn add_new_schematic(&mut self, tree_path: Vec<usize>) -> iced::Task<Message> {
         let Some(&project_idx) = tree_path.first() else {
             return iced::Task::none();
@@ -61,14 +67,15 @@ impl Oxide {
             Some(d) => d,
             None => return iced::Task::none(),
         };
-        let default_name = unique_name_in(&project_dir, "Sheet", "snxsch");
+        let default_name = unique_name_in(&project_dir, "Sheet", "oxsch");
         iced::Task::perform(
             async move {
                 rfd::AsyncFileDialog::new()
                     .set_title("Add New Schematic to Project")
                     .set_directory(&project_dir)
                     .set_file_name(&default_name)
-                    .add_filter("Oxide Schematic", &["snxsch"])
+                    .add_filter("Oxide Schematic (AEDA v2.0)", &["oxsch"])
+                    .add_filter("Legacy Oxide Schematic", &["snxsch"])
                     .save_file()
                     .await
                     .map(|file| file.path().to_path_buf())
@@ -163,21 +170,27 @@ impl Oxide {
         path: Option<std::path::PathBuf>,
     ) {
         let Some(path) = path else { return };
-        // Force the .snxsch extension so users typing "Foo" don't end up
-        // with a bare `Foo` file the directory probe / extension match
-        // ignores.
-        let path = if path
+        // F1: the canonical extension is `.oxsch` (AEDA v2.0); `.snxsch`
+        // stays accepted as the read-only legacy format. Force one of
+        // the two so users typing "Foo" don't end up with a bare `Foo`
+        // file the directory probe / extension match ignores.
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase());
+        let path = match ext.as_deref() {
+            Some("oxsch") | Some("snxsch") => path,
+            _ => {
+                let mut p = path.into_os_string();
+                p.push(".oxsch");
+                std::path::PathBuf::from(p)
+            }
+        };
+        let is_legacy = path
             .extension()
             .and_then(|e| e.to_str())
             .map(|e| e.eq_ignore_ascii_case("snxsch"))
-            != Some(true)
-        {
-            let mut p = path.into_os_string();
-            p.push(".snxsch");
-            std::path::PathBuf::from(p)
-        } else {
-            path
-        };
+            == Some(true);
         let project_dir = match self
             .document_state
             .projects
@@ -211,22 +224,30 @@ impl Oxide {
             return;
         }
         // Build a blank sheet through the same helper File ▸ New
-        // Project uses so the on-disk format stays in lockstep.
+        // Project uses so the on-disk format stays in lockstep, then
+        // write it in the picked format: AEDA v2.0 for `.oxsch`
+        // (canonical), legacy TOML envelope for `.snxsch`.
         let sheet = blank_schematic_sheet_for_new_doc();
-        let serialised = match oxide_types::format::SnxSchematic::new(sheet).write_string() {
-            Ok(s) => s,
-            Err(e) => {
-                crate::diagnostics::log_error(
-                    "Add New Schematic: serialise blank sheet",
-                    &anyhow::anyhow!("{}", e),
-                );
-                return;
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("schematic");
+        let write_result: Result<(), anyhow::Error> = if is_legacy {
+            match oxide_types::format::SnxSchematic::new(sheet).write_string() {
+                Ok(serialised) => {
+                    oxide_types::atomic_io::atomic_write(&path, serialised.as_bytes())
+                        .map_err(anyhow::Error::from)
+                }
+                Err(e) => Err(anyhow::anyhow!("serialise blank sheet: {e}")),
             }
+        } else {
+            let doc = oxide_aeda::sheet_to_aeda(&sheet, stem);
+            oxide_aeda::write_aeda_atomic(&path, &doc).map_err(anyhow::Error::from)
         };
-        if let Err(e) = oxide_types::atomic_io::atomic_write(&path, serialised.as_bytes()) {
+        if let Err(e) = write_result {
             crate::diagnostics::log_error(
                 "Add New Schematic: write blank sheet",
-                &anyhow::anyhow!("{}", e),
+                &e,
             );
             return;
         }
@@ -314,7 +335,10 @@ impl Oxide {
             .unwrap_or("")
             .to_ascii_lowercase();
         match ext.as_str() {
-            "snxsch" => {
+            // F1 — AEDA v2.0 schematics (`.oxsch` canonical, `.docsch`
+            // legacy token codec, `.aeda` single-file bundle) join the
+            // project tree as sheets, same as `.snxsch`.
+            "snxsch" | "oxsch" | "docsch" | "aeda" => {
                 if loaded.data.sheets.iter().any(|s| s.filename == filename) {
                     return false;
                 }
@@ -331,7 +355,8 @@ impl Oxide {
                 }
                 true
             }
-            "snxpcb" => {
+            // F1 — `.oxpcb` is the canonical AEDA v2.0 board format.
+            "snxpcb" | "oxpcb" => {
                 if loaded.data.pcb_file.as_deref() == Some(filename.as_str()) {
                     return false;
                 }

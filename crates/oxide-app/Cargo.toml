@@ -17,6 +17,11 @@ path = "src/main.rs"
 [dependencies]
 oxide-types = { workspace = true }
 oxide-engine = { workspace = true }
+# F1 — AEDA v2.0 (.ox* / .aeda) is the canonical source of truth: the app's
+# open paths read `.oxsch`/`.docsch`/`.aeda` schematics and `.oxpcb` boards
+# through these crates directly (same codecs `oxide-engine::Engine` uses).
+oxide-aeda = { workspace = true }
+oxide-doc = { workspace = true }
 oxide-sexpr-importer = { workspace = true }
 oxide-renderer = { workspace = true }
 oxide-gfx = { workspace = true }

@@ -18,7 +18,7 @@ pub use canonical::{canonicalize, compute_merkle_digests, deterministic_uuid_v5,
 pub use delta::{DeltaBatch, DeltaOp, apply_delta_batch, parse_delta_text};
 pub use expand::{expand_modules, parse_range_id};
 pub use ledger::{ProvenanceEvent, append_ledger_event, read_ledger_events, render_design_log_md};
-pub use migration::{aeda_to_sheet, board_to_aeda, sheet_to_aeda};
+pub use migration::{aeda_to_board, aeda_to_sheet, board_to_aeda, sheet_to_aeda};
 pub use model::{
     AedaDocument, AedaError, BoardHeader, ConstraintEntry, DrcDefaults, FootprintOntology,
     GridScalar, MerkleDigests, ModuleDef, NetEntry, OxideFileKind, PartEntry, PinRole,

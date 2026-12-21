@@ -162,6 +162,7 @@ ttf-parser = "0.25"
 # Internal crates
 oxide-types = { path = "crates/oxide-types" }
 oxide-aeda = { path = "crates/oxide-aeda" }
+oxide-doc = { path = "crates/oxide-doc" }
 oxide-engine = { path = "crates/oxide-engine" }
 oxide-bom = { path = "crates/oxide-bom" }
 oxide-gfx = { path = "crates/oxide-gfx" }

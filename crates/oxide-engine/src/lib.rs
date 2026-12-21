@@ -1092,4 +1092,58 @@ mod tests {
             Point::new(15.0, 25.0)
         );
     }
+
+    // ────────────────────────────────────────────────────────────
+    // F1 — AEDA v2.0 (.oxsch / .aeda) is the canonical source of
+    // truth. Engine::open / Engine::save_as must round-trip through
+    // it exactly as they do for .docsch / .snxsch.
+    // ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn engine_open_save_oxsch_round_trip() {
+        let mut sheet = test_sheet();
+        let mut sym = oxide_types::schematic::Symbol::empty();
+        sym.lib_id = "LDO".into();
+        sym.reference = "U1".into();
+        sym.value = "3.3V".into();
+        sym.footprint = "SOT23-5".into();
+        sym.position = Point::new(10.0, 5.0);
+        sheet.symbols.push(sym);
+        let mut engine = Engine::new(sheet).expect("engine");
+
+        let dir = std::env::temp_dir().join("oxide-f1-oxsch-test");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("roundtrip.oxsch");
+        engine.save_as(&path).expect("save .oxsch");
+        // On disk it is the AEDA v2.0 text format, not TOML.
+        let text = std::fs::read_to_string(&path).expect("read .oxsch");
+        assert!(text.starts_with("#!aeda/2"), "must carry the AEDA v2 header");
+
+        let reopened = Engine::open(&path).expect("open .oxsch");
+        assert_eq!(reopened.document().symbols.len(), 1);
+        assert_eq!(reopened.document().symbols[0].reference, "U1");
+        assert_eq!(reopened.document().symbols[0].value, "3.3V");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn engine_open_reads_aeda_single_file_bundle() {
+        let mut sheet = test_sheet();
+        let mut sym = oxide_types::schematic::Symbol::empty();
+        sym.lib_id = "LDO".into();
+        sym.reference = "U1".into();
+        sym.position = Point::new(1.0, 2.0);
+        sheet.symbols.push(sym);
+        let mut engine = Engine::new(sheet).expect("engine");
+
+        let dir = std::env::temp_dir().join("oxide-f1-aeda-test");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("bundle.aeda");
+        engine.save_as(&path).expect("save .aeda");
+
+        let reopened = Engine::open(&path).expect("open .aeda");
+        assert_eq!(reopened.document().symbols.len(), 1);
+        assert_eq!(reopened.document().symbols[0].reference, "U1");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -83,6 +83,9 @@ mod sketch_state;
 #[path = "regression/file_open_async.rs"]
 mod file_open_async;
 
+#[path = "regression/aeda_canonical.rs"]
+mod aeda_canonical;
+
 #[path = "regression/history_load_failure.rs"]
 mod history_load_failure;
 

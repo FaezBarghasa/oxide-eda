@@ -9,12 +9,14 @@ impl Oxide {
                 async {
                     rfd::AsyncFileDialog::new()
                         .set_title("Open Project, Schematic or Altium Document")
-                        .add_filter("All Supported (*.snxprj, *.snxsch, *.snxpcb, *.PrjPcb, *.SchDoc, *.PcbDoc, *.kicad_pcb, *.kicad_sch)", &[
-                            "snxprj", "snxsch", "snxpcb", "prjpcb", "schdoc", "pcbdoc", "schlib", "pcblib", "intlib", "kicad_pcb", "kicad_sch"
+                        .add_filter("All Supported (*.snxprj, *.oxsch, *.docsch, *.aeda, *.oxpcb, *.snxsch, *.snxpcb, *.PrjPcb, *.SchDoc, *.PcbDoc, *.kicad_pcb, *.kicad_sch)", &[
+                            "snxprj", "oxsch", "docsch", "aeda", "oxpcb", "snxsch", "snxpcb", "prjpcb", "schdoc", "pcbdoc", "schlib", "pcblib", "intlib", "kicad_pcb", "kicad_sch"
                         ])
                         .add_filter("Oxide Project (*.snxprj)", &["snxprj"])
-                        .add_filter("Oxide Schematic (*.snxsch)", &["snxsch"])
-                        .add_filter("Oxide PCB (*.snxpcb)", &["snxpcb"])
+                        .add_filter("Oxide Schematic (AEDA v2.0) (*.oxsch, *.docsch, *.aeda)", &["oxsch", "docsch", "aeda"])
+                        .add_filter("Oxide PCB (AEDA v2.0) (*.oxpcb)", &["oxpcb"])
+                        .add_filter("Legacy Oxide Schematic (*.snxsch)", &["snxsch"])
+                        .add_filter("Legacy Oxide PCB (*.snxpcb)", &["snxpcb"])
                         .add_filter("S-Expression EDA (*.kicad_pcb, *.kicad_sch)", &["kicad_pcb", "kicad_sch"])
                         .add_filter("Altium Designer Project (*.PrjPcb)", &["prjpcb"])
                         .add_filter("Altium Schematic (*.SchDoc)", &["schdoc"])
@@ -32,7 +34,10 @@ impl Oxide {
                 async {
                     rfd::AsyncFileDialog::new()
                         .set_title("Save Schematic As")
-                        .add_filter("Oxide Schematic", &["snxsch"])
+                        // F1 — AEDA v2.0 (.oxsch) is the canonical save
+                        // format; .snxsch stays available as legacy.
+                        .add_filter("Oxide Schematic (AEDA v2.0)", &["oxsch"])
+                        .add_filter("Legacy Oxide Schematic", &["snxsch"])
                         .save_file()
                         .await
                         .map(|file| file.path().to_path_buf())
