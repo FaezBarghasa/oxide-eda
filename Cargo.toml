@@ -36,6 +36,7 @@ members = [
     "crates/oxide-sexpr-importer",
     "crates/oxide-skills",
     "crates/oxide-doc",
+    "crates/oxide-aeda",
     "crates/oxide-gerber-import",
     "crates/oxide-legacy-import",
     "crates/oxide-topoflow",
@@ -127,12 +128,13 @@ burn = { version = "0.22", default-features = false, features = ["std", "optim",
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 memmap2 = "0.9"
+memchr = "2.8"
 jsonschema = "0.18"
 toml = "1.1.6"
 semver = { version = "1", features = ["serde"] }
 
 # Identity
-uuid = { version = "1.23.1", features = ["v4", "v7", "serde"] }
+uuid = { version = "1.23.1", features = ["v4", "v5", "v7", "serde"] }
 
 # Error handling
 thiserror = "2"
@@ -159,6 +161,7 @@ ttf-parser = "0.25"
 
 # Internal crates
 oxide-types = { path = "crates/oxide-types" }
+oxide-aeda = { path = "crates/oxide-aeda" }
 oxide-engine = { path = "crates/oxide-engine" }
 oxide-bom = { path = "crates/oxide-bom" }
 oxide-gfx = { path = "crates/oxide-gfx" }

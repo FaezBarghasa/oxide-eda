@@ -1,0 +1,27 @@
+[package]
+name = "oxide-aeda"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "AEDA v2.0 (#!aeda/2) canonical neuro-symbolic EDA codec, SIMD parser, Merkle delta applier, and provenance ledger"
+
+[dependencies]
+oxide-types = { workspace = true }
+memchr = { workspace = true }
+memmap2 = { workspace = true }
+sha2 = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+flate2 = { workspace = true }
+
+[dev-dependencies]
+anyhow = { workspace = true }
+proptest = "1"
+tempfile = "3"
+
+[lints]
+workspace = true
