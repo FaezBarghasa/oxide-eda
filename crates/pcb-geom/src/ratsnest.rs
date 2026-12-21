@@ -114,7 +114,7 @@ fn compute_ratsnest_mst_rtree(pads: &[Point]) -> Vec<(usize, usize, f64)> {
     in_mst[0] = true;
 
     let mut heap = BinaryHeap::new();
-    if let Some(nn) = rtree.nearest_neighbor(&[pads[0].x, pads[0].y]) {
+    if let Some(nn) = rtree.nearest_neighbor([pads[0].x, pads[0].y]) {
         heap.push(Reverse(HeapEdge {
             dist_sq: nn.distance_2(&[pads[0].x, pads[0].y]),
             u: 0,
@@ -128,7 +128,7 @@ fn compute_ratsnest_mst_rtree(pads: &[Point]) -> Vec<(usize, usize, f64)> {
             break;
         };
         if in_mst[top.v] {
-            if let Some(nn) = rtree.nearest_neighbor(&[pads[top.u].x, pads[top.u].y]) {
+            if let Some(nn) = rtree.nearest_neighbor([pads[top.u].x, pads[top.u].y]) {
                 heap.push(Reverse(HeapEdge {
                     dist_sq: nn.distance_2(&[pads[top.u].x, pads[top.u].y]),
                     u: top.u,
@@ -146,7 +146,7 @@ fn compute_ratsnest_mst_rtree(pads: &[Point]) -> Vec<(usize, usize, f64)> {
         edges.push((top.u, top.v, top.dist_sq.sqrt()));
 
         for src in [top.u, top.v] {
-            if let Some(nn) = rtree.nearest_neighbor(&[pads[src].x, pads[src].y]) {
+            if let Some(nn) = rtree.nearest_neighbor([pads[src].x, pads[src].y]) {
                 heap.push(Reverse(HeapEdge {
                     dist_sq: nn.distance_2(&[pads[src].x, pads[src].y]),
                     u: src,
