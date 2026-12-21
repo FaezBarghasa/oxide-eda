@@ -18,6 +18,9 @@
 | `crates/oxide-app/src/app/handlers/menu/export/manufacturing.rs` (10 sites) | `spawn_blocking` | CPU-bound (CAM export) — correct. |
 | `crates/oxide-app/src/app/runtime/history.rs:70` | `spawn_blocking` | CPU-bound (history read) — correct. |
 | `crates/oxide-app/src/app/state/mod.rs`, `diff/git_loader.rs`, `library/mount.rs` | `spawn_blocking` | CPU-bound — correct. |
+| `crates/oxide-cam-re/` (CAM extraction) | `spawn_blocking` | CPU-bound (Gerber/ODB++/Excellon parse + R-tree net extract). |
+| `crates/oxide-router/` (autorouter) | `spawn_blocking` | CPU-bound (topological/push-and-shove routing). |
+| `crates/oxide-sim/`, `oxide-rf/`, `oxide-cosim/` | `spawn_blocking` | CPU-bound (SPICE MNA, FDTD/MoM, VSM MCU co-sim). |
 
 **Result:** 1 plain `tokio::spawn` (I/O-bound, correct), 30+
 `spawn_blocking` (all CPU-bound bodies). **100% classified.**

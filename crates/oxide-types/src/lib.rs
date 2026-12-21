@@ -42,3 +42,31 @@ pub use command::{
     ToolsMenuCommand, ViewMenuCommand, WindowMenuCommand,
 };
 pub use uuid::Uuid;
+
+/// Maximum supported signal layers (Altium AD 26.x parity).
+pub const MAX_SIGNAL_LAYERS: usize = 128;
+
+/// Maximum supported internal plane layers.
+pub const MAX_PLANE_LAYERS: usize = 16;
+
+/// CAM / Gerber reverse-engineering layer classification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum CamLayerType {
+    Signal,
+    NegativePlane,
+    Border,
+    Drill,
+    TemporaryMechanical,
+    RigidFlexZone,
+}
+
+/// Coordinate precision for Gerber / Excellon / P-CAD intake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum CoordinatePrecision {
+    /// Standard 2:3 inch or metric format.
+    Format2_3,
+    /// Legacy P-CAD 4:4 precision.
+    Format4_4Pcad,
+    /// High-resolution 4:6 metric format.
+    Format4_6Metric,
+}

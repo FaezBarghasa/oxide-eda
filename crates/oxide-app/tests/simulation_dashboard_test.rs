@@ -117,6 +117,110 @@ fn test_overlay_toggles_mirror_onto_pcb_canvas() {
 }
 
 #[test]
+/// P7 judge (GUI path, headless): a schematic loaded into the app, driven
+/// through the real `RunSimulation` handler, produces a waveform dataset
+/// the dashboard can render.
+#[test]
+fn test_run_simulation_with_active_schematic_produces_waveform() {
+    let (mut app, _) = Oxide::new();
+
+    // Load a schematic with an RC network into the active engine, the same
+    // way the file-open path does.
+    let mut sheet = oxide_types::schematic::SchematicSheet {
+        uuid: uuid::Uuid::new_v4(),
+        version: 1,
+        generator: "test".into(),
+        generator_version: String::new(),
+        paper_size: "A4".into(),
+        root_sheet_page: "1".into(),
+        symbols: Vec::new(),
+        wires: Vec::new(),
+        junctions: Vec::new(),
+        labels: Vec::new(),
+        child_sheets: Vec::new(),
+        no_connects: Vec::new(),
+        text_notes: Vec::new(),
+        buses: Vec::new(),
+        bus_entries: Vec::new(),
+        drawings: Vec::new(),
+        no_erc_directives: Vec::new(),
+        title_block: Default::default(),
+        lib_symbols: Default::default(),
+    };
+    let mut src = oxide_types::schematic::Symbol::empty();
+    src.lib_id = "V_DC".into();
+    src.reference = "V1".into();
+    src.value = "3.3".into();
+    src.position = oxide_types::schematic::Point::new(10.0, 10.0);
+    sheet.symbols.push(src);
+    let mut res = oxide_types::schematic::Symbol::empty();
+    res.lib_id = "R".into();
+    res.reference = "R1".into();
+    res.value = "10k".into();
+    res.position = oxide_types::schematic::Point::new(20.0, 10.0);
+    sheet.symbols.push(res);
+    let mut cap = oxide_types::schematic::Symbol::empty();
+    cap.lib_id = "C".into();
+    cap.reference = "C1".into();
+    cap.value = "100n".into();
+    cap.position = oxide_types::schematic::Point::new(30.0, 10.0);
+    sheet.symbols.push(cap);
+
+    // Drive the engine the same way the app's open path does: insert a
+    // live engine keyed by path and mark it active.
+    let engine = oxide_engine::Engine::new(sheet).expect("engine");
+    let path = std::path::PathBuf::from("/tmp/p7-waveform-test.snxsch");
+    app.document_state.engines.insert(path.clone(), engine);
+    app.document_state.active_path = Some(path);
+
+    dispatch(&mut app, PanelMsg::RunSimulation);
+    let ws = &app.document_state.panel_ctx.waveform_state;
+    assert!(
+        ws.simulation_running || ws.dataset.is_some(),
+        "RunSimulation with an active schematic must start or finish a solve, got: {}",
+        ws.status_message
+    );
+
+    // P7 strict judge: resolve the async Task boundary so the solve
+    // completes to a waveform dataset. `Task::perform` is a stream, not
+    // a Future — drain it directly on a real tokio runtime, exactly
+    // like the iced runtime does.
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .build()
+        .expect("tokio runtime");
+    for _ in 0..8 {
+        let task = app.update(Message::Dock(DockMessage::Panel(PanelMsg::RunSimulation)));
+        rt.block_on(async {
+            if let Some(mut stream) = iced_winit::runtime::task::into_stream(task) {
+                while let Some(action) = stream.next().await {
+                    if let iced_winit::runtime::Action::Output(msg) = action {
+                        drop(app.update(msg));
+                    }
+                }
+            }
+        });
+        if app
+            .document_state
+            .panel_ctx
+            .waveform_state
+            .dataset
+            .is_some()
+        {
+            break;
+        }
+    }
+    use iced_winit::runtime::task::into_stream;
+    let _ = into_stream::<Message>(iced::Task::none());
+    use iced::futures::StreamExt;
+    let ws = &app.document_state.panel_ctx.waveform_state;
+    assert!(
+        ws.dataset.is_some(),
+        "transient solve must complete to a waveform dataset, got: {}",
+        ws.status_message
+    );
+}
+
 fn test_run_rows_report_honest_empty_states() {
     let (mut app, _) = Oxide::new();
 

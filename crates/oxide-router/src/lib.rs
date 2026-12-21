@@ -66,6 +66,20 @@ impl RoutingEngine {
             spatial_index,
         }
     }
+
+    /// D3.1 — TopoFlow-GPU as a native routing mode of the shipping engine.
+    ///
+    /// Converts the board, runs the full continuum-transport + homotopy +
+    /// XPBD-inflation + DRC pipeline, and writes the resulting traces +
+    /// vias back onto `board`. Returns the number of trace segments written.
+    pub fn route_topoflow(
+        &self,
+        board: &mut PcbBoard,
+        cfg: &topoflow::phase1::Phase1Config,
+    ) -> Result<usize, topoflow::core::TopoFlowError> {
+        let result = topoflow::bridge::run_topoflow_board(board, cfg)?;
+        Ok(topoflow::bridge::apply_traces(board, &result))
+    }
 }
 
 /// Status and outcome of a routing operation.

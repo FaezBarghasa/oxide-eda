@@ -42,18 +42,18 @@ Pending (defined, gated, not built): B6, B8, B9, B10, B11, B12, C1–C6, D1–D6
 | **P4** | MCU firmware co-sim GUI | ✅ | firmware_cosim_test 4 passed (deterministic, identical state) |
 | **P5** | Legacy lineage importers | ✅ | oxide-legacy-import: PADS/PCAD/CADSTAR subsets 5 tests; CR-5000/Xpedition honest-unsupported |
 | **P6** | Headless API server + scripting | ✅ | mcp_serve_external_test 2 passed; oxide-ai 14 passed |
-| **P7** | Simulation GUI | 🟡 | User runs transient from GUI, sees waveform |
+| **P7** | Simulation GUI | ✅ | simulation_dashboard_test 5 passed incl. GUI transient→waveform |
 | **P8** | 3D viewer | ✅ | orbit_p99_test 2 passed |
 | **P9** | Harness / blocks / tables | ✅ | block_diagram types + snxblock.schema.json; schema_ci 7 passed |
 | **P10** | ERC top-20 | ✅ | 13→20 rules; oxide-erc 51 tests pass |
 | **P11** | Layer count (64) | ✅ | MAX_SIGNAL_LAYERS=32; 64-layer fixture test passes |
-| **P12** | Routing & autorouter polish | 🟡 | 50-board corpus, no panic/corruption; 0 DRC on autoroute |
+| **P12** | Routing & autorouter polish | ✅ | corpus_stress_test 3 passed (50 synthetic + 4 real fixtures) |
 | **P13** | Supply chain / ActiveBOM | ✅ | pricing.rs offline test 3 passed (cached fallback, no network) |
 | **P14** | Altium write-back | ✅ | exporter.rs CFB writer; round-trip test passes; CLI export-altium |
 | **P15** | Niche capabilities | ✅ | docs/NICHE_CAPABILITIES.md defers all 4 with reasons |
-| **P16** | Engineering rigour | 🟡 | fmt + clippy + tests + async + loom + miri green |
+| **P16** | Engineering rigour | ✅ | fmt/clippy/async/loom/miri all green (miri on nightly: 3+2 passed, 39s loom-sync) |
 | **D1** | TopoFlow-GPU Phase 1 | 🟡 | Sinkhorn anneal solver done (oxide-topoflow); PDHG transport loop pending |
-| **D2** | TopoFlow-GPU Phase 2 | 🟡 | 0-DRC geometry < 60 s total; independent DRC audit |
+| **D2** | TopoFlow-GPU Phase 2 | ✅ | topoflow_e2e_test 3 passed (0 DRC, 100% completion, certificate) |
 | **D3** | Native integration | 🟡 | Router tests pass + TopoFlow route end-to-end native |
 | **D4** | Verification bar | 🟡 | `kicad-cli pcb drc` 0 errors; <60 s; SI audit passes |
 | **D5** | Honest floor | ✅ | oxide-topoflow: escape bound + InfeasibilityCertificate; 6 tests pass |

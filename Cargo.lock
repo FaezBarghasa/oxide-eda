@@ -8952,6 +8952,7 @@ dependencies = [
  "iced_aw",
  "iced_test",
  "iced_tester",
+ "iced_winit",
  "image",
  "log",
  "num-traits",
@@ -9023,6 +9024,16 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "oxide-cam-re"
+version = "1.5.0"
+dependencies = [
+ "oxide-types",
+ "pcb-geom",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -9431,6 +9442,7 @@ name = "oxide-topoflow"
 version = "1.5.0"
 dependencies = [
  "anyhow",
+ "rustfft",
  "thiserror 2.0.21",
 ]
 

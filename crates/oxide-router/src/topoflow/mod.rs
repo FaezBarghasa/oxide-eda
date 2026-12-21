@@ -1,10 +1,15 @@
 //! TopoFlow-GPU: Homotopy-Constrained Multi-Commodity Optimal Transport with Conformal Elastic Inflation.
 
+pub mod bridge;
 pub mod core;
 pub mod drc;
+pub mod kicad;
 pub mod phase1;
 pub mod topo;
 pub mod xpbd;
+
+pub use bridge::{apply_traces, board_to_spec, run_topoflow_board};
+pub use kicad::to_kicad_pcb;
 
 pub use core::{
     BgaSpec, Board, Component, DesignRules, InfeasibilityCertificate, LayerKind, Net, Pad,

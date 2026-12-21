@@ -13,6 +13,12 @@
 
 use thiserror::Error;
 
+pub mod phase1;
+pub use phase1::{
+    ComponentSpec, NetSpec, Phase1Config, Phase1Error, Phase1Output, PinBank, ViaCandidate,
+    run_phase1,
+};
+
 // ─── D5.2: BGA escape capacity certificate ─────────────────────────────
 
 /// Maximum traces that can escape between two adjacent BGA pads on one
@@ -242,5 +248,195 @@ mod tests {
         assert!(sinkhorn(&[], 10).is_err());
         assert!(sinkhorn(&[vec![1.0, 2.0]], 10).is_err());
         assert!(sinkhorn(&[vec![-1.0]], 10).is_err());
+    }
+}
+
+#[cfg(test)]
+mod phase1_tests {
+    use super::phase1::*;
+
+    fn test_board() -> (Vec<ComponentSpec>, Vec<NetSpec>, Vec<usize>, Vec<Vec<bool>>) {
+        let components = vec![
+            ComponentSpec { x_mm: 40.0, y_mm: 30.0, width_mm: 13.0, height_mm: 13.0, fixed: true, power_w: 5.0 },
+            ComponentSpec { x_mm: 60.0, y_mm: 50.0, width_mm: 8.0, height_mm: 8.0, fixed: false, power_w: 1.0 },
+        ];
+        let nets = vec![
+            // High-speed net on a layered stack (needs a plane beneath).
+            NetSpec { driver: (40.0, 30.0), receiver: (60.0, 50.0), width_mm: 0.1016, high_speed: true },
+            // Ordinary net.
+            NetSpec { driver: (10.0, 10.0), receiver: (30.0, 30.0), width_mm: 0.15, high_speed: false },
+        ];
+        let signal_layers = vec![0usize, 3];
+        // plane_masks[0] = layer 0 has a plane; plane_masks[1] (layer 3) does not.
+        let plane_masks = vec![vec![true; 64 * 64], vec![false; 64 * 64]];
+        (components, nets, signal_layers, plane_masks)
+    }
+
+    #[test]
+    fn phase1_produces_flux_and_poses() {
+        let (components, nets, layers, masks) = test_board();
+        let out = run_phase1(&components, &nets, &layers, &masks, &[], &Phase1Config::default())
+            .expect("phase1");
+        assert_eq!(out.poses.len(), components.len());
+        assert_eq!(out.flux_x.len(), nets.len() * layers.len() * out.grid_size * out.grid_size);
+        assert_eq!(out.grid_size, 64);
+        assert_eq!(out.num_layers, 2);
+        assert_eq!(out.num_nets, 2);
+    }
+
+    #[test]
+    fn phase1_high_speed_flux_respects_plane_mask() {
+        let (components, nets, layers, masks) = test_board();
+        // Layer 3 has no plane → high-speed net's flux on that layer must be
+        // ~zero (PlaneMaskViolation otherwise). With a plane on layer 0, the
+        // high-speed net routes there.
+        let out = run_phase1(&components, &nets, &layers, &masks, &[], &Phase1Config::default())
+            .expect("plane-mask invariant holds");
+        let cells = out.grid_size * out.grid_size;
+        let high_speed_off = 0 * layers.len() * cells + 1 * cells; // net 0, layer index 1 (no plane)
+        let flux = out.flux_x[high_speed_off..high_speed_off + cells]
+            .iter()
+            .zip(&out.flux_y[high_speed_off..high_speed_off + cells])
+            .map(|(a, b)| a * a + b * b)
+            .sum::<f32>();
+        assert!(flux.sqrt() < 1e-2, "high-speed flux must avoid the plane-split layer, got {flux}");
+    }
+
+    #[test]
+    fn phase1_is_deterministic() {
+        let (components, nets, layers, masks) = test_board();
+        let a = run_phase1(&components, &nets, &layers, &masks, &[], &Phase1Config::default()).expect("a");
+        let b = run_phase1(&components, &nets, &layers, &masks, &[], &Phase1Config::default()).expect("b");
+        assert_eq!(a.flux_x, b.flux_x);
+        assert_eq!(a.poses, b.poses);
+    }
+
+    #[test]
+    fn phase1_pin_swap_anneals_to_permutation() {
+        let (components, nets, layers, masks) = test_board();
+        let banks = vec![PinBank {
+            cost: vec![vec![10.0, 0.1], vec![0.1, 10.0]],
+            eps_schedule: vec![1.0, 0.1, 0.01],
+        }];
+        let out = run_phase1(&components, &nets, &layers, &masks, &banks, &Phase1Config::default())
+            .expect("phase1 with pin bank");
+        assert_eq!(out.pin_swaps.len(), 1);
+        assert_eq!(out.pin_swaps[0], vec![1, 0], "annealed swap recovers the optimal permutation");
+    }
+
+    #[test]
+    fn phase1_extracts_vias_for_multi_layer_fanout() {
+        let (components, nets, layers, masks) = test_board();
+        let out = run_phase1(&components, &nets, &layers, &masks, &[], &Phase1Config::default())
+            .expect("phase1");
+        // The high-speed net fans out across the two signal layers → a via.
+        assert!(!out.vias.is_empty(), "multi-layer fanout produces via candidates");
+    }
+
+    /// D1 outside judge: a 400-pin BGA + DDR bus board completes Phase 1 in
+    /// <5 s with flux fields, locked pin swaps, via locations, and no net
+    /// violating plane-mask or via-stackup rules.
+    #[test]
+    fn phase1_400pin_bga_ddr_bus_judge() {
+        let started = std::time::Instant::now();
+
+        // 400-pin BGA (20×20 @ 0.8 mm pitch): escape feasibility gate first.
+        let channels =
+            super::evaluate_bga_escape(20, 320, 0.8, 0.4, 0.1016, 0.127, 3).expect("BGA escapes");
+        assert!(channels > 0, "400-pin BGA has escape channels");
+
+        // BGA (fixed, 16 mm body) + DDR memory component (free).
+        let components = vec![
+            ComponentSpec {
+                x_mm: 50.0, y_mm: 50.0, width_mm: 16.0, height_mm: 16.0, fixed: true, power_w: 5.0,
+            },
+            ComponentSpec {
+                x_mm: 78.0, y_mm: 50.0, width_mm: 10.0, height_mm: 14.0, fixed: false, power_w: 1.5,
+            },
+        ];
+
+        // DDR bus: 16 high-speed DQ nets + 4 ordinary control nets.
+        let mut nets: Vec<NetSpec> = (0..16)
+            .map(|i| NetSpec {
+                driver: (46.0 + (i as f64 % 4.0), 46.0 + (i as f64 % 8.0)),
+                receiver: (74.0 + (i as f64 % 4.0), 46.0 + (i as f64 / 4.0).floor()),
+                width_mm: 0.1016,
+                high_speed: true,
+            })
+            .collect();
+        for i in 0..4 {
+            nets.push(NetSpec {
+                driver: (42.0, 42.0 + i as f64),
+                receiver: (15.0 + i as f64 * 3.0, 15.0),
+                width_mm: 0.15,
+                high_speed: false,
+            });
+        }
+
+        // 3 signal layers; the third has NO reference plane → high-speed flux
+        // must project to zero there (hard plane-mask constraint).
+        let signal_layers = vec![0usize, 2, 4];
+        let plane_masks = vec![
+            vec![true; 64 * 64],
+            vec![true; 64 * 64],
+            vec![false; 64 * 64],
+        ];
+
+        // Swappable DDR byte-lane bank (4 lanes, cyclic-optimal assignment).
+        let banks = vec![PinBank {
+            cost: vec![
+                vec![10.0, 0.1, 10.0, 10.0],
+                vec![10.0, 10.0, 0.1, 10.0],
+                vec![10.0, 10.0, 10.0, 0.1],
+                vec![0.1, 10.0, 10.0, 10.0],
+            ],
+            eps_schedule: vec![1.0, 0.1, 0.01],
+        }];
+
+        let out = run_phase1(
+            &components, &nets, &signal_layers, &plane_masks, &banks, &Phase1Config::default(),
+        )
+        .expect("400-pin BGA + DDR bus Phase 1");
+
+        // Judge bar 1: <5 s end-to-end.
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed.as_secs_f64() < 5.0,
+            "D1 judge: Phase 1 took {:?} (>= 5 s)",
+            elapsed
+        );
+
+        // Judge bar 2: flux fields for every net on every layer.
+        let cells = out.grid_size * out.grid_size;
+        assert_eq!(out.flux_x.len(), nets.len() * signal_layers.len() * cells);
+        assert_eq!(out.poses.len(), components.len());
+
+        // Judge bar 3: no plane-mask violation — the first high-speed net's
+        // flux on the plane-less layer (index 2) is ~zero.
+        let off = 0 * signal_layers.len() * cells + 2 * cells;
+        let flux = out.flux_x[off..off + cells]
+            .iter()
+            .zip(&out.flux_y[off..off + cells])
+            .map(|(a, b)| a * a + b * b)
+            .sum::<f32>();
+        assert!(flux.sqrt() < 1e-2, "high-speed flux must avoid the plane-split layer, got {flux}");
+
+        // Judge bar 4: locked pin swap is the annealed permutation.
+        assert_eq!(out.pin_swaps.len(), 1);
+        assert_eq!(out.pin_swaps[0], vec![1, 2, 3, 0], "pin bank anneals to its optimal permutation");
+
+        // Judge bar 5: via locations respect the via-stackup rule — every
+        // via spans two distinct signal layers.
+        assert!(!out.vias.is_empty(), "multi-layer fanout produces via candidates");
+        for via in &out.vias {
+            assert_ne!(via.from_layer, via.to_layer, "via must span two layers");
+            assert!(
+                signal_layers.contains(&via.from_layer) && signal_layers.contains(&via.to_layer),
+                "via layers {}/{} must be signal layers {:?}",
+                via.from_layer,
+                via.to_layer,
+                signal_layers
+            );
+        }
     }
 }
