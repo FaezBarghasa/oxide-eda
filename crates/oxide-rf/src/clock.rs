@@ -63,16 +63,16 @@ pub fn clock_drift_at(spec: &ClockDriftSpec, temp_c: f64, years: f64) -> DriftBu
 pub fn worst_case_drift(spec: &ClockDriftSpec, years: f64) -> DriftBudget {
     let lo = clock_drift_at(spec, spec.t_min_c, years);
     let hi = clock_drift_at(spec, spec.t_max_c, years);
-    if lo.total_ppm >= hi.total_ppm {
-        lo
-    } else {
-        hi
-    }
+    if lo.total_ppm >= hi.total_ppm { lo } else { hi }
 }
 
 /// Budget check: does worst-case drift stay within `budget_ppm`?
 /// Returns `(passes, worst_case)` so callers can surface the number.
-pub fn drift_within_budget(spec: &ClockDriftSpec, years: f64, budget_ppm: f64) -> (bool, DriftBudget) {
+pub fn drift_within_budget(
+    spec: &ClockDriftSpec,
+    years: f64,
+    budget_ppm: f64,
+) -> (bool, DriftBudget) {
     let worst = worst_case_drift(spec, years);
     (worst.total_ppm <= budget_ppm, worst)
 }
@@ -111,7 +111,11 @@ mod tests {
 
         // 60 °C above reference with a 1 ppm/°C part → +60 ppm.
         let hot = clock_drift_at(&spec, 85.0, 0.0);
-        assert!((hot.temp_term_ppm - 60.0).abs() < 1e-9, "{}", hot.temp_term_ppm);
+        assert!(
+            (hot.temp_term_ppm - 60.0).abs() < 1e-9,
+            "{}",
+            hot.temp_term_ppm
+        );
         // 65 °C below reference → −65 ppm (absolute in total).
         let cold = clock_drift_at(&spec, -40.0, 0.0);
         assert!((cold.temp_term_ppm - -65.0).abs() < 1e-9);

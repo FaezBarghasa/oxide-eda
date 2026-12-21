@@ -12,7 +12,7 @@ use oxide_sim::{
     simulate_schematic_fourier, simulate_schematic_noise,
 };
 use oxide_types::net::{Net, NetId, Netlist, Terminal};
-use oxide_types::schematic::{Symbol, SchematicSheet};
+use oxide_types::schematic::{SchematicSheet, Symbol};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -216,7 +216,11 @@ fn ac_lowpass_passes_below_and_attenuates_at_the_rc_corner() {
         "|H| at 10 Hz = {}",
         below.magnitude
     );
-    assert!(below.phase_deg.abs() < 2.0, "phase at 10 Hz = {}", below.phase_deg);
+    assert!(
+        below.phase_deg.abs() < 2.0,
+        "phase at 10 Hz = {}",
+        below.phase_deg
+    );
 
     // At the corner: −3 dB (0.707) and −45°.
     let corner = &points[30]; // 1 kHz
@@ -233,7 +237,11 @@ fn ac_lowpass_passes_below_and_attenuates_at_the_rc_corner() {
 
     // Well above the corner: monotonic roll-off, well below unity.
     let above = &points[50]; // 100 kHz
-    assert!(above.magnitude < 0.3, "|H| at 100 kHz = {}", above.magnitude);
+    assert!(
+        above.magnitude < 0.3,
+        "|H| at 100 kHz = {}",
+        above.magnitude
+    );
     assert!(points[50].magnitude < points[30].magnitude);
 }
 
@@ -249,7 +257,10 @@ fn noise_density_is_nanovolts_per_sqrt_hz() {
     );
     // Hotter board → more noise (√T scaling): 600 K must exceed 300 K.
     let hot = simulate_schematic_noise(&sheet, &netlist, 600.0).expect("noise 600K");
-    assert!(hot > density, "600 K ({hot}) must be noisier than 300 K ({density})");
+    assert!(
+        hot > density,
+        "600 K ({hot}) must be noisier than 300 K ({density})"
+    );
 }
 
 #[test]

@@ -30,7 +30,10 @@ pub use clock::{
     worst_case_drift,
 };
 pub use constellation::{ConstellationDataset, ConstellationPoint};
-pub use emi::{EmiCompliance, EmiSource, cispr22_class_b_limit, emi_compliance, radiated_field_ubvm_m, rfi_coupled_voltage, rfi_glitch_field_v_m};
+pub use emi::{
+    EmiCompliance, EmiSource, cispr22_class_b_limit, emi_compliance, radiated_field_ubvm_m,
+    rfi_coupled_voltage, rfi_glitch_field_v_m,
+};
 pub use eye_diagram::{EyeDiagramDataset, EyeMetrics, EyeTraceWindow};
 pub use modulation::{IqSymbol, ModulationScheme, Modulator};
 pub use pdn::{DecapModel, PdnSolver, PdnTargetSpec, PowerPlaneCavity};

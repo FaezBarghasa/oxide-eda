@@ -16,12 +16,23 @@ pub fn parse_si_value(raw: &str, default_val: f64) -> f64 {
     }
 
     let mut num_end = 0;
-    for (idx, ch) in s.char_indices() {
+    let bytes = s.as_bytes();
+    let mut idx = 0;
+    while idx < bytes.len() {
+        let ch = bytes[idx] as char;
         if ch.is_ascii_digit() || ch == '.' || ch == '-' || ch == '+' {
-            num_end = idx + ch.len_utf8();
+            idx += 1;
+        } else if (ch == 'e' || ch == 'E')
+            && idx + 1 < bytes.len()
+            && (bytes[idx + 1].is_ascii_digit() || bytes[idx + 1] == b'+' || bytes[idx + 1] == b'-')
+        {
+            // Scientific notation ("1e-14"): the exponent sign/digits
+            // are picked up by the digit rule on the next iteration.
+            idx += 1;
         } else {
             break;
         }
+        num_end = idx;
     }
     if num_end == 0 {
         return default_val;
@@ -110,7 +121,10 @@ pub struct StampedCircuit {
 /// Extract netlist connectivity from `sheet`, stamp every placed
 /// component into dense MNA matrices, and pick the excitation source.
 /// Shared by all in-process analyses so they stamp identically.
-pub fn stamp_schematic(sheet: &SchematicSheet, netlist: &Netlist) -> Result<StampedCircuit, SimError> {
+pub fn stamp_schematic(
+    sheet: &SchematicSheet,
+    netlist: &Netlist,
+) -> Result<StampedCircuit, SimError> {
     // 1. Map every non-ground net name -> 0-based MNA node index.
     let mut net_to_node: BTreeMap<String, usize> = BTreeMap::new();
     let mut pin_to_net: HashMap<(String, String), String> = HashMap::new();

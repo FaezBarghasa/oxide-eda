@@ -36,9 +36,9 @@ pub struct EmiSource {
 }
 
 /// Speed of light in mm/ns — keeps the dipole model unit-consistent.
-const C_MM_NS: f64 = 299.792_458.0;
+const C_MM_NS: f64 = 299.792_458;
 /// Free-space impedance η₀ ≈ 376.73 Ω.
-const ETA0: f64 = 376.730_313_462.0;
+const ETA0: f64 = 376.730_313_462;
 
 /// Radiated electric field at distance `distance_m` metres, in
 /// dBµV/m (the CISPR measurement unit).
@@ -48,7 +48,8 @@ pub fn radiated_field_ubvm_m(source: &EmiSource, distance_m: f64) -> f64 {
     let current_a = source.current_ma / 1000.0;
     let length_m = source.trace_length_mm / 1000.0;
     // Broadside (sin θ = 1) worst case.
-    let e_v_m = ETA0 * k * k * current_a * length_m / (4.0 * std::f64::consts::PI * distance_m.max(1e-9));
+    let e_v_m =
+        ETA0 * k * k * current_a * length_m / (4.0 * std::f64::consts::PI * distance_m.max(1e-9));
     // V/m → dBµV/m: 20·log10(E / 1µV) = 20·log10(E) + 120.
     20.0 * e_v_m.max(1e-15).log10() + 120.0
 }
@@ -128,16 +129,20 @@ mod tests {
         let at_1m = radiated_field_ubvm_m(&src, 1.0);
         let at_3m = radiated_field_ubvm_m(&src, 3.0);
         let at_10m = radiated_field_ubvm_m(&src, 10.0);
-        assert!(at_1m > at_3m && at_3m > at_10m, "field must fall with distance");
+        assert!(
+            at_1m > at_3m && at_3m > at_10m,
+            "field must fall with distance"
+        );
         // 20·log10(3) ≈ 9.54 dB between 1 m and 3 m.
         assert!((at_1m - at_3m - 9.54).abs() < 0.1, "{} vs {}", at_1m, at_3m);
 
-        // Higher frequency radiates more (k² term): 2× freq ≈ +6 dB.
+        // Higher frequency radiates more (k² term): E ∝ f², so
+        // 2× freq = 4× field = 20·log10(4) ≈ +12.04 dB.
         let mut double = clock_source();
         double.freq_mhz = 200.0;
         let e1 = radiated_field_ubvm_m(&src, 3.0);
         let e2 = radiated_field_ubvm_m(&double, 3.0);
-        assert!((e2 - e1 - 6.02).abs() < 0.1, "{e1} vs {e2}");
+        assert!((e2 - e1 - 12.04).abs() < 0.1, "{e1} vs {e2}");
     }
 
     #[test]
@@ -157,7 +162,10 @@ mod tests {
             freq_mhz: 200.0,
         };
         let v = emi_compliance(&loud, 3.0);
-        assert!(!v.passes, "a 200 mm 200 MHz trace should exceed Class B: {v:?}");
+        assert!(
+            !v.passes,
+            "a 200 mm 200 MHz trace should exceed Class B: {v:?}"
+        );
     }
 
     #[test]

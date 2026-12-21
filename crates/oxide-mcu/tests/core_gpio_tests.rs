@@ -119,8 +119,8 @@ fn rp2040_runs_firmware_and_drives_gpio() {
 // ESP32 (Xtensa — QEMU delegation)
 // ─────────────────────────────────────────────────────────────────
 
-#[test]
-fn esp32_target_delegates_execution_to_qemu() {
+#[tokio::test]
+async fn esp32_target_delegates_execution_to_qemu() {
     // Honest floor: no in-crate Xtensa interpreter. The target's
     // support surface is the CoreProfile + QEMU delegation config;
     // `QemuConfig::new` must derive the right binary from it.
@@ -159,10 +159,22 @@ fn at89c51_runs_firmware_and_drives_gpio() {
     let mut cpu = Cpu8051::new();
     cpu.load_raw(0x0000, &[0x75, 0x90, 0xAA, 0x80, 0xFE]);
     cpu.run(4);
-    assert_eq!(cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 1), LogicLevel::High);
-    assert_eq!(cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 0), LogicLevel::Low);
-    assert_eq!(cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 7), LogicLevel::High);
-    assert_eq!(cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 6), LogicLevel::Low);
+    assert_eq!(
+        cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 1),
+        LogicLevel::High
+    );
+    assert_eq!(
+        cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 0),
+        LogicLevel::Low
+    );
+    assert_eq!(
+        cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 7),
+        LogicLevel::High
+    );
+    assert_eq!(
+        cpu.pin_state(oxide_mcu::cpu8051::sfr::P1, 6),
+        LogicLevel::Low
+    );
 }
 
 #[test]

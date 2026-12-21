@@ -48,7 +48,9 @@ pub struct ThdResult {
     pub thd_percent: f64,
 }
 
-/// Dense real Gaussian elimination with partial pivoting.
+/// Dense real Gaussian elimination with partial pivoting. Uses an
+/// augmented `[M | b]` matrix so row elimination carries the RHS with
+/// it (eliminating only `M` would leave back-substitution stale).
 fn solve_real(a: &[f64], b: &[f64], n: usize) -> Result<Vec<f64>, SimError> {
     if a.len() != n * n || b.len() != n {
         return Err(SimError::DimensionMismatch {
@@ -56,89 +58,108 @@ fn solve_real(a: &[f64], b: &[f64], n: usize) -> Result<Vec<f64>, SimError> {
             found: b.len(),
         });
     }
-    let mut m = a.to_vec();
-    let mut x = b.to_vec();
+    let w = n + 1; // augmented width
+    let mut aug = vec![0.0f64; n * w];
+    for i in 0..n {
+        aug[i * w..i * w + n].copy_from_slice(&a[i * n..i * n + n]);
+        aug[i * w + n] = b[i];
+    }
     let mut piv = (0..n).collect::<Vec<_>>();
     for i in 0..n {
-        let mut max_val = m[piv[i] * n + i].abs();
+        // Partial pivoting: pick the largest column-i entry among rows
+        // i..n (physical rows piv[i..n]).
+        let mut max_val = aug[piv[i] * w + i].abs();
         let mut pivot = i;
         for k in (i + 1)..n {
-            let val = m[piv[k] * n + i].abs();
+            let val = aug[piv[k] * w + i].abs();
             if val > max_val {
                 max_val = val;
                 pivot = k;
             }
         }
         piv.swap(i, pivot);
-        if m[piv[i] * n + i].abs() < 1e-300 {
+        if max_val < 1e-300 {
             return Err(SimError::SingularMatrix(format!("real row {i}")));
         }
         for k in (i + 1)..n {
-            let factor = m[piv[k] * n + i] / m[piv[i] * n + i];
-            for j in i..n {
-                m[piv[k] * n + j] -= factor * m[piv[i] * n + j];
+            let factor = aug[piv[k] * w + i] / aug[piv[i] * w + i];
+            for j in i..=n {
+                aug[piv[k] * w + j] -= factor * aug[piv[i] * w + j];
             }
         }
     }
+    // Back-substitution (rows in pivot order, bottom-up).
     let mut out = vec![0.0f64; n];
-    for i in 0..n {
-        let mut sum = x[i];
-        for j in 0..i {
-            sum -= m[piv[i] * n + j] * out[j];
+    for i in (0..n).rev() {
+        let mut sum = aug[piv[i] * w + n];
+        for j in (i + 1)..n {
+            sum -= aug[piv[i] * w + j] * out[j];
         }
-        out[i] = sum / m[piv[i] * n + i];
+        out[i] = sum / aug[piv[i] * w + i];
     }
     Ok(out)
 }
 
 /// Dense complex Gaussian elimination (`.AC` only — n is small).
-fn solve_complex(a: &[(f64, f64)], b: &[(f64, f64)], n: usize) -> Result<Vec<(f64, f64)>, SimError> {
+/// Augmented `[M | b]`, same pivoting scheme as [`solve_real`].
+fn solve_complex(
+    a: &[(f64, f64)],
+    b: &[(f64, f64)],
+    n: usize,
+) -> Result<Vec<(f64, f64)>, SimError> {
     if a.len() != n * n || b.len() != n {
         return Err(SimError::DimensionMismatch {
             expected: n,
             found: b.len(),
         });
     }
-    let mut m = a.to_vec();
-    let mut x = b.to_vec();
+    let w = n + 1;
+    let mut aug = vec![(0.0f64, 0.0f64); n * w];
+    for i in 0..n {
+        aug[i * w..i * w + n].copy_from_slice(&a[i * n..i * n + n]);
+        aug[i * w + n] = b[i];
+    }
     let mut piv = (0..n).collect::<Vec<_>>();
     let abs = |(re, im): (f64, f64)| re.hypot(im);
     for i in 0..n {
-        let mut max_val = abs(m[piv[i] * n + i]);
+        let mut max_val = abs(aug[piv[i] * w + i]);
         let mut pivot = i;
         for k in (i + 1)..n {
-            let val = abs(m[piv[k] * n + i]);
+            let val = abs(aug[piv[k] * w + i]);
             if val > max_val {
                 max_val = val;
                 pivot = k;
             }
         }
         piv.swap(i, pivot);
-        if abs(m[piv[i] * n + i]) < 1e-300 {
+        if max_val < 1e-300 {
             return Err(SimError::SingularMatrix(format!("complex row {i}")));
         }
         for k in (i + 1)..n {
-            let (fr, fi) = m[piv[k] * n + i];
-            let (pr, pi) = m[piv[i] * n + i];
+            let (fr, fi) = aug[piv[k] * w + i];
+            let (pr, pi) = aug[piv[i] * w + i];
             let denom = pr * pr + pi * pi;
             let (factor_re, factor_im) = ((fr * pr + fi * pi) / denom, (fi * pr - fr * pi) / denom);
-            for j in i..n {
-                let (ar, ai) = m[piv[k] * n + j];
-                let (br, bi) = m[piv[i] * n + j];
-                m[piv[k] * n + j] = (ar - factor_re * br + factor_im * bi, ai - factor_re * bi - factor_im * br);
+            for j in i..=n {
+                let (ar, ai) = aug[piv[k] * w + j];
+                let (br, bi) = aug[piv[i] * w + j];
+                aug[piv[k] * w + j] = (
+                    ar - factor_re * br + factor_im * bi,
+                    ai - factor_re * bi - factor_im * br,
+                );
             }
         }
     }
     let mut out = vec![(0.0, 0.0); n];
-    for i in 0..n {
-        let (mut sr, mut si) = x[i];
-        for j in 0..i {
-            let (ar, ai) = m[piv[i] * n + j];
+    for i in (0..n).rev() {
+        let (mut sr, mut si) = aug[piv[i] * w + n];
+        for j in (i + 1)..n {
+            let (ar, ai) = aug[piv[i] * w + j];
             let (br, bi) = out[j];
             sr -= ar * br - ai * bi;
             si -= ar * bi + ai * br;
         }
-        let (pr, pi) = m[piv[i] * n + i];
+        let (pr, pi) = aug[piv[i] * w + i];
         let denom = pr * pr + pi * pi;
         out[i] = ((sr * pr + si * pi) / denom, (si * pr - sr * pi) / denom);
     }
@@ -154,7 +175,9 @@ fn pick_output_node(stamped: &StampedCircuit) -> usize {
             return idx;
         }
     }
-    (0..stamped.node_count).find(|&i| i != stamped.source_node).unwrap_or(0)
+    (0..stamped.node_count)
+        .find(|&i| i != stamped.source_node)
+        .unwrap_or(0)
 }
 
 /// Rebuild the RHS with a chosen source voltage (source conductance is
@@ -228,8 +251,15 @@ pub fn simulate_schematic_ac(
                 y[i * n + j] = (g, omega * c);
             }
         }
+        // Ideal AC voltage source: pin the source node at exactly 1 V
+        // (row = unit, RHS = 1) — the DC companion conductance would
+        // otherwise divide the unit excitation down.
+        let src = stamped.source_node;
+        for j in 0..n {
+            y[src * n + j] = if j == src { (1.0, 0.0) } else { (0.0, 0.0) };
+        }
         let mut b = vec![(0.0, 0.0); n];
-        b[stamped.source_node] = (1.0, 0.0); // unit AC excitation
+        b[src] = (1.0, 0.0); // unit AC excitation
         let x = solve_complex(&y, &b, n)?;
         let (re, im) = x[out_node];
         out.push(AcPoint {
@@ -297,45 +327,57 @@ pub fn simulate_schematic_fourier(
         let mut rhs = stamped.rhs.clone();
         rhs[stamped.source_node] = v_source * g_src;
 
-        // Newton-stamp diodes: g_d(v) = Is·e^{v/Vt}/Vt, iterated to a
-        // fixed point (30 iterations max).
-        let mut v_diode = vec![0.6f64; n]; // initial guess near V_f
+        // Full MNA Newton on the diode nonlinearity: F_i = (G·v)_i +
+        // I_diode,i − rhs_i, Jacobian J = G + ∂I/∂v (diode stamps
+        // Gd = Is·e^{Vd/Vt}/Vt), step clamped ±0.5 V for global
+        // safety on the steep exponential. Converges quadratically
+        // near the solution; the clamp bounds far-from-solution steps.
+        let mut v_state = vec![0.6f64; n]; // initial guess near V_f
         let mut solved = None;
-        for _iteration in 0..30 {
-            let mut work = stamped.g.clone();
+        for _iteration in 0..60 {
+            let mut j = stamped.g.clone();
+            // Residual F_i = (G·v)_i + I_diode,i − rhs_phase[i].
+            let mut f = vec![0.0f64; n];
             for diode in &stamped.diodes {
-                // Grounded cathodes use the `node_count` sentinel —
-                // their cathode voltage is 0.
-                let v_b = if diode.node_b < n { v_diode[diode.node_b] } else { 0.0 };
-                let vd = (v_diode[diode.node_a] - v_b).clamp(-1.0, 2.0);
-                let gd = (diode.is_amps * (vd / V_T).exp() / V_T).min(1e6);
-                work[diode.node_a * n + diode.node_a] += gd;
-                if diode.node_b < n {
-                    work[diode.node_b * n + diode.node_b] += gd;
-                    work[diode.node_a * n + diode.node_b] -= gd;
-                    work[diode.node_b * n + diode.node_a] -= gd;
+                let a = diode.node_a;
+                let b_idx = diode.node_b;
+                let v_a = v_state[a];
+                let v_b = if b_idx < n { v_state[b_idx] } else { 0.0 };
+                let vd = (v_a - v_b).clamp(-2.0, 2.0);
+                let exp = (vd / V_T).exp();
+                let i0 = diode.is_amps * (exp - 1.0);
+                let gd = (diode.is_amps * exp / V_T).min(1e6);
+                j[a * n + a] += gd;
+                f[a] += i0; // diode draws I0 from anode to cathode
+                if b_idx < n {
+                    j[b_idx * n + b_idx] += gd;
+                    j[a * n + b_idx] -= gd;
+                    j[b_idx * n + a] -= gd;
+                    f[b_idx] -= i0;
                 }
             }
-            let x = solve_real(&work, &rhs, n)?;
-            let mut converged = true;
-            for diode in &stamped.diodes {
-                let v_b = if diode.node_b < n { x[diode.node_b] } else { 0.0 };
-                let next = x[diode.node_a] - v_b;
-                if (next - v_diode[diode.node_a]).abs() > 1e-6 {
-                    converged = false;
-                }
-                v_diode[diode.node_a] = next;
+            for (i, f_i) in f.iter_mut().enumerate() {
+                let gv: f64 = (0..n).map(|jj| stamped.g[i * n + jj] * v_state[jj]).sum();
+                *f_i += gv - rhs[i];
             }
-            if converged {
-                solved = Some(x[out_node.min(n - 1)]);
+            let neg_f: Vec<f64> = f.iter().map(|x| -x).collect();
+            let delta = solve_real(&j, &neg_f, n)?;
+            let mut max_step = 0.0f64;
+            for i in 0..n {
+                let step = delta[i].clamp(-0.5, 0.5);
+                v_state[i] += step;
+                max_step = max_step.max(step.abs());
+            }
+            if max_step < 1e-10 {
+                solved = Some(v_state[out_node.min(n - 1)]);
                 break;
             }
         }
-        // Non-convergence fallback: take the last solve.
-        let out_v = solved.unwrap_or_else(|| {
-            let x = solve_real(&stamped.g, &rhs, n)?;
-            Ok(x[out_node.min(n - 1)])
-        });
+        // Non-convergence fallback: the linear (diode-free) solve.
+        let out_v = match solved {
+            Some(v) => v,
+            None => solve_real(&stamped.g, &rhs, n)?[out_node.min(n - 1)],
+        };
         waveform.push(out_v);
     }
 
@@ -352,12 +394,8 @@ pub fn simulate_schematic_fourier(
         harmonics.push(2.0 * re.hypot(im) / samples as f64);
     }
     let fundamental = harmonics.first().copied().unwrap_or(0.0);
-    let distortion_sq: f64 = harmonics
-        .iter()
-        .skip(1)
-        .map(|h| h * h)
-        .sum();
-    ThdResult {
+    let distortion_sq: f64 = harmonics.iter().skip(1).map(|h| h * h).sum();
+    Ok(ThdResult {
         fundamental,
         harmonics,
         thd_percent: if fundamental > 1e-12 {
@@ -365,5 +403,5 @@ pub fn simulate_schematic_fourier(
         } else {
             0.0
         },
-    }
+    })
 }

@@ -71,7 +71,7 @@ pub struct Cpu8051 {
     code: BTreeMap<u16, u8>,
     code_base: u16,
     /// Internal RAM 0x00–0x7F (direct-addressed; banks via PSW RS).
-   iram: [u8; 128],
+    iram: [u8; 128],
     /// SFR space 0x80–0xFF.
     sfr: BTreeMap<u16, u8>,
     /// External XDATA — sparse 64 KiB map (MOVX via Ri).
@@ -213,13 +213,14 @@ impl Cpu8051 {
         }
     }
 
-    /// Logic state of a GPIO port pin. Ports: `1` = P1 (0x90),
-    /// `2` = P2 (0xA0), `3` = P3 (0xB0). Bit 0 = LSB.
+    /// Logic state of a GPIO port pin. `port` accepts either the small
+    /// index (`1` = P1, `2` = P2, `3` = P3) or the SFR address
+    /// (`sfr::P1` = 0x90, …). Bit 0 = LSB.
     pub fn pin_state(&self, port: u16, bit: u8) -> LogicLevel {
         let base = match port {
-            1 => sfr::P1,
-            2 => sfr::P2,
-            3 => sfr::P3,
+            1 | sfr::P1 => sfr::P1,
+            2 | sfr::P2 => sfr::P2,
+            3 | sfr::P3 => sfr::P3,
             _ => return LogicLevel::Low,
         };
         if self.read_sfr(base) >> bit & 1 == 1 {
@@ -262,13 +263,21 @@ impl Cpu8051 {
             let sfr_addr = bit_addr & 0xF8;
             let bit = bit_addr & 0x07;
             let cur = self.read_sfr(sfr_addr);
-            let next = if val { cur | (1 << bit) } else { cur & !(1 << bit) };
+            let next = if val {
+                cur | (1 << bit)
+            } else {
+                cur & !(1 << bit)
+            };
             self.write_sfr(sfr_addr, next);
         } else {
             let byte = (bit_addr / 8 + 0x20) as usize;
             if byte < 128 {
                 let cur = self.iram[byte];
-                let next = if val { cur | (1 << (bit_addr & 7)) } else { cur & !(1 << (bit_addr & 7)) };
+                let next = if val {
+                    cur | (1 << (bit_addr & 7))
+                } else {
+                    cur & !(1 << (bit_addr & 7))
+                };
                 self.iram[byte] = next;
             }
         }
@@ -304,6 +313,9 @@ impl Cpu8051 {
                 return None;
             }
         };
+        // Advance past the opcode byte — every operand-fetching arm of
+        // `execute` reads from `self.pc` onward.
+        self.pc = self.pc.wrapping_add(1);
         self.instructions += 1;
         let cycles = self.execute(opcode);
         Some(cycles)
@@ -321,12 +333,20 @@ impl Cpu8051 {
     }
 
     fn set_carry(&mut self, val: bool) {
-        self.psw = if val { self.psw | 0x80 } else { self.psw & !0x80 };
+        self.psw = if val {
+            self.psw | 0x80
+        } else {
+            self.psw & !0x80
+        };
     }
 
     fn set_parity(&mut self, val: u8) {
         let parity = (val.count_ones() & 1) == 1;
-        self.psw = if parity { self.psw | 0x01 } else { self.psw & !0x01 };
+        self.psw = if parity {
+            self.psw | 0x01
+        } else {
+            self.psw & !0x01
+        };
     }
 
     /// Execute one decoded opcode; returns its machine-cycle cost.
@@ -460,12 +480,12 @@ impl Cpu8051 {
             }
             0x23 => {
                 // RL A
-                self.acc = (self.acc << 1) | (self.acc >> 7);
+                self.acc = self.acc.rotate_left(1);
                 1
             }
             0x03 => {
                 // RR A
-                self.acc = (self.acc >> 1) | (self.acc << 7);
+                self.acc = self.acc.rotate_right(1);
                 1
             }
 
@@ -641,37 +661,43 @@ impl Cpu8051 {
                 1
             }
             0xA4 => {
-                // MUL AB — A:B = A × B
+                // MUL AB — B:A = A × B; OV set when the product exceeds
+                // 8 bits (u8×u8 never overflows 16 bits).
                 let product = (self.acc as u16) * (self.b_reg as u16);
                 self.acc = (product & 0xFF) as u8;
                 self.b_reg = (product >> 8) as u8;
-                self.set_carry(product >> 16 != 0 || self.b_reg != 0);
+                self.psw = if self.b_reg != 0 {
+                    self.psw | 0x04
+                } else {
+                    self.psw & !0x04
+                };
                 4
             }
             0x84 => {
-                // DIV AB — A = A/B, B = A%B
-                if self.b_reg == 0 {
-                    self.set_carry(true); // overflow flag on divide-by-zero
-                } else {
-                    self.acc /= self.b_reg;
-                    self.b_reg %= self.b_reg;
-                    self.set_carry(false);
+                // DIV AB — A = A/B, B = A%B. B = 0 sets OV (modelled as
+                // the carry flag); A and B keep their values.
+                match self.acc.checked_div(self.b_reg) {
+                    Some(q) => {
+                        let r = self.acc % self.b_reg;
+                        self.acc = q;
+                        self.b_reg = r;
+                        self.set_carry(false);
+                    }
+                    None => self.set_carry(true), // divide by zero → OV
                 }
                 4
             }
-            0x52..=0x57 | 0x42..=0x47 => {
-                // ANL direct, A / ORL direct, A — dispatch on high nibble
+            // ── ANL / ORL / XRL family ───────────────────────────────
+            0x52 => {
+                // ANL direct, A
                 let addr = self.fetch_code(self.pc).unwrap_or(0);
                 self.pc = self.pc.wrapping_add(1);
                 let val = self.read_direct(addr as u16);
-                let next = if op < 0x50 { val & self.acc } else { val | self.acc };
-                self.write_direct(addr as u16, next);
+                self.write_direct(addr as u16, val & self.acc);
                 1
             }
-            0x55 => {
-                // ANL direct, #imm — wait: 0x55 is ANL direct, A. The
-                // #imm form is 0x53... handled above via 0x42..=0x47
-                // (ORL direct, A). ANL direct, #imm is 0x53:
+            0x53 => {
+                // ANL direct, #data
                 let addr = self.fetch_code(self.pc).unwrap_or(0);
                 let imm = self.fetch_code(self.pc.wrapping_add(1)).unwrap_or(0);
                 self.pc = self.pc.wrapping_add(2);
@@ -679,11 +705,28 @@ impl Cpu8051 {
                 self.write_direct(addr as u16, val & imm);
                 1
             }
-            0x64 => {
-                // XRL A, #imm
+            0x42 => {
+                // ORL direct, A
+                let addr = self.fetch_code(self.pc).unwrap_or(0);
+                self.pc = self.pc.wrapping_add(1);
+                let val = self.read_direct(addr as u16);
+                self.write_direct(addr as u16, val | self.acc);
+                1
+            }
+            0x43 => {
+                // ORL direct, #data
+                let addr = self.fetch_code(self.pc).unwrap_or(0);
+                let imm = self.fetch_code(self.pc.wrapping_add(1)).unwrap_or(0);
+                self.pc = self.pc.wrapping_add(2);
+                let val = self.read_direct(addr as u16);
+                self.write_direct(addr as u16, val | imm);
+                1
+            }
+            0x54 => {
+                // ANL A, #imm
                 let imm = self.fetch_code(self.pc).unwrap_or(0);
                 self.pc = self.pc.wrapping_add(1);
-                self.acc ^= imm;
+                self.acc &= imm;
                 1
             }
             0x44 => {
@@ -693,11 +736,29 @@ impl Cpu8051 {
                 self.acc |= imm;
                 1
             }
-            0x54 => {
-                // ANL A, #imm
+            0x64 => {
+                // XRL A, #imm
                 let imm = self.fetch_code(self.pc).unwrap_or(0);
                 self.pc = self.pc.wrapping_add(1);
-                self.acc &= imm;
+                self.acc ^= imm;
+                1
+            }
+            op if (0x58..=0x5F).contains(&op) => {
+                // ANL A, Rn
+                let n = op & 0x07;
+                self.acc &= self.reg(n);
+                1
+            }
+            op if (0x48..=0x4F).contains(&op) => {
+                // ORL A, Rn
+                let n = op & 0x07;
+                self.acc |= self.reg(n);
+                1
+            }
+            op if (0x68..=0x6F).contains(&op) => {
+                // XRL A, Rn
+                let n = op & 0x07;
+                self.acc ^= self.reg(n);
                 1
             }
 
@@ -850,7 +911,10 @@ mod tests {
         cpu.run(20);
         // After an odd number of CPL passes P1 = 0xFF; even = 0x00.
         let p1 = cpu.read_direct(sfr::P1);
-        assert!(p1 == 0x00 || p1 == 0xFF, "blinking port is 0x00/0xFF, got {p1:#04x}");
+        assert!(
+            p1 == 0x00 || p1 == 0xFF,
+            "blinking port is 0x00/0xFF, got {p1:#04x}"
+        );
     }
 
     #[test]
@@ -869,7 +933,10 @@ mod tests {
         let mut cpu = Cpu8051::new();
         // ACALL encoding: op 0x11 | (addr11 high 3 bits) ; addr11 low 8 bits.
         // Target +6 = 0x0006 → addr11 = 0x006 → op = 0x11, hi = 0x00, lo = 0x06.
-        cpu.load_raw(0x0000, &[0x11, 0x00, 0x06, 0x80, 0xFE, 0x00, 0x78, 0x09, 0x22]);
+        cpu.load_raw(
+            0x0000,
+            &[0x11, 0x00, 0x06, 0x80, 0xFE, 0x00, 0x78, 0x09, 0x22],
+        );
         cpu.run(8);
         assert_eq!(cpu.reg(0), 9, "ACALL must reach the subroutine");
     }

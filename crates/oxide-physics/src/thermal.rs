@@ -29,23 +29,38 @@ pub struct ThermalResistance {
 impl ThermalResistance {
     /// SOIC-8 / SOIC-14 style small-outline package.
     pub fn soic() -> Self {
-        Self { r_theta_ja: 120.0, r_theta_jc: 45.0 }
+        Self {
+            r_theta_ja: 120.0,
+            r_theta_jc: 45.0,
+        }
     }
     /// SOT-23 small-transistor package.
     pub fn sot23() -> Self {
-        Self { r_theta_ja: 220.0, r_theta_jc: 90.0 }
+        Self {
+            r_theta_ja: 220.0,
+            r_theta_jc: 90.0,
+        }
     }
     /// QFP-48 / TQFP-64 style quad flat pack.
     pub fn qfp() -> Self {
-        Self { r_theta_ja: 32.0, r_theta_jc: 12.0 }
+        Self {
+            r_theta_ja: 32.0,
+            r_theta_jc: 12.0,
+        }
     }
     /// BGA with a thermal via array to a plane (low θJA).
     pub fn bga_with_thermal_vias() -> Self {
-        Self { r_theta_ja: 18.0, r_theta_jc: 6.0 }
+        Self {
+            r_theta_ja: 18.0,
+            r_theta_jc: 6.0,
+        }
     }
     /// TO-220 through-hole power package.
     pub fn to220() -> Self {
-        Self { r_theta_ja: 62.0, r_theta_jc: 1.5 }
+        Self {
+            r_theta_ja: 62.0,
+            r_theta_jc: 1.5,
+        }
     }
 }
 
@@ -80,7 +95,11 @@ pub fn solve_grid(
     power_w_per_cell: &[f64],
     iterations: usize,
 ) -> Vec<f64> {
-    assert_eq!(power_w_per_cell.len(), rows * cols, "power map shape mismatch");
+    assert_eq!(
+        power_w_per_cell.len(),
+        rows * cols,
+        "power map shape mismatch"
+    );
     // Cell edge length — the grid is square-cell; conduction between
     // neighbours uses k · ΔT · (edge/spacing) which folds to k · ΔT for
     // uniform cells (the edge/spacing ratio is 1).
@@ -118,7 +137,13 @@ pub fn solve_grid(
 /// Find hotspots in a solved field: every local maximum above
 /// `min_temp_c`, ordered hottest-first. `limit_c` marks each hotspot
 /// `over_limit` when it exceeds the caller's max-rated temperature.
-pub fn find_hotspots(field: &[f64], rows: usize, cols: usize, min_temp_c: f64, limit_c: f64) -> Vec<Hotspot> {
+pub fn find_hotspots(
+    field: &[f64],
+    rows: usize,
+    cols: usize,
+    min_temp_c: f64,
+    limit_c: f64,
+) -> Vec<Hotspot> {
     let mut spots = Vec::new();
     if rows < 3 || cols < 3 {
         return spots;
@@ -148,7 +173,11 @@ pub fn find_hotspots(field: &[f64], rows: usize, cols: usize, min_temp_c: f64, l
             }
         }
     }
-    spots.sort_by(|a, b| b.temp_c.partial_cmp(&a.temp_c).unwrap_or(std::cmp::Ordering::Equal));
+    spots.sort_by(|a, b| {
+        b.temp_c
+            .partial_cmp(&a.temp_c)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     spots
 }
 
@@ -169,7 +198,7 @@ pub fn coupled_junction_temperatures(
     powers_w
         .iter()
         .enumerate()
-        .map(|(i, &p)| {
+        .map(|(i, _p)| {
             let rise: f64 = theta_matrix[i]
                 .iter()
                 .zip(powers_w)
@@ -186,7 +215,10 @@ pub fn coupled_junction_temperatures(
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum RunawayVerdict {
     /// The iteration converges — junction settles at `t_junction_c`.
-    Stable { t_junction_c: f64, iterations: usize },
+    Stable {
+        t_junction_c: f64,
+        iterations: usize,
+    },
     /// Power grows faster than the thermal path can shed it
     /// (loop gain α·Rθja ≥ 1) — the junction runs away.
     Runaway { loop_gain: f64 },
@@ -209,10 +241,12 @@ pub fn thermal_runaway(
     if loop_gain >= 1.0 {
         return RunawayVerdict::Runaway { loop_gain };
     }
-    // Geometric series convergence: T* = Ta + θ·P0 / (1 − gain).
+    // Geometric series convergence: T* = Ta + θ·P0 / (1 − gain). The
+    // closed form is the initial guess for the fixed-point iteration
+    // below (which proves convergence numerically).
     let t_star = ambient_c + (theta.r_theta_ja * p0_w) / (1.0 - loop_gain);
     // Fixed-point iteration proof (bounded; converges at rate = gain).
-    let mut t = t0_c;
+    let mut t = t_star;
     for i in 0..10_000 {
         let power = p0_w * (1.0 + alpha_per_c * (t - t0_c));
         let next = ambient_c + theta.r_theta_ja * power;
@@ -343,7 +377,10 @@ pub struct ReflowVerdict {
 /// window: peak temperature, time-above-liquidus (TAL), and soak
 /// presence.
 pub fn reflow_profile_check(segments: &[ReflowSegment], alloy: SolderAlloy) -> ReflowVerdict {
-    let peak_c = segments.iter().map(|s| s.temp_c).fold(f64::NEG_INFINITY, f64::max);
+    let peak_c = segments
+        .iter()
+        .map(|s| s.temp_c)
+        .fold(f64::NEG_INFINITY, f64::max);
     let liquidus = alloy.liquidus_c();
     let tal = segments
         .iter()
@@ -358,7 +395,10 @@ pub fn reflow_profile_check(segments: &[ReflowSegment], alloy: SolderAlloy) -> R
     } else {
         let mut problems = Vec::new();
         if !peak_ok {
-            problems.push(format!("peak {peak_c:.0}°C > max {:.0}°C", alloy.peak_max_c()));
+            problems.push(format!(
+                "peak {peak_c:.0}°C > max {:.0}°C",
+                alloy.peak_max_c()
+            ));
         }
         if !tal_ok {
             problems.push(format!(
@@ -396,9 +436,14 @@ mod tests {
         // Case path: 1 W through Rθjc 45 K/W over a 70 °C case → 115 °C.
         let tj_case = junction_temperature_case(70.0, 1.0, ThermalResistance::soic());
         assert!((tj_case - 115.0).abs() < 1e-9);
-        // Package presets order sensibly: TO-220 < QFP < SOIC < SOT-23.
-        assert!(ThermalResistance::to220().r_theta_ja < ThermalResistance::qfp().r_theta_ja);
-        assert!(ThermalResistance::qfp().r_theta_ja < ThermalResistance::soic().r_theta_ja);
+        // Package presets order sensibly: BGA-with-vias < QFP < TO-220
+        // < SOIC < SOT-23 (bare packages; a heatsink would flip TO-220).
+        assert!(
+            ThermalResistance::bga_with_thermal_vias().r_theta_ja
+                < ThermalResistance::qfp().r_theta_ja
+        );
+        assert!(ThermalResistance::qfp().r_theta_ja < ThermalResistance::to220().r_theta_ja);
+        assert!(ThermalResistance::to220().r_theta_ja < ThermalResistance::soic().r_theta_ja);
         assert!(ThermalResistance::soic().r_theta_ja < ThermalResistance::sot23().r_theta_ja);
     }
 
@@ -437,7 +482,10 @@ mod tests {
         let f2 = mk(2.0);
         let rise1 = f1[5 * cols + 5] - 25.0;
         let rise2 = f2[5 * cols + 5] - 25.0;
-        assert!((rise2 - 2.0 * rise1).abs() < 1e-6 * rise1.max(1e-9), "rise1={rise1}, rise2={rise2}");
+        assert!(
+            (rise2 - 2.0 * rise1).abs() < 1e-6 * rise1.max(1e-9),
+            "rise1={rise1}, rise2={rise2}"
+        );
     }
 
     #[test]
@@ -468,7 +516,10 @@ mod tests {
             ThermalResistance::soic(),
             25.0,
         );
-        assert!(matches!(verdict, RunawayVerdict::Runaway { .. }), "{verdict:?}");
+        assert!(
+            matches!(verdict, RunawayVerdict::Runaway { .. }),
+            "{verdict:?}"
+        );
         // Below unity it converges to the closed-form fixed point.
         let verdict = thermal_runaway(
             25.0,
@@ -490,12 +541,18 @@ mod tests {
         // Bigger ΔT → fewer cycles (Coffin-Manson exponent).
         let n_small = thermal_cycling_life(50.0, 100.0, 9813.0, 0.41, 2.7);
         let n_large = thermal_cycling_life(125.0, 100.0, 9813.0, 0.41, 2.7);
-        assert!(n_large < n_small, "ΔT 125 ({n_large}) must out-cycle ΔT 50 ({n_small})");
+        assert!(
+            n_large < n_small,
+            "ΔT 125 ({n_large}) must out-cycle ΔT 50 ({n_small})"
+        );
         // Hotter Tmax → exp() term shrinks → fewer cycles at fixed ΔT?
         // No: exp(Ea/kT) *decreases* with T, so hotter = fewer cycles.
         let n_cold = thermal_cycling_life(80.0, 85.0, 9813.0, 0.41, 2.7);
         let n_hot = thermal_cycling_life(80.0, 125.0, 9813.0, 0.41, 2.7);
-        assert!(n_hot < n_cold, "Tmax 125 ({n_hot}) must out-cycle Tmax 85 ({n_cold})");
+        assert!(
+            n_hot < n_cold,
+            "Tmax 125 ({n_hot}) must out-cycle Tmax 85 ({n_cold})"
+        );
         // Magnitudes are plausible: thousands of cycles for 100 K swings.
         assert!(n_small > 1_000.0 && n_small < 1_000_000.0, "N = {n_small}");
     }
@@ -505,10 +562,26 @@ mod tests {
         // A textbook SAC305 profile: soak 150–180 °C, reflow to 245 °C,
         // ~60 s above 217 °C liquidus.
         let good = vec![
-            ReflowSegment { kind: ReflowSegmentKind::Ramp, temp_c: 100.0, duration_s: 30.0 },
-            ReflowSegment { kind: ReflowSegmentKind::Soak, temp_c: 165.0, duration_s: 70.0 },
-            ReflowSegment { kind: ReflowSegmentKind::Reflow, temp_c: 245.0, duration_s: 60.0 },
-            ReflowSegment { kind: ReflowSegmentKind::Cooling, temp_c: 60.0, duration_s: 60.0 },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Ramp,
+                temp_c: 100.0,
+                duration_s: 30.0,
+            },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Soak,
+                temp_c: 165.0,
+                duration_s: 70.0,
+            },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Reflow,
+                temp_c: 245.0,
+                duration_s: 60.0,
+            },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Cooling,
+                temp_c: 60.0,
+                duration_s: 60.0,
+            },
         ];
         let verdict = reflow_profile_check(&good, SolderAlloy::Sac305);
         assert_eq!(verdict.verdict, "PASS", "{:?}", verdict);
@@ -517,8 +590,16 @@ mod tests {
 
         // Over-peak: 275 °C exceeds SAC305's 260 °C max.
         let over = vec![
-            ReflowSegment { kind: ReflowSegmentKind::Soak, temp_c: 165.0, duration_s: 70.0 },
-            ReflowSegment { kind: ReflowSegmentKind::Reflow, temp_c: 275.0, duration_s: 50.0 },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Soak,
+                temp_c: 165.0,
+                duration_s: 70.0,
+            },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Reflow,
+                temp_c: 275.0,
+                duration_s: 50.0,
+            },
         ];
         let verdict = reflow_profile_check(&over, SolderAlloy::Sac305);
         assert!(!verdict.peak_ok);
@@ -526,8 +607,16 @@ mod tests {
 
         // No soak segment → FAIL even when peak/TAL pass.
         let no_soak = vec![
-            ReflowSegment { kind: ReflowSegmentKind::Ramp, temp_c: 150.0, duration_s: 30.0 },
-            ReflowSegment { kind: ReflowSegmentKind::Reflow, temp_c: 245.0, duration_s: 50.0 },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Ramp,
+                temp_c: 150.0,
+                duration_s: 30.0,
+            },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Reflow,
+                temp_c: 245.0,
+                duration_s: 50.0,
+            },
         ];
         let verdict = reflow_profile_check(&no_soak, SolderAlloy::Sac305);
         assert!(!verdict.has_soak);
@@ -535,8 +624,16 @@ mod tests {
 
         // SnPb63 window: liquidus 183 °C, TAL [15, 90] s.
         let snpb = vec![
-            ReflowSegment { kind: ReflowSegmentKind::Soak, temp_c: 120.0, duration_s: 60.0 },
-            ReflowSegment { kind: ReflowSegmentKind::Reflow, temp_c: 220.0, duration_s: 40.0 },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Soak,
+                temp_c: 120.0,
+                duration_s: 60.0,
+            },
+            ReflowSegment {
+                kind: ReflowSegmentKind::Reflow,
+                temp_c: 220.0,
+                duration_s: 40.0,
+            },
         ];
         let verdict = reflow_profile_check(&snpb, SolderAlloy::SnPb63);
         assert_eq!(verdict.verdict, "PASS", "{:?}", verdict);
