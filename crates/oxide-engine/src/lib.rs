@@ -82,13 +82,19 @@ impl Engine {
     pub fn open(path: &Path) -> Result<Self, EngineError> {
         // E2: `.docsch` loads through the token-oriented codec (gzipped);
         // everything else takes the canonical `.snxsch` path.
-        let is_doc = path
+        let ext = path
             .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("docsch"));
-        let document = if is_doc {
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+        let document = if ext == "docsch" {
             let doc = oxide_doc::read_doc(path)
                 .map_err(|e| EngineError::OpenFailed(anyhow::Error::msg(e.to_string())))?;
             doc_io::doc_to_sheet(&doc)
+        } else if matches!(ext.as_str(), "aeda" | "oxsch") {
+            let doc = oxide_aeda::mmap_load_aeda(path)
+                .map_err(|e| EngineError::OpenFailed(anyhow::Error::msg(e.to_string())))?;
+            oxide_aeda::aeda_to_sheet(&doc)
         } else {
             let text = std::fs::read_to_string(path)
                 .map_err(|error| EngineError::OpenFailed(anyhow::Error::msg(error.to_string())))?;

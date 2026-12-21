@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 oxide-types = { workspace = true }
+oxide-aeda = { workspace = true }
 oxide-rules = { workspace = true }
 oxide-physics = { workspace = true }
 oxide-erc = { workspace = true }

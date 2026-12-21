@@ -4,6 +4,7 @@
 //! # Core Tenet
 //! "AI proposes, Deterministic Rules validate."
 
+pub mod aeda_session;
 pub mod altium_catalog;
 pub mod co_layout;
 pub mod intent;

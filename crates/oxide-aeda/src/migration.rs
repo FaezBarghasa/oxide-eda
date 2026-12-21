@@ -112,23 +112,15 @@ pub fn aeda_to_sheet(doc: &AedaDocument) -> SchematicSheet {
 
     for p in &doc.parts {
         let (x, y, rot) = placements.get(p.id.as_str()).copied().unwrap_or((0.0, 0.0, 0.0));
-        sheet.symbols.push(Symbol {
-            uuid: crate::canonical::deterministic_uuid_v5(&doc.board.name, "sym", &p.id),
-            lib_id: p.fp.clone(),
-            reference: p.id.clone(),
-            value: p.val.clone(),
-            footprint: p.fp.clone(),
-            position: Point { x, y },
-            rotation: rot,
-            mirror: false,
-            unit: 1,
-            in_bom: true,
-            on_board: true,
-            dnp: false,
-            fields_autoplaced: true,
-            pins: Vec::new(),
-            properties: Vec::new(),
-        });
+        let mut sym = Symbol::empty();
+        sym.uuid = crate::canonical::deterministic_uuid_v5(&doc.board.name, "sym", &p.id);
+        sym.lib_id = p.fp.clone();
+        sym.reference = p.id.clone();
+        sym.value = p.val.clone();
+        sym.footprint = p.fp.clone();
+        sym.position = Point { x, y };
+        sym.rotation = rot;
+        sheet.symbols.push(sym);
     }
 
     for r in &doc.routes {
@@ -158,8 +150,6 @@ pub fn aeda_to_sheet(doc: &AedaDocument) -> SchematicSheet {
                     y: y2.to_nm(doc.unit_um) as f64 / 1_000_000.0,
                 },
                 stroke_width: 0.0,
-                stroke_type: Default::default(),
-                net: if r.net == "-" { None } else { Some(r.net.clone()) },
             });
         }
     }
@@ -201,14 +191,14 @@ pub fn board_to_aeda(board: &PcbBoard, name: &str) -> AedaDocument {
         });
     }
 
-    for tr in &board.tracks {
+    for tr in &board.segments {
         let sx = GridScalar::from_nm((tr.start.x * 1_000_000.0).round() as i64, doc.unit_um);
         let sy = GridScalar::from_nm((tr.start.y * 1_000_000.0).round() as i64, doc.unit_um);
         let ex = GridScalar::from_nm((tr.end.x * 1_000_000.0).round() as i64, doc.unit_um);
         let ey = GridScalar::from_nm((tr.end.y * 1_000_000.0).round() as i64, doc.unit_um);
         let w_u = GridScalar::from_nm((tr.width * 1_000_000.0).round() as i64, doc.unit_um);
         doc.routes.push(RouteEntry {
-            net: format!("N{}", tr.net_id),
+            net: format!("N{}", tr.net),
             width: w_u.format_grid(),
             path: format!(
                 "{},{} {},{}",

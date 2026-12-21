@@ -443,7 +443,7 @@ pub enum ProjectError {
         source: std::io::Error,
     },
     #[error(
-        "unsupported project file extension: .{0} (Oxide Community only opens .snxprj; convert Standard projects with the oxide-standard-import companion)"
+        "unsupported project file extension: .{0} (Oxide opens .oxprj, .aeda, or legacy .snxprj; convert Standard projects with the oxide-standard-import companion)"
     )]
     UnsupportedExtension(String),
     #[error(
@@ -475,7 +475,7 @@ pub fn parse_project(path: &Path) -> Result<ProjectData, ProjectError> {
         .unwrap_or("")
         .to_ascii_lowercase();
 
-    if !matches!(ext.as_str(), "snxprj") {
+    if !matches!(ext.as_str(), "oxprj" | "aeda" | "snxprj") {
         return Err(ProjectError::UnsupportedExtension(ext));
     }
 
@@ -517,19 +517,20 @@ pub fn parse_project(path: &Path) -> Result<ProjectData, ProjectError> {
 
     // Non-JSON legacy/empty marker — directory-driven probe (the
     // original pre-JSON behaviour).
-    let snx_sch_name = format!("{}.snxsch", project_name);
-    let schematic_root = if dir.join(&snx_sch_name).exists() {
-        Some(snx_sch_name)
-    } else {
-        None
-    };
+    let schematic_root = [
+        format!("{project_name}.oxsch"),
+        format!("{project_name}.aeda"),
+        format!("{project_name}.snxsch"),
+    ]
+    .into_iter()
+    .find(|name| dir.join(name).exists());
 
-    let snx_pcb_name = format!("{}.snxpcb", project_name);
-    let pcb_file = if dir.join(&snx_pcb_name).exists() {
-        Some(snx_pcb_name)
-    } else {
-        None
-    };
+    let pcb_file = [
+        format!("{project_name}.oxpcb"),
+        format!("{project_name}.snxpcb"),
+    ]
+    .into_iter()
+    .find(|name| dir.join(name).exists());
 
     let sheets = match &schematic_root {
         Some(root_name) => vec![SheetEntry {
