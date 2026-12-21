@@ -114,8 +114,14 @@ fn verify_doc(doc: &oxide_aeda::AedaDocument) -> String {
         Err(e) => format!("SIM:{e}"),
     };
 
+    let root_hash = if doc.hashes.root.is_empty() {
+        oxide_aeda::compute_merkle_digests(doc).root
+    } else {
+        doc.hashes.root.clone()
+    };
+
     KvCachePrefix::format_verdict(
-        &doc.hashes.root,
+        &root_hash,
         drc.violations().len(),
         erc.reward,
         Some(&sim_status),

@@ -1,5 +1,5 @@
-use oxide_types::pcb::{Footprint, LayerId, PcbBoard, Point as PcbPoint, Segment};
-use oxide_types::schematic::{Label, LabelKind, Point, SchematicSheet, Symbol, Wire};
+use oxide_types::pcb::{Footprint, PcbBoard, Point as PcbPoint, Segment};
+use oxide_types::schematic::{Label, LabelType, Point, SchematicSheet, Symbol, Wire};
 
 use crate::canonical::canonicalize;
 use crate::model::{
@@ -77,109 +77,6 @@ pub fn sheet_to_aeda(sheet: &SchematicSheet, name: &str) -> AedaDocument {
     doc
 }
 
-/// Convert an [`AedaDocument`] into an `oxide_types::pcb::PcbBoard` (deterministic UUIDv5).
-pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
-    let mut board = PcbBoard {
-        uuid: crate::canonical::deterministic_uuid_v5(&doc.board.name, "board", "root"),
-        version: 2,
-        generator: "oxide-aeda".to_string(),
-        thickness: 1.6,
-        outline: Vec::new(),
-        layers: Vec::new(),
-        setup: None,
-        nets: Vec::new(),
-        footprints: Vec::new(),
-        segments: Vec::new(),
-        vias: Vec::new(),
-        zones: Vec::new(),
-        graphics: Vec::new(),
-        differential_pairs: Vec::new(),
-        net_classes: Vec::new(),
-        variants: Vec::new(),
-        active_variant: None,
-        is_rigid_flex: false,
-        flex_zones: Vec::new(),
-        teardrops: None,
-        design_blocks: Vec::new(),
-        custom_rules: Vec::new(),
-        xsignals: Vec::new(),
-        active_rooms: Vec::new(),
-        harnesses: Vec::new(),
-    };
-
-    let mut placements = std::collections::HashMap::new();
-    for pl in &doc.placement {
-        let x = GridScalar::parse_grid(&pl.x)
-            .map(|g| g.to_nm(doc.unit_um) as f64 / 1_000_000.0)
-            .unwrap_or(0.0);
-        let y = GridScalar::parse_grid(&pl.y)
-            .map(|g| g.to_nm(doc.unit_um) as f64 / 1_000_000.0)
-            .unwrap_or(0.0);
-        let layer = if pl.side.starts_with('B') {
-            LayerId::BCu
-        } else {
-            LayerId::FCu
-        };
-        placements.insert(pl.id.as_str(), (x, y, pl.rot as f64, layer, pl.locked));
-    }
-
-    for p in &doc.parts {
-        let (x, y, rot, layer, locked) =
-            placements
-                .get(p.id.as_str())
-                .copied()
-                .unwrap_or((0.0, 0.0, 0.0, LayerId::FCu, false));
-        let mut fp = Footprint::empty();
-        fp.uuid = crate::canonical::deterministic_uuid_v5(&doc.board.name, "fp", &p.id);
-        fp.footprint_id = p.fp.clone();
-        fp.reference = p.id.clone();
-        fp.value = p.val.clone();
-        fp.position = PcbPoint { x, y };
-        fp.rotation = rot;
-        fp.layer = layer;
-        fp.locked = locked;
-        board.footprints.push(fp);
-    }
-
-    for r in &doc.routes {
-        let pts: Vec<&str> = r.path.split_whitespace().collect();
-        let w_mm = GridScalar::parse_grid(&r.width)
-            .map(|g| g.to_nm(doc.unit_um) as f64 / 1_000_000.0)
-            .unwrap_or(0.15);
-        if pts.len() >= 2
-            && let (Some((x1s, y1s)), Some((x2s, y2s))) =
-                (pts[0].split_once(','), pts[1].split_once(','))
-            && let (Ok(x1), Ok(y1), Ok(x2), Ok(y2)) = (
-                GridScalar::parse_grid(x1s),
-                GridScalar::parse_grid(y1s),
-                GridScalar::parse_grid(x2s),
-                GridScalar::parse_grid(y2s),
-            )
-        {
-            board.segments.push(Segment {
-                uuid: crate::canonical::deterministic_uuid_v5(
-                    &doc.board.name,
-                    "seg",
-                    &format!("{}:{}", r.net, r.path),
-                ),
-                start: PcbPoint {
-                    x: x1.to_nm(doc.unit_um) as f64 / 1_000_000.0,
-                    y: y1.to_nm(doc.unit_um) as f64 / 1_000_000.0,
-                },
-                end: PcbPoint {
-                    x: x2.to_nm(doc.unit_um) as f64 / 1_000_000.0,
-                    y: y2.to_nm(doc.unit_um) as f64 / 1_000_000.0,
-                },
-                width: w_mm,
-                layer: LayerId::FCu,
-                net: 0,
-            });
-        }
-    }
-
-    board
-}
-
 /// Convert an [`AedaDocument`] back to an `oxide_types::schematic::SchematicSheet`.
 pub fn aeda_to_sheet(doc: &AedaDocument) -> SchematicSheet {
     let mut sheet = SchematicSheet {
@@ -237,10 +134,11 @@ pub fn aeda_to_sheet(doc: &AedaDocument) -> SchematicSheet {
             text: n.net.clone(),
             position: Point { x: 0.0, y: 0.0 },
             rotation: 0.0,
-            kind: LabelKind::Net,
-            shape: Default::default(),
+            label_type: LabelType::Net,
+            shape: String::new(),
+            font_size: 1.27,
             justify: Default::default(),
-            font_size: None,
+            justify_v: Default::default(),
         });
     }
 
@@ -309,7 +207,7 @@ pub fn board_to_aeda(board: &PcbBoard, name: &str) -> AedaDocument {
             x: x_u.format_grid(),
             y: y_u.format_grid(),
             rot: fp.rotation.round() as i32,
-            side: format!("{:?}", fp.layer),
+            side: fp.layer.clone(),
             locked: fp.locked,
         });
     }
@@ -343,28 +241,7 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
         uuid: crate::canonical::deterministic_uuid_v5(&doc.board.name, "board", "root"),
         version: 2,
         generator: "oxide-aeda".to_string(),
-        thickness: 1.6,
-        outline: Vec::new(),
-        layers: Vec::new(),
-        setup: None,
-        nets: Vec::new(),
-        footprints: Vec::new(),
-        segments: Vec::new(),
-        vias: Vec::new(),
-        zones: Vec::new(),
-        graphics: Vec::new(),
-        differential_pairs: Vec::new(),
-        net_classes: Vec::new(),
-        variants: Vec::new(),
-        active_variant: None,
-        is_rigid_flex: false,
-        flex_zones: Vec::new(),
-        teardrops: None,
-        design_blocks: Vec::new(),
-        custom_rules: Vec::new(),
-        xsignals: Vec::new(),
-        active_rooms: Vec::new(),
-        harnesses: Vec::new(),
+        ..Default::default()
     };
 
     let mut placements = std::collections::HashMap::new();
@@ -376,29 +253,35 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
             .map(|g| g.to_nm(doc.unit_um) as f64 / 1_000_000.0)
             .unwrap_or(0.0);
         let layer = if pl.side.starts_with('B') {
-            LayerId::BCu
+            "B.Cu".to_string()
         } else {
-            LayerId::FCu
+            "F.Cu".to_string()
         };
         placements.insert(pl.id.as_str(), (x, y, pl.rot as f64, layer, pl.locked));
     }
 
     for p in &doc.parts {
-        let (x, y, rot, layer, locked) =
-            placements
-                .get(p.id.as_str())
-                .copied()
-                .unwrap_or((0.0, 0.0, 0.0, LayerId::FCu, false));
-        let mut fp = Footprint::empty();
-        fp.uuid = crate::canonical::deterministic_uuid_v5(&doc.board.name, "fp", &p.id);
-        fp.footprint_id = p.fp.clone();
-        fp.reference = p.id.clone();
-        fp.value = p.val.clone();
-        fp.position = PcbPoint { x, y };
-        fp.rotation = rot;
-        fp.layer = layer;
-        fp.locked = locked;
-        board.footprints.push(fp);
+        let (x, y, rot, layer, locked) = placements.get(p.id.as_str()).cloned().unwrap_or((
+            0.0,
+            0.0,
+            0.0,
+            "F.Cu".to_string(),
+            false,
+        ));
+        board.footprints.push(Footprint {
+            uuid: crate::canonical::deterministic_uuid_v5(&doc.board.name, "fp", &p.id),
+            reference: p.id.clone(),
+            value: p.val.clone(),
+            footprint_id: p.fp.clone(),
+            position: PcbPoint { x, y },
+            rotation: rot,
+            layer,
+            locked,
+            pads: Vec::new(),
+            graphics: Vec::new(),
+            properties: Vec::new(),
+            bodies: Vec::new(),
+        });
     }
 
     for r in &doc.routes {
@@ -431,7 +314,7 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
                     y: y2.to_nm(doc.unit_um) as f64 / 1_000_000.0,
                 },
                 width: w_mm,
-                layer: LayerId::FCu,
+                layer: "F.Cu".to_string(),
                 net: 0,
             });
         }
