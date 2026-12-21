@@ -66,14 +66,52 @@ fn is_ground_net(name: &str) -> bool {
     )
 }
 
-/// Extract netlist connectivity from `sheet` and solve transient response in `InProcessMnaSolver`.
-pub fn simulate_schematic_transient(
-    sheet: &SchematicSheet,
-    netlist: &Netlist,
-    steps: usize,
-    dt: f64,
-) -> Result<WaveformDataset, SimError> {
-    // 1. Map every non-ground net name -> 1-based MNA node index (0 is ground)
+/// One resistor branch — the noise analysis superposes per-resistor
+/// contributions, so stamping records them.
+#[derive(Debug, Clone, Copy)]
+pub struct ResistorBranch {
+    /// 0-based node index (0 = the first non-ground node; ground is
+    /// implicit — a branch to ground has its second node out of range
+    /// and is flagged by `node_b == usize::MAX` … in practice both
+    /// nodes are 0-based indices into `g`).
+    pub node_a: usize,
+    pub node_b: usize,
+    pub resistance_ohms: f64,
+}
+
+/// One diode branch (`D*` symbols) — the Fourier/THD analysis
+/// Newton-stamps it; the transient ignores it (historical behaviour).
+#[derive(Debug, Clone, Copy)]
+pub struct DiodeBranch {
+    pub node_a: usize,
+    pub node_b: usize,
+    /// Saturation current (amps) — the `D*` symbol's value.
+    pub is_amps: f64,
+}
+
+/// Stamped MNA matrices for a schematic — the shared front-end for
+/// every in-process analysis (transient / DC / AC / noise / Fourier).
+pub struct StampedCircuit {
+    pub node_count: usize,
+    /// Net name → 0-based node index.
+    pub net_to_node: BTreeMap<String, usize>,
+    /// Dense conductance matrix (`node_count × node_count`, row-major).
+    pub g: Vec<f64>,
+    /// Dense capacitance matrix.
+    pub c: Vec<f64>,
+    /// DC right-hand side (source excitation folded in).
+    pub rhs: Vec<f64>,
+    /// 0-based node index of the excitation source.
+    pub source_node: usize,
+    pub resistors: Vec<ResistorBranch>,
+    pub diodes: Vec<DiodeBranch>,
+}
+
+/// Extract netlist connectivity from `sheet`, stamp every placed
+/// component into dense MNA matrices, and pick the excitation source.
+/// Shared by all in-process analyses so they stamp identically.
+pub fn stamp_schematic(sheet: &SchematicSheet, netlist: &Netlist) -> Result<StampedCircuit, SimError> {
+    // 1. Map every non-ground net name -> 0-based MNA node index.
     let mut net_to_node: BTreeMap<String, usize> = BTreeMap::new();
     let mut pin_to_net: HashMap<(String, String), String> = HashMap::new();
 
@@ -87,59 +125,56 @@ pub fn simulate_schematic_transient(
             pin_to_net.insert((term.reference.clone(), term.pin.clone()), net_name.clone());
         }
         if !is_ground_net(&net_name) && !net_to_node.contains_key(&net_name) {
-            let next_idx = net_to_node.len() + 1;
+            let next_idx = net_to_node.len();
             net_to_node.insert(net_name, next_idx);
         }
     }
 
     // Fallback when schematic has placed symbols but no netlisted wires yet
     if net_to_node.is_empty() {
-        net_to_node.insert("VIN".to_string(), 1);
-        net_to_node.insert("VOUT".to_string(), 2);
+        net_to_node.insert("VIN".to_string(), 0);
+        net_to_node.insert("VOUT".to_string(), 1);
     } else if net_to_node.len() == 1 {
-        net_to_node.insert("VOUT".to_string(), 2);
+        net_to_node.insert("VOUT".to_string(), 1);
     }
 
     let node_count = net_to_node.len();
-    let mut solver = InProcessMnaSolver::new();
-    solver.initialize(node_count, 0)?;
-
+    let n2 = node_count * node_count;
+    let mut g = vec![0.0f64; n2];
+    let mut c = vec![0.0f64; n2];
+    let mut rhs = vec![0.0f64; node_count];
+    let mut resistors: Vec<ResistorBranch> = Vec::new();
+    let mut diodes: Vec<DiodeBranch> = Vec::new();
     let mut has_explicit_source = false;
 
     let resolve_node = |net_name: Option<&String>| -> Option<usize> {
         let name = net_name?;
         if is_ground_net(name) {
-            Some(0)
+            None // ground
         } else {
             net_to_node.get(name).copied()
         }
     };
 
-    let stamp_two_terminal_g = |s: &mut InProcessMnaSolver, n1: usize, n2: usize, g: f64| {
-        if n1 > 0 && n2 > 0 {
-            s.stamp_conductance(n1 - 1, n2 - 1, g);
-        } else if n1 > 0 {
-            let i = n1 - 1;
-            let idx = i * s.total_dim + i;
-            s.g_matrix[idx] += g;
-        } else if n2 > 0 {
-            let i = n2 - 1;
-            let idx = i * s.total_dim + i;
-            s.g_matrix[idx] += g;
+    let stamp_two_terminal_g = |g: &mut [f64], n1: Option<usize>, n2: Option<usize>, value: f64| {
+        if let (Some(a), Some(b)) = (n1, n2) {
+            g[a * node_count + a] += value;
+            g[b * node_count + b] += value;
+            g[a * node_count + b] -= value;
+            g[b * node_count + a] -= value;
+        } else if let Some(a) = n1.or(n2) {
+            g[a * node_count + a] += value;
         }
     };
 
-    let stamp_two_terminal_c = |s: &mut InProcessMnaSolver, n1: usize, n2: usize, c: f64| {
-        if n1 > 0 && n2 > 0 {
-            s.stamp_storage(n1 - 1, n2 - 1, c);
-        } else if n1 > 0 {
-            let i = n1 - 1;
-            let idx = i * s.total_dim + i;
-            s.c_matrix[idx] += c;
-        } else if n2 > 0 {
-            let i = n2 - 1;
-            let idx = i * s.total_dim + i;
-            s.c_matrix[idx] += c;
+    let stamp_two_terminal_c = |c: &mut [f64], n1: Option<usize>, n2: Option<usize>, value: f64| {
+        if let (Some(a), Some(b)) = (n1, n2) {
+            c[a * node_count + a] += value;
+            c[b * node_count + b] += value;
+            c[a * node_count + b] -= value;
+            c[b * node_count + a] -= value;
+        } else if let Some(a) = n1.or(n2) {
+            c[a * node_count + a] += value;
         }
     };
 
@@ -154,36 +189,57 @@ pub fn simulate_schematic_transient(
 
         if ref_upper.starts_with('R') {
             let r_ohms = parse_si_value(&sym.value, 1000.0).max(1e-3);
-            let (a, b) = (n1.unwrap_or(1), n2.unwrap_or(2.min(node_count)));
-            stamp_two_terminal_g(&mut solver, a, b, 1.0 / r_ohms);
+            let a = n1.unwrap_or(0);
+            let b = n2.unwrap_or(node_count.saturating_sub(1).min(node_count - 1));
+            stamp_two_terminal_g(&mut g, n1, n2, 1.0 / r_ohms);
+            resistors.push(ResistorBranch {
+                node_a: a,
+                node_b: b,
+                resistance_ohms: r_ohms,
+            });
         } else if ref_upper.starts_with('C') {
             let c_farads = parse_si_value(&sym.value, 1e-6).max(1e-15);
-            let (a, b) = (n1.unwrap_or(2.min(node_count)), n2.unwrap_or(0));
-            stamp_two_terminal_c(&mut solver, a, b, c_farads);
+            stamp_two_terminal_c(&mut c, n1, n2, c_farads);
         } else if ref_upper.starts_with('L') {
-            // Series RL equivalent for transient step
-            let (a, b) = (n1.unwrap_or(1), n2.unwrap_or(2.min(node_count)));
-            stamp_two_terminal_g(&mut solver, a, b, 1.0 / 0.5);
+            // Series RL equivalent for transient step (historical model)
+            stamp_two_terminal_g(&mut g, n1, n2, 1.0 / 0.5);
         } else if ref_upper.starts_with('V') {
             let v_dc = parse_si_value(&sym.value, 5.0);
-            let pos_node = n1.unwrap_or(1);
-            if pos_node > 0 {
-                let g_src = 1e3;
-                let i = pos_node - 1;
-                solver.g_matrix[i * solver.total_dim + i] += g_src;
-                solver.rhs_vector[i] += v_dc * g_src;
-                has_explicit_source = true;
+            let pos_node = n1.unwrap_or(0);
+            let g_src = 1e3;
+            g[pos_node * node_count + pos_node] += g_src;
+            rhs[pos_node] += v_dc * g_src;
+            has_explicit_source = true;
+        } else if ref_upper.starts_with('D') {
+            // Diode — collected for the Fourier/THD analysis (Newton);
+            // the transient historically ignores D symbols.
+            let is_amps = parse_si_value(&sym.value, 1e-14).max(1e-18);
+            if let (Some(a), Some(b)) = (n1, n2) {
+                diodes.push(DiodeBranch {
+                    node_a: a,
+                    node_b: b,
+                    is_amps,
+                });
             }
         }
     }
 
     // Ensure every non-ground node has a finite path to ground (prevent floating node singularity)
     for idx in 0..node_count {
-        solver.g_matrix[idx * solver.total_dim + idx] += 1e-9;
+        g[idx * node_count + idx] += 1e-9;
     }
 
-    // If no explicit V* source exists, excite the highest-priority power net (VCC/VIN/3V3/5V or node 1)
-    if !has_explicit_source {
+    // If no explicit V* source exists, excite the highest-priority power net (VCC/VIN/3V3/5V or node 0)
+    let source_node = if has_explicit_source {
+        net_to_node
+            .values()
+            .copied()
+            .find(|&idx| {
+                let i = idx * node_count + idx;
+                g[i] > 1e2 // only an explicit source node carries the 1e3 conductance
+            })
+            .unwrap_or(0)
+    } else {
         let drive_node = net_to_node
             .iter()
             .find(|(name, _)| {
@@ -191,17 +247,45 @@ pub fn simulate_schematic_transient(
                 u.contains("VCC") || u.contains("VIN") || u.contains("3V3") || u.contains("5V")
             })
             .map(|(_, &idx)| idx)
-            .unwrap_or(1);
-        let i = drive_node - 1;
+            .unwrap_or(0);
         let g_src = 1e3;
-        solver.g_matrix[i * solver.total_dim + i] += g_src;
-        solver.rhs_vector[i] += 5.0 * g_src;
-    }
+        g[drive_node * node_count + drive_node] += g_src;
+        rhs[drive_node] += 5.0 * g_src;
+        drive_node
+    };
+
+    Ok(StampedCircuit {
+        node_count,
+        net_to_node,
+        g,
+        c,
+        rhs,
+        source_node,
+        resistors,
+        diodes,
+    })
+}
+
+/// Extract netlist connectivity from `sheet` and solve transient response in `InProcessMnaSolver`.
+pub fn simulate_schematic_transient(
+    sheet: &SchematicSheet,
+    netlist: &Netlist,
+    steps: usize,
+    dt: f64,
+) -> Result<WaveformDataset, SimError> {
+    let stamped = stamp_schematic(sheet, netlist)?;
+    let node_count = stamped.node_count;
+
+    let mut solver = InProcessMnaSolver::new();
+    solver.initialize(node_count, 0)?;
+    solver.g_matrix.copy_from_slice(&stamped.g);
+    solver.c_matrix.copy_from_slice(&stamped.c);
+    solver.rhs_vector.copy_from_slice(&stamped.rhs);
 
     // 3. Run transient solver across all time steps and capture every node waveform
     let steps = steps.max(10);
     let mut time_vals = Vec::with_capacity(steps);
-    let ordered_nets: Vec<(String, usize)> = net_to_node.into_iter().collect();
+    let ordered_nets: Vec<(String, usize)> = stamped.net_to_node.into_iter().collect();
     let mut node_traces: Vec<Vec<f64>> = vec![Vec::with_capacity(steps); ordered_nets.len()];
 
     for step in 0..steps {
@@ -209,7 +293,8 @@ pub fn simulate_schematic_transient(
         let _ = solver.solve_step(t, dt);
         time_vals.push(t);
         for (trace_idx, &(_, node_id)) in ordered_nets.iter().enumerate() {
-            let val = solver.state_vector.get(node_id - 1).copied().unwrap_or(0.0);
+            // 0-based node index (post stamp_schematic refactor).
+            let val = solver.state_vector.get(node_id).copied().unwrap_or(0.0);
             node_traces[trace_idx].push(val);
         }
     }

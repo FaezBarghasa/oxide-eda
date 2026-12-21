@@ -11,6 +11,7 @@ pub mod material;
 pub mod pdn_dc;
 pub mod stackup;
 pub mod strain;
+pub mod thermal;
 pub mod units;
 
 pub use strain::{FlexLayerSlice, Ipc2223Validator, NeutralAxisEvaluator, StrainError};
@@ -36,6 +37,12 @@ pub use kinematics::{
 pub use material::MaterialProperties;
 pub use pdn_dc::{PdnIrDropStats, PdnNode, PdnResistorMesh};
 pub use stackup::{CopperWeight, LayerDefinition, LayerStackup, LayerType};
+pub use thermal::{
+    Hotspot, ReflowSegment, ReflowSegmentKind, ReflowVerdict, RunawayVerdict, SolderAlloy,
+    ThermalResistance, coupled_junction_temperatures, find_hotspots, junction_temperature,
+    junction_temperature_case, reflow_profile_check, solve_grid, thermal_cycling_life,
+    thermal_runaway,
+};
 pub use units::{
     Microns, Nanometers, microns_to_mils, microns_to_mm, mils_to_microns, mm_to_microns,
 };

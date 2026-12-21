@@ -7,10 +7,17 @@
 //! - [`ConstellationDataset`]: I/Q constellation mapping and Error Vector Magnitude (EVM) calculation.
 //! - [`ChannelModel`]: AWGN noise, path loss, and phase/frequency offset impairment models.
 //! - [`BerCurve`]: Bit Error Rate waterfall curves vs. $E_b/N_0$.
+//! - [`EmiSource`] & [`emi_compliance`]: differential-mode radiated
+//!   emission (dipole model) vs CISPR 22 Class B limits, plus RFI
+//!   immunity thresholds (S9).
+//! - [`ClockDriftSpec`] & [`worst_case_drift`]: crystal/RC clock drift
+//!   budgeting — initial + temperature + aging terms (S9).
 
 pub mod ber;
 pub mod channel;
+pub mod clock;
 pub mod constellation;
+pub mod emi;
 pub mod eye_diagram;
 pub mod modulation;
 pub mod pdn;
@@ -18,7 +25,12 @@ pub mod s_param;
 
 pub use ber::{BerCurve, BerPoint};
 pub use channel::ChannelModel;
+pub use clock::{
+    ClockDriftSpec, DriftBudget, clock_drift_at, drift_within_budget, jitter_ppm_equivalent,
+    worst_case_drift,
+};
 pub use constellation::{ConstellationDataset, ConstellationPoint};
+pub use emi::{EmiCompliance, EmiSource, cispr22_class_b_limit, emi_compliance, radiated_field_ubvm_m, rfi_coupled_voltage, rfi_glitch_field_v_m};
 pub use eye_diagram::{EyeDiagramDataset, EyeMetrics, EyeTraceWindow};
 pub use modulation::{IqSymbol, ModulationScheme, Modulator};
 pub use pdn::{DecapModel, PdnSolver, PdnTargetSpec, PowerPlaneCavity};
