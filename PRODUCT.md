@@ -1,7 +1,7 @@
 # PRODUCT.md — Oxide-EDA
 
 ## Mission
-Oxide-EDA is an offline-first, local-first, GPU-accelerated electronic design automation (EDA) suite built in Rust (`iced 0.14` + `wgpu 27`), designed to deliver Altium Designer 2026 workflow parity and surpass both KiCad 9 and Altium Designer 2026 in native speed, zero cloud lock-in, and hardware/firmware/RF co-design.
+Oxide-EDA is an offline-first, local-first, GPU-accelerated electronic design automation (EDA) suite built in Rust (`iced 0.14` + `wgpu 27`), designed to deliver Altium Designer 2026 workflow parity and surpass both KiCad 10 and Altium Designer 2026 in native speed, zero cloud lock-in, full 5-stage PCB reverse engineering, and hardware/firmware/RF co-design.
 
 ## Target Personas
 - **Embedded & Systems Engineers**: Designing multi-layer PCBs with STM32/ESP32/RP2040 MCUs, needing live pinmux cross-verification, firmware-in-the-loop (QEMU) co-simulation, and offline-resilient BOM/supply-chain workflows.

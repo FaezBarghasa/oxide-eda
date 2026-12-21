@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/alplabai/oxide/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
   <a href="https://github.com/alplabai/oxide/releases/tag/v26.12.0"><img src="https://img.shields.io/badge/version-v26.12.0-green.svg" alt="Version"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.88%2B-orange.svg" alt="Rust"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.97%2B-orange.svg" alt="Rust"></a>
   <a href="https://github.com/alplabai/oxide/wiki"><img src="https://img.shields.io/badge/wiki-user%20guide-blueviolet.svg" alt="Wiki"></a>
   <a href="https://github.com/alplabai/oxide/discussions"><img src="https://img.shields.io/badge/discussions-join-brightgreen.svg" alt="Discussions"></a>
 </p>
@@ -28,12 +28,11 @@
 ---
 
 Oxide is open-source EDA tooling built in Rust with GPU-accelerated
-rendering and an Altium Designer-quality UI — schematic + PCB editor
-with interactive routing, DRC, and CAM output shipping today; 3D
-viewer, simulation UI, and the plugin system are tracked in
-`reference/PLAN.md` (Phases 1, 3, 8). Native file formats (`.snxsch`,
-`.snxpcb`) are line-diffable in git and ~5× smaller than the equivalent
-JSON.
+rendering and an Altium Designer-quality UI — schematic editor, live PCB
+canvas with push-and-shove routing, DRC, CAM output, and a clean-room
+Altium/KiCad/CAMtastic-grade reverse-engineering foundation (`oxide-cam-re`,
+128 signal + 16 plane layers). Native file formats (`.snxsch`, `.snxpcb`)
+are line-diffable in git and ~5× smaller than the equivalent JSON.
 
 **Migrating from KiCad?** The optional [oxide-kicad-import](https://github.com/alplabai/oxide-kicad-import)
 companion tool (GPL-3.0-or-later, distributed independently) converts
@@ -75,7 +74,7 @@ formats one-way. Run it once against your project; open the resulting
   (click-by-click), editable drawing Properties with live preview
 - Copy/paste, undo/redo (100 levels), save to the native `.snxsch` /
   `.snxprj` format (TOML envelope + TSV bulk blocks, line-diffable in git)
-- 7 built-in themes with customizable theme editor
+- 8 built-in themes (+ custom) with customizable theme editor
 - Altium-style docking panels with drag-to-undock/dock
 - Active Bar — 13-button floating toolbar with dropdown menus
 - Context menu, in-place text editing (F2), selection filter
@@ -147,7 +146,7 @@ formats one-way. Run it once against your project; open the resulting
   via transitions, push-and-shove outline barriers, and bounded routing advisor cache
 - **Interactive Routing Corner Modes (`oxide-router`)** — Shift+Space cycling across 45° bevels, 45° smooth circular arcs, 90° Manhattan, and Any-Angle routing with nanometer waypoint synthesis
 - **Hierarchical Net Scoping & Wire Redundancy Pruning (`oxide-net`)** — Strict sheet scoping (`Local`, `Global`, `Hierarchical`) and automated collinear wire loop pruning
-- **Manufacturing Defect DRC & Geometric Rules (`oxide-rules`)** — Comprehensive detection of acute acid traps ($\theta \le 45^\circ$) and copper slivers ($<100\,\mu\text{m}$)
+- **CAMtastic-Grade Reverse-Engineering Foundation (`oxide-cam-re`, `oxide-types`)** — Gerber/Excellon/ODB++/IPC-D-356 intake foundation with layer-type auto-detection, 2:3 & P-CAD 4:4 coordinate precision, and `MAX_SIGNAL_LAYERS = 128` / `MAX_PLANE_LAYERS = 16` stackup architecture
 - **Coplanar Waveguide Field Solvers (`oxide-physics`)** — Conformal mapping characteristic impedance calculations for standard ungrounded CPW and Conductor-Backed Coplanar Waveguides (CBCPW / GCPWG)
 - **Power Delivery Network (PDN) Impedance Field Solver (`oxide-rf`)** — $Z_{\text{target}}$ synthesis,
   planar cavity resonance modeling (DC to 10 GHz), and multi-decap RLC optimization

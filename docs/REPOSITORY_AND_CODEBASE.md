@@ -138,7 +138,9 @@ oxide/
 │   ├── oxide-cosim/               # Universal multi-domain co-simulation & FPGA logic bridge
 │   ├── oxide-proto/               # High-speed protocol analyzer models (PCIe, USB, DDR5, I2C, SPI, UART)
 │   ├── oxide-cli/                 # Headless Hardware-as-Code CI/CD runner and validator
-│   ├── oxide-altium-importer/     # Altium Designer .SchDoc/.PcbDoc importer
+│   ├── oxide-cam-re/              # CAMtastic-grade Gerber/Excellon/ODB++/IPC-D-356 RE intake
+│   ├── oxide-altium-importer/     # Altium Designer .SchDoc/.PcbDoc/.IntLib importer
+│   ├── oxide-sexpr-importer/      # Clean-room S-expression format importer
 │   ├── oxide-sketch/              # Newton-LM constraint solver + sketch schema
 │   ├── oxide-bake/                # sketch → footprint bake pipeline
 │   ├── oxide-output/              # PDF / netlist / BOM export (+ oxide-bom)
@@ -146,11 +148,10 @@ oxide/
 │   ├── oxide-library/             # .snxlib library model (+ oxide-library-server)
 │   ├── oxide-widgets/             # reusable iced widgets
 │   ├── oxide-3d-model-importer/   # STEP / WRL importer
-│   └── chrome-catalog/           # UI component catalog testbed
-└── docs/
-```l (+ oxide-library-server)
-│   ├── oxide-widgets/             # reusable iced widgets
-│   └── oxide-3d-model-importer/   # STEP / WRL importer
+│   ├── oxide-skills/              # verification examples & skill harness
+│   ├── pcb-geom/                  # pure 2D/3D PCB geometry, clearance, & routing kernels
+│   └── chrome-catalog/            # UI component catalog testbed
+├── xtask/                         # workspace build & automation tasks
 └── docs/
 ```
 

@@ -18,6 +18,11 @@ Each release section is authored **before** the `vX.Y.Z` tag is created, so the 
 
 ## [Unreleased]
 
+### Added — Reverse-Engineering Foundation & Stackup Constants (`oxide-types`, `oxide-cam-re`)
+
+- **128-Layer Stackup Constants & CAM Types (`oxide-types`)** — Added `MAX_SIGNAL_LAYERS = 128`, `MAX_PLANE_LAYERS = 16`, `CamLayerType`, and `CoordinatePrecision` (`Format2_3`, `Format4_4Pcad`, `Format4_6Metric`).
+- **CAM Reverse-Engineering Crate (`oxide-cam-re`)** — Scaffolded pure-Rust CAMtastic-grade intake crate with filename/extension layer-type auto-detection (`detect_layer_type`), `CamLayer`, `ExtractedNet`, and `CamReError`.
+
 ### Added — Schematic Hierarchical Scoping & Redundancy Pruning (`oxide-net`)
 
 - **Hierarchical Net Scoping Engine (`oxide_net::scoping`)** — Added strict net scope resolution (`NetScope::Local`, `NetScope::Global`, `NetScope::Hierarchical`) via `resolve_scoped_net_name` with canonical global power rail identification (`GND`, `VCC`, `+5V`, `VDD`, etc.).

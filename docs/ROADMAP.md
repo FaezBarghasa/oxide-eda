@@ -45,13 +45,13 @@ Two of them placed different features at v1.4 and v1.5. A fourth axis
 Honesty first, because the previous revision of this document did not
 have this section and drifted six versions away from reality as a result.
 
-| Fact | State (2026-12-16) |
+| Fact | State (2026-12-21) |
 |------|--------------------|
 | Latest tagged release | **v26.12.0** (2026-12-09) — releases are calendar-versioned `v26.x` |
 | `workspace.package.version` | **1.5.0** (package axis, distinct from the release-tag axis) |
 | Latest CHANGELOG section | **0.15.0** — shipped; `v26.11`/`v26.12` release sections pending (changelog debt) |
-| **PCB editing state** | **Ships in v26.12.0.** `open_pcb_file`/`open_pcb_tab` are wired; `pcb_canvas.rs` hosts a live `InteractiveRouter` + `AsyncRoutingSolver` with `RoutingMode::PushAndShove`; the topological autorouter is callable from `menu/route.rs`. The README's "schematic + PCB editor shipping today" is therefore **true**; it was the semantic version gates below (v2.0 = PCB viewer) that were stale, not the README. |
-| Current work | `reference/PLAN.md` Phase 0 (Truth Sprint): importer vias/zones ✅, Active Bar inert-row ratchet ✅, version axis reconciled ✅, red gates green ✅ |
+| **PCB editing state** | **Live in `pcb_canvas.rs` (`v26.12.0`).** `open_pcb_file`/`open_pcb_tab` are wired; `pcb_canvas.rs` hosts a live `InteractiveRouter` + `AsyncRoutingSolver` with `RoutingMode::PushAndShove`; the topological autorouter is callable from `menu/route.rs`. |
+| **Current work** | **8-Phase Reverse-Engineering & Altium 2026 Parity Upgrade**: Phase 0 ✅ (`MAX_SIGNAL_LAYERS = 128`, `MAX_PLANE_LAYERS = 16`, `CamLayerType`, `CoordinatePrecision`, `ASYNC_POLICY.md`); Phase 1 in progress (`crates/oxide-cam-re` CAMtastic-grade Gerber/ODB++/Excellon/IPC-D-356 intake). |
 
 Phases 0–6 below (the original v0.1 → v0.8 schematic-editor plan) are
 **shipped**. The work since v0.9 — the Apache-clean native-format
@@ -130,19 +130,18 @@ workstream is active in every phase.
 
 | ID      | Name                          | Owns                                         |
 |---------|-------------------------------|----------------------------------------------|
-| **WS-D**  | Document Layer              | `oxide-document` (native `.snx*` raw doc)   |
-| **WS-M**  | Semantic Model              | `oxide-model`                               |
+| **WS-D**  | Document Layer              | `oxide-types`, `oxide-altium-importer`, `oxide-sexpr-importer` |
+| **WS-M**  | Semantic Model & Netlist    | `oxide-net`, `oxide-library`, `oxide-library-server` |
 | **WS-E**  | Engine                      | `oxide-engine`                              |
-| **WS-R**  | Render                      | `oxide-render`                              |
-| **WS-U**  | UI Shell + Schematic Canvas | `oxide-app` (shell, panels, schematic)      |
-| **WS-V**  | Validation (ERC/DRC)        | `oxide-erc`, `oxide-drc`                   |
-| **WS-O**  | Output                      | export modules (PDF, BOM, Gerber, etc.)      |
-| **WS-P**  | PCB Geometry + Router       | `pcb-geom`, `pcb-router`                     |
-| **WS-3D** | 3D Viewer                   | `oxide-model-import`, `oxide-render-3d`    |
-| **WS-S**  | Simulation                  | `spice-bridge`, `openems-bridge`, etc.       |
-| **WS-AI** | Signal AI (Pro)             | `oxide-signal`                              |
-| **WS-C**  | Collaboration (Pro)         | `oxide-collab`, Supabase backend            |
-| **WS-X**  | Plugins                     | `oxide-plugin`                              |
+| **WS-R**  | Render                      | `oxide-renderer`, `oxide-gfx`               |
+| **WS-U**  | UI Shell + Canvas           | `oxide-app`, `oxide-widgets`                |
+| **WS-V**  | Validation (ERC/DRC)        | `oxide-erc`, `oxide-erc-dsl`, `oxide-rules` |
+| **WS-O**  | Output & CAM RE             | `oxide-output`, `oxide-bom`, `oxide-cam-re` |
+| **WS-P**  | PCB Geometry + Router       | `pcb-geom`, `oxide-router`, `oxide-sketch`, `oxide-bake` |
+| **WS-3D** | 3D Viewer                   | `oxide-3d-model-importer`, `oxide-physics`  |
+| **WS-S**  | Simulation                  | `oxide-sim`, `oxide-rf`, `oxide-mcu`, `oxide-cosim`, `oxide-proto` |
+| **WS-AI** | Signal AI & ML (Pro)        | `oxide-ai`, `oxide-ml`, `oxide-compute`     |
+| **WS-CLI**| Headless Automation & API   | `oxide-cli`                                 |
 
 Workstreams are deliberately **not** GitHub labels. They overlap the
 `area:` family almost exactly, and two labels meaning the same thing is
