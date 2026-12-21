@@ -1,3 +1,4 @@
+pub mod analytical;
 pub mod backdrill;
 pub mod bem_solver;
 pub mod clearance_3d;
