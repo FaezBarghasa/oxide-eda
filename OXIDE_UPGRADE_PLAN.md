@@ -867,3 +867,94 @@ P0 (Truth & Baseline)
 - [ ] `oxide-doc` writes gzipped `.docsch`/`.docpcb`/`.docprj`/`.docbom`/`.docrule` that round-trip token-for-token.
 - [ ] `Engine::open`/`save_as` use `.doc*` paths; legacy `.snx*` still openable.
 - [ ] No phase marked done by editing prose alone — each has a judge that ran.
+
+---
+
+# PART F — Residual Parity Gaps (added 2026-12-21)
+
+> Source: `docs/audit/altium-parity-audit-2026-12-21.md` — full feature matrix against
+> `reference/reference-docs/` (423 pages) and `reference/reference-pics/` (6,817 files).
+> These phases were **not** covered by P0–P16/D1–D6. Every gap below was verified by
+> grep over all 38 crates (0-hit claims were double-checked), not by inference.
+
+## Phase P17 — Doc-Truth Contradictions (fix before any new feature work)
+- [ ] **Duplicate `MAX_SIGNAL_LAYERS`:** `oxide-physics/src/stackup.rs` = 32 vs `oxide-types/src/lib.rs` = 128. Unify to one constant in `oxide-types`; `oxide-physics` re-exports it. (Judge: `grep -rn "pub const MAX_SIGNAL_LAYERS" crates/` returns exactly 1 hit.)
+- [ ] **README ERC count stale:** README says "11 rules", code has 20 `RuleKind` variants. Update README.
+- [ ] **README roadmap gate stale:** README table still gates PCB editor at v2.2, but it shipped in v26.12.0. Fix table.
+- [ ] **CHANGELOG debt:** latest section is 0.15.0, v26.11/v26.12 sections missing. Backfill.
+- [ ] **Duplicate constants check:** `grep -rn "^pub const MAX_.*LAYERS"` — no other layer limits may disagree.
+- **Delusional target:** Zero contradictions between README, ROADMAP, CHANGELOG, and code constants — enforced by a grep CI check, not by reading.
+- **Invariant:** Every numeric claim in docs must match code at the commit it references. No "I'll fix later" exceptions.
+
+## Phase P18 — Multi-Board Design (whole doc domain missing)
+- Altium `multi-board-design/` (237 reference pics, logical-system + physical-assembly) has **0 hits** in all crates.
+- [ ] Implement: logical system manifest linking multiple `.snxprj` board targets, inter-board net propagation (`BoardA::J1.TX_P → BoardB::J3.RX_P`), cross-board probing.
+- **Delusional target:** Multi-board linking ships with a `grep -rn "multi.?board" crates/` judge returning code in `oxide-types` + an engine test, not a stub.
+- **Invariant:** No doc-only claims — every mention of "multi-board" in code must point to a tested code path.
+
+## Phase P19 — Length Tuning UI (interactive accordion/trombone)
+- Engine exists (`generate_meander_with_params`, clothoid meander), but no interactive length-tuning command in `COMMANDS.md`.
+- [ ] Add interactive drag-to-tune: accordion/trombone meander insertion on existing traces, with DRC re-check after tuning.
+- **Delusional target:** Tuning is available for **every** trace type (45°/90°/free) and diff-pair length matching works in one drag, not two separate ops.
+- **Invariant:** Tuning never silently changes net length without a DRC violation check; if tuning can't fit, it refuses rather than distorting.
+
+## Phase P20 — Micro-Feature Sweep (the "no micro-feature missed" pass)
+These were all verified absent/partial in the audit — each is a standalone 2–5 min task:
+- [ ] **Via-in-pad / VIPPO rules** — 🔴 0 hits (only a comment in `menu/route.rs`). Add DRC rule + geometry support.
+- [ ] **Embedded components** — 🔴 0 hits. Defer with reason OR implement.
+- [ ] **Teardrops** — 🟡 engine only, no menu command. Add command + UI.
+- [ ] **Testpoint command** — 🟡 20 files, no "add testpoint" command. Add.
+- [ ] **Blind/buried via picker** — 🟡 geometry exists, no via-type picker. Expose in UI.
+- [ ] **Backdrill Excellon output** — 🟡 `backdrill.rs` exists, output unverified. Verify or add.
+- [ ] **PDN/IR-drop UI** — 🟡 `pdn.rs` exists, no interactive analyzer. Expose or defer with reason.
+- [ ] **AltiumADE single-click ordering** — 🔴 0 hits. Defer (cloud feature, no CLI equivalent).
+- [ ] **Ansys CoDesigner / HyperLynx / Specctra interop** — 🔴 0 hits. Defer with reason.
+- [ ] **Touch / printed electronics / wire bonding / 3D-MID** — deferred in `docs/NICHE_CAPABILITIES.md` (2026-12-20). Re-check still deferred; no silent claims.
+- [ ] **Design requirements manager** — 🟡 15 files, no UI. Defer or implement.
+- **Invariant:** Every feature in this list is either implemented (test passes) or explicitly deferred in a doc. No feature is silently dropped.
+
+## Phase P21 — Importer Coverage Completion
+- [ ] Verify per-format: Allegro, Eagle, OrCAD, XDX, Xpedition, CR-5000, LTspice — audit found 46 incidental hits but only PADS/PCAD/Cadstar/KiCad confirmed. Add importers for each, or record as honest-unsupported (like P5's CR-5000/Xpedition).
+- [ ] Importer matrix in `docs/ROADMAP.md` or `OXIDE_UPGRADE_PLAN.md`: one row per format, ✅/🔴.
+- **Delusional target:** Zero "probably supported" formats — every format has a binary yes/no with a test or a recorded reason.
+
+## Phase P22 — Reference Corpus Cleanup
+- [ ] `reference/reference-pics/`: 53 files have wrong extensions (e.g. `.jpg` containing GIF data). Normalize by content, not by name.
+- [ ] 109 duplicate files (83 hash-identical groups) — remove duplicates.
+- [ ] Verify all 6,817 files still decode after cleanup (PIL check).
+- [ ] Re-run doc→pic link check: 7,511/7,556 resolve; fix or record the 45 missing (20 are `data:`/`null` placeholders in docs themselves).
+- **Invariant:** No file is deleted unless its hash matches another kept file (dedupe) or its content is verified wrong-extension (normalize).
+
+## Phase P23 — Query Language Breadth
+- `query_dsl.rs` covers only 6 primitive types (Track/Via/Pad/Footprint/Zone/Text). Altium's query-function library is far larger.
+- [ ] Expand to cover all Altium query functions in `reference/reference-docs/altium-designer/query-language.md` + `schematic/query-functions/` + `pcb/query-functions/`.
+- [ ] Each new function gets a test; no function is added without a fixture.
+- **Delusional target:** 100% of Altium query functions supported — no "we cover the common ones" hedge.
+
+## Phase P24 — Scripting Language (B9 follow-up)
+- B9 is 🟡: REPL + WASM plugins + MCP exist, but no general scripting language.
+- [ ] Add a scripting surface (e.g. Python/Rust embedded) that can place components, route nets, and run DRC headless via `oxide-cli`.
+- **Invariant:** Scripts must route through the same command registry as GUI actions (no bypass).
+
+## Phase P25 — Altium Write-Back Verification (B11 follow-up)
+- P14 claims ✅ but B11 was 🟡 in the master plan. Re-verify: `oxide-cli export-altium` + re-import produces identical `.snxpcb` (byte-identical geometry).
+- [ ] If write-back is only partial (e.g. nets survive but zones don't), document exactly which fields round-trip and which don't.
+- **Delusional target:** Round-trip preserves **all** fields — if any field is dropped, it's listed by name, not "some data loss".
+
+---
+
+## Phase P17–P25 Status Summary
+
+| Phase | Scope | Status |
+|---|---|---|
+| **P17** | Doc-truth contradictions | 🟡 defined |
+| **P18** | Multi-board design | 🟡 defined |
+| **P19** | Length tuning UI | 🟡 defined |
+| **P20** | Micro-feature sweep | 🟡 defined |
+| **P21** | Importer coverage | 🟡 defined |
+| **P22** | Reference corpus cleanup | 🟡 defined |
+| **P23** | Query language breadth | 🟡 defined |
+| **P24** | Scripting language | 🟡 defined |
+| **P25** | Altium write-back verification | 🟡 defined |
+
+All P17–P25 phases will flip to ✅ only when their outside judge runs green — never by editing prose.

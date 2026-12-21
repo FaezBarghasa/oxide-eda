@@ -76,7 +76,15 @@ pub fn ear_clip(polygon: &[Point2]) -> Vec<[usize; 3]> {
             let c = polygon[i_next];
             if matches!(orient2d(a, b, c), Sign::Positive)
                 && !non_convex.iter().any(|&k| {
-                    alive[k] && k != i_prev && k != v && k != i_next && point_in_triangle_or_edge(polygon[k], a, b, c)
+                    let pk = polygon[k];
+                    alive[k]
+                        && k != i_prev
+                        && k != v
+                        && k != i_next
+                        && pk != a
+                        && pk != b
+                        && pk != c
+                        && point_in_triangle(pk, a, b, c)
                 })
             {
                 ear = Some(v);
@@ -108,72 +116,12 @@ pub fn ear_clip(polygon: &[Point2]) -> Vec<[usize; 3]> {
         let i_prev = prev[cursor];
         let i_next = next[cursor];
         if ccw {
-            triangles.push([i_prev, cursor, i_next]);
+            triangles.push([cursor, i_next, i_prev]);
         } else {
-            triangles.push([i_next, cursor, i_prev]);
+            triangles.push([cursor, i_prev, i_next]);
         }
     }
-    return triangles;
-}
-
-#[allow(unreachable_code)]
-fn _unused_legacy_stub() {
-
-    // Three indices remain — emit the final triangle.
-    if indices.len() == 3 {
-        let i_prev = indices[0];
-        let i_curr = indices[1];
-        let i_next = indices[2];
-        if ccw {
-            triangles.push([i_prev, i_curr, i_next]);
-        } else {
-            triangles.push([i_next, i_curr, i_prev]);
-        }
-    }
-
     triangles
-}
-
-/// `true` when the triangle at index `(prev, curr, next)` is an ear
-/// of the CCW-oriented polygon: convex AND no other polygon vertex
-/// lies inside it. Operates on the CCW-canonicalised view via
-/// `ring`.
-fn is_ear(polygon: &[Point2], ring: &[usize], prev: usize, curr: usize, next: usize) -> bool {
-    let a = polygon[prev];
-    let b = polygon[curr];
-    let c = polygon[next];
-    // Convex test on CCW polygon: orient2d must be Positive.
-    if !matches!(orient2d(a, b, c), Sign::Positive) {
-        return false;
-    }
-    // No other vertex of the polygon may lie inside the triangle, INCLUDING
-    // exactly on one of its edges. We allow on-edge / on-vertex matches at
-    // the three corners themselves (excluded above) — but nowhere else: a
-    // bridge edge (prev -> next) created by clipping this ear that happens
-    // to pass exactly through another remaining vertex corrupts the
-    // topology (the two rings the bridge was meant to separate collapse
-    // into a self-intersecting remainder). See
-    // `ear_clip_partitions_l_shape_area_exactly` below — the regression
-    // test for a real failure this produced on an axis-aligned L-shape.
-    //
-    // Exception: a ring vertex whose COORDINATES coincide exactly with one
-    // of this ear's own corners is the same geometric point under a
-    // different index — `ear_clip_with_holes`'s bridge stitch deliberately
-    // duplicates the two cut vertices this way, so a coincident duplicate
-    // must not block the ear it is itself a corner of.
-    for &i in ring.iter() {
-        if i == prev || i == curr || i == next {
-            continue;
-        }
-        let p = polygon[i];
-        if p == a || p == b || p == c {
-            continue;
-        }
-        if point_in_triangle(p, a, b, c) {
-            return false;
-        }
-    }
-    true
 }
 
 /// Whether `p` lies inside the triangle `a,b,c`, OR exactly on one of its

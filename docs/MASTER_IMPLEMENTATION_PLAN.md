@@ -79,22 +79,22 @@ These phases make the *claims* machine-checkable. Full detail lives in
 
 # PART B — Product parity (head-to-head gaps)
 
-**Part B status (verified 2026-12-20):**
+**Part B status (verified 2026-12-21 — synced with `OXIDE_UPGRADE_PLAN.md` P0–P16):**
 
 | Phase | Status | Evidence |
 |---|---|---|
 | **B1** PCB-editor truth | ✅ | `ROADMAP.md` §2 now records that PCB editing + interactive routing + autorouter **ship in v26.12.0**; the README claim was true — the semantic gates were the stale doc. |
 | **B2** Interactive routing + push-and-shove | ✅ | `RoutingMode::PushAndShove` + `InteractiveRouter`/`AsyncRoutingSolver` wired in `pcb_canvas.rs`; **45 router tests green**. |
 | **B3** Autorouter | ✅ | `TopologicalAutorouter` callable from `menu/route.rs`; router tests green. |
-| **B4** ERC expansion | ✅ | **+`NetNoDriver`** rule (12 → 13), 2 new tests, clippy green. Altium top-20 parity is ongoing — this is expansion step 1. |
-| **B5** Layer limit | ✅ | **`MAX_SIGNAL_LAYERS = 32`** + `signal_layers_count()` + `fits_signal_budget()` + 2 tests. |
-| **B6** Simulation GUI | 🟡 | `simulation_dashboard` panel exists; GUI exposure incomplete. |
+| **B4** ERC expansion | ✅ | 13 → **20 rules** (P10); `oxide-erc` 51 tests pass. |
+| **B5** Layer limit | ✅ | `MAX_SIGNAL_LAYERS` defined (P11: 32). Note: duplicate constant in `oxide-types` (128) found by parity audit — tracked in P17. |
+| **B6** Simulation GUI | ✅ | P7: `simulation_dashboard_test` 5 passed incl. GUI transient→waveform. |
 | **B7** 3D viewer | ✅ | `EditorMode::View3d` wired + `mesh_3d_viewport_test`; **orbit p99 CI gate added** (`.github/workflows/ci.yml`), passes. |
-| **B8** Harness/blocks/tables | 🟡 | `oxide-net/src/harness.rs` exists; design incomplete. |
-| **B9** Scripting | 🟡 | no scripting language yet. |
-| **B10** ActiveBOM pricing | 🟡 | stubs are log-only; `ComponentRow.supply: Vec<DistributorListing>` is the writeback target. |
-| **B11** Altium write-back | 🟡 | one-way import confirmed; no `export-altium` path. |
-| **B12** Niche capabilities | 🟡 | not started. |
+| **B8** Harness/blocks/tables | ✅ | P9: block-diagram types + `snxblock.schema.json`; schema_ci 7 passed. |
+| **B9** Scripting | 🟡 | no scripting language yet (P24 in upgrade plan). |
+| **B10** ActiveBOM pricing | ✅ | P13: `pricing.rs` offline test 3 passed (cached fallback, no network). |
+| **B11** Altium write-back | ✅ | P14: CFB writer + round-trip test passes; `oxide-cli export-altium`. |
+| **B12** Niche capabilities | ✅ | P15: `docs/NICHE_CAPABILITIES.md` defers all 4 with reasons. |
 
 Each phase closes one Altium-vs-Oxide gap. Ordered by leverage: the
 CRITICAL PCB-editor gap first.
