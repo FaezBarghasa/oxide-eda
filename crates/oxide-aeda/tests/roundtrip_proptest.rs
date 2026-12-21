@@ -1,0 +1,185 @@
+use oxide_aeda::{
+    AedaDocument, AedaError, BoardHeader, GridScalar, NetEntry, OxideFileKind, PartEntry,
+    PinRole, PlacementEntry, ProvenanceEvent, RouteEntry, SimEntry, append_ledger_event,
+    apply_delta_batch, canonicalize, deterministic_uuid_v5, emit_aeda, parse_aeda_bytes,
+    parse_delta_text, read_ledger_events, render_design_log_md, write_aeda_atomic,
+};
+use proptest::prelude::*;
+
+fn sample_board_doc() -> AedaDocument {
+    let mut doc = AedaDocument {
+        version: 2,
+        unit_um: 100,
+        board: BoardHeader {
+            name: "iot-gateway-v2".into(),
+            revision: "2.0".into(),
+            layers: 4,
+            size_u: "450x300".into(),
+            corner_radius: "r15".into(),
+            thickness: "th16".into(),
+            stackup: "F:35/110:4.2/In1:GND:18/1200:4.4/In2:V3V3:18/110:4.2/B:35".into(),
+        },
+        parts: vec![
+            PartEntry {
+                id: "U1".into(),
+                fp: "SOT23-5".into(),
+                val: "3.3V".into(),
+                mpn: "AP2112K-3.3TRG1".into(),
+                spec: "600mA/6Vmax/250mVdo".into(),
+                grp: "PWR".into(),
+            },
+            PartEntry {
+                id: "D_ESD".into(),
+                fp: "SOT23-6".into(),
+                val: "USBLC6-2SC6".into(),
+                mpn: "USBLC6-2SC6".into(),
+                spec: "5V/ESD".into(),
+                grp: "MCU".into(),
+            },
+        ],
+        nets: vec![NetEntry {
+            net: "USB_DP".into(),
+            class: "diff:90ohm:w15:s15".into(),
+            pins: vec!["D_ESD.IO1".into(), "J1.DP".into()],
+        }],
+        sim: vec![SimEntry {
+            kind: "tb".into(),
+            target: "tran_step".into(),
+            expr: "I_V3V3=step(10m,250m,10u) -> V(V3V3)in[3.15,3.45]".into(),
+        }],
+        placement: vec![PlacementEntry {
+            id: "U1".into(),
+            x: "165".into(),
+            y: "220".into(),
+            rot: 0,
+            side: "F".into(),
+            locked: false,
+        }],
+        routes: vec![RouteEntry {
+            net: "USB_DP".into(),
+            width: "1.5".into(),
+            path: "F:J1.DP h50 D_ESD.IO1".into(),
+        }],
+        ..Default::default()
+    };
+    canonicalize(&mut doc);
+    doc
+}
+
+#[test]
+fn extension_unification_maps_ox_aeda_and_legacy() {
+    assert_eq!(OxideFileKind::from_extension("aeda"), Some(OxideFileKind::Aeda));
+    assert_eq!(OxideFileKind::from_extension(".oxprj"), Some(OxideFileKind::Project));
+    assert_eq!(OxideFileKind::from_extension("snxprj"), Some(OxideFileKind::Project));
+    assert_eq!(OxideFileKind::from_extension("docsch"), Some(OxideFileKind::Schematic));
+    assert_eq!(OxideFileKind::Project.extension(), "oxprj");
+    assert!(OxideFileKind::is_legacy_extension("snxpcb"));
+    assert!(OxideFileKind::is_legacy_extension(".docpcb"));
+    assert!(!OxideFileKind::is_legacy_extension("oxpcb"));
+}
+
+#[test]
+fn delta_batch_enforces_merkle_root_and_updates_atomically() {
+    let mut doc = sample_board_doc();
+    let base = doc.hashes.root.clone();
+
+    let delta_txt = format!(
+        "@H base={base}\n~P U1 mpn=TPS7A2033PDBVR val=3.3V\n~N USB_DP pins-=J1.DP pins+=U2.DP\n"
+    );
+    let batch = parse_delta_text(&delta_txt).unwrap();
+    let new_root = apply_delta_batch(&mut doc, &batch).unwrap();
+    assert_ne!(new_root, base);
+    assert_eq!(doc.parts.iter().find(|p| p.id == "U1").unwrap().mpn, "TPS7A2033PDBVR");
+
+    // Replaying with stale base_root must fail cleanly with MerkleMismatch
+    let err = apply_delta_batch(&mut doc, &batch).unwrap_err();
+    assert!(matches!(err, AedaError::MerkleMismatch { .. }));
+}
+
+#[test]
+fn deterministic_uuid_v5_is_stable() {
+    let a = deterministic_uuid_v5("iot-gateway-v2", "part", "U1");
+    let b = deterministic_uuid_v5("iot-gateway-v2", "part", "U1");
+    let c = deterministic_uuid_v5("iot-gateway-v2", "part", "U2");
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+}
+
+#[test]
+fn provenance_ledger_and_atomic_write_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let board_path = dir.path().join("board.aeda");
+    let ledger_path = dir.path().join("provenance.jsonl");
+
+    let doc = sample_board_doc();
+    write_aeda_atomic(&board_path, &doc).unwrap();
+    let loaded = oxide_aeda::mmap_load_aeda(&board_path).unwrap();
+    assert_eq!(loaded, doc);
+
+    let ev = ProvenanceEvent {
+        timestamp: "2026-12-21T13:55:00Z".into(),
+        event_id: "evt-1".into(),
+        actor: "agent".into(),
+        action_type: "swap_ldo".into(),
+        rationale: "Lower quiescent current".into(),
+        requirement_id: Some("REQ-PWR-1".into()),
+        base_root: "00000000".into(),
+        new_root: doc.hashes.root.clone(),
+        delta: "~P U1 mpn=TPS7A2033PDBVR".into(),
+        validation_status: "PASS".into(),
+        datasheet_sha256: Some("abc123".into()),
+        override_flag: false,
+    };
+    append_ledger_event(&ledger_path, &ev).unwrap();
+    let events = read_ledger_events(&ledger_path).unwrap();
+    assert_eq!(events, vec![ev]);
+    let md = render_design_log_md(&events);
+    assert!(md.contains("swap_ldo"));
+}
+
+#[test]
+fn pin_role_ontology_round_trip() {
+    for role in ["vin", "vout", "gnd", "epad_gnd", "usb_dp", "i2c_sda", "rst_n", "esd_io"] {
+        assert_eq!(PinRole::parse(role).as_str(), role);
+    }
+}
+
+proptest! {
+    #[test]
+    fn grid_scalar_half_grid_round_trip(tenths in -50_000i64..50_000i64) {
+        let g = GridScalar { tenths };
+        let formatted = g.format_grid();
+        let parsed = GridScalar::parse_grid(&formatted).unwrap();
+        prop_assert_eq!(parsed, g);
+    }
+
+    #[test]
+    fn aeda_canonical_round_trip(
+        id in "[A-Z][0-9]{1,3}",
+        val in "[0-9]{1,3}[kmuV]",
+        x in 0i64..999,
+        y in 0i64..999,
+    ) {
+        let mut doc = sample_board_doc();
+        doc.parts.push(PartEntry {
+            id: id.clone(),
+            fp: "R0603".into(),
+            val,
+            mpn: "RC0603".into(),
+            spec: "1%".into(),
+            grp: "SENS".into(),
+        });
+        doc.placement.push(PlacementEntry {
+            id,
+            x: x.to_string(),
+            y: y.to_string(),
+            rot: 90,
+            side: "F".into(),
+            locked: false,
+        });
+        canonicalize(&mut doc);
+        let text = emit_aeda(&doc);
+        let parsed = parse_aeda_bytes(text.as_bytes()).unwrap();
+        prop_assert_eq!(parsed, doc);
+    }
+}

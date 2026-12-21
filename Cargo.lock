@@ -8901,6 +8901,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide-aeda"
+version = "1.5.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "flate2",
+ "memchr",
+ "memmap2",
+ "oxide-types",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "oxide-ai"
 version = "1.5.0"
 dependencies = [
