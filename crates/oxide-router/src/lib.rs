@@ -7,6 +7,7 @@ use oxide_physics::Microns;
 use oxide_rules::ConstraintManager;
 use oxide_types::pcb::{PcbBoard, ViaType};
 
+pub mod aeda_guides;
 pub mod copper_pour;
 pub mod geometry;
 pub mod interactive;

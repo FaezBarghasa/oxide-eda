@@ -59,7 +59,11 @@ pub fn compute_merkle_digests(doc: &AedaDocument) -> MerkleDigests {
 
     let mut by_grp: BTreeMap<&str, String> = BTreeMap::new();
     for p in &doc.parts {
-        let grp = if p.grp.is_empty() { "CORE" } else { p.grp.as_str() };
+        let grp = if p.grp.is_empty() {
+            "CORE"
+        } else {
+            p.grp.as_str()
+        };
         let entry = by_grp.entry(grp).or_default();
         let _ = writeln!(entry, "{}|{}|{}|{}|{}", p.id, p.fp, p.val, p.mpn, p.spec);
     }
@@ -181,11 +185,7 @@ pub fn emit_aeda(doc: &AedaDocument) -> String {
     }
 
     if !doc.placement.is_empty() {
-        let _ = writeln!(
-            out,
-            "@L[{}]{{id|x|y|rot|s|lk}}:",
-            doc.placement.len()
-        );
+        let _ = writeln!(out, "@L[{}]{{id|x|y|rot|s|lk}}:", doc.placement.len());
         for l in &doc.placement {
             let lk = if l.locked { 1 } else { 0 };
             let _ = writeln!(out, "{}|{}|{}|{}|{}|{}", l.id, l.x, l.y, l.rot, l.side, lk);

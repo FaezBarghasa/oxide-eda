@@ -89,7 +89,9 @@ pub fn evaluate_aeda_oracle(doc: &AedaDocument) -> OracleReport {
             if has_epad {
                 let epad_connected_to_gnd = doc.nets.iter().any(|n| {
                     n.net.eq_ignore_ascii_case("GND")
-                        && n.pins.iter().any(|pr| pr.starts_with(&format!("{}.", p.id)))
+                        && n.pins
+                            .iter()
+                            .any(|pr| pr.starts_with(&format!("{}.", p.id)))
                 });
                 if !epad_connected_to_gnd {
                     findings.push(OracleFinding {
@@ -132,7 +134,10 @@ pub fn evaluate_aeda_oracle(doc: &AedaDocument) -> OracleReport {
                     findings.push(OracleFinding {
                         code: InvariantCode::IdentityDiffPairSwapped,
                         target: pin_ref.clone(),
-                        message: format!("differential polarity swap: `{pin_ref}` on `{}`", net.net),
+                        message: format!(
+                            "differential polarity swap: `{pin_ref}` on `{}`",
+                            net.net
+                        ),
                         penalty_weight: 35,
                     });
                 }
@@ -142,7 +147,10 @@ pub fn evaluate_aeda_oracle(doc: &AedaDocument) -> OracleReport {
                     findings.push(OracleFinding {
                         code: InvariantCode::IdentityDiffPairSwapped,
                         target: pin_ref.clone(),
-                        message: format!("differential polarity swap: `{pin_ref}` on `{}`", net.net),
+                        message: format!(
+                            "differential polarity swap: `{pin_ref}` on `{}`",
+                            net.net
+                        ),
                         penalty_weight: 35,
                     });
                 }
@@ -174,7 +182,10 @@ pub fn evaluate_aeda_oracle(doc: &AedaDocument) -> OracleReport {
             findings.push(OracleFinding {
                 code: InvariantCode::PwrSourceContention,
                 target: net.net.clone(),
-                message: format!("{vout_count} active Vout sources driving `{}` without ORing", net.net),
+                message: format!(
+                    "{vout_count} active Vout sources driving `{}` without ORing",
+                    net.net
+                ),
                 penalty_weight: 35,
             });
         }

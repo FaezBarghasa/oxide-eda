@@ -9,8 +9,6 @@ use oxide_erc::aeda_oracle::{
 fn oracle_catches_diff_pair_swap_and_source_contention() {
     let mut u1_pins = BTreeMap::new();
     u1_pins.insert("OUT".into(), PinRole::Vout);
-    let mut u2_pins = BTreeMap::new();
-    u2_pins.insert("OUT".into(), PinRole::Vout);
 
     let doc = AedaDocument {
         footprints: vec![FootprintOntology {
@@ -86,7 +84,10 @@ fn si_interval_and_battery_dropout_checks() {
         max: 1.0,
         unit: "A",
     };
-    assert_eq!(a.intersect(bad_unit).unwrap_err(), InvariantCode::UnitMismatch);
+    assert_eq!(
+        a.intersect(bad_unit).unwrap_err(),
+        InvariantCode::UnitMismatch
+    );
 
     assert!(check_battery_dropout(3.6, 0.25, 3.3));
     assert!(!check_battery_dropout(3.4, 0.25, 3.3));

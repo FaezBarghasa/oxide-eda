@@ -243,7 +243,8 @@ impl DirtyTileDrc {
                 for j in (i + 1)..ids.len() {
                     let b = &self.segments[&ids[j]];
                     if capsules_violate_clearance(a, b, self.clearance_nm) {
-                        self.violations.insert(DrcViolationPair::ordered(a.id, b.id));
+                        self.violations
+                            .insert(DrcViolationPair::ordered(a.id, b.id));
                     }
                 }
             }

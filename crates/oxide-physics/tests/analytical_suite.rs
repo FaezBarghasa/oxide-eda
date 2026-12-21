@@ -9,7 +9,11 @@ fn prototype_4_layer_usbc_analytical_physics_checks() {
     // H = 0.11 mm, T = 35 um = 0.035 mm, er = 4.2, W = 0.15 mm, S = 0.15 mm
     let ms = microstrip_z0_and_diff(0.15, 0.15, 0.11, 0.035, 4.2);
     assert!((ms.z0_ohm - 56.6).abs() < 3.0, "z0={}", ms.z0_ohm);
-    assert!((ms.z_diff_ohm - 98.6).abs() < 5.0, "z_diff={}", ms.z_diff_ohm);
+    assert!(
+        (ms.z_diff_ohm - 98.6).abs() < 5.0,
+        "z_diff={}",
+        ms.z_diff_ohm
+    );
     assert_eq!(
         classify_with_warning_band(ms.z_diff_ohm, 90.0, 0.15),
         PhysicsCheckStatus::Pass
@@ -35,6 +39,10 @@ fn prototype_4_layer_usbc_analytical_physics_checks() {
     assert!((srf - 20.54e6).abs() < 1e6, "srf={srf}");
 
     // Liang-Barsky split-plane clipping
-    assert!(liang_barsky_crosses_slot(0.0, 5.0, 20.0, 5.0, 8.0, 2.0, 12.0, 8.0));
-    assert!(!liang_barsky_crosses_slot(0.0, 0.0, 20.0, 0.0, 8.0, 2.0, 12.0, 8.0));
+    assert!(liang_barsky_crosses_slot(
+        0.0, 5.0, 20.0, 5.0, 8.0, 2.0, 12.0, 8.0
+    ));
+    assert!(!liang_barsky_crosses_slot(
+        0.0, 0.0, 20.0, 0.0, 8.0, 2.0, 12.0, 8.0
+    ));
 }

@@ -1,8 +1,8 @@
 use oxide_aeda::{
-    AedaDocument, AedaError, BoardHeader, GridScalar, NetEntry, OxideFileKind, PartEntry,
-    PinRole, PlacementEntry, ProvenanceEvent, RouteEntry, SimEntry, append_ledger_event,
-    apply_delta_batch, canonicalize, deterministic_uuid_v5, emit_aeda, parse_aeda_bytes,
-    parse_delta_text, read_ledger_events, render_design_log_md, write_aeda_atomic,
+    AedaDocument, AedaError, BoardHeader, GridScalar, NetEntry, OxideFileKind, PartEntry, PinRole,
+    PlacementEntry, ProvenanceEvent, RouteEntry, SimEntry, append_ledger_event, apply_delta_batch,
+    canonicalize, deterministic_uuid_v5, emit_aeda, parse_aeda_bytes, parse_delta_text,
+    read_ledger_events, render_design_log_md, write_aeda_atomic,
 };
 use proptest::prelude::*;
 
@@ -68,10 +68,22 @@ fn sample_board_doc() -> AedaDocument {
 
 #[test]
 fn extension_unification_maps_ox_aeda_and_legacy() {
-    assert_eq!(OxideFileKind::from_extension("aeda"), Some(OxideFileKind::Aeda));
-    assert_eq!(OxideFileKind::from_extension(".oxprj"), Some(OxideFileKind::Project));
-    assert_eq!(OxideFileKind::from_extension("snxprj"), Some(OxideFileKind::Project));
-    assert_eq!(OxideFileKind::from_extension("docsch"), Some(OxideFileKind::Schematic));
+    assert_eq!(
+        OxideFileKind::from_extension("aeda"),
+        Some(OxideFileKind::Aeda)
+    );
+    assert_eq!(
+        OxideFileKind::from_extension(".oxprj"),
+        Some(OxideFileKind::Project)
+    );
+    assert_eq!(
+        OxideFileKind::from_extension("snxprj"),
+        Some(OxideFileKind::Project)
+    );
+    assert_eq!(
+        OxideFileKind::from_extension("docsch"),
+        Some(OxideFileKind::Schematic)
+    );
     assert_eq!(OxideFileKind::Project.extension(), "oxprj");
     assert!(OxideFileKind::is_legacy_extension("snxpcb"));
     assert!(OxideFileKind::is_legacy_extension(".docpcb"));
@@ -89,7 +101,10 @@ fn delta_batch_enforces_merkle_root_and_updates_atomically() {
     let batch = parse_delta_text(&delta_txt).unwrap();
     let new_root = apply_delta_batch(&mut doc, &batch).unwrap();
     assert_ne!(new_root, base);
-    assert_eq!(doc.parts.iter().find(|p| p.id == "U1").unwrap().mpn, "TPS7A2033PDBVR");
+    assert_eq!(
+        doc.parts.iter().find(|p| p.id == "U1").unwrap().mpn,
+        "TPS7A2033PDBVR"
+    );
 
     // Replaying with stale base_root must fail cleanly with MerkleMismatch
     let err = apply_delta_batch(&mut doc, &batch).unwrap_err();
@@ -139,7 +154,9 @@ fn provenance_ledger_and_atomic_write_round_trip() {
 
 #[test]
 fn pin_role_ontology_round_trip() {
-    for role in ["vin", "vout", "gnd", "epad_gnd", "usb_dp", "i2c_sda", "rst_n", "esd_io"] {
+    for role in [
+        "vin", "vout", "gnd", "epad_gnd", "usb_dp", "i2c_sda", "rst_n", "esd_io",
+    ] {
         assert_eq!(PinRole::parse(role).as_str(), role);
     }
 }

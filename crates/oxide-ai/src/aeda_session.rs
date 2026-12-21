@@ -46,9 +46,7 @@ impl KvCachePrefix {
         sim_summary: Option<&str>,
     ) -> String {
         let sim = sim_summary.unwrap_or("SIM:none");
-        format!(
-            "VERDICT root={new_root} drc_err={drc_errors} erc_r={erc_score:.2} {sim}"
-        )
+        format!("VERDICT root={new_root} drc_err={drc_errors} erc_r={erc_score:.2} {sim}")
     }
 }
 
@@ -144,7 +142,10 @@ pub enum EditRouteMode {
 }
 
 /// Route an edit request to keyed delta or whole-module regeneration.
-pub fn route_edit_mode(module_token_estimate: usize, is_structural_refactor: bool) -> EditRouteMode {
+pub fn route_edit_mode(
+    module_token_estimate: usize,
+    is_structural_refactor: bool,
+) -> EditRouteMode {
     if is_structural_refactor && module_token_estimate < 300 {
         EditRouteMode::WholeModuleRegen
     } else {

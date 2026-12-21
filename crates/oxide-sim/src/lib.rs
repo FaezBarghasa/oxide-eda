@@ -9,6 +9,7 @@
 //! and mathematical analysis helpers.
 
 pub mod abm;
+pub mod aeda_spice;
 pub mod analysis;
 pub mod deck;
 pub mod engine;

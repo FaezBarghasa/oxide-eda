@@ -9379,6 +9379,7 @@ name = "oxide-router"
 version = "1.5.0"
 dependencies = [
  "i_overlay 4.0.7",
+ "oxide-aeda",
  "oxide-compute",
  "oxide-ml",
  "oxide-output",
@@ -9423,6 +9424,7 @@ dependencies = [
 name = "oxide-sim"
 version = "1.5.0"
 dependencies = [
+ "oxide-aeda",
  "oxide-library",
  "oxide-net",
  "oxide-types",

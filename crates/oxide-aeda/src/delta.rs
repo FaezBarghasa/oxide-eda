@@ -1,7 +1,5 @@
 use crate::canonical::canonicalize;
-use crate::model::{
-    AedaDocument, AedaError, ModuleDef, PartEntry, PlacementEntry, RouteEntry,
-};
+use crate::model::{AedaDocument, AedaError, ModuleDef, PartEntry, PlacementEntry, RouteEntry};
 
 /// Atomic keyed-delta operation targeting an AEDA v2.0 document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,10 +130,17 @@ pub fn parse_delta_text(text: &str) -> Result<DeltaBatch, AedaError> {
             let mut pins_remove = Vec::new();
             for tok in tokens {
                 if let Some(v) = tok.strip_prefix("pins+=") {
-                    pins_add.extend(v.split(',').filter(|s| !s.is_empty()).map(ToString::to_string));
+                    pins_add.extend(
+                        v.split(',')
+                            .filter(|s| !s.is_empty())
+                            .map(ToString::to_string),
+                    );
                 } else if let Some(v) = tok.strip_prefix("pins-=") {
-                    pins_remove
-                        .extend(v.split(',').filter(|s| !s.is_empty()).map(ToString::to_string));
+                    pins_remove.extend(
+                        v.split(',')
+                            .filter(|s| !s.is_empty())
+                            .map(ToString::to_string),
+                    );
                 } else if let Some(v) = tok.strip_prefix("class=") {
                     class = Some(v.to_string());
                 }

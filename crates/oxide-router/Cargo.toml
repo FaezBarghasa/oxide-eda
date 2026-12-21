@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 oxide-types = { path = "../oxide-types" }
+oxide-aeda = { workspace = true }
 oxide-physics = { path = "../oxide-physics" }
 oxide-rules = { path = "../oxide-rules" }
 oxide-ml = { path = "../oxide-ml" }

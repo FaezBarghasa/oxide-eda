@@ -105,7 +105,9 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
             'F' => doc.footprints.push(parse_footprint_row(&fields, line_no)?),
             'P' => doc.parts.push(parse_part_row(&fields, line_no)?),
             'N' => doc.nets.push(parse_net_row(&fields, line_no)?),
-            'C' => doc.constraints.push(parse_constraint_row(&fields, line_no)?),
+            'C' => doc
+                .constraints
+                .push(parse_constraint_row(&fields, line_no)?),
             'S' => doc.sim.push(parse_sim_row(&fields, line_no)?),
             'L' => doc.placement.push(parse_placement_row(&fields, line_no)?),
             'T' => doc.routes.push(parse_route_row(&fields, line_no)?),
@@ -388,11 +390,14 @@ fn parse_zone_row(fields: &[&str], line: usize) -> Result<ZoneEntry, AedaError> 
 
 /// Expand compact range expressions like `L[0..3]` or `70+35i` for channel indices `0..=3`.
 pub fn expand_stride_values(expr: &str, count: usize) -> Vec<String> {
-    if let Some((base_s, step_s)) = expr.split_once('+').and_then(|(b, rest)| {
-        rest.strip_suffix('i').map(|st| (b.trim(), st.trim()))
-    }) && let (Ok(base), Ok(step)) = (base_s.parse::<i64>(), step_s.parse::<i64>())
+    if let Some((base_s, step_s)) = expr
+        .split_once('+')
+        .and_then(|(b, rest)| rest.strip_suffix('i').map(|st| (b.trim(), st.trim())))
+        && let (Ok(base), Ok(step)) = (base_s.parse::<i64>(), step_s.parse::<i64>())
     {
-        return (0..count).map(|i| format!("{}", base + step * (i as i64))).collect();
+        return (0..count)
+            .map(|i| format!("{}", base + step * (i as i64)))
+            .collect();
     }
     vec![expr.to_string(); count]
 }

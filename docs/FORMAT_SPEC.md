@@ -1,9 +1,9 @@
-# Oxide EDA Native File Format Specification v1.0
+# Oxide EDA Native File Format Specification v2.0 (AEDA v2.0)
 
-**Document Version:** 1.0.0  
-**Specification Status:** Frozen (v1.0 Baseline)  
+**Document Version:** 2.0.0  
+**Specification Status:** Active (`oxide-aeda`)  
 **Classification:** Core Standard  
-**File Formats Covered:** `.snxsch`, `.snxpcb`, `.snxblk`, `.snxsym`, `.snxfp`, `.snxprj`  
+**File Formats Covered:** `.aeda`, `.oxprj`, `.oxsch`, `.oxpcb`, `.oxblk`, `.oxsym`, `.oxfp`, `.oxlib`, `.oxbom`, `.oxrule`, `.oxdraft`, `.oxwv` (with automatic `v1` `.snx*` / `.doc*` migration)
 
 ---
 

@@ -95,12 +95,7 @@ pub fn parallel_crosstalk_next_fext(
 }
 
 /// PDN target impedance (Ω) and decoupling capacitor SRF (Hz).
-pub fn pdn_target_z_and_srf(
-    ripple_v: f64,
-    step_i_a: f64,
-    cap_f: f64,
-    esl_h: f64,
-) -> (f64, f64) {
+pub fn pdn_target_z_and_srf(ripple_v: f64, step_i_a: f64, cap_f: f64, esl_h: f64) -> (f64, f64) {
     let z_target = ripple_v / step_i_a.max(1e-9);
     let srf_hz = 1.0 / (2.0 * PI * (esl_h * cap_f).sqrt());
     (z_target, srf_hz)

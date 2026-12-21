@@ -111,7 +111,10 @@ pub fn aeda_to_sheet(doc: &AedaDocument) -> SchematicSheet {
     }
 
     for p in &doc.parts {
-        let (x, y, rot) = placements.get(p.id.as_str()).copied().unwrap_or((0.0, 0.0, 0.0));
+        let (x, y, rot) = placements
+            .get(p.id.as_str())
+            .copied()
+            .unwrap_or((0.0, 0.0, 0.0));
         let mut sym = Symbol::empty();
         sym.uuid = crate::canonical::deterministic_uuid_v5(&doc.board.name, "sym", &p.id);
         sym.lib_id = p.fp.clone();

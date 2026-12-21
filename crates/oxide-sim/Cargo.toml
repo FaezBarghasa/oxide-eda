@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 oxide-types = { workspace = true }
+oxide-aeda = { workspace = true }
 oxide-library = { workspace = true }
 oxide-net = { workspace = true }
 serde = { workspace = true }
