@@ -92,7 +92,7 @@ pub fn capsules_violate_clearance(a: &CapsuleNm, b: &CapsuleNm, clearance_nm: i6
     let req_sq = req * req;
     // Check 4 endpoint-to-segment distances using exact integer arithmetic.
     // Note: if two segments intersect, one endpoint-to-segment or cross check catches it.
-    if segments_intersect_i128(a.ax, a.ay, a.bx, a.by, b.ax, b.ay, b.bx, b.by) {
+    if segments_intersect_i128(a, b) {
         return true;
     }
     let d1 = point_to_segment_dist_sq_i128(a.ax, a.ay, b.ax, b.ay, b.bx, b.by);
@@ -117,20 +117,11 @@ fn orient_i128(ax: i64, ay: i64, bx: i64, by: i64, cx: i64, cy: i64) -> i128 {
 }
 
 #[inline]
-fn segments_intersect_i128(
-    ax: i64,
-    ay: i64,
-    bx: i64,
-    by: i64,
-    cx: i64,
-    cy: i64,
-    dx: i64,
-    dy: i64,
-) -> bool {
-    let o1 = orient_i128(ax, ay, bx, by, cx, cy);
-    let o2 = orient_i128(ax, ay, bx, by, dx, dy);
-    let o3 = orient_i128(cx, cy, dx, dy, ax, ay);
-    let o4 = orient_i128(cx, cy, dx, dy, bx, by);
+fn segments_intersect_i128(a: &CapsuleNm, b: &CapsuleNm) -> bool {
+    let o1 = orient_i128(a.ax, a.ay, a.bx, a.by, b.ax, b.ay);
+    let o2 = orient_i128(a.ax, a.ay, a.bx, a.by, b.bx, b.by);
+    let o3 = orient_i128(b.ax, b.ay, b.bx, b.by, a.ax, a.ay);
+    let o4 = orient_i128(b.ax, b.ay, b.bx, b.by, a.bx, a.by);
     (o1.signum() * o2.signum() < 0) && (o3.signum() * o4.signum() < 0)
 }
 
@@ -238,10 +229,10 @@ impl DirtyTileDrc {
             let Some(ids) = self.tiles.get(key) else {
                 continue;
             };
-            for i in 0..ids.len() {
-                let a = &self.segments[&ids[i]];
-                for j in (i + 1)..ids.len() {
-                    let b = &self.segments[&ids[j]];
+            for (i, &id_a) in ids.iter().enumerate() {
+                let a = &self.segments[&id_a];
+                for &id_b in ids.iter().skip(i + 1) {
+                    let b = &self.segments[&id_b];
                     if capsules_violate_clearance(a, b, self.clearance_nm) {
                         self.violations
                             .insert(DrcViolationPair::ordered(a.id, b.id));
