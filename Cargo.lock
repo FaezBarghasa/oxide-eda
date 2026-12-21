@@ -9671,6 +9671,7 @@ dependencies = [
  "oxide-types",
  "proptest",
  "rstar 0.12.2",
+ "uuid",
 ]
 
 [[package]]

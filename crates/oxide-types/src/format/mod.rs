@@ -155,6 +155,16 @@ pub enum FormatError {
     },
     #[error("TSV block {block:?}: TSV body is empty — at minimum a header row is required")]
     TsvEmpty { block: String },
+    #[error(
+        "two {kind}s share uuid {uuid} (on {first:?} and {second:?}); the board was not saved \
+         because one {kind}'s extra data would be lost"
+    )]
+    RepeatedBoardObjectUuid {
+        kind: &'static str,
+        uuid: String,
+        first: String,
+        second: String,
+    },
 }
 
 // ---------------------------------------------------------------------------
@@ -453,6 +463,34 @@ pub struct SnxPcb {
     pub board: PcbBoard,
 }
 
+fn check_unique_board_uuids(board: &PcbBoard) -> Result<(), FormatError> {
+    let mut fp_seen: std::collections::HashMap<Uuid, &str> = std::collections::HashMap::new();
+    let mut pad_seen: std::collections::HashMap<Uuid, &str> = std::collections::HashMap::new();
+    for fp in &board.footprints {
+        if let Some(&first) = fp_seen.get(&fp.uuid) {
+            return Err(FormatError::RepeatedBoardObjectUuid {
+                kind: "footprint",
+                uuid: fp.uuid.to_string(),
+                first: first.to_string(),
+                second: fp.reference.clone(),
+            });
+        }
+        fp_seen.insert(fp.uuid, fp.reference.as_str());
+        for pad in &fp.pads {
+            if let Some(&first) = pad_seen.get(&pad.uuid) {
+                return Err(FormatError::RepeatedBoardObjectUuid {
+                    kind: "pad",
+                    uuid: pad.uuid.to_string(),
+                    first: first.to_string(),
+                    second: fp.reference.clone(),
+                });
+            }
+            pad_seen.insert(pad.uuid, fp.reference.as_str());
+        }
+    }
+    Ok(())
+}
+
 impl SnxPcb {
     /// Wrap a `PcbBoard` for serialisation as the current format version.
     pub fn new(board: PcbBoard) -> Self {
@@ -464,6 +502,7 @@ impl SnxPcb {
 
     /// Serialise to a TOML+TSV string for writing to disk.
     pub fn write_string(&self) -> Result<String, FormatError> {
+        check_unique_board_uuids(&self.board)?;
         let mut out = String::new();
 
         // Manifest header.

@@ -2,6 +2,7 @@
 
 pub mod dirty_tile_drc;
 pub mod gloss;
+pub mod off_board;
 pub mod pctf;
 pub mod ratsnest;
 pub mod rtree;
