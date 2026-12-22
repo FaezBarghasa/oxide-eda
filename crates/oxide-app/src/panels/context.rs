@@ -67,7 +67,10 @@ pub struct PanelContext {
     /// construction — #630 replaced a process global the symbol `draw`
     /// path used to read directly.
     pub symbol_grid_style: crate::render_config::GridStyle,
-    pub snap_hotspots: bool,
+    /// Altium object-hotspot snap scope — mirrored from
+    /// [`crate::app::state::UiState::hotspot_snap`] for the
+    /// Preferences panel.
+    pub hotspot_snap: oxide_types::snap::HotspotSnapMode,
     /// UI font family name (shown in settings; applies on restart).
     pub ui_font_name: String,
     /// User-editable component-class registry mirrored from
@@ -253,4 +256,19 @@ pub struct PanelContext {
     pub net_class_profile: String,
     /// Pending AI Co-Layout diff items shown in AI Diff panel.
     pub ai_diff_items: Vec<(String, String, String, String)>,
+    /// S2 — PCB panel: active mode index (0 = Nets … 12 =
+    /// PadViaTemplates, see [`crate::panels::pcb::PCB_PANEL_MODES`]).
+    /// Mirrored from `InteractionState::pcb_panel_mode`.
+    pub pcb_panel_mode: usize,
+    /// S2 — PCB panel: per-mode snapshot of the active board.
+    pub pcb_panel_data: super::pcb::PcbPanelData,
+    /// S3 — Undo List panel: named undo/redo steps from the active
+    /// `PcbEngine`.
+    pub undo_list: super::undo_list::UndoListState,
+    /// S4.7 — P18 multi-board system manifest, mirrored from
+    /// `DocumentState::multiboard_system` for the MultiBoard panel.
+    pub multiboard_system: Option<oxide_types::multiboard_system::MultiBoardSystem>,
+    /// S4.8 — testpoint candidates (Connect/Thru pads) from the active
+    /// board, for the Testpoint Manager panel.
+    pub testpoints: Vec<super::testpoint_manager::TestpointEntry>,
 }

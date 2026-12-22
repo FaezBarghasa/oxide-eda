@@ -514,7 +514,7 @@ impl Oxide {
             // `ui_state.symbol_grid_style` at boot; every later write
             // goes through the Preferences handler.
             symbol_grid_style: self.document_state.panel_ctx.symbol_grid_style,
-            snap_hotspots: self.ui_state.snap_hotspots,
+            hotspot_snap: self.ui_state.hotspot_snap,
             ui_font_name: self.ui_state.ui_font_name.clone(),
             component_classes: self.ui_state.component_classes.clone(),
             canvas_font_name: self.ui_state.canvas_font_name.clone(),
@@ -584,8 +584,206 @@ impl Oxide {
             outjob_last_status: self.document_state.panel_ctx.outjob_last_status.clone(),
             net_class_profile: self.document_state.panel_ctx.net_class_profile.clone(),
             ai_diff_items: self.document_state.panel_ctx.ai_diff_items.clone(),
+            pcb_panel_mode: self.interaction_state.pcb_panel_mode,
+            pcb_panel_data: self.compute_pcb_panel_data(),
+            undo_list: self.compute_undo_list(),
+            multiboard_system: self.document_state.multiboard_system.clone(),
+            testpoints: self.compute_testpoints(),
         };
         self.document_state.panel_ctx.project_tree =
             crate::panels::build_project_tree(&self.document_state.panel_ctx);
+    }
+
+    /// S2 — build the PCB panel's per-mode snapshot from the active
+    /// board. Modes whose objects land in later slices (xSignals S4.9,
+    /// Unions S5.3, PadViaTemplates S5.1) stay empty — the panel shows
+    /// its honest empty state instead of a fake list.
+    fn compute_pcb_panel_data(&self) -> crate::panels::pcb::PcbPanelData {
+        use crate::panels::pcb::{PcbPanelData, PcbPanelRow};
+        let mut data = PcbPanelData::default();
+        let Some(engine) = self.active_pcb_engine() else {
+            return data;
+        };
+        let board = engine.board();
+
+        // Nets — name + pad/segment counts.
+        for net in &board.nets {
+            let pads = board
+                .footprints
+                .iter()
+                .flat_map(|f| &f.pads)
+                .filter(|p| p.net.as_ref().is_some_and(|pn| pn.number == net.number))
+                .count();
+            let segs = board
+                .segments
+                .iter()
+                .filter(|s| s.net == net.number)
+                .count();
+            data.nets.push(PcbPanelRow {
+                label: net.name.clone(),
+                detail: format!("{pads} pads · {segs} segments"),
+                uuid: None,
+                focus_kind: "net",
+            });
+        }
+
+        // Components — reference · value · footprint.
+        for fp in &board.footprints {
+            data.components.push(PcbPanelRow {
+                label: fp.reference.clone(),
+                detail: format!("{} · {}", fp.value, fp.footprint_id),
+                uuid: Some(fp.uuid),
+                focus_kind: "component",
+            });
+        }
+
+        // Polygons — layer · fill type.
+        for zone in &board.zones {
+            data.polygons.push(PcbPanelRow {
+                label: zone.layer.clone(),
+                detail: zone.fill_type.clone(),
+                uuid: Some(zone.uuid),
+                focus_kind: "zone",
+            });
+            // SplitPlane mode shows only split/plane-filled zones.
+            if zone.fill_type == "split" || zone.fill_type == "plane" {
+                data.splitplanes.push(PcbPanelRow {
+                    label: zone.layer.clone(),
+                    detail: format!("{} pts", zone.outline.len()),
+                    uuid: Some(zone.uuid),
+                    focus_kind: "zone",
+                });
+            }
+        }
+
+        // HoleSize — drill diameters in use, with counts.
+        let mut diameters: Vec<f64> = board.vias.iter().map(|v| v.drill).collect();
+        diameters.sort_by(f64::total_cmp);
+        let mut drills: Vec<(f64, usize)> = Vec::new();
+        for d in diameters {
+            match drills.last_mut() {
+                Some((last, count)) if (*last - d).abs() < 1e-9 => *count += 1,
+                _ => drills.push((d, 1)),
+            }
+        }
+        for (diameter, count) in drills {
+            data.holesizes.push(PcbPanelRow {
+                label: format!("Ø {diameter:.2} mm"),
+                detail: format!("{count}×"),
+                uuid: None,
+                focus_kind: "via",
+            });
+        }
+        // Vias are browsable through the HoleSize mode's list; the
+        // per-via focus rows live in the same mode when a single drill
+        // size is selected — v1 keeps the aggregate view (AD's
+        // HoleSize editor edits the selected size; the engine exposes
+        // diameters, editing lands with the via properties panel).
+
+        // 3DModels — footprints carrying 3D bodies.
+        for fp in &board.footprints {
+            if !fp.bodies.is_empty() {
+                data.models.push(PcbPanelRow {
+                    label: fp.reference.clone(),
+                    detail: format!(
+                        "{} 3D bod{}",
+                        fp.bodies.len(),
+                        if fp.bodies.len() == 1 { "y" } else { "ies" }
+                    ),
+                    uuid: Some(fp.uuid),
+                    focus_kind: "component",
+                });
+            }
+        }
+
+        // StructureClasses — the user-editable component-class registry.
+        for class in &self.ui_state.component_classes {
+            data.structure_classes.push(PcbPanelRow {
+                label: class.label.clone(),
+                detail: class.key.clone(),
+                uuid: None,
+                focus_kind: "class",
+            });
+        }
+
+        // LayerStackRegions — flex substacks on the board.
+        for sub in &board.flex_substacks {
+            data.layerstack_regions.push(PcbPanelRow {
+                label: sub.name.clone(),
+                detail: format!("{} layers", sub.layers.len()),
+                uuid: None,
+                focus_kind: "region",
+            });
+        }
+
+        // From-To — pad-to-pad connections per net (consecutive
+        // footprint references sharing a net).
+        for net in &board.nets {
+            let mut refs: Vec<&str> = board
+                .footprints
+                .iter()
+                .filter(|f| {
+                    f.pads
+                        .iter()
+                        .any(|p| p.net.as_ref().is_some_and(|pn| pn.number == net.number))
+                })
+                .map(|f| f.reference.as_str())
+                .collect();
+            refs.sort();
+            refs.dedup();
+            for pair in refs.windows(2) {
+                data.fromto.push(PcbPanelRow {
+                    label: format!("{} ↔ {}", pair[0], pair[1]),
+                    detail: net.name.clone(),
+                    uuid: None,
+                    focus_kind: "net",
+                });
+            }
+        }
+
+        data
+    }
+
+    /// S3 — named undo/redo steps from the active `PcbEngine`.
+    fn compute_undo_list(&self) -> crate::panels::undo_list::UndoListState {
+        let Some(engine) = self.active_pcb_engine() else {
+            return Default::default();
+        };
+        crate::panels::undo_list::UndoListState {
+            undo_names: engine
+                .history_names()
+                .into_iter()
+                .map(String::from)
+                .collect(),
+            redo_names: engine.redo_names().into_iter().map(String::from).collect(),
+        }
+    }
+
+    /// S4.8 — testpoint candidates: every `Connect`/`Thru` pad on the
+    /// active board, as manager rows.
+    fn compute_testpoints(&self) -> Vec<crate::panels::testpoint_manager::TestpointEntry> {
+        let Some(engine) = self.active_pcb_engine() else {
+            return Vec::new();
+        };
+        let board = engine.board();
+        let mut rows = Vec::new();
+        for fp in &board.footprints {
+            for pad in &fp.pads {
+                let is_candidate = matches!(
+                    pad.pad_type,
+                    oxide_types::pcb::PadType::Connect | oxide_types::pcb::PadType::Thru
+                );
+                if !is_candidate {
+                    continue;
+                }
+                rows.push(crate::panels::testpoint_manager::TestpointEntry {
+                    reference: fp.reference.clone(),
+                    pad_number: pad.number.clone(),
+                    net: pad.net.as_ref().map(|n| n.name.clone()).unwrap_or_default(),
+                    uuid: pad.uuid,
+                });
+            }
+        }
+        rows
     }
 }

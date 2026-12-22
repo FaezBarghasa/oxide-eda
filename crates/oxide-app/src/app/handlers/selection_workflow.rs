@@ -213,43 +213,41 @@ impl Oxide {
                 );
             }
             selection_request::SelectionRequest::FindSimilar => {
-                // J4 — Altium Shift+F. The first selected item is the
-                // pivot; matching runs over the active sheet through the
-                // pure `oxide_types::find_similar` engine.
-                if let Some(snapshot) = self.active_render_snapshot() {
-                    let Some(pivot) = self
-                        .interaction_state
-                        .active_canvas()
-                        .selected
-                        .first()
-                        .copied()
-                    else {
-                        crate::diagnostics::log_info(
-                            "Find Similar Objects: select an object first",
-                        );
-                        return Task::none();
-                    };
-                    let criteria = oxide_types::find_similar::SimilarityCriteria::default();
-                    match oxide_types::find_similar::find_similar(snapshot, pivot, criteria) {
-                        Some(result) => {
-                            let count = result.matches.len();
-                            self.interaction_state.active_canvas_mut().selected = result.matches;
-                            self.interaction_state
-                                .active_canvas_mut()
-                                .clear_overlay_cache();
-                            self.update_selection_info();
-                            self.mirror_cross_selection_from_schematic();
-                            crate::diagnostics::log_info(format!(
-                                "Find Similar Objects: selected {count} matching object(s)"
-                            ));
-                        }
-                        None => {
-                            crate::diagnostics::log_info(
-                                "Find Similar Objects: the pivot is no longer on the active sheet",
-                            );
-                        }
-                    }
-                }
+                // Phase 6.1 — Altium's Shift+F opens the Find Similar
+                // Objects dialog seeded from the clicked pivot object
+                // (every property facet checked = Altium's defaults).
+                // The J4 direct-apply behaviour moved behind the
+                // dialog's OK button. The pivot is the first selected
+                // object: the PCB engine's selection when a PCB editor
+                // is active, else the schematic canvas selection.
+                let pivot_uuid = self
+                    .active_pcb_engine()
+                    .and_then(|e| e.selected_items().first().map(|i| i.uuid))
+                    .or_else(|| {
+                        self.interaction_state
+                            .active_canvas()
+                            .selected
+                            .first()
+                            .map(|s| s.uuid)
+                    });
+                let Some(pivot_uuid) = pivot_uuid else {
+                    crate::diagnostics::log_info("Find Similar Objects: select an object first");
+                    return Task::none();
+                };
+                let (pivot_kind, pivot_summary) = self.find_similar_pivot_info(pivot_uuid);
+                self.ui_state.find_similar = Some(crate::app::contracts::FindSimilarDialog {
+                    pivot_uuid,
+                    pivot_kind,
+                    pivot_summary,
+                    // Altium's dialog defaults: Object Kind = Same,
+                    // every other facet checked.
+                    match_kind: true,
+                    match_value: true,
+                    match_footprint: true,
+                    match_text: true,
+                    select_matching: true,
+                    zoom_matching: false,
+                });
             }
             selection_request::SelectionRequest::CycleSelectionMemory => {
                 let non_empty: Vec<usize> = (0..self.interaction_state.selection_slots.len())
@@ -548,6 +546,45 @@ impl Oxide {
         }
     }
 
+    /// Phase 6.1 — the pivot's kind label + summary for the Find
+    /// Similar Objects dialog's header rows. The PCB engine's
+    /// selection is authoritative when a PCB editor is active (its
+    /// kinds include Pad/Track/Via/Zone); otherwise the schematic
+    /// canvas selection. Falls back to a generic "Object" label when
+    /// the uuid matches nothing (the pivot was deleted while the
+    /// dialog was open).
+    pub(crate) fn find_similar_pivot_info(&self, uuid: uuid::Uuid) -> (String, String) {
+        if let Some(engine) = self.active_pcb_engine()
+            && let Some(item) = engine.selected_items().iter().find(|i| i.uuid == uuid)
+        {
+            let kind = match item.kind {
+                oxide_engine::SelectedPcbKind::Footprint => "Footprint",
+                oxide_engine::SelectedPcbKind::Pad => "Pad",
+                oxide_engine::SelectedPcbKind::Segment => "Track",
+                oxide_engine::SelectedPcbKind::Via => "Via",
+                oxide_engine::SelectedPcbKind::Zone => "Polygon Pour",
+                oxide_engine::SelectedPcbKind::Graphic => "Graphic",
+            };
+            let summary = item.name.clone().unwrap_or_default();
+            return (kind.to_string(), summary);
+        }
+        if let Some(snapshot) = self.active_render_snapshot() {
+            if let Some(sym) = snapshot.symbols.iter().find(|s| s.uuid == uuid) {
+                let summary = [sym.reference.as_str(), sym.value.as_str()]
+                    .iter()
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" — ");
+                return ("Symbol".to_string(), summary);
+            }
+            if snapshot.wires.iter().any(|w| w.uuid == uuid) {
+                return ("Wire".to_string(), String::new());
+            }
+        }
+        ("Object".to_string(), String::new())
+    }
+
     /// J5 Cross Select Mode (PCB → schematic): mirror the selected PCB
     /// footprints' reference designators into the schematic selection.
     pub(crate) fn mirror_cross_selection_from_pcb(&mut self) {
@@ -631,6 +668,7 @@ impl Oxide {
                 .clear_overlay_cache();
             self.update_selection_info();
             self.mirror_cross_selection_from_schematic();
+            self.center_camera_on_selected();
             return;
         }
 
@@ -657,6 +695,7 @@ impl Oxide {
             }]);
             self.interaction_state.pcb_canvas.clear_content_cache();
             self.mirror_cross_selection_from_pcb();
+            self.center_camera_on_selected();
             return;
         }
 
@@ -664,6 +703,81 @@ impl Oxide {
             "QuickNav: no active document to select '{class_key}' {} in",
             uuid
         ));
+    }
+
+    /// Phase 6.4 — centre the active canvas camera on the first
+    /// selected object (Altium's Navigator/QuickNav jumps to the
+    /// object it selects). Layer-less geometry falls through: an
+    /// unknown uuid simply does not move the camera.
+    pub(crate) fn center_camera_on_selected(&mut self) {
+        if let Some(engine) = self.active_pcb_engine() {
+            let Some(item) = engine.selected_items().first().cloned() else {
+                return;
+            };
+            if let Some(board) = self.active_pcb() {
+                use oxide_engine::pcb::SelectedPcbKind;
+                let pos: Option<(f64, f64)> = match item.kind {
+                    SelectedPcbKind::Footprint => board
+                        .footprints
+                        .iter()
+                        .find(|f| f.uuid == item.uuid)
+                        .map(|f| (f.position.x, f.position.y)),
+                    SelectedPcbKind::Pad => board.footprints.iter().find_map(|f| {
+                        f.pads.iter().find(|p| p.uuid == item.uuid).map(|pad| {
+                            let a = f.rotation.to_radians();
+                            (
+                                f.position.x + pad.position.x * a.cos() - pad.position.y * a.sin(),
+                                f.position.y + pad.position.x * a.sin() + pad.position.y * a.cos(),
+                            )
+                        })
+                    }),
+                    SelectedPcbKind::Via => board
+                        .vias
+                        .iter()
+                        .find(|v| v.uuid == item.uuid)
+                        .map(|v| (v.position.x, v.position.y)),
+                    _ => None,
+                };
+                if let Some((x, y)) = pos {
+                    self.interaction_state
+                        .pcb_canvas
+                        .center_on_world(x as f32, y as f32);
+                    self.interaction_state.pcb_canvas.clear_bg_cache();
+                    self.interaction_state.pcb_canvas.clear_content_cache();
+                }
+            }
+            return;
+        }
+        if let Some(sheet) = self.active_render_snapshot() {
+            let Some(sel) = self
+                .interaction_state
+                .active_canvas()
+                .selected
+                .first()
+                .copied()
+            else {
+                return;
+            };
+            use oxide_types::schematic::SelectedKind;
+            let pos: Option<(f64, f64)> = match sel.kind {
+                SelectedKind::Symbol => sheet
+                    .symbols
+                    .iter()
+                    .find(|s| s.uuid == sel.uuid)
+                    .map(|s| (s.position.x, s.position.y)),
+                SelectedKind::Wire => sheet
+                    .wires
+                    .iter()
+                    .find(|w| w.uuid == sel.uuid)
+                    .map(|w| ((w.start.x + w.end.x) * 0.5, (w.start.y + w.end.y) * 0.5)),
+                _ => None,
+            };
+            if let Some((x, y)) = pos {
+                self.interaction_state
+                    .active_canvas_mut()
+                    .center_on_world(x as f32, y as f32);
+            }
+        }
     }
 }
 

@@ -118,11 +118,19 @@ fn view_selected_footprint_properties<'a>(
     let uuid = fp.uuid;
     let mut col = Column::new().spacing(4).padding(8).width(Length::Fill);
 
-    // Header — the selected object's identity.
+    // Header — the selected object's identity. Phase 6.4: clicking
+    // it cross-probes the camera onto the footprint (Altium's
+    // Properties-header double-click focus, as a single click since
+    // iced buttons have no double-click event).
     col = col.push(
-        text(format!("Footprint {}", fp.reference))
-            .size(12)
-            .color(primary),
+        button(
+            text(format!("Footprint {}", fp.reference))
+                .size(12)
+                .color(primary),
+        )
+        .style(button::text)
+        .padding([0, 0])
+        .on_press(PanelMsg::FocusSelectedFootprint(uuid)),
     );
 
     // Identity section — inline-editable (Altium edits in place).

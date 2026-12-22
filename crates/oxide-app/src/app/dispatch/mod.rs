@@ -54,6 +54,7 @@ impl Oxide {
             Message::Edit(msg) => self.dispatch_edit_message(msg),
             Message::File(msg) => self.dispatch_file_message(msg),
             Message::FilePicker(msg) => self.dispatch_file_picker_message(msg),
+            Message::FindSimilar(msg) => self.dispatch_find_similar_message(msg),
             Message::Export(msg) => self.dispatch_export_message(msg),
             Message::PrintPreview(msg) => self.dispatch_print_preview_message(msg),
             Message::BomPreview(msg) => self.dispatch_bom_preview_message(msg),

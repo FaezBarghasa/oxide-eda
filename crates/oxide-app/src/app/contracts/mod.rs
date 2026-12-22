@@ -63,6 +63,10 @@ pub enum Message {
     /// fallback for portal-less Linux). Routed to
     /// `dispatch_file_picker_message`.
     FilePicker(FilePickerMsg),
+    /// Find Similar Objects modal message family (Phase 6.1 — Altium's
+    /// Shift+F property-checklist dialog). Routed to
+    /// `dispatch_find_similar_message`.
+    FindSimilar(FindSimilarMsg),
     /// Edit-command message family (ADR-0001 D3). Namespaced under
     /// `Message::Edit` and routed to `dispatch_edit_message`.
     Edit(EditMsg),

@@ -55,7 +55,14 @@ impl PanelPosition {
             | PanelKind::FootprintLibrary
             | PanelKind::Copilot
             | PanelKind::AiDiff
-            | PanelKind::History => PanelPosition::Right,
+            | PanelKind::History
+            // S2/S3/S4 — AD docks the PCB panel, the undo surface, the
+            // multi-board system and the testpoint manager on the right
+            // of the design space.
+            | PanelKind::Pcb
+            | PanelKind::UndoList
+            | PanelKind::MultiBoard
+            | PanelKind::TestpointManager => PanelPosition::Right,
         }
     }
 }

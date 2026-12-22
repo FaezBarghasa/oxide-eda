@@ -649,7 +649,7 @@ impl Oxide {
             .unwrap_or_else(iced::window::Id::unique);
         let menu_ctx = self.menu_context_for(main_window);
         let entries = crate::menu_bar::alt_menu_entries(root, &menu_ctx);
-        let (x, panel_w) = crate::menu_bar::alt_menu_geometry(root, &menu_ctx);
+        let (x, panel_w) = crate::menu_bar::alt_menu_geometry(root);
         let tokens = &self.document_state.panel_ctx.tokens;
         let panel = oxide_widgets::active_bar_dropdown::view(entries, tokens, Some(panel_w))
             .map(Message::Menu);

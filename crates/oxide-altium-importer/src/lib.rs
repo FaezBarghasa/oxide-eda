@@ -31,6 +31,7 @@ pub use verification::{VerificationReport, verify_pcb_board, verify_schematic_sh
 use std::path::Path;
 
 /// High-level file loader: detect format by extension and import.
+#[derive(Debug)]
 pub enum AltiumImportResult {
     Schematic(oxide_types::schematic::SchematicSheet),
     Pcb(oxide_types::pcb::PcbBoard),

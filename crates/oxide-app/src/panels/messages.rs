@@ -652,6 +652,10 @@ pub enum PanelMsg {
     RotateFootprintCmd(uuid::Uuid),
     /// Delete the footprint (PcbCommand::DeleteFootprint).
     DeleteFootprintCmd(uuid::Uuid),
+    /// Phase 6.4 — centre the canvas camera on the selected
+    /// footprint (Altium's cross-probe: clicking the object's
+    /// identity header focuses it in the design space).
+    FocusSelectedFootprint(uuid::Uuid),
     /// Toggle a symbol's mirror_x.
     ToggleSymbolMirrorX(uuid::Uuid),
     /// Toggle a symbol's mirror_y.
@@ -1122,6 +1126,33 @@ pub enum PanelMsg {
     ApplyRuleProfile(String),
     /// Run manufacturing output job batch ("gerber", "drill", "ipc2581", "odbpp").
     OutputJobsRunBatch(String),
+    /// S2 — PCB panel: switch the active mode from the panel's
+    /// dropdown (payload = the mode NAME from `PCB_PANEL_MODES`).
+    PcbSetModeByName(String),
+    /// S2 — PCB panel: click a row → select the object in the canvas
+    /// and focus the camera (AD panel semantics). `kind` is the focus
+    /// kind ("net" | "component" | "zone" | "via" | "segment").
+    PcbFocusItem {
+        kind: String,
+        uuid: uuid::Uuid,
+    },
+    /// S3 — Undo List: undo-to-here. Payload = the step's index from
+    /// the OLDEST end; everything after it is undone.
+    UndoListJump(usize),
+    /// S3 — Undo List: single-step undo (`redo: false`) or redo
+    /// (`redo: true`).
+    UndoListStep {
+        redo: bool,
+    },
+    /// S4.7 — MultiBoard panel: link every loaded project's PCB file
+    /// into one P18 logical system.
+    MultiBoardLinkOpenBoards,
+    /// S4.7 — MultiBoard panel: probe cross-board connections through
+    /// the system's links.
+    MultiBoardProbe,
+    /// S4.8 — Testpoint Manager: focus a testpoint candidate pad in
+    /// the canvas.
+    TestpointFocus(uuid::Uuid),
     /// No-op placeholder for unimplemented UI controls.
     Noop,
 }

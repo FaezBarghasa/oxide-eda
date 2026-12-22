@@ -9437,6 +9437,7 @@ dependencies = [
  "oxide-library",
  "oxide-net",
  "oxide-physics",
+ "oxide-rf",
  "oxide-types",
  "serde",
  "serde_json",

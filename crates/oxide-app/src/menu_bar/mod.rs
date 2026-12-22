@@ -123,6 +123,10 @@ pub enum MenuMessage {
     Duplicate,
     Find,
     Replace,
+    /// Phase 6.1 — Edit ▸ Find Similar Objects… (Altium's Shift+F
+    /// property checklist). Opens the `FindSimilarDialog` seeded from
+    /// the pivot selection; the dialog itself owns the matching.
+    FindSimilarObjects,
     // View
     ZoomIn,
     ZoomOut,
@@ -225,6 +229,19 @@ pub enum MenuMessage {
     PlacePcbPad,
     PlacePcbPolygon,
     RepourPolygons,
+    // ── S4 (seamless-UX plan) — engine→GUI surfaces ──
+    /// Route ▸ Back-drill High-Speed Vias… — `oxide-physics`
+    /// back-drill summary over the board's vias + stackup.
+    RouteBackdrill,
+    /// Route ▸ Stitch Vias on Net — stitching vias at the selected
+    /// net's segment junctions.
+    RouteStitchVias,
+    /// Design ▸ Split Planes… — opens the PCB panel in SplitPlane mode
+    /// (the split-plane editor's list surface).
+    DesignSplitPlanes,
+    /// Design ▸ Panelize Board… — `oxide-output` step-&-repeat
+    /// panelization (rails, tooling holes, fiducials, V-scores).
+    DesignPanelize,
 }
 
 /// Context passed into `view` so each menu leaf can decide whether to
@@ -386,7 +403,7 @@ fn shortcut_for(ctx: &MenuContext, command_id: &str, fallback: &str) -> Option<S
 /// under the right root button; the width is the standard dropdown
 /// width. Kept next to [`MENU_ROOT_LABELS`] because both encode the
 /// menu bar's geometry.
-pub fn alt_menu_geometry(root: &str, ctx: &MenuContext) -> (f32, f32) {
+pub fn alt_menu_geometry(root: &str) -> (f32, f32) {
     // Same constants as `approx_menu_bar_width` — the overlay must
     // track the bar's real layout, not its own estimate.
     const PER_BTN_PADDING: f32 = 12.0;
@@ -394,15 +411,12 @@ pub fn alt_menu_geometry(root: &str, ctx: &MenuContext) -> (f32, f32) {
     const CHROME_LEFT_PAD: f32 = 8.0;
     const WORDMARK_TO_MENU_GAP: f32 = 8.0;
 
-    // Rendered order — mirrors `view()`'s root assembly.
-    let mut roots: Vec<&str> = vec!["File", "Edit", "View"];
-    if ctx.has_schematic || ctx.has_pcb || ctx.has_symbol_editor || ctx.has_footprint_editor {
-        roots.push("Place");
-    }
-    if ctx.has_pcb {
-        roots.push("Route");
-    }
-    roots.extend(["Design", "Tools", "Window", "Help"]);
+    // Rendered order — mirrors `view()`'s root assembly (roots are
+    // unconditional: Place/Route render with greyed stub items until
+    // a matching document is loaded).
+    let roots: Vec<&str> = vec![
+        "File", "Edit", "View", "Place", "Route", "Design", "Tools", "Window", "Help",
+    ];
 
     let mut x = CHROME_LEFT_PAD + WORDMARK_LOGICAL_W + WORDMARK_TO_MENU_GAP;
     for r in &roots {

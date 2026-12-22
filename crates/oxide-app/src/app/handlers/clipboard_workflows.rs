@@ -195,7 +195,7 @@ impl Oxide {
         self.handle_paste_with_offset(5.08, 5.08);
     }
 
-    fn handle_paste_with_offset(&mut self, offset_x: f64, offset_y: f64) {
+    pub(crate) fn handle_paste_with_offset(&mut self, offset_x: f64, offset_y: f64) {
         if self.has_active_schematic() {
             let mut commands = Vec::new();
             for w in &self.interaction_state.clipboard_wires {

@@ -101,6 +101,19 @@ impl Oxide {
             crate::panels::PanelMsg::DeleteFootprintCmd(uuid) => {
                 self.apply_pcb_command(oxide_engine::PcbCommand::DeleteFootprint { uuid: *uuid });
             }
+            crate::panels::PanelMsg::FocusSelectedFootprint(uuid) => {
+                // Phase 6.4 — cross-probe the camera onto the
+                // footprint (Altium's Properties-header focus).
+                if let Some(engine) = self.active_pcb_engine()
+                    && let Some(fp) = engine.board().footprints.iter().find(|f| f.uuid == *uuid)
+                {
+                    self.interaction_state
+                        .pcb_canvas
+                        .center_on_world(fp.position.x as f32, fp.position.y as f32);
+                    self.interaction_state.pcb_canvas.clear_bg_cache();
+                    self.interaction_state.pcb_canvas.clear_content_cache();
+                }
+            }
             crate::panels::PanelMsg::ToggleSymbolMirrorX(uuid) => {
                 self.apply_engine_command(
                     oxide_engine::Command::MirrorSelection {

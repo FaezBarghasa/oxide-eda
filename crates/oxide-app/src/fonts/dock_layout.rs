@@ -105,6 +105,10 @@ fn panel_kind_key(k: crate::panels::PanelKind) -> &'static str {
         SimulationDashboard => "simulation_dashboard",
         Harness => "harness",
         Repl => "repl",
+        Pcb => "pcb",
+        UndoList => "undo_list",
+        MultiBoard => "multi_board",
+        TestpointManager => "testpoint_manager",
     }
 }
 

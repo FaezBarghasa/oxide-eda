@@ -91,7 +91,12 @@ pub struct PcbCanvas {
     /// copy in the widget `State`, the CPU background/grid, the CPU content
     /// path and the GPU shader program are read off one value and can never
     /// drift out of sync.
-    camera: std::cell::RefCell<Camera>,
+    pub camera: std::cell::RefCell<Camera>,
+    /// S1 — mirror of `UiState::negative_view` for the draw path (the
+    /// canvas widget borrows `PcbCanvas`, never `Oxide`).
+    pub negative_view: bool,
+    /// S1 — mirror of `UiState::translucent` for the draw path.
+    pub translucent: bool,
     pub pending_fit: std::cell::Cell<Option<Rectangle>>,
     pub grid_visible: bool,
     /// Effective (live) PCB GPU-render flag. When true, `draw` skips the CPU
@@ -195,6 +200,8 @@ impl PcbCanvas {
             pending_fit: std::cell::Cell::new(None),
             grid_visible: true,
             gpu_render: false,
+            negative_view: false,
+            translucent: false,
             theme_bg: crate::render_config::to_iced(&colors.background),
             theme_grid: crate::render_config::to_iced(&colors.grid),
             canvas_colors: colors,
@@ -2047,7 +2054,18 @@ impl canvas::Program<Message> for PcbCanvas {
         // Single read of the sole camera home; both the background/grid cache
         // and the content cache below project from this one value.
         let bg = self.bg_cache.draw(renderer, bounds.size(), |frame| {
-            frame.fill_rectangle(iced::Point::ORIGIN, bounds.size(), self.theme_bg);
+            // S1 (`N` negative view): the background inverts, AD-style.
+            let bg_color = if self.negative_view {
+                Color {
+                    r: 1.0 - self.theme_bg.r,
+                    g: 1.0 - self.theme_bg.g,
+                    b: 1.0 - self.theme_bg.b,
+                    a: self.theme_bg.a,
+                }
+            } else {
+                self.theme_bg
+            };
+            frame.fill_rectangle(iced::Point::ORIGIN, bounds.size(), bg_color);
 
             if self.grid_visible {
                 let step = (self.visible_grid_mm as f32 * camera.scale).max(8.0);
@@ -2779,6 +2797,19 @@ impl canvas::Program<Message> for PcbCanvas {
             if let Some(snapshot) = self.active_renderer_snapshot() {
                 let scene = self.build_scene(snapshot);
                 draw_scene(frame, &scene, &camera, bounds);
+                // S1 (`Shift+T` translucent display): wash the content
+                // with a semi-transparent background pass so overlapping
+                // objects read through each other, AD-style.
+                if self.translucent {
+                    frame.fill_rectangle(
+                        iced::Point::ORIGIN,
+                        bounds.size(),
+                        Color {
+                            a: 0.45,
+                            ..self.theme_bg
+                        },
+                    );
+                }
             }
         });
 

@@ -506,8 +506,7 @@ impl Oxide {
                 self.interaction_state.pcb_canvas.clear_bg_cache();
             }
             crate::panels::PanelMsg::ToggleSnapHotspots => {
-                self.ui_state.snap_hotspots = !self.ui_state.snap_hotspots;
-                self.document_state.panel_ctx.snap_hotspots = self.ui_state.snap_hotspots;
+                self.cycle_hotspot_snap();
             }
             crate::panels::PanelMsg::SetUiFont(name) => {
                 self.ui_state.ui_font_name = name.clone();
@@ -1960,10 +1959,183 @@ impl Oxide {
                 crate::diagnostics::log_info(&status);
                 self.document_state.panel_ctx.outjob_last_status = Some(status);
             }
+            // ── S2 — PCB panel (13-mode primitives hub) ──
+            crate::panels::PanelMsg::PcbSetModeByName(name) => {
+                if let Some(idx) = crate::panels::pcb::PCB_PANEL_MODES
+                    .iter()
+                    .position(|m| *m == name.as_str())
+                {
+                    self.interaction_state.pcb_panel_mode = idx;
+                    self.refresh_panel_ctx();
+                }
+            }
+            crate::panels::PanelMsg::PcbFocusItem { kind, uuid } => {
+                self.handle_pcb_focus_item(kind, *uuid);
+            }
+            // ── S3 — Undo List panel ──
+            crate::panels::PanelMsg::UndoListJump(idx) => {
+                if let Some(engine) = self.active_pcb_engine_mut() {
+                    engine.undo_to_step(idx + 1);
+                }
+                self.interaction_state.pcb_canvas.clear_content_cache();
+                self.interaction_state.pcb_canvas.clear_bg_cache();
+                self.refresh_panel_ctx();
+            }
+            crate::panels::PanelMsg::UndoListStep { redo } => {
+                if let Some(engine) = self.active_pcb_engine_mut() {
+                    if *redo {
+                        drop(engine.redo());
+                    } else {
+                        drop(engine.undo());
+                    }
+                }
+                self.interaction_state.pcb_canvas.clear_content_cache();
+                self.interaction_state.pcb_canvas.clear_bg_cache();
+                self.refresh_panel_ctx();
+            }
+            // ── S4.7 — MultiBoard panel ──
+            crate::panels::PanelMsg::MultiBoardLinkOpenBoards => {
+                self.handle_multiboard_link_open_boards();
+            }
+            crate::panels::PanelMsg::MultiBoardProbe => {
+                self.handle_multiboard_probe();
+            }
+            // ── S4.8 — Testpoint Manager ──
+            crate::panels::PanelMsg::TestpointFocus(uuid) => {
+                self.handle_testpoint_focus(*uuid);
+            }
             _ => return None,
         }
 
         Some(follow)
+    }
+
+    /// S4.7 — build the P18 logical-system manifest from every loaded
+    /// project that carries a PCB file, and store it for the panel.
+    fn handle_multiboard_link_open_boards(&mut self) {
+        let mut system =
+            oxide_types::multiboard_system::MultiBoardSystem::new("Open-boards system");
+        for project in &self.document_state.projects {
+            if let Some(pcb) = project.data.pcb_file.as_ref() {
+                let path = std::path::Path::new(&project.data.dir).join(pcb);
+                system.add_board(oxide_types::multiboard_system::BoardTarget {
+                    board_id: project.data.name.clone(),
+                    label: project.data.name.clone(),
+                    source: path.display().to_string(),
+                });
+            }
+        }
+        let count = system.boards.len();
+        self.document_state.multiboard_system = Some(system);
+        crate::diagnostics::log_info(format!(
+            "MultiBoard: linked {count} board(s) into one logical system \
+             (inter-board net links + cross-board probing available)."
+        ));
+        self.refresh_panel_ctx();
+    }
+
+    /// S4.7 — cross-board probe: validate the manifest, propagate nets
+    /// through the links, and report the result to the Messages panel.
+    fn handle_multiboard_probe(&mut self) {
+        let Some(system) = self.document_state.multiboard_system.as_ref() else {
+            return;
+        };
+        let nets = system.propagate_nets();
+        let status = match system.validate() {
+            Ok(()) => format!(
+                "MultiBoard probe: manifest valid — {} board(s), {} link(s), \
+                 {} propagated net(s).",
+                system.boards.len(),
+                system.links.len(),
+                nets.len()
+            ),
+            Err(e) => format!("MultiBoard probe: invalid manifest — {e}"),
+        };
+        crate::diagnostics::log_info(&status);
+        self.refresh_panel_ctx();
+    }
+
+    /// S4.8 — testpoint row click: select the pad's footprint and
+    /// centre the camera on the pad position.
+    fn handle_testpoint_focus(&mut self, uuid: uuid::Uuid) {
+        let position: Option<(f64, f64)> = {
+            let Some(engine) = self.active_pcb_engine() else {
+                return;
+            };
+            engine.board().footprints.iter().find_map(|fp| {
+                fp.pads
+                    .iter()
+                    .find(|p| p.uuid == uuid)
+                    .map(|p| (p.position.x, p.position.y))
+            })
+        };
+        if let Some(engine) = self.active_pcb_engine_mut() {
+            let item = oxide_engine::SelectedPcbItem {
+                uuid,
+                kind: oxide_engine::SelectedPcbKind::Pad,
+                name: None,
+            };
+            engine.set_selection(vec![item]);
+        }
+        if let Some((x, y)) = position {
+            let mut cam = self.interaction_state.pcb_canvas.camera.borrow_mut();
+            cam.center_on_world(x as f32, y as f32);
+            drop(cam);
+            self.interaction_state.pcb_canvas.clear_content_cache();
+            self.interaction_state.pcb_canvas.clear_bg_cache();
+        }
+        self.refresh_panel_ctx();
+    }
+
+    /// S2 — PCB panel row click: select the object in the engine and
+    /// centre the camera on it (AD's panel semantics — the list drives
+    /// the canvas, never the other way round).
+    fn handle_pcb_focus_item(&mut self, kind: &str, uuid: uuid::Uuid) {
+        // Position lookup + engine selection, in two borrows.
+        let position: Option<(f64, f64)> = {
+            let Some(engine) = self.active_pcb_engine() else {
+                return;
+            };
+            let board = engine.board();
+            match kind {
+                "component" => board
+                    .footprints
+                    .iter()
+                    .find(|f| f.uuid == uuid)
+                    .map(|f| (f.position.x, f.position.y)),
+                "zone" => board.zones.iter().find(|z| z.uuid == uuid).map(|z| {
+                    let (sx, sy) = z
+                        .outline
+                        .iter()
+                        .fold((0.0, 0.0), |(ax, ay), p| (ax + p.x, ay + p.y));
+                    let n = z.outline.len().max(1) as f64;
+                    (sx / n, sy / n)
+                }),
+                _ => None,
+            }
+        };
+        if let Some(engine) = self.active_pcb_engine_mut() {
+            let item = oxide_engine::SelectedPcbItem {
+                uuid,
+                kind: match kind {
+                    "component" => oxide_engine::SelectedPcbKind::Footprint,
+                    "zone" => oxide_engine::SelectedPcbKind::Zone,
+                    "via" => oxide_engine::SelectedPcbKind::Via,
+                    "segment" => oxide_engine::SelectedPcbKind::Segment,
+                    _ => oxide_engine::SelectedPcbKind::Graphic,
+                },
+                name: None,
+            };
+            engine.set_selection(vec![item]);
+        }
+        if let Some((x, y)) = position {
+            let mut cam = self.interaction_state.pcb_canvas.camera.borrow_mut();
+            cam.center_on_world(x as f32, y as f32);
+            drop(cam);
+            self.interaction_state.pcb_canvas.clear_content_cache();
+            self.interaction_state.pcb_canvas.clear_bg_cache();
+        }
+        self.refresh_panel_ctx();
     }
 }
 

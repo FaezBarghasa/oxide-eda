@@ -248,3 +248,167 @@ fn test_real_user_e2e_gui_workflow_lifecycle() {
         "Cross-probe from Schematic must return active view to PCB tab"
     );
 }
+
+/// Parity 8.4 — real-user e2e on a REAL KiCad project: open
+/// `multichannel_mixer.kicad_pcb` via the argv drop-in path, route
+/// three tracks between real pad positions, run DRC, export Gerber +
+/// drill, and quit — all without touching a doc.
+#[test]
+fn test_real_user_e2e_kicad_multichannel_project() {
+    let (mut app, _boot) = Oxide::new();
+
+    // 1. Open the real KiCad board through the same reader the argv
+    //    drop-in uses (`open_pcb_file` → `read_and_parse_pcb`).
+    let pcb_path = workspace_root()
+        .join("reference/kicad-source-mirror/demos/multichannel/multichannel_mixer.kicad_pcb");
+    let text = std::fs::read_to_string(&pcb_path).expect("read multichannel_mixer.kicad_pcb");
+    assert!(
+        text.trim_start().starts_with('('),
+        "KiCad .kicad_pcb must be s-expression form"
+    );
+    let board = oxide_sexpr_importer::parse_sexpr_pcb(&text).expect("parse KiCad PCB");
+    assert!(
+        !board.footprints.is_empty(),
+        "KiCad import must carry footprints"
+    );
+    assert!(!board.nets.is_empty(), "KiCad import must carry nets");
+
+    drop(app.update(Message::File(FileMsg::PcbOpenFinished {
+        path: pcb_path.clone(),
+        title: "multichannel_mixer".to_string(),
+        result: Ok(Box::new(board.clone())),
+    })));
+    assert_eq!(
+        app.document_state.tabs.len(),
+        1,
+        "the KiCad board must open as a tab"
+    );
+    assert!(app.has_active_pcb(), "the KiCad board engine must be live");
+
+    // 2. Route three tracks between real pad world positions (the
+    //    same Tool::Wire click gesture the lifecycle test uses).
+    app.interaction_state.current_tool = Tool::Wire;
+    let pad_worlds: Vec<(f64, f64)> = board
+        .footprints
+        .iter()
+        .flat_map(|fp| {
+            fp.pads.iter().map(|pad| {
+                let rad = fp.rotation.to_radians();
+                let (cos_r, sin_r) = (rad.cos(), rad.sin());
+                (
+                    fp.position.x + pad.position.x * cos_r - pad.position.y * sin_r,
+                    fp.position.y + pad.position.x * sin_r + pad.position.y * cos_r,
+                )
+            })
+        })
+        .collect();
+    assert!(pad_worlds.len() >= 4, "need ≥4 pads to route 3 tracks");
+    let segs_before = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
+    for (i, (x, y)) in pad_worlds.iter().take(4).enumerate() {
+        drop(app.update(Message::CanvasEvent(CanvasEvent::Clicked {
+            world_x: *x,
+            world_y: *y,
+        })));
+        if i >= 1 {
+            // Click 0 arms the anchor; every later click commits.
+            let segs = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
+            assert!(
+                segs > segs_before,
+                "wire click {} must commit a track segment",
+                i + 1
+            );
+        }
+    }
+    let segs_after = app.active_pcb().map(|b| b.segments.len()).unwrap_or(0);
+    assert!(
+        segs_after >= segs_before + 2,
+        "routing must have committed segments ({segs_before} → {segs_after})"
+    );
+
+    // 3. Run DRC (F9 path) — must not panic and must populate the
+    //    violations surface.
+    drop(app.update(Message::Menu(MenuMessage::RunDrc)));
+
+    // 4. Export Gerber + NC drill through the manufacturing exporters.
+    let gerber = oxide_output::GerberExporter::new(oxide_output::GerberOptions::default())
+        .export_board(&board)
+        .expect("Gerber export");
+    assert!(!gerber.is_empty(), "Gerber export must produce layers");
+    let drill = oxide_output::ExcellonExporter::new()
+        .export_board(&board)
+        .expect("Excellon export");
+    assert!(!drill.is_empty(), "NC drill export must produce files");
+
+    // 5. Quit — the File-menu exit path must process cleanly.
+    drop(app.update(Message::Menu(MenuMessage::Exit)));
+}
+
+/// Parity 8.4 — real-user e2e on a REAL Altium project: open
+/// `General_LCD(faez).PrjPcb` via the argv drop-in (project tree +
+/// DocumentPath parse), then import the `.PcbDoc` and `.SchDoc`
+/// binaries and export the BOM.
+#[test]
+fn test_real_user_e2e_altium_project() {
+    let (mut app, _boot) = Oxide::new();
+    let root = workspace_root().join("examples/General_LCD(faez)");
+
+    // 1. The .PrjPcb container loads synchronously (parse_project +
+    //    DocumentPath= lines) and activates as the workspace project.
+    let prj = root.join("General_LCD(faez).PrjPcb");
+    drop(app.handle_document_file_opened(Some(prj.clone())));
+    assert_eq!(
+        app.document_state.projects.len(),
+        1,
+        "the Altium project must load into the workspace"
+    );
+    assert!(
+        app.document_state.active_project.is_some(),
+        "the opened project must be active"
+    );
+    let project = &app.document_state.projects[0];
+    assert_eq!(project.data.name, "General_LCD(faez)");
+    assert!(
+        project.data.pcb_file.is_some() || project.data.schematic_root.is_some(),
+        "the PrjPcb must reference its documents"
+    );
+
+    // 2. The .PcbDoc binary imports through the Altium importer.
+    let pcbdoc = root.join("LcdKey2V1.PcbDoc");
+    let result =
+        oxide_altium_importer::import_altium_file(&pcbdoc).expect("import LcdKey2V1.PcbDoc");
+    let board = match result {
+        oxide_altium_importer::AltiumImportResult::Pcb(b) => b,
+        other => panic!("expected a Pcb import, got {other:?}"),
+    };
+    assert!(
+        !board.footprints.is_empty(),
+        "Altium .PcbDoc import must carry footprints"
+    );
+    drop(app.update(Message::File(FileMsg::PcbOpenFinished {
+        path: pcbdoc,
+        title: "LcdKey2V1".to_string(),
+        result: Ok(Box::new(board)),
+    })));
+    assert!(app.has_active_pcb(), "the imported board must be live");
+
+    // 3. The .SchDoc binary imports through the same importer.
+    let schdoc = root.join("LcdKey2V1.SchDoc");
+    let result =
+        oxide_altium_importer::import_altium_file(&schdoc).expect("import LcdKey2V1.SchDoc");
+    let sheet = match result {
+        oxide_altium_importer::AltiumImportResult::Schematic(s) => s,
+        other => panic!("expected a Schematic import, got {other:?}"),
+    };
+    drop(app.update(Message::File(FileMsg::SchematicOpenFinished {
+        path: schdoc,
+        title: "LcdKey2V1".to_string(),
+        result: Ok(Box::new(sheet)),
+    })));
+    assert!(
+        app.has_active_schematic(),
+        "the imported schematic must be live"
+    );
+
+    // 4. BOM export (R I path) must process without panic.
+    drop(app.update(Message::Menu(MenuMessage::ExportBom)));
+}

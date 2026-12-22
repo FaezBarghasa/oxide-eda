@@ -680,3 +680,13 @@ impl std::fmt::Display for Tool {
         }
     }
 }
+
+/// Arrow-key nudge direction (S1 — AD `Up/Down/Left/RightArrow` move the
+/// selection one snap-grid step).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NudgeDirection {
+    Up,
+    Down,
+    Left,
+    Right,
+}

@@ -34,7 +34,54 @@ pub struct UiState {
     pub zoom: f64,
     pub grid_size_mm: f32,
     pub visible_grid_mm: f32,
-    pub snap_hotspots: bool,
+    /// Altium object-hotspot snap scope (Shift+E cycles the three
+    /// modes; the Preferences checkbox toggles Off ↔ Current Layer).
+    pub hotspot_snap: oxide_types::snap::HotspotSnapMode,
+    // ── S1 (seamless-UX plan) — Altium display/placement-state flags ──
+    /// `N` — negative (inverted) view of the active canvas.
+    pub negative_view: bool,
+    /// `Shift+T` — translucent display mode (objects render see-through).
+    pub translucent: bool,
+    /// `Shift+V` — "previous view" stack. Every zoom/fit/center pushes
+    /// the pre-change camera; `Shift+V` pops the most recent entry.
+    /// `(offset_x, offset_y, scale)` in the camera's own f32 units.
+    pub view_back_stack: Vec<(f32, f32, f32)>,
+    /// `Shift+S` — toggle between Off and the previously selected snap
+    /// mode (the mode saved before the last off-toggle).
+    pub snap_off_toggle_prev: Option<oxide_types::snap::HotspotSnapMode>,
+    /// `R` — merge-parallel routing option.
+    pub merge_parallel: bool,
+    /// `Shift+R` — routing-conflict-resolution mode index
+    /// (0 = stop, 1 = push, 2 = ignore — cycled by the chord).
+    pub conflict_resolution_mode: u8,
+    /// `Shift+6` — differential-pair gap-cycle index while routing a
+    /// diff pair.
+    pub diffpair_gap_index: usize,
+    /// `Alt+F5` — maximize the editor surface (hide dock panels).
+    pub maximize_editor: bool,
+    /// Chord timeout: a bare single-key binding is pending fire because
+    /// a longer bound chord shares its first stroke. The subscription's
+    /// `ChordTimeout` tick resolves it (S1.1 delayed-fire).
+    pub chord_pending_single: Option<(Option<iced::window::Id>, crate::keymap::KeyStroke)>,
+    // ── S1.2 — placement/routing-state chord targets ──
+    /// `4` — via size source cycle index
+    /// (0 = User Choice, 1 = Rule Minimum, 2 = Rule Maximum).
+    pub via_size_source_index: usize,
+    /// `5` — differential-pair trace-use index while routing a pair
+    /// (0 = both members, 1 = single member).
+    pub diffpair_trace_index: usize,
+    /// `7` — routing-connection cycle index (which available connection
+    /// the current route targets).
+    pub routing_connection_index: usize,
+    /// `9` — cursor position prefers the track over the selected pad.
+    pub cursor_prefers_track: bool,
+    /// `,`/`.` — arc-radius override in mm while placing an arc
+    /// (1 mil = 0.025 mm fine steps, 10 mil = 0.254 mm coarse).
+    pub arc_radius_mm: f64,
+    /// `T` — sheet-entry IO-type toggle while moving sheet entries.
+    pub sheet_entry_io_type: bool,
+    /// `V` — reverse sheet-entry order while moving sheet entries.
+    pub sheet_entry_order_reversed: bool,
     pub ui_font_name: String,
     /// User-editable component-class registry. Loaded from
     /// `prefs.json::component_classes` at boot; falls back to
@@ -98,6 +145,10 @@ pub struct UiState {
     /// root button. A second Alt+letter, Escape, or an item click
     /// closes it. `None` = closed.
     pub alt_menu_open: Option<String>,
+    /// Phase 6.1 — the open Find Similar Objects dialog (Altium's
+    /// Shift+F property-checklist dialog). `Some` = open, seeded from
+    /// the clicked pivot object. `None` = closed.
+    pub find_similar: Option<crate::app::contracts::FindSimilarDialog>,
     /// First-run tour overlay — a single dismissible card shown only
     /// before the user has dismissed it once. Initial value is read
     /// from prefs in `bootstrap`; transitions to `false` on the first

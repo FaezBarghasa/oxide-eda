@@ -93,9 +93,39 @@ pub enum PcbCommand {
     },
 }
 
+impl PcbCommand {
+    /// S3 — human-readable step name for the Undo List panel (AD shows
+    /// named undo steps, not bare arrows).
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            PcbCommand::ReplaceBoard { .. } => "Replace Board",
+            PcbCommand::PlaceFootprint { .. } => "Place Footprint",
+            PcbCommand::MoveFootprint { .. } => "Move Footprint",
+            PcbCommand::RotateFootprint { .. } => "Rotate Footprint",
+            PcbCommand::DeleteFootprint { .. } => "Delete Footprint",
+            PcbCommand::AddSegment { .. } => "Add Track Segment",
+            PcbCommand::MoveSegment { .. } => "Move Track Segment",
+            PcbCommand::DeleteSegment { .. } => "Delete Track Segment",
+            PcbCommand::AddVia { .. } => "Add Via",
+            PcbCommand::MoveVia { .. } => "Move Via",
+            PcbCommand::DeleteVia { .. } => "Delete Via",
+            PcbCommand::AddZone { .. } => "Add Polygon Pour",
+            PcbCommand::DeleteZone { .. } => "Delete Polygon Pour",
+            PcbCommand::MoveSelection { .. } => "Move Selection",
+            PcbCommand::CommitRoute { .. } => "Commit Route",
+            PcbCommand::UncommitRoute { .. } => "Uncommit Route",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct PcbHistoryEntry {
     inverse_command: PcbCommand,
+    /// S3 (seamless-UX plan) — the forward command's human-readable
+    /// name, so the Undo List panel can show AD's named steps instead
+    /// of bare undo arrows. Carried through undo→redo round-trips so
+    /// the redo stack shows the same names.
+    command_name: &'static str,
 }
 
 /// Transactional PCB layout engine.
@@ -384,10 +414,12 @@ impl PcbEngine {
 
     /// Execute a PCB command and push its inverse to the undo stack.
     pub fn execute(&mut self, command: PcbCommand) -> Result<(), EngineError> {
+        let name = command.display_name();
         let inverse = self.apply_command(command)?;
         if let Some(inv) = inverse {
             self.history.push(PcbHistoryEntry {
                 inverse_command: inv,
+                command_name: name,
             });
             self.redo_stack.clear();
         }
@@ -405,6 +437,9 @@ impl PcbEngine {
         if let Some(redo_cmd) = inverse_for_redo {
             self.redo_stack.push(PcbHistoryEntry {
                 inverse_command: redo_cmd,
+                // Carry the original name so the Undo List shows the
+                // same step label on both stacks.
+                command_name: entry.command_name,
             });
         }
         self.generation = self.generation.wrapping_add(1);
@@ -421,10 +456,36 @@ impl PcbEngine {
         if let Some(undo_cmd) = inverse_for_undo {
             self.history.push(PcbHistoryEntry {
                 inverse_command: undo_cmd,
+                command_name: entry.command_name,
             });
         }
         self.generation = self.generation.wrapping_add(1);
         Ok(true)
+    }
+
+    /// S3 — named undo-step labels, oldest first. The Undo List panel
+    /// reverses this for AD's newest-first display.
+    pub fn history_names(&self) -> Vec<&'static str> {
+        self.history.iter().map(|e| e.command_name).collect()
+    }
+
+    /// S3 — redo-stack labels, oldest first.
+    pub fn redo_names(&self) -> Vec<&'static str> {
+        self.redo_stack.iter().map(|e| e.command_name).collect()
+    }
+
+    /// S3 — AD Undo-List "undo to here": pop entries until the history
+    /// holds exactly `keep` steps (everything after the clicked step is
+    /// undone). Returns the number of undo transactions applied.
+    pub fn undo_to_step(&mut self, keep: usize) -> usize {
+        let mut applied = 0;
+        while self.history.len() > keep {
+            match self.undo() {
+                Ok(true) => applied += 1,
+                _ => break,
+            }
+        }
+        applied
     }
 
     /// Internal command applier, returns the inverse command for undo/redo.

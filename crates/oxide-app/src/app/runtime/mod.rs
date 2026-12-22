@@ -34,7 +34,7 @@ impl Oxide {
         self.document_state.panel_ctx.snap_enabled = self.ui_state.snap_enabled;
         self.document_state.panel_ctx.grid_size_mm = self.ui_state.grid_size_mm;
         self.document_state.panel_ctx.visible_grid_mm = self.ui_state.visible_grid_mm;
-        self.document_state.panel_ctx.snap_hotspots = self.ui_state.snap_hotspots;
+        self.document_state.panel_ctx.hotspot_snap = self.ui_state.hotspot_snap;
         self.sync_diagnostics_panel_ctx();
 
         // Re-resolve the History panel's active path; on change, bump

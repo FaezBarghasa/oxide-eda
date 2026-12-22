@@ -210,8 +210,12 @@ fn temp_prefs_path() -> (TempDir, PathBuf) {
 #[test]
 fn prefs_theme_round_trip_through_json() {
     let (_tmp, path) = temp_prefs_path();
-    // Default when missing.
-    assert_eq!(oxide_app::fonts::read_theme_pref_at(&path), ThemeId::Oxide);
+    // Default when missing: AltiumDark (the user's re-decision — a
+    // fresh config matches the dark Altium surface they live in).
+    assert_eq!(
+        oxide_app::fonts::read_theme_pref_at(&path),
+        ThemeId::AltiumDark
+    );
 
     // Each builtin theme survives a write→read cycle.
     for &theme in ThemeId::BUILTINS {
@@ -304,7 +308,12 @@ fn prefs_garbage_json_falls_back_to_defaults() {
     fs::write(&path, b"{ broken json content").unwrap();
 
     // Each read returns its default rather than panicking on parse error.
-    assert_eq!(oxide_app::fonts::read_theme_pref_at(&path), ThemeId::Oxide);
+    // The fresh default is AltiumDark (the user's re-decision), not the
+    // historic Oxide.
+    assert_eq!(
+        oxide_app::fonts::read_theme_pref_at(&path),
+        ThemeId::AltiumDark
+    );
     assert_eq!(oxide_app::fonts::read_unit_pref_at(&path), Unit::Mm);
     assert!(oxide_app::fonts::read_grid_visible_pref_at(&path));
     assert!(oxide_app::fonts::read_snap_enabled_pref_at(&path));

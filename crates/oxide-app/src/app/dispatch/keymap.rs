@@ -41,6 +41,25 @@ impl Oxide {
         let alt_root = Self::alt_menu_root_for(&stroke);
         self.ui_state.keymap_pending_sequence.push(stroke.clone());
 
+        // S1.1 — delayed single-key fire: when this stroke ALONE
+        // resolves to a command but a longer bound chord shares its
+        // first stroke, hold the fire until the chord-timeout tick
+        // (subscription) or the next stroke completes the chord.
+        // Altium's own chord behaviour — bare `R` must not shadow
+        // `R I`, and the bare key still fires if nothing follows.
+        if self.ui_state.keymap_pending_sequence.len() == 1
+            && self.ui_state.active_keymap.begins_longer_chord(&stroke)
+            && self
+                .ui_state
+                .active_keymap
+                .lookup(std::slice::from_ref(&stroke), &contexts)
+                .command
+                .is_some()
+        {
+            self.ui_state.chord_pending_single = Some((window, stroke.clone()));
+            return iced::Task::none();
+        }
+
         if let Some(task) = self.take_keymap_match(&contexts) {
             return task;
         }
@@ -113,10 +132,14 @@ impl Oxide {
 
         if let Some(command) = lookup.command.as_ref() {
             self.ui_state.keymap_pending_sequence.clear();
+            // A chord completed (or a non-conflicting single key
+            // fired) — any delayed single-key hold is stale now.
+            self.ui_state.chord_pending_single = None;
             return Some(self.dispatch_command(command, crate::app::command::CommandArgs::none()));
         }
         if lookup.matched {
             self.ui_state.keymap_pending_sequence.clear();
+            self.ui_state.chord_pending_single = None;
             return Some(Task::none());
         }
         if lookup.pending {
@@ -157,6 +180,15 @@ impl Oxide {
                 }
                 if self.has_active_pcb() {
                     contexts.push(ShortcutContext::Pcb);
+                }
+                // S1.2 — placement-state context: digit/punctuation
+                // chords (4–9 3D-body/via ops, `,`/`.` arc radius,
+                // `/` fanout, T/V sheet-entry) only resolve while a
+                // placement or routing session is live.
+                if self.document_state.panel_ctx.pre_placement.is_some()
+                    || self.interaction_state.current_tool != Tool::Select
+                {
+                    contexts.push(ShortcutContext::Placement);
                 }
                 match self
                     .document_state

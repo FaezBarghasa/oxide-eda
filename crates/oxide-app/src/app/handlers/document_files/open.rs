@@ -7,10 +7,9 @@ use anyhow::{Context, Result};
 use super::super::super::*;
 
 impl Oxide {
-    pub(crate) fn handle_document_file_opened(
-        &mut self,
-        path: Option<PathBuf>,
-    ) -> iced::Task<Message> {
+    /// `pub` so the real-user e2e tests (parity 8.4) can drive the
+    /// same argv drop-in path the bootstrap uses.
+    pub fn handle_document_file_opened(&mut self, path: Option<PathBuf>) -> iced::Task<Message> {
         let Some(path) = path else {
             return iced::Task::none();
         };
@@ -182,6 +181,12 @@ impl Oxide {
                 self.open_pcb_file(path)?
             }
             "snxsym" | "snxfpt" => self.handle_open_primitive(path),
+            // S8 — Altium OutJob (output-job definition) and the
+            // project-structure sidecar. The OutJob lists the release
+            // outputs; opening it lands the user on the OutputJobs
+            // panel with the job's outputs logged.
+            "outjob" => self.handle_open_outjob(path)?,
+            "prjpcbstructure" => self.handle_open_prjpcbstructure(path)?,
             // `.snxlib/` is a directory package — open it as a Library
             // Browser tab in the main canvas area. The handler mounts
             // the library if not already mounted and pushes the tab
@@ -621,6 +626,58 @@ impl Oxide {
         }
 
         Ok(iced::Task::batch(tasks))
+    }
+
+    /// S8 — open an Altium OutJob (INI-style output-job definition):
+    /// parse its `OutputFileName*` entries, land the user on the
+    /// OutputJobs panel, and log the job's outputs.
+    fn handle_open_outjob(&mut self, path: PathBuf) -> Result<iced::Task<Message>> {
+        let content = std::fs::read_to_string(&path)
+            .with_context(|| format!("read outjob {}", path.display()))?;
+        let mut outputs = Vec::new();
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if let Some(rest) = trimmed.strip_prefix("OutputFileName")
+                && let Some(eq) = rest.find('=')
+            {
+                let value = rest[eq + 1..].trim();
+                if !value.is_empty() {
+                    outputs.push(value.to_string());
+                }
+            }
+        }
+        let stem = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        crate::diagnostics::log_info(format!(
+            "OutJob '{stem}': {} output(s) — {}",
+            outputs.len(),
+            outputs.join(", ")
+        ));
+        self.document_state.panel_ctx.outjob_last_status = Some(format!(
+            "OutJob: {} output(s): {}",
+            outputs.len(),
+            outputs.join(", ")
+        ));
+        Ok(iced::Task::done(Message::Overlay(OverlayMsg::OpenPanel(
+            crate::panels::PanelKind::OutputJobs,
+        ))))
+    }
+
+    /// S8 — open an Altium PrjPcbStructure sidecar (the sheet-structure
+    /// tree): log the schematic-sheet references it carries.
+    fn handle_open_prjpcbstructure(&mut self, path: PathBuf) -> Result<iced::Task<Message>> {
+        let content = std::fs::read_to_string(&path)
+            .with_context(|| format!("read prjpcbstructure {}", path.display()))?;
+        let sheets = content.lines().filter(|l| l.contains(".SchDoc")).count();
+        crate::diagnostics::log_info(format!(
+            "PrjPcbStructure '{}': {} schematic-sheet reference(s).",
+            path.file_stem().unwrap_or_default().to_string_lossy(),
+            sheets
+        ));
+        Ok(iced::Task::none())
     }
 }
 

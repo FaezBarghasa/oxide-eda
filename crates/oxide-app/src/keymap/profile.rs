@@ -230,6 +230,17 @@ impl CompiledKeymap {
         }
     }
 
+    /// S1.1 — true when a LONGER bound chord shares this stroke as its
+    /// first stroke. The resolver delays a bare single-key fire while
+    /// this is true (Altium's own chord behaviour: bare `R` must not
+    /// shadow `R I`), and the chord-timeout tick resolves the pending
+    /// single key if no second stroke follows.
+    pub fn begins_longer_chord(&self, stroke: &KeyStroke) -> bool {
+        self.bindings
+            .iter()
+            .any(|binding| binding.sequence.len() > 1 && binding.sequence.first() == Some(stroke))
+    }
+
     pub fn shortcut_label(&self, command: &AppCommandId) -> Option<String> {
         // The last matching binding wins (later profile layers / sections
         // override earlier ones), hence the reversed scan.

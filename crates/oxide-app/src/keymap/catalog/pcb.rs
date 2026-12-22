@@ -229,4 +229,328 @@ pub(super) const PCB: &[CommandMetadata] = &[
         flags: CommandFlags::GUI_ONLY,
         ..CommandMetadata::DEFAULT
     },
+    // ── S1 (seamless-UX plan) — Altium display/placement chords ──────
+    // Every id here is bound in `altium.toml` and carries a bridge arm;
+    // the coverage ratchet (docs/keymap-gap-table.md §1) tracks them.
+    CommandMetadata {
+        id: "toggle_negative_view",
+        category: "view",
+        label: "Negative view",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "toggle_translucent",
+        category: "view",
+        label: "Translucent display",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "view_back",
+        category: "view",
+        label: "Previous view",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "zoom_400",
+        category: "view",
+        label: "Zoom to 400%",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "go_relative_origin",
+        category: "view",
+        label: "Relative origin",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "toggle_maximize_editor",
+        category: "view",
+        label: "Maximize editor",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "snap_off_toggle",
+        category: "select",
+        label: "Snap off / last snap",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "clear_selection_filter",
+        category: "select",
+        label: "Clear selection filter",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "nudge_selection_up",
+        category: "modify",
+        label: "Nudge selection up",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::RequiresSelection,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "nudge_selection_down",
+        category: "modify",
+        label: "Nudge selection down",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::RequiresSelection,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "nudge_selection_left",
+        category: "modify",
+        label: "Nudge selection left",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::RequiresSelection,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "nudge_selection_right",
+        category: "modify",
+        label: "Nudge selection right",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::RequiresSelection,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "convert_to_polygon",
+        category: "modify",
+        label: "Convert to polygon pour",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresSelection,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "convert_to_cutout",
+        category: "modify",
+        label: "Convert to cutout",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresSelection,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "gloss_routes",
+        category: "modify",
+        label: "Gloss selected routes",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "paste_onto_layer",
+        category: "modify",
+        label: "Paste onto current layer",
+        menu_label: None,
+        group: CommandGroup::General,
+        enable: Enablement::Always,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "toggle_merge_parallel",
+        category: "routing",
+        label: "Merge parallel tracks",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "cycle_conflict_resolution",
+        category: "routing",
+        label: "Cycle routing conflict resolution",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "cycle_favorite_width",
+        category: "routing",
+        label: "Cycle favorite track width",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "cycle_diffpair_gap",
+        category: "routing",
+        label: "Cycle differential-pair gap",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "layers_off_dialog",
+        category: "view",
+        label: "Set layers off…",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    // ── S1.2 — placement/routing-state chords (context = "placement") ──
+    CommandMetadata {
+        id: "cycle_via_size_source",
+        category: "routing",
+        label: "Cycle via size source",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "cycle_diffpair_trace",
+        category: "routing",
+        label: "Cycle differential-pair trace use",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "cycle_routing_connection",
+        category: "routing",
+        label: "Cycle routing connection",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "switch_cursor_pad_track",
+        category: "select",
+        label: "Switch cursor pad/track",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "arc_radius_decrease",
+        category: "modify",
+        label: "Decrease arc radius",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "arc_radius_increase",
+        category: "modify",
+        label: "Increase arc radius",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "arc_radius_decrease_coarse",
+        category: "modify",
+        label: "Decrease arc radius (coarse)",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "arc_radius_increase_coarse",
+        category: "modify",
+        label: "Increase arc radius (coarse)",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "toggle_sheet_entry_io_type",
+        category: "modify",
+        label: "Toggle sheet-entry IO type",
+        menu_label: None,
+        group: CommandGroup::Schematic,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "reverse_sheet_entry_order",
+        category: "modify",
+        label: "Reverse sheet-entry order",
+        menu_label: None,
+        group: CommandGroup::Schematic,
+        enable: Enablement::Always,
+        flags: CommandFlags::GUI_ONLY,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "place_fanout_via",
+        category: "routing",
+        label: "Place fanout via",
+        menu_label: None,
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
 ];

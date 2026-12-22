@@ -315,6 +315,70 @@ pub struct FilePickerState {
     pub dir: Option<PathBuf>,
 }
 
+// ─── Phase 6.1 — Find Similar Objects dialog ───────────────────
+
+/// The property facets the Find Similar Objects dialog can match on.
+/// Mirrors `oxide_types::find_similar::SimilarityCriteria` one-for-one;
+/// Altium's dialog defaults every facet to `Same` (checked).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FindSimilarFacet {
+    /// Object Kind — "find all objects of the same kind".
+    Kind,
+    /// Value / reference designator text.
+    Value,
+    /// Footprint association (PCB objects only).
+    Footprint,
+    /// Free text content.
+    Text,
+}
+
+/// The open Find Similar Objects dialog (Phase 6.1). Built from the
+/// clicked pivot object when `SelectionRequest::FindSimilar` fires
+/// (Shift+F, the context menu, or the command palette); Altium's
+/// dialog presents the pivot's attributes as a checklist with a
+/// Same/Any dropdown per row — Oxide's engine matches on the four
+/// facets above, so the checklist IS the criteria.
+#[derive(Debug, Clone)]
+pub struct FindSimilarDialog {
+    /// The pivot object's uuid — the template every match is compared
+    /// against. Never matched by designator (Altium: the reference is
+    /// the anchor, not a criterion).
+    pub pivot_uuid: uuid::Uuid,
+    /// Human label for the pivot's kind, shown in the Kind row
+    /// ("Symbol", "Track", "Footprint", …).
+    pub pivot_kind: String,
+    /// Human summary of the pivot (designator + value), shown under
+    /// the Kind row so the user knows what they are template-matching.
+    pub pivot_summary: String,
+    /// The four property-facet checkboxes (all checked = Altium default).
+    pub match_kind: bool,
+    pub match_value: bool,
+    pub match_footprint: bool,
+    pub match_text: bool,
+    /// "Select Matching" — select every matched object on OK.
+    pub select_matching: bool,
+    /// "Zoom Matching" — centre the camera on the matched objects'
+    /// bounding box on OK (PCB canvases; the SCH canvas fits itself).
+    pub zoom_matching: bool,
+}
+
+/// Message family for the Find Similar Objects dialog. Namespaced
+/// under `Message::FindSimilar`, routed to
+/// `dispatch_find_similar_message`.
+#[derive(Debug, Clone)]
+pub enum FindSimilarMsg {
+    /// Toggle one property-facet checkbox.
+    ToggleFacet(FindSimilarFacet),
+    /// Toggle the "Select Matching" checkbox.
+    ToggleSelectMatching,
+    /// Toggle the "Zoom Matching" checkbox.
+    ToggleZoomMatching,
+    /// OK — apply the criteria, act on the matches, close.
+    Apply,
+    /// Cancel / Esc / click-outside — close without acting.
+    Close,
+}
+
 /// Project lifecycle message family (ADR-0001 D3). Namespaced under
 /// `Message::Project` and routed to `dispatch_project_message`.
 #[derive(Debug, Clone)]

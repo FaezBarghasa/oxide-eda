@@ -29,6 +29,7 @@ shrink.
 | `cancel_current_tool` | Cancel current stage / exit placement mode | interactive | `Escape` | `Escape` |
 | `center_on_cursor` | Center on cursor | view | — | `F4` |
 | `center_view_at_cursor` | Center/redraw view around cursor | view | `Home` | — |
+| `clear_selection_filter` | Clear selection filter | select | `Shift+C` | — |
 | `close_active_document` | Close active document | file | `Ctrl+F4` | — |
 | `copy` | Copy | edit | `Ctrl+C` | `Ctrl+C` |
 | `copy_attributes_or_add_vertex` | Copy attributes from object under cursor or add vertex while drawing | interactive | `Insert` | — |
@@ -59,8 +60,9 @@ shrink.
 | `find_previous` | Find previous | search | — | `Shift+F3` |
 | `find_similar_objects` | Find Similar Objects | select | `Shift+F` | — |
 | `find_text` | Find text | search | `Ctrl+F` | — |
+| `go_relative_origin` | Relative origin | view | `Ctrl+End` | — |
 | `import_graphics` | Import graphics | library | — | `Ctrl+Shift+F` |
-| `measure_distance` | Measure distance | view | `Ctrl+M` | — |
+| `measure_distance` | Measure distance | view | `Shift+D`, `Ctrl+M` | — |
 | `mirror_x` | Mirror along X-axis | modify | `X` | `X` |
 | `mirror_y` | Mirror along Y-axis | modify | `Y` | `Y` |
 | `move_object` | Move object | modify | `M M`, `M` | — |
@@ -68,14 +70,19 @@ shrink.
 | `new_document` | New | file | — | `Ctrl+N` |
 | `next_document_tab` | Next open document tab | window | `Ctrl+Tab` | — |
 | `next_grid` | Next grid | view | — | `N` |
+| `nudge_selection_down` | Nudge selection down | modify | `Down` | — |
+| `nudge_selection_left` | Nudge selection left | modify | `Left` | — |
+| `nudge_selection_right` | Nudge selection right | modify | `Right` | — |
+| `nudge_selection_up` | Nudge selection up | modify | `Up` | — |
 | `open_command_palette` | Open command palette | commands | `Ctrl+K`, `Ctrl+Shift+P` | `Ctrl+Shift+P` |
 | `open_datasheet` | Open datasheet | edit | — | `D` |
 | `open_document` | Open document | file | `Ctrl+O` | `Ctrl+O` |
 | `open_grid_picker` | Open grid picker | view | — | — |
-| `open_grid_properties` | Open grid properties | view | — | — |
+| `open_grid_properties` | Open grid properties | view | `Ctrl+G` | — |
 | `open_preferences` | Open preferences | preferences | `Ctrl+,` | `Ctrl+,` |
 | `open_schematic_preferences` | Open schematic preferences | preferences | `T P` | — |
 | `paste` | Paste | edit | `Ctrl+V` | `Ctrl+V` |
+| `paste_onto_layer` | Paste onto current layer | modify | `Alt+Insert` | — |
 | `paste_special` | Paste special | edit | — | `Ctrl+Shift+V` |
 | `placement_accept` | Accept current placement or move stage | interactive | `Enter` | — |
 | `placement_properties` | Edit properties of the object being placed or moved | interactive | `Tab` | — |
@@ -106,6 +113,7 @@ shrink.
 | `toggle_cross_select_mode` | Toggle Cross Select Mode | select | `Ctrl+Shift+X` | — |
 | `toggle_electrical_grid` | Toggle electrical grid | view | `Shift+E` | — |
 | `toggle_floating_panels` | Toggle floating panels | window | `F4` | — |
+| `toggle_maximize_editor` | Maximize editor | view | `Alt+F5` | — |
 | `toggle_properties_panel` | Toggle Properties panel | panels | `F11` | — |
 | `toggle_schematic_filter_panel` | Toggle schematic filter panel | panels | `F12` | — |
 | `toggle_schematic_list_panel` | Toggle schematic list panel | panels | `Shift+F12` | — |
@@ -115,6 +123,8 @@ shrink.
 | `undo` | Undo | edit | `Ctrl+Z` | `Ctrl+Z` |
 | `undo_last_segment` | Undo last segment while drawing | interactive | — | `Backspace` |
 | `unselect_all` | Unselect all | select | — | `Ctrl+Shift+A` |
+| `view_back` | Previous view | view | `Shift+V` | — |
+| `zoom_400` | Zoom to 400% | view | `Ctrl+PageUp` | — |
 | `zoom_in_at_cursor` | Zoom in at cursor | view | `PageUp` | `F1` |
 | `zoom_out_at_cursor` | Zoom out at cursor | view | `PageDown` | `F2` |
 | `zoom_to_all_objects` | Zoom to all objects | view | `Ctrl+Home` | `Ctrl+Home` |
@@ -125,12 +135,12 @@ shrink.
 
 | command id | label | category | Altium | Classic |
 | --- | --- | --- | --- | --- |
-| `align_bottom` | Align bottom | modify | — | — |
+| `align_bottom` | Align bottom | modify | `Shift+Alt+N`, `Shift+Ctrl+B` | — |
 | `align_horizontal_centers` | Align horizontal centers | modify | — | — |
-| `align_left` | Align left | modify | — | — |
-| `align_right` | Align right | modify | — | — |
+| `align_left` | Align left | modify | `Alt+Shift+L`, `Shift+Ctrl+L` | — |
+| `align_right` | Align right | modify | `Alt+Shift+R` | — |
 | `align_to_grid` | Align to grid | modify | — | — |
-| `align_top` | Align top | modify | — | — |
+| `align_top` | Align top | modify | `Shift+Alt+I`, `Shift+Ctrl+T` | — |
 | `align_vertical_centers` | Align vertical centers | modify | — | — |
 | `annotate_schematic` | Annotate schematic | design | `T A` | — |
 | `annotate_schematic_quietly` | Annotate schematic quietly | design | `Alt+A` | `Alt+A` |
@@ -139,7 +149,7 @@ shrink.
 | `clear_all_net_colors` | Clear all net colors | view | — | — |
 | `clear_net_color` | Clear net color | view | — | — |
 | `clear_net_highlighting` | Clear net highlighting | select | — | `~` |
-| `distribute_horizontally` | Distribute horizontally | modify | — | — |
+| `distribute_horizontally` | Distribute horizontally | modify | `Shift+Ctrl+H` | — |
 | `distribute_vertically` | Distribute vertically | modify | — | — |
 | `drag` | Drag | modify | — | — |
 | `drag_selection` | Drag selection | modify | — | — |
@@ -208,6 +218,7 @@ shrink.
 | `previous_highlighted_net_item` | Previous item on highlighted net | select | — | `Shift+Tab` |
 | `previous_sheet` | Previous sheet | navigation | — | `PageUp` |
 | `reset_schematic_designators` | Reset schematic designators | design | `T A E` | — |
+| `reverse_sheet_entry_order` | Reverse sheet-entry order | modify | `V` | — |
 | `rotate_selection` | Rotate selection | modify | — | — |
 | `rotate_selection_cw` | Rotate selection c w | modify | — | — |
 | `run_erc` | Run electrical rules check | validation | `F8` | `F8` |
@@ -216,6 +227,7 @@ shrink.
 | `send_to_back_of` | Send to back of | modify | — | — |
 | `sheet_navigation_back` | Sheet navigation back | navigation | — | `Alt+Left` |
 | `sheet_navigation_forward` | Sheet navigation forward | navigation | — | `Alt+Right` |
+| `toggle_sheet_entry_io_type` | Toggle sheet-entry IO type | modify | `T` | — |
 | `tool_select` | Tool select | select | — | — |
 | `update_pcb_from_schematic` | Update PCB from schematic | pcb_sync | — | — |
 
@@ -224,21 +236,41 @@ shrink.
 | command id | label | category | Altium | Classic |
 | --- | --- | --- | --- | --- |
 | `align_components` | Align… | modify | — | — |
+| `arc_radius_decrease` | Decrease arc radius | modify | `,` | — |
+| `arc_radius_decrease_coarse` | Decrease arc radius (coarse) | modify | `Shift+,` | — |
+| `arc_radius_increase` | Increase arc radius | modify | `.` | — |
+| `arc_radius_increase_coarse` | Increase arc radius (coarse) | modify | `Shift+.` | — |
+| `convert_to_cutout` | Convert to cutout | modify | `Shift+Z` | — |
+| `convert_to_polygon` | Convert to polygon pour | modify | `Shift+X` | — |
+| `cycle_conflict_resolution` | Cycle routing conflict resolution | routing | `Shift+R` | — |
+| `cycle_diffpair_gap` | Cycle differential-pair gap | routing | `Shift+6` | — |
+| `cycle_diffpair_trace` | Cycle differential-pair trace use | routing | `5` | — |
+| `cycle_favorite_width` | Cycle favorite track width | routing | `Shift+W` | — |
 | `cycle_layer_backward` | Cycle Layer Backward | view | `Shift+PageDown` | `Shift+PageDown` |
 | `cycle_layer_forward` | Cycle Layer Forward | view | `Shift+PageUp` | `Shift+PageUp` |
-| `cycle_via_type` | Cycle via type | modify | — | — |
+| `cycle_routing_connection` | Cycle routing connection | routing | `7` | — |
+| `cycle_via_size_source` | Cycle via size source | routing | `4` | — |
+| `cycle_via_type` | Cycle via type | modify | `6`, `8` | — |
+| `gloss_routes` | Gloss selected routes | modify | `Ctrl+Alt+G` | — |
+| `layers_off_dialog` | Set layers off… | view | `K` | — |
 | `manage_bends` | Manage Bends… | modify | — | — |
 | `open_rules_wizard` | Rule wizard… | validation | `D R` | — |
+| `place_fanout_via` | Place fanout via | routing | `/` | — |
 | `place_via` | Place via | modify | `P V` | — |
 | `recall_last_layer_visibility` | Recall Last Layer Visibility | view | `Ctrl+Shift+PageUp` | `Ctrl+Shift+PageUp` |
 | `route_diff_pair` | Route differential pair | modify | — | — |
 | `route_teardrops` | Route teardrops | modify | — | — |
 | `run_drc` | Run design rule check | validation | `F9` | — |
-| `select_inside_area` | Select inside area | select | — | — |
+| `select_inside_area` | Select inside area | select | `Ctrl+B` | — |
 | `select_overlapped` | Select overlapped | select | `Shift+Tab` | — |
 | `selection_filter` | Selection filter | select | — | — |
 | `selection_memory` | Cycle selection memory | select | — | — |
+| `snap_off_toggle` | Snap off / last snap | select | `Shift+S` | — |
 | `start_length_tuning` | Start length tuning | modify | — | — |
+| `switch_cursor_pad_track` | Switch cursor pad/track | select | `9` | — |
+| `toggle_merge_parallel` | Merge parallel tracks | routing | `R` | — |
+| `toggle_negative_view` | Negative view | view | `N` | — |
+| `toggle_translucent` | Translucent display | view | `Shift+T` | — |
 | `view_layout_2d` | 2D layout mode | view | `Ctrl+Alt+2` | — |
 
 ## 3D

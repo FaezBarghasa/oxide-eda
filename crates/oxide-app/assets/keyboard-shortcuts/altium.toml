@@ -62,6 +62,65 @@ context = "global"
 "Ctrl+Alt+3" = "view_layout_3d"
 "Shift+Ctrl+G" = "toggle_visible_grid"
 
+# ── S1.1 (seamless-UX plan) — bindable-now chords ─────────────────
+# docs/keymap-gap-table.md §1: every chord whose Oxide command already
+# existed. Bare `R` shares a prefix with `R I` (BOM) — the resolver
+# delays the single-key fire until the chord timeout or the next
+# stroke, exactly like Altium's own chord handling.
+"Alt+Shift+L" = "align_left"
+"Shift+Ctrl+L" = "align_left"
+"Alt+Shift+R" = "align_right"
+"Shift+Alt+I" = "align_top"
+"Shift+Ctrl+T" = "align_top"
+"Shift+Alt+N" = "align_bottom"
+"Shift+Ctrl+B" = "align_bottom"
+"Shift+Ctrl+H" = "distribute_horizontally"
+"Up" = "nudge_selection_up"
+"Down" = "nudge_selection_down"
+"Left" = "nudge_selection_left"
+"Right" = "nudge_selection_right"
+"N" = "toggle_negative_view"
+"Shift+D" = "measure_distance"
+"Shift+T" = "toggle_translucent"
+"Shift+V" = "view_back"
+"Shift+S" = "snap_off_toggle"
+"Shift+C" = "clear_selection_filter"
+"Shift+X" = "convert_to_polygon"
+"Shift+Z" = "convert_to_cutout"
+"Ctrl+PageUp" = "zoom_400"
+"Ctrl+End" = "go_relative_origin"
+"Ctrl+G" = "open_grid_properties"
+"K" = "layers_off_dialog"
+"Ctrl+B" = "select_inside_area"
+"Ctrl+Alt+G" = "gloss_routes"
+"Alt+Insert" = "paste_onto_layer"
+"R" = "toggle_merge_parallel"
+"Shift+R" = "cycle_conflict_resolution"
+"Shift+W" = "cycle_favorite_width"
+"Shift+6" = "cycle_diffpair_gap"
+"Alt+F5" = "toggle_maximize_editor"
+
+[[keyboard_shortcuts.sections]]
+context = "placement"
+
+# S1.2 — placement/routing-state chords: live only while a placement or
+# routing session is active (the resolver pushes ShortcutContext::Placement
+# when `pre_placement` is set or the tool isn't Select).
+[keyboard_shortcuts.sections.bindings]
+"," = "arc_radius_decrease"
+"." = "arc_radius_increase"
+"Shift+," = "arc_radius_decrease_coarse"
+"Shift+." = "arc_radius_increase_coarse"
+"4" = "cycle_via_size_source"
+"5" = "cycle_diffpair_trace"
+"6" = "cycle_via_type"
+"7" = "cycle_routing_connection"
+"8" = "cycle_via_type"
+"9" = "switch_cursor_pad_track"
+"/" = "place_fanout_via"
+"T" = "toggle_sheet_entry_io_type"
+"V" = "reverse_sheet_entry_order"
+
 "Alt+A" = "annotate_schematic_quietly"
 "Shift+Alt+A" = "force_annotate_all_schematics"
 "F8" = "run_erc"

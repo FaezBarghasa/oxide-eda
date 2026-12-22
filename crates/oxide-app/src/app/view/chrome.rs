@@ -676,10 +676,16 @@ impl Oxide {
         // Up-directory + Cancel footer.
         let parent = dir.parent().map(|p| p.to_path_buf());
         let footer = row![
-            button(text("↑ Up").size(11).color(text_c))
-                .padding([4, 8])
-                .style(crate::styles::menu_item(tokens))
-                .on_press_maybe(parent.map(|p| Message::FilePicker(FilePickerMsg::EnterDir(p)))),
+            button(row![
+                iced::widget::svg(crate::styles::glyph::arrow_up(text_c))
+                    .width(9)
+                    .height(9),
+                Space::new().width(Length::Fixed(4.0)),
+                text("Up").size(11).color(text_c),
+            ])
+            .padding([4, 8])
+            .style(crate::styles::menu_item(tokens))
+            .on_press_maybe(parent.map(|p| Message::FilePicker(FilePickerMsg::EnterDir(p)))),
             Space::new().width(Length::Fill),
             button(text("Cancel").size(11).color(muted_c))
                 .padding([4, 8])
@@ -732,28 +738,260 @@ impl Oxide {
         let text_c = crate::styles::ti(tokens.text);
         let muted_c = crate::styles::ti(tokens.text_secondary);
         let accent_c = crate::styles::ti(tokens.accent);
+        // S1.2 — placement/routing-state chips: every non-default
+        // chord-driven state the placement chords (`4`–`9`, `,`/`.`,
+        // `/`, `T`/`V`, `R`, `Shift+R`, `Shift+6`) can set. Rendered
+        // only when non-default, so the strip never shifts for users
+        // who never touch those chords.
+        let mut state_chips: Vec<Element<'a, Message>> = Vec::new();
+        let via_src = ["User Choice", "Rule Min", "Rule Max"];
+        if self.ui_state.via_size_source_index != 0 {
+            state_chips.push(
+                text(format!(
+                    "Via source: {}",
+                    via_src[self.ui_state.via_size_source_index]
+                ))
+                .size(10)
+                .color(accent_c)
+                .into(),
+            );
+        }
+        if self.ui_state.diffpair_trace_index != 0 {
+            state_chips.push(
+                text("DiffPair: single member".to_string())
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
+        if self.ui_state.routing_connection_index != 0 {
+            state_chips.push(
+                text(format!(
+                    "Connection {}/4",
+                    self.ui_state.routing_connection_index + 1
+                ))
+                .size(10)
+                .color(accent_c)
+                .into(),
+            );
+        }
+        if self.ui_state.cursor_prefers_track {
+            state_chips.push(
+                text("Cursor: track".to_string())
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
+        if self.ui_state.arc_radius_mm > 0.0 {
+            state_chips.push(
+                text(format!("Arc R: {:.3} mm", self.ui_state.arc_radius_mm))
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
+        if self.ui_state.merge_parallel {
+            state_chips.push(
+                text("Merge parallel: on".to_string())
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
+        if self.ui_state.conflict_resolution_mode != 0 {
+            let mode = if self.ui_state.conflict_resolution_mode == 1 {
+                "push"
+            } else {
+                "ignore"
+            };
+            state_chips.push(
+                text(format!("Conflict: {mode}"))
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
+        if self.ui_state.diffpair_gap_index != 0 {
+            state_chips.push(
+                text(format!(
+                    "DiffPair gap step {}",
+                    self.ui_state.diffpair_gap_index + 1
+                ))
+                .size(10)
+                .color(accent_c)
+                .into(),
+            );
+        }
+        if self.ui_state.sheet_entry_io_type {
+            state_chips.push(
+                text("Sheet entry: IO output".to_string())
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
+        if self.ui_state.sheet_entry_order_reversed {
+            state_chips.push(
+                text("Sheet entries: reversed".to_string())
+                    .size(10)
+                    .color(accent_c)
+                    .into(),
+            );
+        }
         // Copy the panel background + border out of the borrow before
         // the style closure captures them — the closure must be 'static.
         let (pr, pg, pb) = (tokens.panel_bg.r, tokens.panel_bg.g, tokens.panel_bg.b);
         let border_c = crate::styles::ti(tokens.border);
+        let mut strip_row = row![text(label).size(10).color(text_c), Space::new().width(8),];
+        for chip in state_chips {
+            strip_row = strip_row.push(chip);
+        }
         let strip = container(
-            row![
-                text(label).size(10).color(text_c),
-                Space::new().width(Length::Fill),
-                text("Esc").size(10).color(accent_c),
-                text(" to finish").size(10).color(muted_c),
-            ]
-            .align_y(iced::Alignment::Center)
-            .padding(iced::Padding {
-                top: 0.0,
-                right: 10.0,
-                bottom: 0.0,
-                left: 10.0,
-            }),
+            strip_row
+                .push(Space::new().width(Length::Fill))
+                .push(text("Esc").size(10).color(accent_c))
+                .push(text(" to finish").size(10).color(muted_c))
+                .align_y(iced::Alignment::Center)
+                .padding(iced::Padding {
+                    top: 0.0,
+                    right: 10.0,
+                    bottom: 0.0,
+                    left: 10.0,
+                }),
         )
         .width(Length::Fill)
         .height(20)
         .align_y(iced::alignment::Vertical::Center)
+        .style(move |_: &iced::Theme| container::Style {
+            background: Some(Background::Color(iced::Color::from_rgb(
+                pr as f32 / 255.0,
+                pg as f32 / 255.0,
+                pb as f32 / 255.0,
+            ))),
+            border: Border {
+                color: border_c,
+                width: 0.0,
+                radius: 0.0.into(),
+            },
+            ..container::Style::default()
+        });
+        strip.into()
+    }
+
+    /// Phase 6.2/6.3 — the snap + measure status strip. Altium's
+    /// status bar always reflects the cursor-snap system
+    /// (`(Hotspot Snap)` / `(Hotspot Snap (All Layers))`,
+    /// `cursor-snap-system.md`) and surfaces measurement results
+    /// (Reports ▸ Measurements). This strip renders:
+    ///
+    /// * the hotspot-snap indicator whenever object snapping is on;
+    /// * the live measurement HUD while a measure mode is armed —
+    ///   Δx/Δy to the cursor after the first click, Δx/Δy/length
+    ///   once a measurement has its points;
+    /// * the retained-measurement count with a Clear action.
+    ///
+    /// Empty (zero-height) when nothing applies, so the layout never
+    /// shifts for users who never touch snapping or measuring.
+    pub(super) fn view_snap_measure_strip(&self) -> Element<'_, Message> {
+        use iced::widget::{Space, button, container, row, text};
+        use iced::{Background, Border, Length};
+
+        let tokens = &self.document_state.panel_ctx.tokens;
+        let text_c = crate::styles::ti(tokens.text);
+        let muted_c = crate::styles::ti(tokens.text_secondary);
+        let accent_c = crate::styles::ti(tokens.accent);
+
+        let mut cells: Vec<Element<'_, Message>> = Vec::new();
+
+        // Snap indicator — Altium shows nothing in Off mode.
+        let snap_label = self.ui_state.hotspot_snap.status_label();
+        if !snap_label.is_empty() {
+            cells.push(
+                text(format!("({snap_label})"))
+                    .size(10)
+                    .color(muted_c)
+                    .into(),
+            );
+        }
+
+        // Measurement HUD.
+        if let Some(mode) = self.ui_state.measure_mode {
+            let pts = &self.ui_state.measure_points;
+            if pts.is_empty() {
+                cells.push(
+                    text(format!("{} — click a point", mode.label()))
+                        .size(10)
+                        .color(text_c)
+                        .into(),
+                );
+            } else {
+                let a = pts[0];
+                let (bx, by) = if pts.len() >= 2 {
+                    let b = pts[pts.len() - 1];
+                    (b.x, b.y)
+                } else {
+                    // Live leg: first clicked point → current cursor.
+                    (self.ui_state.cursor_x, self.ui_state.cursor_y)
+                };
+                let dx = bx - a.x;
+                let dy = by - a.y;
+                cells.push(
+                    text(format!("Δx {dx:+.3} mm  Δy {dy:+.3} mm"))
+                        .size(10)
+                        .color(text_c)
+                        .into(),
+                );
+                if pts.len() >= 2 {
+                    let length = oxide_types::measure::measurement_length_mm(mode, pts);
+                    cells.push(
+                        text(format!("length {length:.3} mm"))
+                            .size(10)
+                            .color(accent_c)
+                            .into(),
+                    );
+                }
+            }
+        }
+
+        // Retained measurements + Clear.
+        let retained = self.ui_state.retained_measurements.len();
+        if retained > 0 {
+            cells.push(
+                text(format!("{retained} retained"))
+                    .size(10)
+                    .color(muted_c)
+                    .into(),
+            );
+            cells.push(
+                button(text("Clear").size(10).color(accent_c))
+                    .style(button::text)
+                    .padding([0, 4])
+                    .on_press(Message::Ui(UiMsg::ClearMeasurements))
+                    .into(),
+            );
+        }
+
+        if cells.is_empty() {
+            return Space::new().width(0).height(0).into();
+        }
+
+        let (pr, pg, pb) = (tokens.panel_bg.r, tokens.panel_bg.g, tokens.panel_bg.b);
+        let border_c = crate::styles::ti(tokens.border);
+        let strip = container(
+            row(cells)
+                .spacing(14)
+                .align_y(iced::Alignment::Center)
+                .padding(iced::Padding {
+                    top: 0.0,
+                    right: 10.0,
+                    bottom: 0.0,
+                    left: 10.0,
+                }),
+        )
+        .width(Length::Fill)
+        .height(20)
+        .align_y(iced::Alignment::Center)
         .style(move |_: &iced::Theme| container::Style {
             background: Some(Background::Color(iced::Color::from_rgb(
                 pr as f32 / 255.0,

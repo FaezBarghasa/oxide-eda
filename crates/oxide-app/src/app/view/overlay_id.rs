@@ -90,6 +90,10 @@ pub(crate) enum OverlayId {
     AnnotateDialog,
     AnnotateResetConfirm,
     ErcDialog,
+    /// Phase 6.1 — the Find Similar Objects dialog (Altium's Shift+F
+    /// property checklist). Open state lives in
+    /// `UiState::find_similar`; this id owns its Esc rung + paint slot.
+    FindSimilar,
 
     // Library modals.
     LibraryPicker,
@@ -123,7 +127,7 @@ const PRE_BLOCKING: usize = 5;
 /// behaviour change to both the paint stack and the Esc precedence, and
 /// `paint_order_is_exhaustive_and_unique` keeps it honest about covering
 /// every [`OverlayId`] exactly once.
-pub(crate) const PAINT_ORDER: [OverlayId; 53] = [
+pub(crate) const PAINT_ORDER: [OverlayId; 54] = [
     OverlayId::ErrorNotice,
     OverlayId::NetlistIncompletePrompt,
     OverlayId::PrintPreview,
@@ -165,6 +169,7 @@ pub(crate) const PAINT_ORDER: [OverlayId; 53] = [
     OverlayId::AnnotateDialog,
     OverlayId::AnnotateResetConfirm,
     OverlayId::ErcDialog,
+    OverlayId::FindSimilar,
     OverlayId::LibraryPicker,
     OverlayId::NewComponent,
     OverlayId::EditRowModal,
@@ -267,6 +272,7 @@ pub(crate) fn swallows_scroll(id: OverlayId) -> bool {
         | OverlayId::AnnotateDialog
         | OverlayId::AnnotateResetConfirm
         | OverlayId::ErcDialog
+        | OverlayId::FindSimilar
         | OverlayId::LibraryPicker
         | OverlayId::NewComponent
         | OverlayId::EditRowModal
@@ -353,6 +359,7 @@ impl Oxide {
             OverlayId::AnnotateDialog => layers.extend(self.annotate_dialog_overlay()),
             OverlayId::AnnotateResetConfirm => layers.extend(self.annotate_reset_confirm_overlay()),
             OverlayId::ErcDialog => layers.extend(self.erc_dialog_overlay()),
+            OverlayId::FindSimilar => layers.extend(self.find_similar_overlay()),
             OverlayId::LibraryPicker => layers.extend(self.library_picker_overlay()),
             OverlayId::NewComponent => layers.extend(self.new_component_overlay()),
             OverlayId::EditRowModal => layers.extend(self.edit_row_modal_overlay()),

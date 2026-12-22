@@ -284,8 +284,226 @@ impl Oxide {
                 self.handle_repour_polygons();
                 Some(Task::none())
             }
+            // ── S4 (seamless-UX plan) — engine→GUI surfaces ──
+            MenuMessage::RouteBackdrill => {
+                self.handle_backdrill_report();
+                Some(Task::none())
+            }
+            MenuMessage::RouteStitchVias => {
+                self.handle_stitch_vias();
+                Some(Task::none())
+            }
+            MenuMessage::DesignSplitPlanes => {
+                // The PCB panel's SplitPlane mode IS the split-plane
+                // editor's list surface (S2); the menu lands the user
+                // directly in it.
+                self.interaction_state.pcb_panel_mode = 4;
+                Some(self.show_panel(crate::panels::PanelKind::Pcb))
+            }
+            MenuMessage::DesignPanelize => {
+                self.handle_panelize_board();
+                Some(Task::none())
+            }
             _ => None,
         }
+    }
+
+    /// S4.1 — back-drill report: run `oxide-physics`' back-drill
+    /// calculation over the board's vias + stackup and surface the
+    /// summary in the Messages panel (AD's back-drilling workflow's
+    /// report half; the geometry commit lands with the via properties).
+    fn handle_backdrill_report(&mut self) {
+        let Some(board) = self.active_pcb().cloned() else {
+            return;
+        };
+        if board.vias.is_empty() {
+            crate::diagnostics::log_info("Back-drill: no vias on the board — nothing to analyse.");
+            return;
+        }
+        let vias: Vec<oxide_physics::BackdrillViaInput> = board
+            .vias
+            .iter()
+            .map(|v| oxide_physics::BackdrillViaInput {
+                position: oxide_physics::ViaCoord {
+                    x: v.position.x,
+                    y: v.position.y,
+                },
+                net_id: v.net,
+                diameter_um: (v.diameter * 1000.0).round() as i64,
+                drill_um: (v.drill * 1000.0).round() as i64,
+            })
+            .collect();
+        // High-speed nets: the design's own naming convention decides
+        // (DDR*/USB*/PCIe*/Ethernet/HDMI/LVDS/MIPI prefixes) — the
+        // rule wizard's net classes can scope this later.
+        let is_high_speed = |name: &str| {
+            let n = name.to_ascii_uppercase();
+            [
+                "DDR", "USB", "PCIE", "ETHERNET", "HDMI", "LVDS", "MIPI", "SATA",
+            ]
+            .iter()
+            .any(|p| n.starts_with(p))
+        };
+        let high_speed: Vec<u32> = board
+            .nets
+            .iter()
+            .filter(|net| is_high_speed(&net.name))
+            .map(|net| net.number)
+            .collect();
+        let stackup = oxide_physics::stackup::LayerStackup::default();
+        let summary = oxide_physics::calculate_backdrilling(&vias, &stackup, &high_speed, 250, 200);
+        crate::diagnostics::log_info(format!(
+            "Back-drill: {}/{} high-speed via stubs exceed 250 µm — {} \
+             back-drilled (oversize 200 µm), max residual stub {} µm.",
+            summary.total_stubs_identified,
+            high_speed.len(),
+            summary.total_backdrilled,
+            summary.max_residual_stub_um,
+        ));
+    }
+
+    /// S4.3 — via stitching: place a through-via at every junction of
+    /// the selected nets' track runs (or every net when nothing is
+    /// selected), so plane layers stitch across routing channels.
+    fn handle_stitch_vias(&mut self) {
+        let Some(engine) = self.active_pcb_engine_mut() else {
+            return;
+        };
+        // Nets to stitch: the selected items' nets, else all nets that
+        // have at least two segments.
+        let selected_nets: Vec<u32> = engine
+            .selected_items()
+            .iter()
+            .filter_map(|item| match item.kind {
+                oxide_engine::SelectedPcbKind::Segment | oxide_engine::SelectedPcbKind::Via => {
+                    let board = engine.board();
+                    if item.kind == oxide_engine::SelectedPcbKind::Segment {
+                        board
+                            .segments
+                            .iter()
+                            .find(|s| s.uuid == item.uuid)
+                            .map(|s| s.net)
+                    } else {
+                        board
+                            .vias
+                            .iter()
+                            .find(|v| v.uuid == item.uuid)
+                            .map(|v| v.net)
+                    }
+                }
+                _ => None,
+            })
+            .collect();
+        let all_layers: Vec<String> = engine
+            .board()
+            .layers
+            .iter()
+            .map(|l| l.name.clone())
+            .collect();
+        let candidate_nets: Vec<u32> = if selected_nets.is_empty() {
+            engine
+                .board()
+                .segments
+                .iter()
+                .map(|s| s.net)
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect()
+        } else {
+            selected_nets
+        };
+        let mut added = 0usize;
+        for &net in candidate_nets.iter() {
+            // Clone the net's segments — `execute` needs `&mut engine`
+            // inside the loop, so held references would conflict.
+            let segs: Vec<oxide_types::pcb::Segment> = engine
+                .board()
+                .segments
+                .iter()
+                .filter(|s| s.net == net)
+                .cloned()
+                .collect();
+            if segs.len() < 2 {
+                continue;
+            }
+            // Junction = an endpoint shared by two segments of the net.
+            for (i, a) in segs.iter().enumerate() {
+                for b in segs.iter().skip(i + 1) {
+                    let junction = [a.end, a.start].into_iter().find(|p| {
+                        (p.x - b.end.x).abs() < 1e-6 && (p.y - b.end.y).abs() < 1e-6
+                            || (p.x - b.start.x).abs() < 1e-6 && (p.y - b.start.y).abs() < 1e-6
+                    });
+                    let Some(junction) = junction else {
+                        continue;
+                    };
+                    let near_via = engine.board().vias.iter().any(|v| {
+                        (v.position.x - junction.x).abs() < 0.25
+                            && (v.position.y - junction.y).abs() < 0.25
+                    });
+                    if near_via {
+                        continue;
+                    }
+                    let via = oxide_types::pcb::Via {
+                        uuid: uuid::Uuid::new_v4(),
+                        position: junction,
+                        diameter: 0.5,
+                        drill: 0.25,
+                        layers: all_layers.clone(),
+                        net,
+                        via_type: oxide_types::pcb::ViaType::Through,
+                        via_span: None,
+                    };
+                    if engine
+                        .execute(oxide_engine::PcbCommand::AddVia { via })
+                        .is_ok()
+                    {
+                        added += 1;
+                    }
+                }
+            }
+        }
+        self.interaction_state.pcb_canvas.clear_content_cache();
+        crate::diagnostics::log_info(format!(
+            "Via stitching: placed {added} stitching via(s) across {} net(s).",
+            candidate_nets.len()
+        ));
+        self.refresh_panel_ctx();
+    }
+
+    /// S4.4 — board panelization: `oxide-output`'s step-&-repeat
+    /// layout (rails, tooling holes, fiducials, V-scores) over the
+    /// board's bounding box; the summary lands in the Messages panel.
+    fn handle_panelize_board(&mut self) {
+        let Some(board) = self.active_pcb().cloned() else {
+            return;
+        };
+        // Board bounding box from the outline (default 100×80 mm when
+        // the outline is empty).
+        let (w, h) = if board.outline.len() >= 2 {
+            let xs: Vec<f64> = board.outline.iter().map(|p| p.x).collect();
+            let ys: Vec<f64> = board.outline.iter().map(|p| p.y).collect();
+            let (xmin, xmax) = xs
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+            let (ymin, ymax) = ys
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+            ((xmax - xmin).max(1.0), (ymax - ymin).max(1.0))
+        } else {
+            (100.0, 80.0)
+        };
+        let layout = oxide_output::PanelLayout::create_step_and_repeat(w, h, 2, 2, 2.0, 2.0, 5.0);
+        let violations = layout.validate();
+        crate::diagnostics::log_info(format!(
+            "Panelized: 2×2 step-and-repeat of {w:.1}×{h:.1} mm boards — {} \
+             instances, {} V-score lines, {} tooling holes, {} fiducials, {} \
+             violation(s).",
+            layout.boards.len(),
+            layout.v_score_lines.len(),
+            layout.tooling_holes.len(),
+            layout.fiducials.len(),
+            violations.len(),
+        ));
     }
 
     /// Repour all copper zones on the active PCB: validates island area via

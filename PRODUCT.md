@@ -12,3 +12,21 @@ Oxide-EDA is an offline-first, local-first, GPU-accelerated electronic design au
 1. **Offline-First & Zero Telemetry**: Every core workflow (schematic, PCB, DRC, ActiveBOM, Draftsman, OutJob, local AI) runs 100% locally.
 2. **Single-Binary Native Speed**: Pure Rust + `wgpu` rendering with `iced::widget::lazy` memoization for 500+ component sheets.
 3. **Full Format Interoperability**: High-fidelity import/export for Altium (`.PcbDoc`, `.SchDoc`) and KiCad formats.
+
+## Wontfix Ledger (recorded 2026-12-22, seamless-UX plan S9)
+
+Decisions audits should stop re-flagging. Full rationale:
+`docs/architecture/adr-0003..0008`.
+
+| Surface | Disposition |
+|---|---|
+| Connected Workspace / Altium 365 (sign-in, cloud share, snapshots, managed sync) | **Wontfix** — offline-first (principle 1); local equivalents built: git History, vault part-requests, OutJob, Releaser. ADR-0008 |
+| Design sharing (cloud) | **Wontfix** — local-first; projects + git carry the team workflow |
+| DelphiScript / VBScript language | **Wontfix** — Repl panel + MCP + the command catalog are the scripting parity story. ADR-0007 |
+| Touch controls | **Wontfix** — desktop-first app |
+| Installation / licensing manager | **Wontfix** — single binary; `installer/` covers packaging |
+| Zuken CR-5000 / Xpedition xDX import | **Honest-unsupported** — no public spec in tree; legacy-import returns the reason, never a fake parse |
+| EAGLE `.brd` import | **Follow-up** — no sample in tree (only Allegro `.brd`s); format is documented, importer is a S5+ task |
+| Project Packager | **Stub kept** — disabled "(v4.2)" context-menu row until release-workflow demand is proven |
+| Rooms · barcodes · layout replication · printed electronics · multi-channel rooms · item-manager depth · design refactoring · custom command editor | **P2 follow-ups** (plan §S5) — gaps, not absences; each names its slice in the PCB panel empty states or `features.md` |
+

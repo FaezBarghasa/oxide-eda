@@ -273,8 +273,12 @@ pub enum UiMsg {
     ToggleLayerStackPanel,
     /// Toggle electrical-hotspot snapping (the keymap's
     /// `toggle_electrical_grid` command). Namespaced here rather than as
-    /// a flat root variant, per ADR-0001 D3.
+    /// a flat root variant, per ADR-0001 D3. Legacy bool semantics:
+    /// Off ↔ Current Layer (the Preferences checkbox path).
     ToggleSnapHotspots,
+    /// Phase 6.2 — cycle the object-hotspot snap scope through all
+    /// three Altium modes (Shift+E): Off → Current Layer → All Layers.
+    CycleHotspotSnap,
     /// A raw keystroke forwarded from the keyboard subscription for
     /// keymap resolution. Multi-stroke chords are accumulated in
     /// `UiState::keymap_pending_sequence` and resolved here in `update`
@@ -291,6 +295,72 @@ pub enum UiMsg {
         window: Option<iced::window::Id>,
         stroke: crate::keymap::KeyStroke,
     },
+    // ── S1 (seamless-UX plan) — Altium display/placement chords ──────
+    /// Arrow-key nudge: move the selection one snap-grid step in a
+    /// direction (AD `Up/Down/Left/RightArrow`).
+    Nudge(crate::app::NudgeDirection),
+    /// `N` — toggle the negative (inverted) canvas view.
+    ToggleNegativeView,
+    /// `Shift+T` — toggle translucent display mode.
+    ToggleTranslucent,
+    /// `Shift+V` — return the display to the previous view (pop the
+    /// view-back stack and restore the camera).
+    ViewBack,
+    /// `Shift+S` — toggle between Off and the previously selected snap
+    /// mode.
+    SnapOffToggle,
+    /// `Shift+C` — clear the filter currently applied to the active
+    /// document (selection filter back to all-kinds).
+    ClearSelectionFilter,
+    /// `Shift+X` — convert the selected closed polyline to a solid
+    /// polygon (pour) region.
+    ConvertToPolygon,
+    /// `Shift+Z` — convert the selected closed polyline to a CutOut
+    /// polygon region.
+    ConvertToCutout,
+    /// `Ctrl+PageUp` — set magnification to 400% at the cursor.
+    ZoomPercent(f64),
+    /// `Ctrl+End` — move the cursor/view to the document's relative
+    /// origin (0, 0).
+    GoRelativeOrigin,
+    /// `Ctrl+Alt+G` — glossing: improve selected route quality by
+    /// reducing corner/segment count (oxide-router optimization).
+    GlossRoutes,
+    /// `Alt+Insert` — paste objects onto the current layer regardless
+    /// of their original layer.
+    PasteOntoLayer,
+    /// `R` — toggle the Merge Parallel routing option.
+    ToggleMergeParallel,
+    /// `Shift+R` — cycle routing-conflict resolution modes.
+    CycleConflictResolution,
+    /// `Shift+6` — cycle differential-pair gap while routing a pair.
+    CycleDiffpairGap,
+    /// `Alt+F5` — toggle the editor surface maximized (hide/show dock
+    /// panels around the canvas).
+    ToggleMaximizeEditor,
+    /// Chord-timeout tick fired while a bare single-key binding is
+    /// pending (a longer bound chord shares its first stroke) — resolve
+    /// the pending single key now (S1.1 delayed-fire).
+    ChordTimeout,
+    // ── S1.2 — placement/routing-state chords ──
+    /// `4` — cycle the via size source (User Choice → Rule Minimum →
+    /// Rule Maximum → wrap).
+    CycleViaSizeSource,
+    /// `5` — cycle differential-pair trace use while routing a pair.
+    CycleDiffpairTrace,
+    /// `7` — cycle the routing connections available for the current
+    /// path.
+    CycleRoutingConnection,
+    /// `9` — switch the cursor position between the selected pad and
+    /// the track.
+    SwitchCursorPadTrack,
+    /// `,`/`.` — adjust the arc radius while placing an arc (delta mm;
+    /// 0.025 = 1 mil fine, 0.254 = 10 mil coarse).
+    AdjustArcRadius(f64),
+    /// `T` — toggle IO Type while moving sheet entries.
+    ToggleSheetEntryIoType,
+    /// `V` — reverse order while moving sheet entries.
+    ReverseSheetEntryOrder,
 }
 
 /// Move Selection dialog message family (ADR-0001 D3). Namespaced under

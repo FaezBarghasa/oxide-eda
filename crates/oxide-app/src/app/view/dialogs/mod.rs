@@ -14,6 +14,7 @@ mod annotate_preview;
 mod bom;
 mod confirms;
 mod erc;
+mod find_similar;
 mod project;
 mod widgets;
 

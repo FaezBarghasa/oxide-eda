@@ -128,6 +128,63 @@ impl std::fmt::Display for SnapPreset {
     }
 }
 
+/// The scope of object-hotspot snapping (Altium's Snapping layer
+/// buttons, cycled with **Shift+E** or via View ▸ Grids ▸ Toggle
+/// Object Hotspot Snapping — `pcb/cursor-snap-system.md`).
+///
+/// The status bar reflects the mode: `(Hotspot Snap)` for the current
+/// layer, `(Hotspot Snap (All Layers))` for all layers, nothing for
+/// Off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum HotspotSnapMode {
+    /// Object snapping disabled — the cursor snaps to the grid only.
+    Off,
+    /// Snap to hotspots on the current routing layer only (Altium's
+    /// default: the mode the old `snap_hotspots: true` bool meant).
+    #[default]
+    CurrentLayer,
+    /// Snap to hotspots on any visible layer.
+    AllLayers,
+}
+
+impl HotspotSnapMode {
+    /// Off → Current Layer → All Layers → Off (Altium's cycle order).
+    pub fn cycle(self) -> Self {
+        match self {
+            Self::Off => Self::CurrentLayer,
+            Self::CurrentLayer => Self::AllLayers,
+            Self::AllLayers => Self::Off,
+        }
+    }
+
+    /// The status-bar indicator text. Empty string = the status bar
+    /// shows nothing about hotspot snapping (Altium's Off mode).
+    pub fn status_label(self) -> &'static str {
+        match self {
+            Self::Off => "",
+            Self::CurrentLayer => "Hotspot Snap",
+            Self::AllLayers => "Hotspot Snap (All Layers)",
+        }
+    }
+
+    /// `true` when object snapping attracts the cursor at all — the
+    /// legacy `snap_hotspots` bool meaning, kept for the Preferences
+    /// checkbox.
+    pub fn is_on(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+
+    /// The on/off round-trip: `Off` toggles to [`Self::CurrentLayer`]
+    /// (the legacy default-on), anything else toggles to `Off`.
+    pub fn toggled(self) -> Self {
+        if self.is_on() {
+            Self::Off
+        } else {
+            Self::CurrentLayer
+        }
+    }
+}
+
 /// What a point snapped to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SnapKind {

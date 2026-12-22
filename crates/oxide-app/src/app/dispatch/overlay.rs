@@ -588,4 +588,319 @@ impl Oxide {
             }
         }
     }
+
+    /// Phase 6.1 — the Find Similar Objects dialog's message
+    /// dispatch. OK applies the checked property facets: the PCB
+    /// engine's selection is authoritative when the pivot is a PCB
+    /// object (kinds include Pad/Track/Via), otherwise the pure
+    /// `oxide_types::find_similar` engine runs over the active sheet.
+    pub(super) fn dispatch_find_similar_message(
+        &mut self,
+        message: FindSimilarMsg,
+    ) -> Task<Message> {
+        match message {
+            FindSimilarMsg::ToggleFacet(facet) => {
+                if let Some(d) = self.ui_state.find_similar.as_mut() {
+                    match facet {
+                        FindSimilarFacet::Kind => d.match_kind = !d.match_kind,
+                        FindSimilarFacet::Value => d.match_value = !d.match_value,
+                        FindSimilarFacet::Footprint => d.match_footprint = !d.match_footprint,
+                        FindSimilarFacet::Text => d.match_text = !d.match_text,
+                    }
+                }
+                Task::none()
+            }
+            FindSimilarMsg::ToggleSelectMatching => {
+                if let Some(d) = self.ui_state.find_similar.as_mut() {
+                    d.select_matching = !d.select_matching;
+                }
+                Task::none()
+            }
+            FindSimilarMsg::ToggleZoomMatching => {
+                if let Some(d) = self.ui_state.find_similar.as_mut() {
+                    d.zoom_matching = !d.zoom_matching;
+                }
+                Task::none()
+            }
+            FindSimilarMsg::Close => {
+                self.ui_state.find_similar = None;
+                Task::none()
+            }
+            FindSimilarMsg::Apply => {
+                let Some(dialog) = self.ui_state.find_similar.take() else {
+                    return Task::none();
+                };
+                let criteria = oxide_types::find_similar::SimilarityCriteria {
+                    match_kind: dialog.match_kind,
+                    match_value: dialog.match_value,
+                    match_footprint: dialog.match_footprint,
+                    match_text: dialog.match_text,
+                };
+                // PCB domain first — the engine's selection carries the
+                // authoritative kinds (Pad/Track/Via/Zone have no SCH
+                // counterpart).
+                let pivot_is_pcb = self.active_pcb_engine().is_some_and(|e| {
+                    e.selected_items()
+                        .iter()
+                        .any(|i| i.uuid == dialog.pivot_uuid)
+                });
+                if pivot_is_pcb {
+                    self.apply_find_similar_pcb(&dialog, criteria);
+                    return Task::none();
+                }
+                // SCH domain — the pure engine over the active sheet.
+                let sch_pivot = self
+                    .active_render_snapshot()
+                    .zip(
+                        self.interaction_state
+                            .active_canvas()
+                            .selected
+                            .iter()
+                            .find(|s| s.uuid == dialog.pivot_uuid),
+                    )
+                    .map(|(_, pivot)| *pivot);
+                if let Some(sheet) = self.active_render_snapshot() {
+                    let Some(pivot) = sch_pivot else {
+                        crate::diagnostics::log_info(
+                            "Find Similar Objects: the pivot is no longer selected",
+                        );
+                        return Task::none();
+                    };
+                    match oxide_types::find_similar::find_similar(sheet, pivot, criteria) {
+                        Some(result) => {
+                            let count = result.matches.len();
+                            self.interaction_state.active_canvas_mut().selected = result.matches;
+                            self.interaction_state
+                                .active_canvas_mut()
+                                .clear_overlay_cache();
+                            if dialog.zoom_matching {
+                                self.fit_sch_canvas_to_selection();
+                            }
+                            self.update_selection_info();
+                            self.mirror_cross_selection_from_schematic();
+                            crate::diagnostics::log_info(format!(
+                                "Find Similar Objects: selected {count} matching object(s)"
+                            ));
+                        }
+                        None => {
+                            crate::diagnostics::log_info(
+                                "Find Similar Objects: the pivot is no longer on the active sheet",
+                            );
+                        }
+                    }
+                    return Task::none();
+                }
+                crate::diagnostics::log_info(
+                    "Find Similar Objects: the pivot is gone (deleted while the dialog was open)",
+                );
+                Task::none()
+            }
+        }
+    }
+
+    /// Phase 6.1 — OK on a PCB pivot: collect every board object whose
+    /// kind matches the pivot (plus the Value / Footprint facets on
+    /// footprints — the PCB has no free-text objects, so `match_text`
+    /// is inert here), commit the new selection, and optionally fit
+    /// the camera to the matches' bounding box.
+    fn apply_find_similar_pcb(
+        &mut self,
+        dialog: &FindSimilarDialog,
+        criteria: oxide_types::find_similar::SimilarityCriteria,
+    ) {
+        let Some(engine) = self.active_pcb_engine() else {
+            return;
+        };
+        let Some(pivot) = engine
+            .selected_items()
+            .iter()
+            .find(|i| i.uuid == dialog.pivot_uuid)
+        else {
+            return;
+        };
+        let board = engine.board();
+        let pivot_footprint = if criteria.match_value || criteria.match_footprint {
+            board
+                .footprints
+                .iter()
+                .find(|f| f.uuid == dialog.pivot_uuid)
+        } else {
+            None
+        };
+
+        let mut matched: Vec<oxide_engine::SelectedPcbItem> = Vec::new();
+        let mut bbox: Option<(f64, f64, f64, f64)> = None;
+        let accumulate = |x: f64, y: f64, bbox: &mut Option<(f64, f64, f64, f64)>| {
+            *bbox = Some(match *bbox {
+                Some((min_x, min_y, max_x, max_y)) => {
+                    (min_x.min(x), min_y.min(y), max_x.max(x), max_y.max(y))
+                }
+                None => (x, y, x, y),
+            });
+        };
+        // Altium matches against EVERY object of the pivot's kind on
+        // the board, not just the current selection — the pivot's own
+        // selection only seeds the criteria. Board-scoped candidates:
+        use oxide_engine::SelectedPcbKind;
+        let candidates: Vec<oxide_engine::SelectedPcbItem> = match pivot.kind {
+            SelectedPcbKind::Footprint => board
+                .footprints
+                .iter()
+                .map(|f| oxide_engine::SelectedPcbItem {
+                    uuid: f.uuid,
+                    kind: SelectedPcbKind::Footprint,
+                    name: Some(f.reference.clone()),
+                })
+                .collect(),
+            SelectedPcbKind::Pad => board
+                .footprints
+                .iter()
+                .flat_map(|f| {
+                    f.pads.iter().map(|p| oxide_engine::SelectedPcbItem {
+                        uuid: p.uuid,
+                        kind: SelectedPcbKind::Pad,
+                        name: Some(p.number.clone()),
+                    })
+                })
+                .collect(),
+            SelectedPcbKind::Segment => board
+                .segments
+                .iter()
+                .map(|s| oxide_engine::SelectedPcbItem {
+                    uuid: s.uuid,
+                    kind: SelectedPcbKind::Segment,
+                    name: None,
+                })
+                .collect(),
+            SelectedPcbKind::Via => board
+                .vias
+                .iter()
+                .map(|v| oxide_engine::SelectedPcbItem {
+                    uuid: v.uuid,
+                    kind: SelectedPcbKind::Via,
+                    name: None,
+                })
+                .collect(),
+            SelectedPcbKind::Zone => board
+                .zones
+                .iter()
+                .map(|z| oxide_engine::SelectedPcbItem {
+                    uuid: z.uuid,
+                    kind: SelectedPcbKind::Zone,
+                    name: None,
+                })
+                .collect(),
+            SelectedPcbKind::Graphic => {
+                // BoardGraphic carries no uuid and the engine's
+                // hit-test never selects one — no candidates.
+                Vec::new()
+            }
+        };
+        for item in candidates {
+            if criteria.match_kind && item.kind != pivot.kind {
+                continue;
+            }
+            if item.kind == pivot.kind
+                && let (Some(pivot_fp), Some(board)) = (pivot_footprint, Some(board))
+                && let Some(fp) = board.footprints.iter().find(|f| f.uuid == item.uuid)
+            {
+                if criteria.match_value && fp.value != pivot_fp.value {
+                    continue;
+                }
+                if criteria.match_footprint && fp.footprint_id != pivot_fp.footprint_id {
+                    continue;
+                }
+            }
+            matched.push(item.clone());
+            match item.kind {
+                oxide_engine::SelectedPcbKind::Footprint => {
+                    if let Some(fp) = board.footprints.iter().find(|f| f.uuid == item.uuid) {
+                        accumulate(fp.position.x, fp.position.y, &mut bbox);
+                    }
+                }
+                oxide_engine::SelectedPcbKind::Segment => {
+                    if let Some(seg) = board.segments.iter().find(|s| s.uuid == item.uuid) {
+                        accumulate(seg.start.x, seg.start.y, &mut bbox);
+                        accumulate(seg.end.x, seg.end.y, &mut bbox);
+                    }
+                }
+                oxide_engine::SelectedPcbKind::Via => {
+                    if let Some(via) = board.vias.iter().find(|v| v.uuid == item.uuid) {
+                        accumulate(via.position.x, via.position.y, &mut bbox);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if dialog.select_matching {
+            let engine = self.active_pcb_engine_mut().expect("pcb engine above");
+            engine.selected_items_mut().clear();
+            engine.selected_items_mut().extend(matched.iter().cloned());
+            self.interaction_state.pcb_canvas.clear_content_cache();
+            self.update_selection_info();
+            self.mirror_cross_selection_from_pcb();
+        }
+        if dialog.zoom_matching
+            && let Some((min_x, min_y, max_x, max_y)) = bbox
+        {
+            // 2 mm margin so the matches never sit on the viewport edge.
+            let margin = 2.0;
+            self.interaction_state
+                .pcb_canvas
+                .pending_fit
+                .set(Some(iced::Rectangle::new(
+                    iced::Point::new((min_x - margin) as f32, (min_y - margin) as f32),
+                    iced::Size::new(
+                        ((max_x - min_x) + margin * 2.0).max(1.0) as f32,
+                        ((max_y - min_y) + margin * 2.0).max(1.0) as f32,
+                    ),
+                )));
+            self.interaction_state.pcb_canvas.clear_content_cache();
+        }
+        crate::diagnostics::log_info(format!(
+            "Find Similar Objects: {} matching PCB object(s)",
+            matched.len()
+        ));
+    }
+
+    /// Phase 6.1 — "Zoom Matching" on the SCH canvas: fit the camera
+    /// to the selected symbols' bounding box (positions + a 2 mm
+    /// margin; symbol bodies are not in the snapshot's bounds data).
+    fn fit_sch_canvas_to_selection(&mut self) {
+        let canvas = self.interaction_state.active_canvas_mut();
+        let selected = &canvas.selected;
+        let mut bbox: Option<(f64, f64, f64, f64)> = None;
+        if let Some(snapshot) = canvas.active_snapshot() {
+            for item in selected {
+                if let Some(sym) = snapshot.symbols.iter().find(|s| s.uuid == item.uuid) {
+                    bbox = Some(match bbox {
+                        Some((min_x, min_y, max_x, max_y)) => (
+                            min_x.min(sym.position.x),
+                            min_y.min(sym.position.y),
+                            max_x.max(sym.position.x),
+                            max_y.max(sym.position.y),
+                        ),
+                        None => (
+                            sym.position.x,
+                            sym.position.y,
+                            sym.position.x,
+                            sym.position.y,
+                        ),
+                    });
+                }
+            }
+        }
+        if let Some((min_x, min_y, max_x, max_y)) = bbox {
+            let margin = 2.0;
+            canvas.pending_fit.set(Some(iced::Rectangle::new(
+                iced::Point::new((min_x - margin) as f32, (min_y - margin) as f32),
+                iced::Size::new(
+                    ((max_x - min_x) + margin * 2.0).max(1.0) as f32,
+                    ((max_y - min_y) + margin * 2.0).max(1.0) as f32,
+                ),
+            )));
+            canvas.clear_overlay_cache();
+        }
+    }
 }

@@ -272,6 +272,12 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::Replace,
                 ctx.has_schematic,
             ),
+            leaf_if(
+                &cmd_label("find_similar_objects", "Find Similar Objects..."),
+                shortcut_for(&ctx, "find_similar_objects", "Shift+F"),
+                MenuMessage::FindSimilarObjects,
+                ctx.has_selection,
+            ),
         ]),
     );
 
@@ -465,6 +471,22 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::OpenRulesPanel,
                 ctx.has_pcb,
             ),
+            leaf_if(
+                // S4.2 — the split-plane editor's list surface (the PCB
+                // panel's SplitPlane mode).
+                "Split Planes…",
+                None,
+                MenuMessage::DesignSplitPlanes,
+                ctx.has_pcb,
+            ),
+            leaf_if(
+                // S4.4 — engine step-&-repeat panelization (rails,
+                // tooling holes, fiducials, V-scores).
+                "Panelize Board…",
+                None,
+                MenuMessage::DesignPanelize,
+                ctx.has_pcb,
+            ),
             separator(mc),
             leaf_if(
                 &cmd_label("run_erc", "Electrical Rules Check"),
@@ -591,6 +613,22 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::RouteFanoutBga,
                 ctx.has_pcb,
             ),
+            leaf_if(
+                // S4.1 — oxide-physics back-drill summary over the
+                // board's vias + stackup.
+                "Back-drill High-Speed Vias…",
+                None,
+                MenuMessage::RouteBackdrill,
+                ctx.has_pcb,
+            ),
+            leaf_if(
+                // S4.3 — stitching vias at the selected net's segment
+                // junctions.
+                "Stitch Vias on Net",
+                None,
+                MenuMessage::RouteStitchVias,
+                ctx.has_pcb,
+            ),
             separator(mc),
             leaf_if("Place Via", None, MenuMessage::PlacePcbVia, ctx.has_pcb),
             leaf_if(
@@ -693,18 +731,24 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     // footprint); the Route root to the PCB editor only. An Altium
     // user opening Oxide with no PCB tab must not see a Route menu —
     // and a schematic-only user must not see one either.
-    let mut roots: Vec<Item<'static, MenuMessage, Theme, iced::Renderer>> =
-        vec![file_menu, edit_menu, view_menu];
-    if ctx.has_schematic || ctx.has_pcb || ctx.has_symbol_editor || ctx.has_footprint_editor {
-        roots.push(place_menu);
-    }
-    if ctx.has_pcb {
-        roots.push(route_menu);
-    }
-    roots.push(design_menu);
-    roots.push(tools_menu);
-    roots.push(window_menu);
-    roots.push(help_menu);
+    // Roots are unconditional (Phase 6 re-decision, reverting the
+    // Phase 4.1 hide): Altium's menu bar keeps Place/Route visible
+    // with every document state, and the leaf_stub items inside
+    // grey out while no matching document is loaded — the same
+    // convention Annotate/ERC/Save already use. The recorded
+    // `menus_route.ice` scenario depends on the Route root existing
+    // at boot.
+    let roots: Vec<Item<'static, MenuMessage, Theme, iced::Renderer>> = vec![
+        file_menu,
+        edit_menu,
+        view_menu,
+        place_menu,
+        route_menu,
+        design_menu,
+        tools_menu,
+        window_menu,
+        help_menu,
+    ];
 
     let mb: MenuBar<'static, MenuMessage, Theme, iced::Renderer> = MenuBar::new(roots)
         .spacing(1.0)
@@ -835,6 +879,12 @@ pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<Menu
             row("Paste", "paste", "Ctrl+V", MenuMessage::Paste),
             row("Delete", "delete_selection", "Del", MenuMessage::Delete),
             row("Select All", "select_all", "Ctrl+A", MenuMessage::SelectAll),
+            row(
+                "Find Similar Objects...",
+                "find_similar_objects",
+                "Shift+F",
+                MenuMessage::FindSimilarObjects,
+            ),
         ],
         "View" => vec![
             row(

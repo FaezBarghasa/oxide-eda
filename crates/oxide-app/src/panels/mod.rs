@@ -38,17 +38,21 @@ mod layer_stack;
 mod library;
 pub mod mcu_console;
 mod messages;
+pub mod multi_board;
 mod palette;
 mod paper;
+pub mod pcb;
 pub mod pin_swap;
 mod projects;
 mod properties;
 pub mod quicknav;
 pub mod repl;
 pub mod simulation_dashboard;
-mod status;
+pub mod status;
 mod symbol_context;
 pub mod telecom;
+pub mod testpoint_manager;
+pub mod undo_list;
 pub mod variants;
 pub mod view_config;
 pub mod waveform;
@@ -174,6 +178,21 @@ pub enum PanelKind {
     /// Live REPL Console — scripts the running editor through the
     /// Elm update path; the catalog is the vocabulary (H2H-PLAN H2).
     Repl,
+    /// S2 — the PCB panel: Altium's multi-mode primitives hub
+    /// (`pcb-panel.md`). Thirteen modes browse the active board —
+    /// Nets · Components · xSignals · From-To · SplitPlane · DiffPair ·
+    /// Polygons · HoleSize · 3DModels · StructureClasses ·
+    /// LayerStackRegions · Unions · PadViaTemplates.
+    Pcb,
+    /// S3 — the Undo List panel: Altium's named undo-step list. Click
+    /// a row to undo-to-here; footer rows step undo/redo one at a time.
+    UndoList,
+    /// S4.7 — the MultiBoard panel: P18 logical-system surface (board
+    /// targets, inter-board net links, propagation, cross-board probe).
+    MultiBoard,
+    /// S4.8 — the Testpoint Manager panel: every Connect/Thru pad on
+    /// the active board as a testpoint candidate row.
+    TestpointManager,
 }
 
 /// All available panel kinds for the panel list button.
@@ -201,6 +220,10 @@ pub const ALL_PANELS: &[PanelKind] = &[
     PanelKind::SimulationDashboard,
     PanelKind::Harness,
     PanelKind::Repl,
+    PanelKind::Pcb,
+    PanelKind::UndoList,
+    PanelKind::MultiBoard,
+    PanelKind::TestpointManager,
     PanelKind::BomStudio,
     PanelKind::Favorites,
     PanelKind::Snippets,
@@ -245,7 +268,13 @@ impl PanelKind {
     pub fn needs_pcb(self) -> bool {
         matches!(
             self,
-            PanelKind::Drc | PanelKind::LayerStack | PanelKind::NetClasses
+            PanelKind::Drc
+                | PanelKind::LayerStack
+                | PanelKind::NetClasses
+                | PanelKind::Pcb
+                | PanelKind::UndoList
+                | PanelKind::MultiBoard
+                | PanelKind::TestpointManager
         )
     }
 
@@ -260,7 +289,11 @@ impl PanelKind {
             PanelKind::Drc
             | PanelKind::LayerStack
             | PanelKind::ViewConfig
-            | PanelKind::NetClasses => has_pcb,
+            | PanelKind::NetClasses
+            | PanelKind::Pcb
+            | PanelKind::UndoList
+            | PanelKind::MultiBoard
+            | PanelKind::TestpointManager => has_pcb,
             PanelKind::Properties
             | PanelKind::Filter
             | PanelKind::Signal
@@ -311,6 +344,10 @@ impl PanelKind {
             PanelKind::SimulationDashboard => "Simulation Dashboard",
             PanelKind::Harness => "Harness",
             PanelKind::Repl => "REPL",
+            PanelKind::Pcb => "PCB",
+            PanelKind::UndoList => "Undo List",
+            PanelKind::MultiBoard => "MultiBoard",
+            PanelKind::TestpointManager => "Testpoints",
             PanelKind::NetClasses => "Net Classes",
             PanelKind::Variants => "Variants",
             PanelKind::SchFilter => "SCH Filter",
@@ -380,6 +417,12 @@ pub fn view_panel<'a>(kind: PanelKind, ctx: &'a PanelContext) -> Element<'a, Pan
         }
         PanelKind::Harness => return harness::view_harness(ctx),
         PanelKind::Repl => return repl::view_repl(ctx),
+        // S2/S3 — both panels manage their own row scrollable.
+        PanelKind::Pcb => return pcb::view_pcb_panel(ctx, ctx.pcb_panel_mode),
+        PanelKind::UndoList => return undo_list::view_undo_list(ctx),
+        // S4.7/S4.8 — MultiBoard + Testpoint Manager.
+        PanelKind::MultiBoard => return multi_board::view_multi_board(ctx),
+        PanelKind::TestpointManager => return testpoint_manager::view_testpoint_manager(ctx),
         PanelKind::NetClasses => Column::new()
             .spacing(6)
             .push(altium_panels::view_net_classes(ctx))

@@ -34,17 +34,18 @@ pub use contracts::{
     AnnotateMsg, AppQuitConfirmState, BomPreviewMsg, CommandPaletteMsg, ContextAction,
     ContextMenuMsg, ContextMenuState, ContextSubmenu, DragTarget, EditMsg, EnableVersionControlMsg,
     EnableVersionControlState, ErcMsg, ExportMsg, FileMsg, FilePickerMsg, FilePickerState,
-    GridPickerState, GridPropertiesMsg, GridPropertiesState, Message, MoveSelectionMsg,
-    NetColorMsg, OverlayMsg, ParameterManagerMsg, PreferencesMsg, PrintPreviewMsg,
-    ProjectCloseChoice, ProjectCloseConfirmState, ProjectMsg, ProjectOptionsState,
-    ProjectTreeAction, ProjectTreeContextMenuState, RemoveChoice, RemoveDialogState, RemoveMsg,
-    RenameDialogState, RenameMsg, SelectionFilterCustomState, SelectionFilterMsg, StatusBarRequest,
-    TabContextAction, TabContextMenuState, TextEditMsg, TextEditState, TrackItem, UiMsg,
-    VersionControlScope, WindowMsg,
+    FindSimilarDialog, FindSimilarFacet, FindSimilarMsg, GridPickerState, GridPropertiesMsg,
+    GridPropertiesState, Message, MoveSelectionMsg, NetColorMsg, OverlayMsg, ParameterManagerMsg,
+    PreferencesMsg, PrintPreviewMsg, ProjectCloseChoice, ProjectCloseConfirmState, ProjectMsg,
+    ProjectOptionsState, ProjectTreeAction, ProjectTreeContextMenuState, RemoveChoice,
+    RemoveDialogState, RemoveMsg, RenameDialogState, RenameMsg, SelectionFilterCustomState,
+    SelectionFilterMsg, StatusBarRequest, TabContextAction, TabContextMenuState, TextEditMsg,
+    TextEditState, TrackItem, UiMsg, VersionControlScope, WindowMsg,
 };
 pub use documents::{
     ComponentEditorTab, DrawMode, FootprintEditorState, GraphicFillPicker, LocalColorPicker,
-    LocalColorSlot, SchematicTabSession, SymbolEditorState, TabDocument, TabInfo, TabKind, Tool,
+    LocalColorSlot, NudgeDirection, SchematicTabSession, SymbolEditorState, TabDocument, TabInfo,
+    TabKind, Tool,
 };
 pub use state::{
     DocumentState, InteractionState, KeymapRecorderState, LoadedProject, ModalId, Oxide, ProjectId,

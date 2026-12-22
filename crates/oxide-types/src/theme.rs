@@ -90,8 +90,8 @@ pub enum ThemeId {
 impl ThemeId {
     /// All built-in themes (excludes Custom).
     pub const BUILTINS: &[ThemeId] = &[
-        ThemeId::AltiumLight,
         ThemeId::AltiumDark,
+        ThemeId::AltiumLight,
         ThemeId::OxideDarkV2,
         ThemeId::Oxide,
         ThemeId::Alplab,

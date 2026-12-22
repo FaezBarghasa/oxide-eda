@@ -12,6 +12,30 @@ fn board_layer_name(layer_id: u8) -> String {
     }
 }
 
+/// Phase 6.2 — whether a stored layer-name string belongs to the PCB
+/// canvas's current routing layer. The codebase carries three naming
+/// families for the same layer (engine `"F.Cu"`, fixture
+/// `"TopCopper"`, UI `"F.Cu (Top)"`), so the match is by semantic
+/// family, not exact string.
+fn layer_name_matches(name: &str, current: &str) -> bool {
+    /// Classify a layer name into (family, inner-layer index).
+    fn family(s: &str) -> (u8, u64) {
+        if s.contains("Top") || s.contains("F.Cu") || s.contains("Front") {
+            (0, 0)
+        } else if s.contains("Bottom") || s.contains("B.Cu") || s.contains("Back") {
+            (1, 0)
+        } else {
+            let digits: String = s
+                .trim_start_matches("In")
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            (2, digits.parse().unwrap_or(0))
+        }
+    }
+    family(name) == family(current)
+}
+
 fn rules_from_board(
     board: &oxide_types::pcb::PcbBoard,
 ) -> std::sync::Arc<oxide_rules::ConstraintManager> {
@@ -98,6 +122,22 @@ impl Oxide {
                     point: fp.position,
                     kind: SnapKind::Center,
                 });
+                // Phase 6.2 — Altium hotspots exist "at the center of
+                // a pad or via and the endpoints of track segments"
+                // (`cursor-snap-system.md`). Pad positions are
+                // footprint-relative and rotated with the footprint
+                // (same formula as the 3D mesh, `board_mesh.rs`), so
+                // the world centre is the rotation matrix applied to
+                // `pad.position`.
+                let a = fp.rotation.to_radians();
+                for pad in &fp.pads {
+                    let wx = fp.position.x + pad.position.x * a.cos() - pad.position.y * a.sin();
+                    let wy = fp.position.y + pad.position.x * a.sin() + pad.position.y * a.cos();
+                    out.push(SnapCandidate {
+                        point: oxide_types::schematic::Point::new(wx, wy),
+                        kind: SnapKind::Center,
+                    });
+                }
             }
         }
         out
@@ -106,7 +146,12 @@ impl Oxide {
     /// Resolve a raw click to its snapped point under the active
     /// snap targets (H2H-PLAN C13). Falls back to the pre-C13
     /// grid-only behaviour when no geometry targets are enabled.
-    pub(crate) fn snap_click_point(&self, world_x: f64, world_y: f64) -> (f64, f64) {
+    ///
+    /// Phase 6.2 — the object-hotspot scope gates the candidate list:
+    /// [`HotspotSnapMode::Off`] snaps to the grid only, `CurrentLayer`
+    /// keeps only hotspots whose layer matches the PCB canvas's
+    /// current routing layer, `AllLayers` keeps every candidate.
+    pub fn snap_click_point(&self, world_x: f64, world_y: f64) -> (f64, f64) {
         // The legacy snap toggle is the master switch (pre-C13
         // behaviour): off means raw points, whatever the targets say.
         if !self.ui_state.snap_enabled {
@@ -123,7 +168,19 @@ impl Oxide {
         } else {
             0.5
         };
-        let candidates = self.snap_candidates();
+        let candidates = match self.ui_state.hotspot_snap {
+            oxide_types::snap::HotspotSnapMode::Off => Vec::new(),
+            oxide_types::snap::HotspotSnapMode::AllLayers => self.snap_candidates(),
+            oxide_types::snap::HotspotSnapMode::CurrentLayer => {
+                let current = self
+                    .interaction_state
+                    .pcb_canvas
+                    .routing_layer_name
+                    .borrow()
+                    .clone();
+                self.snap_candidates_scoped(&|name: &str| layer_name_matches(name, &current))
+            }
+        };
         let (pt, _kind) = oxide_types::snap::snap_point(
             oxide_types::schematic::Point::new(world_x, world_y),
             targets,
@@ -134,6 +191,90 @@ impl Oxide {
         (pt.x, pt.y)
     }
 
+    /// [`snap_candidates`] filtered by layer ownership: segments and
+    /// pads only contribute when their layer matches `on_layer`;
+    /// layer-less geometry (vias span layers, footprint centres,
+    /// schematic wires/symbols) always contributes.
+    fn snap_candidates_scoped(
+        &self,
+        on_layer: &dyn Fn(&str) -> bool,
+    ) -> Vec<oxide_types::snap::SnapCandidate> {
+        use oxide_types::snap::{SnapCandidate, SnapKind};
+        let mut out = Vec::new();
+        if let Some(sheet) = self.active_render_snapshot() {
+            for wire in &sheet.wires {
+                out.push(SnapCandidate {
+                    point: wire.start,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: wire.end,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: oxide_types::schematic::Point::new(
+                        (wire.start.x + wire.end.x) * 0.5,
+                        (wire.start.y + wire.end.y) * 0.5,
+                    ),
+                    kind: SnapKind::Midpoint,
+                });
+            }
+            for sym in &sheet.symbols {
+                out.push(SnapCandidate {
+                    point: sym.position,
+                    kind: SnapKind::Center,
+                });
+            }
+        }
+        if let Some(board) = self.active_pcb() {
+            for seg in &board.segments {
+                if !on_layer(&seg.layer) {
+                    continue;
+                }
+                out.push(SnapCandidate {
+                    point: seg.start,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: seg.end,
+                    kind: SnapKind::Endpoint,
+                });
+                out.push(SnapCandidate {
+                    point: oxide_types::schematic::Point::new(
+                        (seg.start.x + seg.end.x) * 0.5,
+                        (seg.start.y + seg.end.y) * 0.5,
+                    ),
+                    kind: SnapKind::Midpoint,
+                });
+            }
+            for via in &board.vias {
+                out.push(SnapCandidate {
+                    point: via.position,
+                    kind: SnapKind::Endpoint,
+                });
+            }
+            for fp in &board.footprints {
+                out.push(SnapCandidate {
+                    point: fp.position,
+                    kind: SnapKind::Center,
+                });
+                let a = fp.rotation.to_radians();
+                for pad in &fp.pads {
+                    if !pad.layers.iter().any(|l| on_layer(l)) {
+                        continue;
+                    }
+                    let wx = fp.position.x + pad.position.x * a.cos() - pad.position.y * a.sin();
+                    let wy = fp.position.y + pad.position.x * a.sin() + pad.position.y * a.cos();
+                    out.push(SnapCandidate {
+                        point: oxide_types::schematic::Point::new(wx, wy),
+                        kind: SnapKind::Center,
+                    });
+                }
+            }
+        }
+        out
+    }
+
     pub(super) fn handle_canvas_clicked(&mut self, world_x: f64, world_y: f64) -> Task<Message> {
         // OrCAD X 26.1 measurement (H2H-PLAN C11): while armed, clicks
         // record snapped measurement points instead of editing.
@@ -142,6 +283,16 @@ impl Oxide {
             self.measure_click(mx, my);
             return Task::none();
         }
+        // Phase 6.2 — Altium routes from snapped points, not the raw
+        // cursor: object hotspots (pad centres, track/via endpoints)
+        // pull the click within the snap distance, and the placement
+        // grid takes everything else (`cursor-snap-system.md`).
+        let (world_x, world_y) =
+            if self.has_active_pcb() && self.interaction_state.current_tool == Tool::Wire {
+                self.snap_click_point(world_x, world_y)
+            } else {
+                (world_x, world_y)
+            };
         if self.has_active_pcb() {
             if self.interaction_state.current_tool == Tool::Wire {
                 let pt = oxide_types::pcb::Point::new(world_x, world_y);

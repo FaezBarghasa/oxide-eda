@@ -346,6 +346,11 @@ pub struct DocumentState {
     /// no path on purpose — Altium parity is single-slot, last-write-
     /// wins.
     pub pad_clipboard: Option<crate::library::editor::footprint::state::EditorPad>,
+    /// S4.7 — P18 multi-board logical system (manifest linking open
+    /// boards, inter-board net propagation, cross-board probing).
+    /// `None` until the MultiBoard panel's "Link open boards" action
+    /// builds one from the loaded projects.
+    pub multiboard_system: Option<oxide_types::multiboard_system::MultiBoardSystem>,
     /// The path of the schematic the main window is currently editing.
     /// `active_engine()` reads `engines.get(active_path)`. `None` means
     /// no schematic tab is active (e.g. a PCB tab is active, or nothing

@@ -29,6 +29,8 @@ struct OpenOverlays {
     kbd_shortcuts_open: bool,
     /// Phase 4.4 — the Alt+letter menu overlay is open.
     alt_menu_open: bool,
+    /// Phase 6.1 — the Find Similar Objects dialog is open.
+    find_similar_open: bool,
     first_run_tour_open: bool,
     prefs_open: bool,
     annotate_open: bool,
@@ -219,6 +221,11 @@ impl OpenOverlays {
             // is silent, so the quiet-fixture assertion and the Esc
             // ladder fall through to the next real surface.
             OverlayId::AltMenu => self.alt_menu_open.then(|| Message::Ui(UiMsg::AltMenuClose)),
+
+            // ── Phase 6.1 — the Find Similar Objects dialog ─────────
+            OverlayId::FindSimilar => self
+                .find_similar_open
+                .then(|| Message::FindSimilar(FindSimilarMsg::Close)),
 
             // ── Dialogs ─────────────────────────────────────────────
             OverlayId::Preferences => self
@@ -455,6 +462,7 @@ impl Oxide {
             find_replace_open: self.ui_state.find_replace.open,
             kbd_shortcuts_open: self.ui_state.keyboard_shortcuts_open,
             alt_menu_open: self.ui_state.alt_menu_open.is_some(),
+            find_similar_open: self.ui_state.find_similar.is_some(),
             first_run_tour_open: self.ui_state.first_run_tour_open,
             prefs_open: self.ui_state.preferences_open
                 && !modal_detached(crate::app::state::ModalId::Preferences),
@@ -678,6 +686,17 @@ impl Oxide {
             Subscription::none()
         };
 
+        // S1.1 — chord-timeout tick: active while a bare single-key
+        // binding is held pending because a longer bound chord shares
+        // its first stroke. After 700 ms without a second stroke, the
+        // pending key fires (Altium's chord behaviour).
+        let chord_timeout_tick = if self.ui_state.chord_pending_single.is_some() {
+            iced::time::every(std::time::Duration::from_millis(700))
+                .map(|_| Message::Ui(UiMsg::ChordTimeout))
+        } else {
+            Subscription::none()
+        };
+
         Subscription::batch([
             kbd,
             mouse_sub,
@@ -686,6 +705,7 @@ impl Oxide {
             window_resize,
             hover_tick,
             hover_tooltip_tick,
+            chord_timeout_tick,
         ])
     }
 }
@@ -1426,6 +1446,7 @@ mod tests {
             bom_preview_open,
             net_color_custom_open,
             delete_confirm,
+            find_similar_open,
         ];
 
         type EscapeSetter = fn(&mut OpenOverlays);
@@ -1496,6 +1517,7 @@ mod tests {
             ("delete_confirm", |o| {
                 o.delete_confirm = Some(std::path::PathBuf::from("fixture.snxlib"))
             }),
+            ("find_similar_open", |o| o.find_similar_open = true),
         ];
 
         let macro_fields: std::collections::BTreeSet<&str> = field_names.into_iter().collect();

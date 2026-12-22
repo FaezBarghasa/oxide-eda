@@ -147,6 +147,9 @@ fn shift_f_finds_similar_objects_and_selects_them() {
         vec![SelectedItem::new(r1_uuid, SelectedKind::Symbol)];
 
     // Shift+F — the user-visible shortcut path through the keymap.
+    // Phase 6.1: the direct-apply moved behind Altium's dialog —
+    // Shift+F opens the Find Similar Objects dialog seeded from the
+    // pivot, and OK applies the criteria.
     route_and_update(
         &mut app,
         &keypress(
@@ -155,6 +158,13 @@ fn shift_f_finds_similar_objects_and_selects_them() {
             iced::keyboard::Modifiers::SHIFT,
         ),
     );
+    let dialog = app
+        .ui_state
+        .find_similar
+        .as_ref()
+        .expect("Shift+F opens the Find Similar dialog");
+    assert_eq!(dialog.pivot_uuid, r1_uuid);
+    drop(app.update(Message::FindSimilar(oxide_app::app::FindSimilarMsg::Apply)));
 
     let selected = app.interaction_state.active_canvas().selected.clone();
     let mut uuids: Vec<Uuid> = selected.iter().map(|s| s.uuid).collect();
@@ -163,7 +173,7 @@ fn shift_f_finds_similar_objects_and_selects_them() {
     expected.sort();
     assert_eq!(
         uuids, expected,
-        "Shift+F must select R1 + R2 (same value + footprint), not R3"
+        "OK must select R1 + R2 (same value + footprint), not R3"
     );
 }
 
@@ -185,6 +195,7 @@ fn find_similar_labels_matches_same_text() {
             iced::keyboard::Modifiers::SHIFT,
         ),
     );
+    drop(app.update(Message::FindSimilar(oxide_app::app::FindSimilarMsg::Apply)));
 
     let mut uuids: Vec<Uuid> = app
         .interaction_state

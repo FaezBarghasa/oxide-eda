@@ -2,7 +2,8 @@
 //!
 //! Verifies the chrome/theme parity surfaces:
 //! 1. `ThemeId::AltiumLight` / `AltiumDark` exist, are listed first in
-//!    BUILTINS, and AltiumLight is the fresh-config default.
+//!    BUILTINS, and AltiumDark is the fresh-config default (the
+//!    user's re-decision: dark like the Altium surface they live in).
 //! 2. The Quick Access Bar search input renders in the chrome strip and
 //!    a query opens the palette dropdown.
 //! 3. The Command Status Bar appears under the status bar while a
@@ -17,29 +18,29 @@ use oxide_app::dock::DockMessage;
 use oxide_types::theme::{ThemeId, theme_tokens};
 
 #[test]
-fn altium_light_is_the_fresh_config_default() {
-    // Fresh config (tempdir with no prefs file) boots AltiumLight.
+fn altium_dark_is_the_fresh_config_default() {
+    // Fresh config (tempdir with no prefs file) boots AltiumDark.
     let dir = std::env::temp_dir().join(format!("oxide_parity_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let prefs = dir.join("prefs.json");
     assert_eq!(
         oxide_app::fonts::read_theme_pref_at(&prefs),
-        ThemeId::AltiumLight,
-        "fresh config must default to the measured Altium light chrome"
+        ThemeId::AltiumDark,
+        "fresh config must default to the measured Altium dark chrome"
     );
     // A persisted choice still wins over the default.
-    oxide_app::fonts::write_theme_pref_at(&prefs, ThemeId::AltiumDark);
+    oxide_app::fonts::write_theme_pref_at(&prefs, ThemeId::AltiumLight);
     assert_eq!(
         oxide_app::fonts::read_theme_pref_at(&prefs),
-        ThemeId::AltiumDark
+        ThemeId::AltiumLight
     );
     drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
 fn altium_themes_are_listed_first_and_tuned() {
-    assert_eq!(ThemeId::BUILTINS[0], ThemeId::AltiumLight);
-    assert_eq!(ThemeId::BUILTINS[1], ThemeId::AltiumDark);
+    assert_eq!(ThemeId::BUILTINS[0], ThemeId::AltiumDark);
+    assert_eq!(ThemeId::BUILTINS[1], ThemeId::AltiumLight);
     let light = theme_tokens(ThemeId::AltiumLight);
     // Measured from reference-pics: #fffcf8 warm-white panels.
     assert_eq!(

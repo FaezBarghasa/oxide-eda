@@ -337,6 +337,9 @@ impl Oxide {
         } else {
             main.push(self.view_command_status_bar(&document.panel_ctx.tokens))
         };
+        // Phase 6.2/6.3: snap indicator + measurement HUD strip —
+        // zero-height when neither applies.
+        let main = main.push(self.view_snap_measure_strip());
 
         // Borderless window needs its own edge-resize hit zones — the OS
         // frame would normally handle this, but `decorations: false`

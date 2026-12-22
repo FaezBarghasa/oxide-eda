@@ -153,7 +153,7 @@ pub fn view_properties_general<'a>(
         let grid_size_mm = ctx.grid_size_mm;
         let visible_grid_mm = ctx.visible_grid_mm;
         let snap_enabled = ctx.snap_enabled;
-        let snap_hotspots = ctx.snap_hotspots;
+        let snap_hotspots = ctx.hotspot_snap.is_on();
         let grid_visible = ctx.grid_visible;
         let canvas_font_name = ctx.canvas_font_name.clone();
         let canvas_font_size = ctx.canvas_font_size;

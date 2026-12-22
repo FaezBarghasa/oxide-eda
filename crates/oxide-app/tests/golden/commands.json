@@ -50,6 +50,26 @@
     "category": "design"
   },
   {
+    "id": "arc_radius_decrease",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
+    "id": "arc_radius_decrease_coarse",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
+    "id": "arc_radius_increase",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
+    "id": "arc_radius_increase_coarse",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
     "id": "autoplace_fields",
     "group": "General",
     "category": "edit"
@@ -100,9 +120,24 @@
     "category": "select"
   },
   {
+    "id": "clear_selection_filter",
+    "group": "General",
+    "category": "select"
+  },
+  {
     "id": "close_active_document",
     "group": "General",
     "category": "file"
+  },
+  {
+    "id": "convert_to_cutout",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
+    "id": "convert_to_polygon",
+    "group": "Pcb",
+    "category": "modify"
   },
   {
     "id": "copy",
@@ -120,9 +155,29 @@
     "category": "edit"
   },
   {
+    "id": "cycle_conflict_resolution",
+    "group": "Pcb",
+    "category": "routing"
+  },
+  {
+    "id": "cycle_diffpair_gap",
+    "group": "Pcb",
+    "category": "routing"
+  },
+  {
+    "id": "cycle_diffpair_trace",
+    "group": "Pcb",
+    "category": "routing"
+  },
+  {
     "id": "cycle_fast_grid",
     "group": "General",
     "category": "view"
+  },
+  {
+    "id": "cycle_favorite_width",
+    "group": "Pcb",
+    "category": "routing"
   },
   {
     "id": "cycle_layer_backward",
@@ -133,6 +188,11 @@
     "id": "cycle_layer_forward",
     "group": "Pcb",
     "category": "view"
+  },
+  {
+    "id": "cycle_routing_connection",
+    "group": "Pcb",
+    "category": "routing"
   },
   {
     "id": "cycle_selection_mode",
@@ -153,6 +213,11 @@
     "id": "cycle_unit",
     "group": "General",
     "category": "view"
+  },
+  {
+    "id": "cycle_via_size_source",
+    "group": "Pcb",
+    "category": "routing"
   },
   {
     "id": "cycle_via_type",
@@ -380,6 +445,16 @@
     "category": "design"
   },
   {
+    "id": "gloss_routes",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
+    "id": "go_relative_origin",
+    "group": "General",
+    "category": "view"
+  },
+  {
     "id": "highlight_net_under_cursor",
     "group": "Schematic",
     "category": "select"
@@ -398,6 +473,11 @@
     "id": "lasso_select",
     "group": "Schematic",
     "category": "select"
+  },
+  {
+    "id": "layers_off_dialog",
+    "group": "Pcb",
+    "category": "view"
   },
   {
     "id": "leave_sheet",
@@ -475,6 +555,26 @@
     "category": "navigation"
   },
   {
+    "id": "nudge_selection_down",
+    "group": "General",
+    "category": "modify"
+  },
+  {
+    "id": "nudge_selection_left",
+    "group": "General",
+    "category": "modify"
+  },
+  {
+    "id": "nudge_selection_right",
+    "group": "General",
+    "category": "modify"
+  },
+  {
+    "id": "nudge_selection_up",
+    "group": "General",
+    "category": "modify"
+  },
+  {
     "id": "open_command_palette",
     "group": "General",
     "category": "commands"
@@ -530,6 +630,11 @@
     "category": "edit"
   },
   {
+    "id": "paste_onto_layer",
+    "group": "General",
+    "category": "modify"
+  },
+  {
     "id": "paste_special",
     "group": "General",
     "category": "edit"
@@ -573,6 +678,11 @@
     "id": "place_diff_pair",
     "group": "Schematic",
     "category": "place"
+  },
+  {
+    "id": "place_fanout_via",
+    "group": "Pcb",
+    "category": "routing"
   },
   {
     "id": "place_global_label",
@@ -790,6 +900,11 @@
     "category": "design"
   },
   {
+    "id": "reverse_sheet_entry_order",
+    "group": "Schematic",
+    "category": "modify"
+  },
+  {
     "id": "rotate_clockwise",
     "group": "General",
     "category": "modify"
@@ -930,9 +1045,19 @@
     "category": "edit"
   },
   {
+    "id": "snap_off_toggle",
+    "group": "Pcb",
+    "category": "select"
+  },
+  {
     "id": "start_length_tuning",
     "group": "Pcb",
     "category": "modify"
+  },
+  {
+    "id": "switch_cursor_pad_track",
+    "group": "Pcb",
+    "category": "select"
   },
   {
     "id": "switch_segment_posture",
@@ -960,6 +1085,21 @@
     "category": "window"
   },
   {
+    "id": "toggle_maximize_editor",
+    "group": "General",
+    "category": "view"
+  },
+  {
+    "id": "toggle_merge_parallel",
+    "group": "Pcb",
+    "category": "routing"
+  },
+  {
+    "id": "toggle_negative_view",
+    "group": "Pcb",
+    "category": "view"
+  },
+  {
     "id": "toggle_properties_panel",
     "group": "General",
     "category": "panels"
@@ -983,6 +1123,16 @@
     "id": "toggle_selection",
     "group": "General",
     "category": "select"
+  },
+  {
+    "id": "toggle_sheet_entry_io_type",
+    "group": "Schematic",
+    "category": "modify"
+  },
+  {
+    "id": "toggle_translucent",
+    "group": "Pcb",
+    "category": "view"
   },
   {
     "id": "toggle_visible_grid",
@@ -1015,6 +1165,11 @@
     "category": "pcb_sync"
   },
   {
+    "id": "view_back",
+    "group": "General",
+    "category": "view"
+  },
+  {
     "id": "view_layout_2d",
     "group": "Pcb",
     "category": "view"
@@ -1022,6 +1177,11 @@
   {
     "id": "view_layout_3d",
     "group": "ThreeD",
+    "category": "view"
+  },
+  {
+    "id": "zoom_400",
+    "group": "General",
     "category": "view"
   },
   {

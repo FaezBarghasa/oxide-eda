@@ -64,6 +64,10 @@ const ALLOWLIST: &[(char, &str)] = &[
     ),
     ('\u{2194}', "prose bidirectional arrow inside a sentence"),
     ('\u{25B8}', "menu path separator in prose (File ▸ Library)"),
+    (
+        '\u{2713}',
+        "checkmark in oxide-cli round-trip confirmation output",
+    ),
     ('\u{203A}', "breadcrumb separator in a prose message"),
     ('\u{25B7}', "key-cap prose label (Shift-right (▷))"),
     ('\u{25C1}', "key-cap prose label (Shift-left (◁))"),

@@ -212,7 +212,64 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         "cycle_layer_backward" => Message::Ui(UiMsg::CycleLayerBackward),
         "recall_last_layer_visibility" => Message::Ui(UiMsg::RecallLastLayerVisibility),
         "toggle_auto_focus" => Message::Overlay(OverlayMsg::ToggleAutoFocus),
-        "toggle_electrical_grid" => Message::Ui(UiMsg::ToggleSnapHotspots),
+        "toggle_electrical_grid" => Message::Ui(UiMsg::CycleHotspotSnap),
+        // ── S1 (seamless-UX plan) — Altium display/placement chords ──
+        // Each id is bound in `altium.toml`; the coverage ratchet
+        // (docs/keymap-gap-table.md §1) tracks them. Arms dispatch the
+        // UiMsg variants declared in `contracts/messages.rs`.
+        "toggle_negative_view" => Message::Ui(UiMsg::ToggleNegativeView),
+        "toggle_translucent" => Message::Ui(UiMsg::ToggleTranslucent),
+        "view_back" => Message::Ui(UiMsg::ViewBack),
+        "zoom_400" => Message::Ui(UiMsg::ZoomPercent(4.0)),
+        "go_relative_origin" => Message::Ui(UiMsg::GoRelativeOrigin),
+        "toggle_maximize_editor" => Message::Ui(UiMsg::ToggleMaximizeEditor),
+        "snap_off_toggle" => Message::Ui(UiMsg::SnapOffToggle),
+        "clear_selection_filter" => Message::Ui(UiMsg::ClearSelectionFilter),
+        "nudge_selection_up" => Message::Ui(UiMsg::Nudge(NudgeDirection::Up)),
+        "nudge_selection_down" => Message::Ui(UiMsg::Nudge(NudgeDirection::Down)),
+        "nudge_selection_left" => Message::Ui(UiMsg::Nudge(NudgeDirection::Left)),
+        "nudge_selection_right" => Message::Ui(UiMsg::Nudge(NudgeDirection::Right)),
+        "convert_to_polygon" => Message::Ui(UiMsg::ConvertToPolygon),
+        "convert_to_cutout" => Message::Ui(UiMsg::ConvertToCutout),
+        "gloss_routes" => Message::Ui(UiMsg::GlossRoutes),
+        "paste_onto_layer" => Message::Ui(UiMsg::PasteOntoLayer),
+        "toggle_merge_parallel" => Message::Ui(UiMsg::ToggleMergeParallel),
+        "cycle_conflict_resolution" => Message::Ui(UiMsg::CycleConflictResolution),
+        // `Shift+W` cycles the routing Width chip — the same cycle the
+        // Active Bar's chip button drives (Phase 4.2).
+        "cycle_favorite_width" => {
+            Message::ActiveBar(crate::active_bar::ActiveBarMsg::CycleRoutingWidth)
+        }
+        "cycle_diffpair_gap" => Message::Ui(UiMsg::CycleDiffpairGap),
+        // `K` — Set Layers OFF: the View Configuration panel hosts the
+        // layer visibility/colour surface (AD24–26 Design-DNA parity).
+        "layers_off_dialog" => {
+            Message::Overlay(OverlayMsg::OpenPanel(crate::panels::PanelKind::ViewConfig))
+        }
+        // S4.5 — OrCAD/Altium `Manage Bends`: the Layer Stack panel
+        // lists the board's flex substacks with their IPC-2223 bend
+        // parameters (H2H-PLAN B3); `oxide_renderer::rigid_flex`
+        // carries the fold-mesh engine the 3D viewport will consume.
+        "manage_bends" => {
+            Message::Overlay(OverlayMsg::OpenPanel(crate::panels::PanelKind::LayerStack))
+        }
+        // ── S1.2 — placement/routing-state chords ──
+        "cycle_via_size_source" => Message::Ui(UiMsg::CycleViaSizeSource),
+        "cycle_diffpair_trace" => Message::Ui(UiMsg::CycleDiffpairTrace),
+        "cycle_routing_connection" => Message::Ui(UiMsg::CycleRoutingConnection),
+        "switch_cursor_pad_track" => Message::Ui(UiMsg::SwitchCursorPadTrack),
+        // 1 mil = 0.025 mm fine, 10 mil = 0.254 mm coarse (AD's
+        // `,`/`.`/`Shift+,`/`Shift+.` arc-radius increments).
+        "arc_radius_decrease" => Message::Ui(UiMsg::AdjustArcRadius(-0.025)),
+        "arc_radius_increase" => Message::Ui(UiMsg::AdjustArcRadius(0.025)),
+        "arc_radius_decrease_coarse" => Message::Ui(UiMsg::AdjustArcRadius(-0.254)),
+        "arc_radius_increase_coarse" => Message::Ui(UiMsg::AdjustArcRadius(0.254)),
+        "toggle_sheet_entry_io_type" => Message::Ui(UiMsg::ToggleSheetEntryIoType),
+        "reverse_sheet_entry_order" => Message::Ui(UiMsg::ReverseSheetEntryOrder),
+        // `/` — fanout via at the cursor: the existing BGA-fanout
+        // handler already walks candidate offsets around the cursor's
+        // footprint and commits fanout segments + vias.
+        "place_fanout_via" => Message::Menu(MenuMessage::RouteFanoutBga),
         "undo" => Message::Edit(EditMsg::Undo),
         // BRIDGE_ARMS_END — `tests::match_block` scans for command-id
         // literals up to this marker and no further. Everything below is
@@ -419,11 +476,10 @@ mod tests {
         "edit_selected_symbol_in_symbol_editor",
         "edit_text_in_place", "edit_value", "fast_grid_1", "fast_grid_2", "find_next",
         "find_previous", "import_graphics", "leave_sheet",
-        // B3: OrCAD X `Manage Bends` — consolidated bend management
-        // waits for its panel; the engines already exist
+        // B3: OrCAD X `Manage Bends` — now has a real arm above (the
+        // Layer Stack panel); the engines already exist
         // (`oxide_renderer::rigid_flex` IPC-2223 rules +
         // `oxide_physics::kinematics` folding solver).
-        "manage_bends",
         "navigate_up_hierarchy", "next_document_tab",
         "next_grid", "next_sheet", "open_datasheet",
         "place_design_block",

@@ -250,6 +250,18 @@ impl Oxide {
         .then(|| self.view_erc_dialog())
     }
 
+    /// Phase 6.1 — the Find Similar Objects dialog overlay. Always an
+    /// in-window centred card (Altium floats it over the design
+    /// space); Esc dismisses via the `find_similar_open` rung of
+    /// `OpenOverlays::escape_message`, the close X / Cancel are the
+    /// mouse-click paths.
+    pub(in crate::app::view) fn find_similar_overlay(&self) -> Option<Element<'_, Message>> {
+        self.ui_state
+            .find_similar
+            .is_some()
+            .then(|| self.view_find_similar_dialog())
+    }
+
     /// v0.9 Library — picker modal overlay. Centered card on a dim
     /// backdrop; Esc dismisses via `OpenOverlays::escape_message`'s
     /// `library_picker_open` rung (`app/bootstrap/subscription.rs`), the

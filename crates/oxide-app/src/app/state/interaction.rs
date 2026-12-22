@@ -101,6 +101,10 @@ pub struct InteractionState {
     pub last_tree_click: Option<(Vec<usize>, std::time::Instant)>,
     pub active_bar_menu: Option<crate::active_bar::ActiveBarMenu>,
     pub selection_filters: std::collections::HashSet<crate::active_bar::SelectionFilter>,
+    /// S2 — PCB panel active mode index (0 = Nets … 12 =
+    /// PadViaTemplates). Mirrored into `PanelContext::pcb_panel_mode`
+    /// on every refresh.
+    pub pcb_panel_mode: usize,
     /// User-defined custom filter presets (capped at
     /// `crate::active_bar::CUSTOM_FILTER_PRESET_LIMIT`). Loaded from
     /// `~/.config/oxide/prefs.json` on launch and written back when
