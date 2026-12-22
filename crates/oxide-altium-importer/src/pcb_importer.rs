@@ -159,6 +159,39 @@ fn parse_board_metadata(
     board: &mut PcbBoard,
 ) -> Result<(), AltiumImportError> {
     for rec in records {
+        // P25 write-back records: outline, layer stack. Polygon records
+        // carry a NAME (the zone's net name) and must not leak into
+        // the net list — parse_polygons owns those.
+        let record_type = rec.get("RECORD").unwrap_or("");
+        if record_type == "BoardOutline" {
+            let mut pts = Vec::new();
+            let mut idx = 0usize;
+            while let (Some(x), Some(y)) = (
+                rec.get_coord_mm(&format!("VX{idx}")),
+                rec.get_coord_mm(&format!("VY{idx}")),
+            ) {
+                pts.push(Point::new(x, y));
+                idx += 1;
+            }
+            if pts.len() >= 3 {
+                board.outline = pts;
+            }
+            continue;
+        }
+        if record_type == "Layer" {
+            let id = rec.get_i64("ID").unwrap_or(0).clamp(0, u8::MAX as i64) as u8;
+            if let Some(name) = rec.get("NAME") {
+                board.layers.push(oxide_types::pcb::LayerDef {
+                    id,
+                    name: name.to_string(),
+                    layer_type: rec.get("LAYERTYPE").unwrap_or("Signal").to_string(),
+                });
+            }
+            continue;
+        }
+        if rec.get("POLYGONTYPE").is_some() {
+            continue;
+        }
         if let Some(net_name) = rec.get("NETNAME").or_else(|| rec.get("NAME")) {
             let net_id = rec
                 .get_i64("NETID")
@@ -293,6 +326,24 @@ fn parse_vias(records: &[AltiumRecord], board: &mut PcbBoard) {
         let diameter = rec.get_coord_mm("DIAMETER").unwrap_or(0.6);
         let drill = rec.get_coord_mm("HOLESIZE").unwrap_or(0.3);
         let net = rec.get_i64("NET").unwrap_or(0) as u32;
+        // P25 write-back: via type + HDI layer span round-trip when
+        // the exporter wrote them (real Altium files carry neither —
+        // the defaults keep those files behaving exactly as before).
+        let via_type = match rec.get_i64("VIATYPE").unwrap_or(0) {
+            1 => ViaType::Blind,
+            2 => ViaType::Buried,
+            3 => ViaType::Micro,
+            _ => ViaType::Through,
+        };
+        let via_span = match (rec.get_i64("VIAFROM"), rec.get_i64("VIATO")) {
+            (Some(from), Some(to)) if from > 0 || to > 0 => {
+                Some(oxide_types::pcb::ViaSpan::new(
+                    from.clamp(0, u8::MAX as i64) as u8,
+                    to.clamp(0, u8::MAX as i64) as u8,
+                ))
+            }
+            _ => None,
+        };
 
         board.vias.push(Via {
             uuid: Uuid::now_v7(),
@@ -301,8 +352,8 @@ fn parse_vias(records: &[AltiumRecord], board: &mut PcbBoard) {
             drill,
             layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
             net,
-            via_type: ViaType::Through,
-            via_span: None,
+            via_type,
+            via_span,
         });
     }
 }
@@ -541,10 +592,17 @@ pub fn parse_pads(records: &[AltiumRecord], board: &mut PcbBoard) {
             size: Point::new(size_x, size_y),
             drill: drill_def,
             layers: vec![layer_str.to_string()],
+            // P25 write-back: NETNAME carries the real net name when
+            // the exporter wrote it; real Altium files fall back to
+            // the synthesised `NET_{id}` name (unchanged behaviour).
             net: if net_id > 0 {
                 Some(oxide_types::pcb::PadNet {
                     number: net_id,
-                    name: format!("NET_{net_id}"),
+                    name: rec
+                        .get("NETNAME")
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(&format!("NET_{net_id}"))
+                        .to_string(),
                 })
             } else {
                 None
@@ -552,9 +610,15 @@ pub fn parse_pads(records: &[AltiumRecord], board: &mut PcbBoard) {
             roundrect_ratio: ratio,
         };
 
-        // Attach pad to closest footprint or last footprint
-        if let Some(fp) = board.footprints.last_mut() {
-            fp.pads.push(pad);
+        // Attach the pad to its owning footprint (FOOTPRINT key) when
+        // present; otherwise fall back to the last footprint (the
+        // pre-P25 behaviour real Altium files rely on).
+        let owner = rec.get("FOOTPRINT").filter(|s| !s.is_empty());
+        let owner_idx = owner
+            .and_then(|ref_des| board.footprints.iter().position(|fp| fp.reference == ref_des));
+        let target_idx = owner_idx.or_else(|| board.footprints.len().checked_sub(1));
+        if let Some(idx) = target_idx {
+            board.footprints[idx].pads.push(pad);
         }
     }
 }
@@ -647,6 +711,12 @@ fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
 
 fn parse_polygons(records: &[AltiumRecord], board: &mut PcbBoard) {
     for rec in records {
+        // P25: only true polygon records — the Board stream also
+        // carries `RECORD=BoardOutline` (VX/VY vertices, no
+        // POLYGONTYPE), which parse_board_metadata owns.
+        if rec.get("POLYGONTYPE").map(|t| t.eq_ignore_ascii_case("Polygon")) != Some(true) {
+            continue;
+        }
         let mut pts = Vec::new();
         let mut idx = 0usize;
         while let (Some(x), Some(y)) = (

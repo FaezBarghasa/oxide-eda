@@ -82,7 +82,7 @@ formats one-way. Run it once against your project; open the resulting
 - **Multi-window editing (v0.7)** — undock any tab into its own OS window
   and edit it independently; each window keeps its own pan/zoom, selection,
   and undo/redo history
-- **ERC validation (v0.7)** — 11 Altium-style rules including cross-sheet
+- **ERC validation (v0.7)** — 20 Altium-style rules including cross-sheet
   hierarchy checks and net-label conflicts; Messages panel with click-to-zoom
 - **Annotation (v0.7)** — four modes, review-and-confirm dialog,
   lock/unlock per designator, project-wide consistency
@@ -155,8 +155,8 @@ formats one-way. Run it once against your project; open the resulting
 
 | Version | Milestone |
 |---|---|
-| **v1.0** | **Community Preview** — schematic-only release |
-| **v2.0–v2.2** | **Community Release** — full PCB editor (viewer, routing, DRC, output) |
+| **v1.0** | **Community Preview** — schematic-only release (shipped v1.0.0-rc.1) |
+| **v26.11.0–v26.12.0** | **Community Release** — full PCB editor (viewer, routing, DRC, output) — shipped |
 | **v2.3–v2.5** | 3D Viewer, Advanced PCB, High-Speed Design |
 | **v3.0** | **Pro Release** — Signal AI + plugins + collaboration |
 | **v4.0** | Unified simulation view with SPICE, EM, thermal |
@@ -274,10 +274,10 @@ cargo clippy --workspace -- -D warnings  # Lint
 | Library & Polish — full DBLib model, SCH Library editor, Component Preview, picker + auto-mount, distributor adapters | v0.11 | Done |
 | Symbol & Library — clean-room schematic renderer, unified Active Bar in symbol editor, `.snxsym` TOML envelope | v0.13 | Done |
 | Footprint Editor — `.snxfpt` pad + parametric-sketch editor, Newton-LM solver (19 constraints), Align/Distribute/Move/Fill/Text tooling | v0.14 | Done |
-| **Community Preview** — schematic-only editor | **v1.0** | |
-| PCB Viewer — GPU rendering, layers, cross-probe | v2.0 | |
-| PCB Routing + DRC + Output | v2.1–v2.2 | |
-| **Community Release** — full schematic + PCB editor | **v2.2** | |
+| **Community Preview** — schematic-only editor | **v1.0** | Done (v1.0.0-rc.1) |
+| PCB Viewer — GPU rendering, layers, cross-probe | v26.11.0 | Done |
+| PCB Routing + DRC + Output | v26.11.0–v26.12.0 | Done |
+| **Community Release** — full schematic + PCB editor | **v26.12.0** | Done |
 | 3D Viewer, Advanced PCB, High-Speed Design | v2.3–v2.5 | |
 | **Pro Release** — Signal AI + plugins + collaboration | **v3.0** | |
 | Simulation — SPICE, EM, thermal, simulation wizards | v4.0–v4.1 | |

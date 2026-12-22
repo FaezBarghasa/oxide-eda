@@ -40,11 +40,19 @@ pub fn view<'a>(
     };
 
     // ── Header — canonical modal chrome ─────────────────────────
+    // Phase 2.4 — active-profile badge: the overlay states which shortcut
+    // profile it is displaying (Altium / Classic / user custom), matching
+    // Altium's "Shortcuts" dialog labelling the active set.
+    let active_profile_name = profiles.active_profile().name.clone();
     let header = container(
         row![
             text("Keyboard Shortcuts")
                 .size(MODAL_HEADER_TITLE_SIZE)
                 .color(text_primary),
+            Space::new().width(8),
+            text(active_profile_name)
+                .size(9)
+                .color(text_secondary),
             Space::new().width(Length::Fill),
             close_x_button(
                 Message::Overlay(OverlayMsg::CloseKeyboardShortcuts),
@@ -83,6 +91,22 @@ pub fn view<'a>(
             categories.push(row.category.clone());
         }
     }
+    // Phase 2.4 — Altium menu-order grouping: the overlay lists sections
+    // in the same order as Altium's menu bar (File → Edit → View → Place
+    // → Select → Modify → Interactive → Design → …) so an Altium user's
+    // scan pattern transfers unchanged. Unknown categories keep their
+    // relative order after the known ones.
+    const ALTIUM_MENU_ORDER: &[&str] = &[
+        "file", "edit", "view", "place", "select", "modify", "interactive", "design",
+        "navigation", "panels", "library", "preferences", "reports", "search", "window",
+        "help", "validation", "simulation", "pcb_sync", "commands",
+    ];
+    categories.sort_by_key(|category| {
+        ALTIUM_MENU_ORDER
+            .iter()
+            .position(|known| *known == category.as_str())
+            .unwrap_or(usize::MAX)
+    });
 
     let mut body = Column::new().spacing(0).push(column_header);
     body = body.push(thin_divider(border));

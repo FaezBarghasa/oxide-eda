@@ -695,6 +695,11 @@
     "category": "place"
   },
   {
+    "id": "place_via",
+    "group": "Pcb",
+    "category": "modify"
+  },
+  {
     "id": "place_wire",
     "group": "Schematic",
     "category": "place"
@@ -988,6 +993,16 @@
     "id": "update_pcb_from_schematic",
     "group": "Schematic",
     "category": "pcb_sync"
+  },
+  {
+    "id": "view_layout_2d",
+    "group": "Pcb",
+    "category": "view"
+  },
+  {
+    "id": "view_layout_3d",
+    "group": "ThreeD",
+    "category": "view"
   },
   {
     "id": "zoom_in_at_cursor",

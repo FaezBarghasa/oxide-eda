@@ -409,8 +409,9 @@ mod tests {
         assert_eq!(stackup.copper_layers_count(), 4); // 2 signal + 2 planes
         assert!(stackup.fits_signal_budget());
 
-        // The constant is the documented default, not zero / absurd.
-        assert_eq!(MAX_SIGNAL_LAYERS, 32);
+        // P17: single source of truth — the re-exported constant is
+        // the oxide-types parity budget (Altium AD 26.x: 128).
+        assert_eq!(MAX_SIGNAL_LAYERS, 128);
     }
 
     /// A stackup over the signal budget is flagged, not silently accepted.
@@ -429,9 +430,10 @@ mod tests {
     }
 
     /// B5 judge (delusional target): a **64-signal-layer** server board is
-    /// constructed, counted, and measurable — the physics stack survives the
-    /// ceiling twice Altium's 32-layer default. `MAX_SIGNAL_LAYERS` stays 32
-    /// as the *default* budget; 64 is the *proven* ceiling, not a claim.
+    /// constructed, counted, and measurable — the physics stack survives a
+    /// ceiling twice Altium's out-of-the-box 32-layer default. P17:
+    /// `MAX_SIGNAL_LAYERS` is now the 128-layer parity budget (re-exported
+    /// from `oxide-types`); 64 remains the *proven* ceiling, not a claim.
     #[test]
     fn sixty_four_layer_stackup_is_measurable() {
         // A realistic server backplane: 64 signal layers, each pair of
@@ -460,11 +462,12 @@ mod tests {
 
         // The stackup counts all 64 signal layers correctly.
         assert_eq!(stackup.signal_layers_count(), 64);
-        // 64 > the 32 default budget, so `fits_signal_budget` is false —
-        // the count is honest, not silently clamped.
-        assert!(!stackup.fits_signal_budget());
-        // But the constant itself is a real, defined ceiling.
-        assert_eq!(MAX_SIGNAL_LAYERS, 32);
+        // P17: the budget is now the 128-layer parity constant, so a
+        // 64-layer server backplane FITS — the count is honest, and
+        // over-budget flagging still works (see over_budget test).
+        assert!(stackup.fits_signal_budget());
+        // The constant itself is a real, defined ceiling.
+        assert_eq!(MAX_SIGNAL_LAYERS, 128);
         // A 64-layer stackup is still measurable: copper layer count is
         // signals + planes (8 planes interleaved above).
         assert!(stackup.copper_layers_count() >= 64);

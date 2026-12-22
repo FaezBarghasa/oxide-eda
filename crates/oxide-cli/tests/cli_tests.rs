@@ -1032,3 +1032,80 @@ fn test_cli_review_html_renders_a_shareable_page() {
     assert!(html.contains("footprints"), "the derived board summary");
     let _ = std::fs::remove_file(&out);
 }
+
+/// P25 judge — `oxide-cli export-altium` + re-import: the geometry
+/// that comes back from the written `.PcbDoc` matches the source
+/// `.snxpcb` (counts + sampled coordinates), so the write-back is not
+/// partial at the geometry level. The field-level inventory (what
+/// survives vs. what is dropped by name) lives in the exporter's
+/// `writeback_round_trip_preserves_every_field_or_lists_the_loss`.
+#[test]
+fn test_cli_export_altium_round_trip_geometry() {
+    let ws = get_workspace_root();
+    let board_path = ws.join("fixtures/high_stress_suite/titan_sbc_12layer_flagship.snxpcb");
+    let out = std::env::temp_dir().join("oxide_p25_writeback.PcbDoc");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_oxide-cli"))
+        .args([
+            "export-altium",
+            "--board",
+            board_path.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+        ])
+        .output()
+        .expect("run oxide-cli export-altium");
+    assert!(
+        output.status.success(),
+        "export-altium failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(out.exists(), "export-altium must write the .PcbDoc");
+
+    // Source geometry — the same loader the CLI itself uses.
+    let content =
+        std::str::from_utf8(&fs::read(&board_path).expect("read source .snxpcb")).unwrap();
+    let orig = oxide_types::format::SnxPcb::parse(content)
+        .expect("parse source .snxpcb")
+        .board;
+
+    // Re-import the exported .PcbDoc.
+    let bytes = fs::read(&out).expect("read exported .PcbDoc");
+    let back =
+        oxide_altium_importer::import_pcbdoc_bytes(&bytes).expect("reimport .PcbDoc");
+
+    // Geometry identity: counts + coordinates (mil quantisation ≤ 0.5
+    // mil = 0.0127 mm; sample every 8th object to keep the test fast).
+    assert_eq!(
+        back.segments.len(),
+        orig.segments.len(),
+        "segment count must survive the write-back"
+    );
+    assert_eq!(
+        back.vias.len(),
+        orig.vias.len(),
+        "via count must survive the write-back"
+    );
+    assert_eq!(
+        back.footprints.len(),
+        orig.footprints.len(),
+        "footprint count must survive the write-back"
+    );
+    for (a, b) in orig.segments.iter().zip(&back.segments).step_by(8) {
+        assert!(
+            (a.start.x - b.start.x).abs() < 0.02 && (a.end.y - b.end.y).abs() < 0.02,
+            "segment geometry drifts: {:?} → {:?}",
+            a,
+            b
+        );
+    }
+    for (a, b) in orig.vias.iter().zip(&back.vias).step_by(4) {
+        assert!(
+            (a.position.x - b.position.x).abs() < 0.02,
+            "via geometry drifts: {:?} → {:?}",
+            a,
+            b
+        );
+        assert_eq!(a.net, b.net, "via net must survive");
+    }
+}
