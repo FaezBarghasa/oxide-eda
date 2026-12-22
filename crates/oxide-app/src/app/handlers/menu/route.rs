@@ -162,9 +162,8 @@ impl Oxide {
                                             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
                                             net: pad_net.number,
                                             via_type: oxide_types::pcb::ViaType::Through,
-                                            back_drill_depth_um: None,
-                                            via_type: oxide_types::pcb::ViaType::Through,
                                             via_span: None,
+                                            back_drill_depth_um: None,
                                         };
                                         new_segments.push(seg);
                                         new_vias.push(via);
@@ -376,7 +375,7 @@ impl Oxide {
                     && (via.position.x - target.position.x).abs() < 1e-6
                     && (via.position.y - target.position.y).abs() < 1e-6
                 {
-                    via.back_drill_depth_um = Some(target.drill_depth_um);
+                    via.back_drill_depth_um = Some(target.drill_depth_um as f64);
                     committed += 1;
                     break;
                 }
@@ -481,9 +480,8 @@ impl Oxide {
                         layers: all_layers.clone(),
                         net,
                         via_type: oxide_types::pcb::ViaType::Through,
-                        back_drill_depth_um: None,
-                        via_type: oxide_types::pcb::ViaType::Through,
                         via_span: None,
+                        back_drill_depth_um: None,
                     };
                     if engine
                         .execute(oxide_engine::PcbCommand::AddVia { via })

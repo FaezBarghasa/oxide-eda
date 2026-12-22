@@ -939,9 +939,8 @@ impl Oxide {
                             // P20 — the via-type picker decides the
                             // placed via's type (default Through).
                             via_type: self.interaction_state.via_type,
-                            back_drill_depth_um: None,
-                            via_type: self.interaction_state.via_type,
                             via_span: None,
+                            back_drill_depth_um: None,
                         },
                     });
                 }

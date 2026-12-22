@@ -331,6 +331,7 @@ impl Oxide {
                     burn_net_proposals: Vec::new(),
                     placement_proposals: Vec::new(),
                     via_advice: Vec::new(),
+                    selected_via: None,
                     flex_substacks: Vec::new(),
                     flex_notes: Vec::new(),
                     paper_size: "A4".to_string(),

@@ -216,7 +216,7 @@ fn view_selected_footprint_properties<'a>(
     col = col.push(row![
         text("Testpoint").size(11).color(muted),
         Space::new().width(Length::Fill),
-        action_btn(tp_label, PanelMsg::CycleFootprintTestpoint(uuid)),
+        action_btn(&tp_label, PanelMsg::CycleFootprintTestpoint(uuid)),
     ]);
 
     // Pad table — # / Type / Shape / Size / Drill / Net.
