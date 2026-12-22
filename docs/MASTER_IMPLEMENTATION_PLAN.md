@@ -277,13 +277,15 @@ phases make Oxide cover them.
 - **Benchmark:** Proteus is the only tool that runs firmware against
   simulated peripherals.
 - **Gap:** Oxide has `oxide-mcu` + `oxide-cosim` (QEMU-style) in code,
-  no GUI path.
+  no GUI path. *(Closed: the GUI path landed with S2 — Load Firmware
+  dialog → flash → run → GPIO/UART mirror in the MCU Console panel.)*
 - **Delusional target:** Flash a firmware image, run it against simulated
   peripherals, observe behaviour — headless first, GUI later.
 - **Invariant:** Co-simulation is deterministic (no wall-clock dependence).
 - **Proof bar:** A headless test runs firmware against a simulated GPIO
-  and asserts the output.
-- **Status:** 🟡
+  and asserts the output. Plus a GUI test flashes firmware and observes
+  GPIO/UART in the panel (`mcu_firmware_gui_test.rs`, 4 gates).
+- **Status:** ✅
 
 ### C5 — Legacy importers (CADSTAR, CR-5000, PCAD, PADS, Xpedition)
 - **Benchmark:** Altium is the hub importer for all of these.
