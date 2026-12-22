@@ -130,3 +130,77 @@ impl EyeDiagramDataset {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Clean ±1 V NRZ eye at 1 Gbd: 100 samples/UI, alternating symbols.
+    /// The centre-of-eye rails must split at ±1 V → eye_height = 2 V and
+    /// a fully open eye (ratio 1.0).
+    #[test]
+    fn clean_nrz_eye_is_fully_open() {
+        let symbol_rate = 1e9; // 1 Gbd → UI = 1 ns
+        let samples_per_ui = 100;
+        let dt = 1.0 / (symbol_rate * samples_per_ui as f64);
+        let num_symbols = 10;
+        let time: Vec<f64> = (0..num_symbols * samples_per_ui)
+            .map(|i| i as f64 * dt)
+            .collect();
+        let voltage: Vec<f64> = (0..num_symbols * samples_per_ui)
+            .map(|i| {
+                let symbol = i / samples_per_ui;
+                if symbol % 2 == 0 { 1.0 } else { -1.0 }
+            })
+            .collect();
+
+        let eye = EyeDiagramDataset::from_signal(&time, &voltage, symbol_rate);
+        assert!((eye.ui_s - 1e-9).abs() < 1e-15, "UI = {}", eye.ui_s);
+        assert!(
+            !eye.traces.is_empty(),
+            "a 10-symbol stream must produce eye windows"
+        );
+        for tr in &eye.traces {
+            assert_eq!(
+                tr.voltage.len(),
+                samples_per_ui * 2,
+                "each trace window spans exactly 2 UI"
+            );
+        }
+        assert!(
+            (eye.metrics.eye_height - 2.0).abs() < 1e-9,
+            "clean NRZ eye height must be the full 2 V rail separation, got {}",
+            eye.metrics.eye_height
+        );
+        assert!(
+            (eye.metrics.eye_opening_ratio - 1.0).abs() < 1e-9,
+            "clean eye opening ratio = {}",
+            eye.metrics.eye_opening_ratio
+        );
+        assert!(eye.metrics.jitter_p2p_s > eye.metrics.jitter_rms_s);
+        assert!(eye.metrics.snr_eye_db > 0.0);
+    }
+
+    /// Degenerate input (too few samples) reports honestly: empty traces,
+    /// zero metrics — never a fabricated eye.
+    #[test]
+    fn degenerate_input_reports_empty_eye() {
+        let time = vec![0.0, 1e-11, 2e-11];
+        let voltage = vec![1.0, -1.0, 1.0];
+        let eye = EyeDiagramDataset::from_signal(&time, &voltage, 1e9);
+        assert!(eye.traces.is_empty());
+        assert_eq!(eye.metrics.eye_height, 0.0);
+        assert_eq!(eye.metrics.eye_opening_ratio, 0.0);
+        assert_eq!(eye.metrics.snr_eye_db, 0.0);
+    }
+
+    /// Mismatched time/voltage lengths are rejected the same way.
+    #[test]
+    fn mismatched_lengths_report_empty_eye() {
+        let time = vec![0.0; 10];
+        let voltage = vec![1.0; 6];
+        let eye = EyeDiagramDataset::from_signal(&time, &voltage, 1e9);
+        assert!(eye.traces.is_empty());
+        assert_eq!(eye.metrics.eye_height, 0.0);
+    }
+}

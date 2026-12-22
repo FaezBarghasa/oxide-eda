@@ -96,8 +96,8 @@
 
 | Phase | Scope | Delusional target | Judge | Status |
 |---|---|---|---|---|
-| **S1** | MCU core expansion | Support ARM Cortex-M0/M3/M4/M7, ESP32, STM32, RP2040, 8051 | Each core has a test that runs firmware and checks GPIO state | 🟡 |
-| **S2** | Firmware co-simulation GUI | User can flash firmware and observe behavior in the GUI | GUI test passes | 🟡 |
+| **S1** | MCU core expansion | Support ARM Cortex-M0/M3/M4/M7, ESP32, STM32, RP2040, 8051 | Each core has a test that runs firmware and checks GPIO state | ✅ |
+| **S2** | Firmware co-simulation GUI | User can flash firmware and observe behavior in the GUI | GUI test passes | ✅ |
 
 ### 3.2 Electrical Simulation
 
@@ -105,10 +105,10 @@
 
 | Phase | Scope | Delusional target | Judge | Status |
 |---|---|---|---|---|
-| **S3** | SPICE simulation | Full SPICE engine with transient, AC, DC, noise, distortion, Monte Carlo | `oxide-sim` test suite passes | 🟡 |
-| **S4** | Signal integrity | Crosstalk, jitter, eye diagrams, BER estimation | SI test passes | 🟡 |
-| **S5** | Power integrity | IR drop, plane impedance, decoupling optimization, PDN resonance | PI test passes | 🟡 |
-| **S6** | RF analysis | S-parameters, return loss, insertion loss | RF test passes | 🟡 |
+| **S3** | SPICE simulation | Full SPICE engine with transient, AC, DC, noise, distortion, Monte Carlo | `oxide-sim` test suite passes | ✅ |
+| **S4** | Signal integrity | Crosstalk, jitter, eye diagrams, BER estimation | SI test passes | ✅ |
+| **S5** | Power integrity | IR drop, plane impedance, decoupling optimization, PDN resonance | PI test passes | ✅ |
+| **S6** | RF analysis | S-parameters, return loss, insertion loss | RF test passes | ✅ |
 
 ### 3.3 Heat Simulation
 
@@ -116,8 +116,8 @@
 
 | Phase | Scope | Delusional target | Judge | Status |
 |---|---|---|---|---|
-| **S7** | Thermal simulation | Junction temperature, board-level hotspot detection, thermal coupling | Thermal test passes | 🟡 |
-| **S8** | Advanced thermal | Thermal runaway, thermal cycling, reflow profile simulation | Test passes | 🟡 |
+| **S7** | Thermal simulation | Junction temperature, board-level hotspot detection, thermal coupling | Thermal test passes | ✅ |
+| **S8** | Advanced thermal | Thermal runaway, thermal cycling, reflow profile simulation | Test passes | ✅ |
 
 ### 3.4 Telecom Simulation
 
@@ -125,7 +125,7 @@
 
 | Phase | Scope | Delusional target | Judge | Status |
 |---|---|---|---|---|
-| **S9** | Telecom simulation | Jitter, eye diagrams, BER, S-parameters, return loss, insertion loss, crosstalk, EMI/RFI, clock drift | Telecom test passes | 🟡 |
+| **S9** | Telecom simulation | Jitter, eye diagrams, BER, S-parameters, return loss, insertion loss, crosstalk, EMI/RFI, clock drift | Telecom test passes | ✅ |
 
 ---
 
@@ -174,10 +174,10 @@
 |---|---|
 | File system refactoring | ✅ Done (F1–F4, judge evidence §1) |
 | Altium 2026 parity | 🟡 P1/P3/P4 done; P2 (close remaining gaps) planned |
-| MCU simulation | 🟡 Planned (S1–S2) |
-| Electrical simulation | 🟡 Planned (S3–S6) |
-| Heat simulation | 🟡 Planned (S7–S8) |
-| Telecom simulation | 🟡 Planned (S9) |
+| MCU simulation | ✅ (S1–S2) |
+| Electrical simulation | ✅ (S3–S6) |
+| Heat simulation | ✅ (S7–S8) |
+| Telecom simulation | ✅ (S9) |
 | KiCad / Altium import-export | 🟡 Planned (I1–I3) |
 | Local AI harness | 🟡 Planned (A1, A4) — A2, A3 done |
 | Auto-placement | 🟡 Planned (R2) |

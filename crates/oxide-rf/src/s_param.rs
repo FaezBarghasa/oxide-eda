@@ -169,3 +169,106 @@ impl SParameterDataset {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn matched_line_dataset() -> SParameterDataset {
+        // Perfect 50 Ω line: S11 = S22 = 0, S21 = S12 = 1 ∠ −30°.
+        let phase = (-30.0f64).to_radians();
+        let s21 = Complex64::new(phase.cos(), phase.sin());
+        let mut ds = SParameterDataset::new(50.0);
+        ds.add_point(SParameters2Port {
+            freq_hz: 2.4e9,
+            s11: Complex64::zero(),
+            s21,
+            s12: s21,
+            s22: Complex64::zero(),
+            z0: 50.0,
+        });
+        ds
+    }
+
+    /// S6 judge — return loss, insertion loss and VSWR land on their
+    /// closed-form anchors.
+    #[test]
+    fn rl_il_vswr_match_closed_form() {
+        let p = SParameters2Port {
+            freq_hz: 1e9,
+            s11: Complex64::new(0.5, 0.0), // |S11| = 0.5 → RL = 6.02 dB
+            s21: Complex64::new(std::f64::consts::FRAC_1_SQRT_2, 0.0), // −3 dB → IL = 3.01 dB
+            s12: Complex64::new(std::f64::consts::FRAC_1_SQRT_2, 0.0),
+            s22: Complex64::new(0.5, 0.0),
+            z0: 50.0,
+        };
+        assert!(
+            (p.return_loss_port1_db() - 6.020_6).abs() < 1e-3,
+            "RL = {}",
+            p.return_loss_port1_db()
+        );
+        assert!(
+            (p.insertion_loss_db() - 3.010_3).abs() < 1e-3,
+            "IL = {}",
+            p.insertion_loss_db()
+        );
+        // VSWR(|Γ| = 1/3) = (1 + 1/3)/(1 − 1/3) = 2.
+        let third = SParameters2Port {
+            s11: Complex64::new(1.0 / 3.0, 0.0),
+            ..p
+        };
+        assert!(
+            (third.vswr_port1() - 2.0).abs() < 1e-9,
+            "VSWR = {}",
+            third.vswr_port1()
+        );
+        // Γ = 0.5 → z_in = (1 + 0.5)/(1 − 0.5) = 3 (normalized).
+        let z = p.normalized_z_in().expect("div by non-zero");
+        assert!(
+            (z.re - 3.0).abs() < 1e-9 && z.im.abs() < 1e-9,
+            "z_in = {:?}",
+            z
+        );
+    }
+
+    /// S6 judge — Touchstone v1.1 `.s2p` export: correct header,
+    /// format, and a lossless line's rows round-trip through the file
+    /// text (dB/degree precision preserved).
+    #[test]
+    fn touchstone_s2p_export_round_trips() {
+        let ds = matched_line_dataset();
+        let text = ds.to_touchstone_s2p();
+        let lines: Vec<&str> = text.lines().collect();
+
+        // Header: comment, option line, data-column comment.
+        assert!(lines[0].starts_with('!'), "first line must be a comment");
+        assert_eq!(
+            lines[1],
+            "# HZ S DB R 50\n".trim_end(),
+            "option line: {}",
+            lines[1]
+        );
+
+        // Exactly one data row.
+        let data: Vec<&str> = lines
+            .iter()
+            .copied()
+            .filter(|l| !l.starts_with('!') && !l.starts_with('#'))
+            .collect();
+        assert_eq!(data.len(), 1, "one frequency point → one data row");
+
+        // Row: freq + 4 × (mag_dB, phase_deg).
+        let fields: Vec<&str> = data[0].split_whitespace().collect();
+        assert_eq!(fields.len(), 9, "s2p row must carry 9 fields: {:?}", fields);
+        let freq: f64 = fields[0].parse().expect("freq in exponent form");
+        assert!((freq - 2.4e9).abs() / 2.4e9 < 1e-6, "freq = {}", fields[0]);
+
+        // |S11| = 0 → −300 dB floor; phase 0.00.
+        assert!((fields[1].parse::<f64>().unwrap() - (-300.0)).abs() < 1e-6);
+        assert!((fields[2].parse::<f64>().unwrap()).abs() < 1e-9);
+        // |S21| = 1 → 0 dB… (1 ∠ −30° → 0 dB, −30°).
+        assert!(fields[3].parse::<f64>().unwrap().abs() < 1e-3);
+        let s21_deg: f64 = fields[4].parse().expect("phase");
+        assert!((s21_deg + 30.0).abs() < 0.01, "S21 phase = {s21_deg}°");
+    }
+}

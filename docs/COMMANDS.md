@@ -242,11 +242,3 @@ shrink.
 | `footprint_mode_pads` | Switch footprint editor to Pads mode | library | `2` | `2` |
 | `footprint_mode_sketch` | Switch footprint editor to Sketch mode | library | `1` | `1` |
 | `footprint_mode_view_3d` | Switch footprint editor to 3D View mode | library | `3` | `3` |
-
-
-## AEDA v2.0 CLI Commands (`oxide-cli`)
-
-| Command | Purpose |
-|---|---|
-| `oxide-cli aeda verify <file.aeda>` | Expand `@M` modules, run 5-layer ERC, dirty-tile `i64` DRC, analytical physics, and `@S` SPICE/Tier-T4 check; emit compact `VERDICT` |
-| `oxide-cli aeda patch <file.aeda> --delta <delta.txt>` | Verify `@H base=<8hex>`, apply keyed delta atomically, append `.jsonl` provenance event, re-verify, and emit `VERDICT` |

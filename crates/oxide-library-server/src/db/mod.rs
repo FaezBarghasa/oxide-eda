@@ -397,7 +397,9 @@ impl AppState {
         status: Option<&str>,
     ) -> Result<Vec<PartRequest>, ApiError> {
         let sql = match status {
-            Some(_) => "SELECT * FROM part_requests WHERE library_id = $lib AND status = $status ORDER BY created_at ASC",
+            Some(_) => {
+                "SELECT * FROM part_requests WHERE library_id = $lib AND status = $status ORDER BY created_at ASC"
+            }
             None => "SELECT * FROM part_requests WHERE library_id = $lib ORDER BY created_at ASC",
         };
         let mut q = self.db.query(sql).bind(("lib", library_id.to_string()));

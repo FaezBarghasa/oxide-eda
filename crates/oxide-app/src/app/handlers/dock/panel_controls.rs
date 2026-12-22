@@ -1355,7 +1355,7 @@ impl Oxide {
                 follow = Task::future(async {
                     let picked = rfd::AsyncFileDialog::new()
                         .set_title("Load MCU Firmware")
-                        .add_filter("Firmware image", &["bin", "hex", "elf"])
+                        .add_filter("Firmware image", &["bin", "hex", "elf", "axf"])
                         .pick_file()
                         .await;
                     match picked {
@@ -1426,44 +1426,44 @@ impl Oxide {
                         &path,
                         oxide_mcu::firmware::McuTarget::Stm32F4,
                     ) {
-                        Ok(image) => {
-                            match orch.flash_firmware(&image) {
-                                Ok(()) => {
-                                    orch.run_firmware(512);
-                                    orch.sync_gpio_to_pin_bridge();
-                                    orch.sync_uart_from_cpu();
-                                    mcu.gpio_levels = orch
-                                        .pin_bridge
-                                        .pins
-                                        .iter()
-                                        .filter(|(_, p)| {
-                                            p.function == oxide_cosim::PinFunction::GpioOutput
-                                        })
-                                        .map(|(name, p)| {
-                                            (
-                                                name.clone(),
-                                                if p.level == oxide_cosim::LogicLevel::High {
-                                                    "High"
-                                                } else {
-                                                    "Low"
-                                                }
-                                                .to_string(),
-                                            )
-                                        })
-                                        .collect();
-                                    mcu.gpio_levels.sort();
-                                    let bytes: Vec<u8> =
-                                        orch.virtual_uart.tx_buffer.iter().copied().collect();
-                                    if !bytes.is_empty() {
-                                        mcu.uart_output.push(String::from_utf8_lossy(&bytes).to_string());
-                                    }
-                                    let high: Vec<&str> = mcu
-                                        .gpio_levels
-                                        .iter()
-                                        .filter(|(_, l)| l == "High")
-                                        .map(|(n, _)| n.as_str())
-                                        .collect();
-                                    mcu.uart_output.push(format!(
+                        Ok(image) => match orch.flash_firmware(&image) {
+                            Ok(()) => {
+                                orch.run_firmware(512);
+                                orch.sync_gpio_to_pin_bridge();
+                                orch.sync_uart_from_cpu();
+                                mcu.gpio_levels = orch
+                                    .pin_bridge
+                                    .pins
+                                    .iter()
+                                    .filter(|(_, p)| {
+                                        p.function == oxide_cosim::PinFunction::GpioOutput
+                                    })
+                                    .map(|(name, p)| {
+                                        (
+                                            name.clone(),
+                                            if p.level == oxide_cosim::LogicLevel::High {
+                                                "High"
+                                            } else {
+                                                "Low"
+                                            }
+                                            .to_string(),
+                                        )
+                                    })
+                                    .collect();
+                                mcu.gpio_levels.sort();
+                                let bytes: Vec<u8> =
+                                    orch.virtual_uart.tx_buffer.iter().copied().collect();
+                                if !bytes.is_empty() {
+                                    mcu.uart_output
+                                        .push(String::from_utf8_lossy(&bytes).to_string());
+                                }
+                                let high: Vec<&str> = mcu
+                                    .gpio_levels
+                                    .iter()
+                                    .filter(|(_, l)| l == "High")
+                                    .map(|(n, _)| n.as_str())
+                                    .collect();
+                                mcu.uart_output.push(format!(
                                         "[Oxide CoSim] Flashed & ran firmware ({} instructions, {} GPIO bridges; High: {}).",
                                         orch.stats.mcu_cycles,
                                         orch.pin_bridge.pins.len(),
@@ -1473,13 +1473,12 @@ impl Oxide {
                                             high.join(", ")
                                         },
                                     ));
-                                }
-                                Err(e) => {
-                                    mcu.uart_output
-                                        .push(format!("[Oxide CoSim] Flash failed: {e}"));
-                                }
                             }
-                        }
+                            Err(e) => {
+                                mcu.uart_output
+                                    .push(format!("[Oxide CoSim] Flash failed: {e}"));
+                            }
+                        },
                         Err(e) => {
                             mcu.uart_output
                                 .push(format!("[Oxide CoSim] Firmware inspect failed: {e}"));
@@ -1576,41 +1575,6 @@ impl Oxide {
                     .mcu_console_state
                     .uart_output
                     .push("[Oxide CoSim] QEMU target terminated.".to_string());
-                self.refresh_panel_ctx();
-            }
-            crate::panels::PanelMsg::OpenFirmwareDialog => {
-                follow = Task::perform(
-                    async {
-                        rfd::AsyncFileDialog::new()
-                            .set_title("Load Firmware Image")
-                            .add_filter(
-                                "Firmware (*.elf, *.bin, *.axf, *.hex)",
-                                &["elf", "bin", "axf", "hex"],
-                            )
-                            .pick_file()
-                            .await
-                            .map(|f| f.path().to_path_buf())
-                    },
-                    |path| {
-                        // Cancelled pick lands as an empty path; the
-                        // FlashFirmware arm below ignores it.
-                        Message::Dock(crate::dock::DockMessage::Panel(
-                            crate::panels::PanelMsg::FlashFirmware(
-                                path.unwrap_or_default(),
-                            ),
-                        ))
-                    },
-                );
-            }
-            crate::panels::PanelMsg::FlashFirmware(path) => {
-                if !path.as_os_str().is_empty() {
-                    let mcu = &mut self.document_state.panel_ctx.mcu_console_state;
-                    mcu.firmware_path = Some(path.clone());
-                    mcu.uart_output.push(format!(
-                        "[Oxide CoSim] Firmware loaded: {}",
-                        path.display()
-                    ));
-                }
                 self.refresh_panel_ctx();
             }
             crate::panels::PanelMsg::SetUartInputBuffer(buf) => {

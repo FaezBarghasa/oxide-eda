@@ -182,7 +182,12 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 state
                     .firmware_path
                     .as_ref()
-                    .map(|p| format!("Firmware: {}", p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string_lossy().to_string())))
+                    .map(|p| format!(
+                        "Firmware: {}",
+                        p.file_name()
+                            .map(|f| f.to_string_lossy().to_string())
+                            .unwrap_or_else(|| p.to_string_lossy().to_string())
+                    ))
                     .unwrap_or_else(|| "Firmware: —".to_string())
             )
             .size(10)
@@ -197,7 +202,9 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             };
             fw_row = fw_row.push(
                 row![
-                    iced::widget::svg(crate::styles::glyph::dot(color)).width(8).height(8),
+                    iced::widget::svg(crate::styles::glyph::dot(color))
+                        .width(8)
+                        .height(8),
                     Space::new().width(3),
                     text(format!("{pin}={level}")).size(10).color(color),
                     Space::new().width(8).height(Length::Shrink),
@@ -206,9 +213,7 @@ pub fn view_mcu_console<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             );
         }
         // Wrap: 16 pin entries would overflow a single row.
-        col = col.push(
-            container(fw_row.wrap()).style(crate::styles::panel_card(&ctx.tokens)),
-        );
+        col = col.push(container(fw_row.wrap()).style(crate::styles::panel_card(&ctx.tokens)));
     }
 
     // Tab Body
