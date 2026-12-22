@@ -28,6 +28,8 @@ pub use profile::{
 };
 
 #[cfg(test)]
+mod altium_coverage_test;
+#[cfg(test)]
 mod binding_tests;
 #[cfg(test)]
 mod editor_tests;

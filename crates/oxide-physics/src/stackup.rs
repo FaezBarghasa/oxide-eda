@@ -43,19 +43,23 @@ impl LayerType {
 }
 
 /// Maximum number of **signal** (routing) copper layers a stackup
-/// supports by default.
+/// supports.
 ///
-/// Provenance: mirrors Altium Designer's default signal-layer count
-/// (Altium raises this to 128 behind the `PCB.IncreaseSignalLayers`
-/// advanced setting, but 32 is its out-of-the-box default) and the
-/// count the Oxide roadmap planned for the v2.x PCB band. It is the
-/// *supported* budget, not a hard parser limit — `OxideLayer::InnerCopper(u8)`
-/// can address up to 255 inner layers, but a stackup over this budget
-/// is outside the validated/rendered set.
+/// P17: single source of truth — the constant lives in `oxide-types`
+/// (Altium AD 26.x parity: 128 signal layers; Altium raises its own
+/// out-of-the-box 32 to 128 behind `PCB.IncreaseSignalLayers`, and
+/// Oxide ships the full parity budget). This crate re-exports it so
+/// the physics budget check and the domain type can never disagree
+/// again. The former local duplicate (32) was the v2.x-band planning
+/// figure, superseded by the shipped calendar versioning. It is the
+/// *supported* budget, not a hard parser limit —
+/// `OxideLayer::InnerCopper(u8)` can address up to 255 inner layers,
+/// but a stackup over this budget is outside the validated/rendered
+/// set.
 ///
 /// Use [`LayerStackup::signal_layers_count`] to measure a stackup and
 /// compare against this constant.
-pub const MAX_SIGNAL_LAYERS: usize = 32;
+pub use oxide_types::MAX_SIGNAL_LAYERS;
 
 /// Standard copper foil weight designation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
