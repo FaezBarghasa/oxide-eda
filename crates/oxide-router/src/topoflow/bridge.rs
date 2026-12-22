@@ -230,6 +230,7 @@ pub fn apply_traces(board: &mut PcbBoard, result: &TopoFlowResult) -> usize {
             net: via.net_id as u32,
             via_type: oxide_types::pcb::ViaType::Through,
             via_span: None,
+            back_drill_depth_um: None,
         });
     }
     written

@@ -509,25 +509,6 @@ mod tests {
                 properties: Vec::new(),
                 bodies: Vec::new(),
             }],
-                    uuid: uuid::Uuid::now_v7(),
-                    number: "1".to_string(),
-                    pad_type: PadType::Smd,
-                    shape: PadShape::Rect,
-                    position: Point::new(45.0, 40.0),
-                    size: Point::new(0.5, 1.0),
-                    drill: None,
-                    layers: vec!["Top".to_string()],
-                    net: Some(PadNet {
-                        number: 1,
-                        name: "SIG".to_string(),
-                    }),
-                    roundrect_ratio: 0.0,
-                    testpoint: oxide_types::pcb::TestpointKind::None,
-                }],
-                graphics: Vec::new(),
-                properties: Vec::new(),
-                bodies: Vec::new(),
-            }],
             segments: vec![oxide_types::pcb::Segment {
                 uuid: uuid::Uuid::now_v7(),
                 start: Point::new(45.0, 40.0),
@@ -671,44 +652,6 @@ mod tests {
 
         fn tht_pad(number: &str, at: (f64, f64), net: (u32, &str)) -> Pad {
             Pad {
-                uuid: uuid::Uuid::now_v7(),
-                number: number.to_string(),
-                pad_type: PadType::Thru,
-                shape: PadShape::Rect,
-                position: Point::new(at.0, at.1),
-                size: Point::new(1.0, 1.0),
-                drill: Some(DrillDef {
-                    diameter: 0.3,
-                    shape: String::new(),
-                }),
-                layers: vec!["*.Cu".to_string()],
-                net: Some(PadNet {
-                    number: net.0,
-                    name: net.1.to_string(),
-                }),
-                roundrect_ratio: 0.0,
-                testpoint: oxide_types::pcb::TestpointKind::None,
-            }
-            Pad {
-                uuid: uuid::Uuid::now_v7(),
-                number: number.to_string(),
-                pad_type: PadType::Thru,
-                shape: PadShape::Rect,
-                position: Point::new(at.0, at.1),
-                size: Point::new(1.0, 1.0),
-                drill: Some(DrillDef {
-                    diameter: 0.3,
-                    shape: String::new(),
-                }),
-                layers: vec!["*.Cu".to_string()],
-                net: Some(PadNet {
-                    number: net.0,
-                    name: net.1.to_string(),
-                }),
-                roundrect_ratio: 0.0,
-                testpoint: oxide_types::pcb::TestpointKind::None,
-            }
-        }
                 uuid: uuid::Uuid::now_v7(),
                 number: number.to_string(),
                 pad_type: PadType::Thru,

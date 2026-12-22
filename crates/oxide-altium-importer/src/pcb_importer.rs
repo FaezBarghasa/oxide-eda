@@ -606,25 +606,6 @@ pub fn parse_pads(records: &[AltiumRecord], board: &mut PcbBoard) {
                         .filter(|s| !s.is_empty())
                         .unwrap_or(&format!("NET_{net_id}"))
                         .to_string(),
-            uuid: Uuid::now_v7(),
-            number: name,
-            pad_type,
-            shape,
-            position: Point::new(x, y),
-            size: Point::new(size_x, size_y),
-            drill: drill_def,
-            layers: vec![layer_str.to_string()],
-            // P25 write-back: NETNAME carries the real net name when
-            // the exporter wrote it; real Altium files fall back to
-            // the synthesised `NET_{id}` name (unchanged behaviour).
-            net: if net_id > 0 {
-                Some(oxide_types::pcb::PadNet {
-                    number: net_id,
-                    name: rec
-                        .get("NETNAME")
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or(&format!("NET_{net_id}"))
-                        .to_string(),
                 })
             } else {
                 None
