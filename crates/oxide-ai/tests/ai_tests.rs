@@ -82,3 +82,105 @@ fn test_prompt_generation() {
     assert!(prompt.contains("User Request: \"ESP32-S3 USB circuit\""));
     assert!(prompt.contains("Output MUST be a single, valid JSON object"));
 }
+
+// ── V7 (Plan-3) — AI write-path gate ─────────────────────────────────────
+//
+// AI-authored co-layout ops must be (a) rule-checked against
+// `oxide-rules` before the user ever sees them, (b) deterministic in
+// op kinds, and (c) undoable — the undo-landing half of the gate lives
+// in `widget_tree_real_user_test` (Accept & Apply Merge → one labelled
+// "Place Footprint" step, undone back to one footprint).
+//
+// (d) No cloud call in any test is structural: `oxide-ai` declares no
+// HTTP client dependency, so every test in this file — and every
+// copilot-driven widget-tree test — runs with zero network calls.
+
+#[test]
+fn test_co_layout_write_path_is_rule_validated_and_deterministic() {
+    use oxide_ai::co_layout::CoLayoutOp;
+    use oxide_types::pcb::{Footprint, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard, Point};
+    use uuid::Uuid;
+
+    let mut board = PcbBoard::default();
+    board.nets.push(NetDef {
+        number: 1,
+        name: "VCC".to_string(),
+    });
+    board.nets.push(NetDef {
+        number: 2,
+        name: "GND".to_string(),
+    });
+    board.footprints.push(Footprint {
+        uuid: Uuid::new_v4(),
+        reference: "U1".to_string(),
+        value: "MCU".to_string(),
+        footprint_id: "Package_QFP:LQFP-32".to_string(),
+        position: Point::new(20.0, 20.0),
+        rotation: 0.0,
+        layer: "F.Cu".to_string(),
+        locked: false,
+        properties: Vec::new(),
+        pads: vec![Pad {
+            uuid: Uuid::new_v4(),
+            number: "1".to_string(),
+            pad_type: PadType::Smd,
+            shape: PadShape::Rect,
+            position: Point::new(0.0, 0.0),
+            size: Point::new(1.0, 1.0),
+            drill: None,
+            layers: vec!["F.Cu".to_string()],
+            net: Some(PadNet {
+                number: 1,
+                name: "VCC".to_string(),
+            }),
+            roundrect_ratio: 0.0,
+        }],
+        graphics: Vec::new(),
+        bodies: Vec::new(),
+    });
+
+    // (a) Rule check: every diff item carries a validation string, and
+    // the proposal's DRC pre-check ran ConstraintManager over the trial
+    // board (the ops never reach the engine unchecked).
+    let proposal =
+        oxide_ai::co_layout::plan_operation("Place decoupling capacitor around U1", &board);
+    assert!(
+        !proposal.diff_items.is_empty(),
+        "the copilot must produce diff items for the user to inspect"
+    );
+    for item in &proposal.diff_items {
+        assert!(
+            !item.validation.is_empty(),
+            "every AI diff item carries its rule validation: {item:?}"
+        );
+    }
+
+    // The decoupling intent produces the undoable placement ops the
+    // widget-tree gate asserts on (AddFootprint → "Place Footprint").
+    assert!(
+        proposal
+            .operations
+            .iter()
+            .any(|op| matches!(op, CoLayoutOp::AddFootprint(_))),
+        "decoupling prompt must produce an AddFootprint op"
+    );
+
+    // (b) Determinism: same prompt + board → same op kinds (UUIDs differ;
+    // the kind sequence must not — no wall-clock, no RNG in planning).
+    let kinds = |p: &oxide_ai::co_layout::CoLayoutProposal| -> Vec<&'static str> {
+        p.operations
+            .iter()
+            .map(|op| match op {
+                CoLayoutOp::AddFootprint(_) => "AddFootprint",
+                CoLayoutOp::AddSegment(_) => "AddSegment",
+                CoLayoutOp::AddVia(_) => "AddVia",
+            })
+            .collect()
+    };
+    let again = oxide_ai::co_layout::plan_operation("Place decoupling capacitor around U1", &board);
+    assert_eq!(
+        kinds(&proposal),
+        kinds(&again),
+        "AI co-layout planning must be deterministic in op kinds"
+    );
+}

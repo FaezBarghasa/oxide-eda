@@ -22,6 +22,9 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+# X4 cross-domain coupling bench (tests/stress_coupling.rs) reads the
+# telecom domain through its public API.
+oxide-rf = { workspace = true }
 
 [lints]
 workspace = true

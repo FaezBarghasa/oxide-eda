@@ -79,20 +79,20 @@ fn test_widget_tree_menus_and_zero_stubs() {
         .unwrap_or_else(iced::window::Id::unique);
 
     // 1. Traverse actual rendered main window widget tree via iced_test::simulator.
-    // Phase 4.1 — Altium's per-editor menu sets: with no tab open the
-    // object-editor roots (Place, Route) are absent; the persistent
-    // roots always render.
+    // Phase 6 re-decision — Altium's menu bar keeps Place/Route visible in
+    // every document state (the leaf items inside grey out while no matching
+    // document is loaded, the same convention as Annotate/ERC/Save), and the
+    // recorded `menus_route.ice` scenario depends on the Route root existing
+    // at boot. So all nine roots render unconditionally.
     let mut ui = simulator(app.view(win_id));
-    for menu_label in ["File", "Edit", "View", "Design", "Tools", "Window", "Help"] {
+    for menu_label in [
+        "File", "Edit", "View", "Place", "Route", "Design", "Tools", "Window", "Help",
+    ] {
         assert!(
             ui.find(menu_label).is_ok(),
             "Expected top-level menu '{menu_label}' in rendered widget tree"
         );
     }
-    assert!(
-        ui.find("Place").is_err() && ui.find("Route").is_err(),
-        "no-editor-tab state must not render Place/Route roots (Altium per-editor menu sets)"
-    );
 
     // 2. Assert zero leaf_stub calls remain anywhere in menu_bar/view.rs
     let menu_src = include_str!("../src/menu_bar/view.rs");
@@ -180,7 +180,12 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
         "Click 2 on target pad should commit at least 1 routed segment (got {seg_count})"
     );
 
-    // 3. Submit AI Co-Layout prompt, inspect AiDiff widget tree, and click Accept
+    // 3. Submit AI Co-Layout prompt, inspect AiDiff widget tree, and click
+    // Accept. V7 (Plan-3) records the pre-AI counts: the decoupling
+    // proposal is TWO ops (C1 footprint + GND return via) and each must
+    // land in undo as one labelled step.
+    let fp_before_ai = app.active_pcb().map(|b| b.footprints.len()).unwrap_or(0);
+    let via_before_ai = app.active_pcb().map(|b| b.vias.len()).unwrap_or(0);
     drop(app.update(Message::Dock(DockMessage::Panel(
         PanelMsg::SetCopilotPromptInput("Place decoupling capacitor around U1".to_string()),
     ))));
@@ -210,6 +215,34 @@ fn test_widget_tree_pcb_active_bar_routing_and_ai_colayout() {
     assert_eq!(
         fp_count, 2,
         "Accepting AI decoupling proposal via UI click should add C1 footprint"
+    );
+
+    // V7 write-path gate (Plan-3): every AI op is one labelled undo
+    // step — the accepted proposal lands in the engine history under
+    // BOTH display names ("Place Footprint" + "Add Via"), and undoing
+    // each removes exactly one AI op (AD Undo-List semantics).
+    let history_names: Vec<&str> = app
+        .active_pcb_engine()
+        .map(|engine| engine.history_names())
+        .unwrap_or_default();
+    assert!(
+        history_names.contains(&"Place Footprint") && history_names.contains(&"Add Via"),
+        "AI-authored ops must land in undo as labelled steps; history = {history_names:?}"
+    );
+    for _ in 0..2 {
+        if let Some(engine) = app.active_pcb_engine_mut() {
+            drop(engine.undo());
+        }
+    }
+    let fp_after_undo = app.active_pcb().map(|b| b.footprints.len()).unwrap_or(0);
+    let via_after_undo = app.active_pcb().map(|b| b.vias.len()).unwrap_or(0);
+    assert_eq!(
+        fp_after_undo, fp_before_ai,
+        "undo must remove the AI-placed C1 (one AI op = one undo step)"
+    );
+    assert_eq!(
+        via_after_undo, via_before_ai,
+        "undo must remove the AI-placed GND return via"
     );
 
     // 4. Verify unified 2D + 3D DRC and Co-Simulation execution

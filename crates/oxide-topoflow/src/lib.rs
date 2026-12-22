@@ -3,13 +3,26 @@
 //! Implemented so far (each with an outside-judge test):
 //! - **D5.2** BGA escape capacity lower bound + infeasibility certificate
 //!   (evaluated in <10 ms before Phase 1 ever runs).
-//! - **D1 (part)** Sinkhorn-Knopp entropic pin-swap solver for swappable
-//!   pin banks (FPGA I/O, DDR byte lanes): doubly-stochastic scaling that
+//! - **D1** Sinkhorn-Knopp entropic pin-swap solver for swappable pin
+//!   banks (FPGA I/O, DDR byte lanes): doubly-stochastic scaling that
 //!   anneals toward a crisp permutation as ε → 0.
+//! - **D1** FFT electrostatic + thermal placement (D1.6) and the PDHG
+//!   (Chambolle-Pock) multi-commodity optimal-transport flux loop
+//!   (D1.7) — `phase1::run_phase1`, with the plane-mask-continuity and
+//!   via-stackup invariants enforced inside; judge: the 400-pin BGA +
+//!   DDR-bus board test below and `tests/golden_phase1_test.rs`.
+//! - **D2** CDT corridor extraction (`oxide-router::topology::cdt`) and
+//!   XPBD elastic inflation (`oxide-router::topoflow::xpbd::
+//!   inflate_ribbons`, wired through `topoflow::bridge`).
+//! - **D4** the <60 s bar: `oxide-router/tests/topoflow_reference_test.rs
+//!   ::reference_board_completes_under_60s` (100 % net completion on the
+//!   fixed stackup), and the `kicad-cli pcb drc` zero-violation bar
+//!   in-canvas in `topoflow_e2e_test`.
 //!
-//! Not yet built (recorded, not faked): the PDHG multi-commodity optimal
-//! transport loop (D1), CDT homotopy extraction + XPBD inflation (D2),
-//! and the <60 s / `kicad-cli` DRC verification bar (D4).
+//! Not yet built (recorded, not faked): D2's braid-homotopy *class*
+//! extraction (CDT corridors exist; the homotopy-class bookkeeping on
+//! top of them does not), and shelling out to the real `kicad-cli`
+//! binary in CI (the in-canvas DRC equivalence gates instead).
 
 use thiserror::Error;
 

@@ -71,6 +71,43 @@ fn test_cpu_thermal_simulation() {
     assert_eq!(res.grid_height, 32);
 }
 
+/// X1 judge (Plan-3) — the delusional target with teeth: a full-board
+/// transient thermal map (256×256) in **< 1 s**. Three realistic sources
+/// (centre regulator, corner MCU, PHY); Auto backend picks the GPU when
+/// an adapter exists and the CPU otherwise — both must fit the gate.
+#[test]
+fn full_board_256x256_transient_completes_under_one_second() {
+    let backend = create_backend(BackendPreference::Auto);
+    let mut sim = ThermalSimulator::new(backend, 256, 256);
+
+    let mut power_map = vec![0.0f32; 256 * 256];
+    power_map[128 * 256 + 128] = 5.0; // centre regulator
+    power_map[64 * 256 + 64] = 2.5; // corner MCU
+    power_map[192 * 256 + 192] = 1.5; // PHY
+    let material_map = vec![0u32; 256 * 256]; // all FR4
+
+    let started = std::time::Instant::now();
+    let res = sim
+        .simulate(&power_map, &material_map, 200)
+        .expect("256×256 transient thermal sim failed");
+    let elapsed = started.elapsed();
+    // Baseline for benchmark_results.json ▸ stress_suite (CI shows it
+    // with --nocapture; the gate below is the assertion that matters).
+    eprintln!("thermal_256x256_transient: {:.3} s", elapsed.as_secs_f64());
+
+    assert!(
+        res.max_temp > 25.0,
+        "the sources must raise the board temperature"
+    );
+    assert_eq!(res.grid_width, 256);
+    assert_eq!(res.grid_height, 256);
+    assert!(
+        elapsed.as_secs_f64() < 1.0,
+        "full-board 256×256 transient took {:.3} s — X1 gate is < 1 s",
+        elapsed.as_secs_f64()
+    );
+}
+
 #[test]
 fn test_cpu_congestion_map() {
     let backend = Box::new(CpuBackend::new());
