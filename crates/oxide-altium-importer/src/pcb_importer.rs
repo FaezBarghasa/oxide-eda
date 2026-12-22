@@ -351,8 +351,6 @@ fn parse_vias(records: &[AltiumRecord], board: &mut PcbBoard) {
             layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
             net,
             via_type,
-            back_drill_depth_um: None,
-            via_type,
             via_span,
             back_drill_depth_um: None,
         });
@@ -506,7 +504,6 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
             layers: vec!["Multi-Layer".to_string()],
             net: None,
             roundrect_ratio: 0.0,
-            testpoint: Default::default(),
             testpoint: Default::default(),
         };
 
@@ -677,8 +674,6 @@ fn parse_all_pcb_records(records: &[AltiumRecord], board: &mut PcbBoard) {
                 layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
                 net,
                 via_type: ViaType::Through,
-                back_drill_depth_um: None,
-                via_type: ViaType::Through,
                 via_span: None,
                 back_drill_depth_um: None,
             });
@@ -712,8 +707,6 @@ fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
                 drill: (hole_raw as f64 / UNITS_PER_MM).max(0.2),
                 layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
                 net: 0,
-                via_type: ViaType::Through,
-                back_drill_depth_um: None,
                 via_type: ViaType::Through,
                 via_span: None,
                 back_drill_depth_um: None,

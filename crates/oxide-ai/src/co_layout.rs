@@ -103,9 +103,8 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                         layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
                         net: net.number,
                         via_type: ViaType::Through,
-                        back_drill_depth_um: None,
-                        via_type: ViaType::Through,
                         via_span: None,
+                        back_drill_depth_um: None,
                     }));
                     count += 1;
                 }
@@ -157,12 +156,9 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                         name: "VCC".to_string(),
                     }),
                     roundrect_ratio: 0.25,
+                    testpoint: Default::default(),
                 },
                 Pad {
-                    uuid: Uuid::new_v4(),
-                    number: "2".to_string(),
-                    pad_type: PadType::Smd,
-                    shape: PadShape::RoundRect,
                     uuid: Uuid::new_v4(),
                     number: "1".to_string(),
                     pad_type: PadType::Smd,
@@ -176,6 +172,7 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                         name: "VCC".to_string(),
                     }),
                     roundrect_ratio: 0.25,
+                    testpoint: Default::default(),
                 },
                 Pad {
                     uuid: Uuid::new_v4(),
@@ -191,11 +188,11 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                         name: "GND".to_string(),
                     }),
                     roundrect_ratio: 0.25,
+                    testpoint: Default::default(),
                 },
             ],
             graphics: Vec::new(),
             bodies: Vec::new(),
-                    testpoint: Default::default(),
         };
         operations.push(CoLayoutOp::AddFootprint(cap_fp));
         operations.push(CoLayoutOp::AddVia(Via {
@@ -206,9 +203,8 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
             net: 2,
             via_type: ViaType::Through,
-            back_drill_depth_um: None,
-            via_type: ViaType::Through,
             via_span: None,
+            back_drill_depth_um: None,
         }));
         diff_items.push(CoLayoutDiffItem {
             action: "+ Place Decoupling Cap".to_string(),
