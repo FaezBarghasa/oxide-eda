@@ -1,0 +1,22 @@
+# Simple Placement
+
+_Source: https://www.altium.com/documentation/altium-designer/pcb/placing-components/simple_
+
+A component can be moved, rotated, and flipped in the PCB design space. To do this, select the required component in the design space by clicking on it. A selected component is highlighted in the current selection color, as shown in the image below.
+![Click once to select a component.](../../../../reference-pics/Pcb_Obj-Component_Component_Example2d_CS.webp?VersionId=25qVq5j7zw5t1V8w57kcmT.TvPA_OZc4) Click once to select a component.
+Click, hold and drag to move the selected component. The cursor will jump to the component reference point, or the nearest pad center if the **Smart Component Snap** option is enabled on the [PCB Editor - General page](/documentation/altium-designer/preferences/pcb-editor#general_pcb) of the *Preferences* dialog. Press the **Alt** key to constrain the direction of movement to the horizontal or vertical axis depending on the initial direction of movement.
+While a component is moving on the cursor press the **Spacebar** to rotate it ( **Shift+Spacebar** to rotate in the other direction). The default rotation step is 90 degrees. To change this setting, use the **Rotation Step** value in the [PCB Editor - General page](/documentation/altium-designer/preferences/pcb-editor#general_pcb) of the *Preferences* dialog. If the component is being rotated, the Designator and Comment strings can be configured to hold their orientation, or to rotate with the footprint. This behavior is controlled by the **Autoposition** setting for these strings. The defaults can be set by editing the default **Component** on the [PCB Editor - Defaults page](/documentation/altium-designer/preferences/pcb-editor#defaults_pcb) of the *Preferences* dialog. Note that setting the default will not affect any components that have already been placed.
+While a component is moved on the cursor, press the **L** key to flip it to the other side of the board. Do not use the **X** or **Y** keys as this will mirror the component but not change its layer. If you use the **X** or **Y** keyboard shortcut to mirror a component (or a [room](/documentation/altium-designer/pcb/rooms) containing a component), a warning dialog is presented that asks you to explicitly confirm that mirroring on the same side of the board is what you mean to do. By default, the **No** button is highlighted, making it more of a conscious decision to click **Yes** to proceed with the mirroring ( ![](../../../../reference-pics/Dlg_ConfirmObjectMirroring_AD24_5.webp?VersionId=Ylg5oMdpKB9jaszDVh8zM4nFCp2h_sKc) ). Components with mirrored footprints can be detected by the [PCB Health Check Monitor tool](/documentation/altium-designer/pcb/health-check-monitor) and when [updating footprints from libraries](/documentation/altium-designer/pcb/placing-components/updating-footprints-libraries) .
+Press **Delete** to remove the selected component from the PCB.
+The connection lines are an excellent aid during component placement to help locate and orient components that are connected to each other. As you move the component, connection lines are dynamically optimized so that every connection line follows the shortest path to any other object with the same net name.
+![Use the connection lines to help locate and orient the components.](../../../../reference-pics/ConnectionLines_static.webp?VersionId=EIcteP7FHR2mp_ssbntuFZaZqUQ3Yz2O)
+Use the connection lines to help locate and orient the components.
+To help reduce visual clutter, as you move a component all connection lines are hidden, except the connection lines connected to that component. Press the **N** key to cycle through net line connect modes. The following modes are supported:
+Pad to Pad - during the move, connection lines are displayed between pads of the component being moved and the nearest pads of the same nets on the board.
+Breaks - during the move, connection lines are displayed between pads of the component being moved and the track breaks of the same nets on the board.
+Hidden - connection lines are hidden.
+Current net line connect mode is shown in the **Status Bar** and the **Heads Up Display** .
+Printer-friendly version
+If you find an issue, select the text/image and press
+Ctrl + Enter
+to send us your feedback.
