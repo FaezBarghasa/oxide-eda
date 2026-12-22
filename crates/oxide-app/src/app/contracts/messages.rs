@@ -224,6 +224,9 @@ pub enum UiMsg {
     /// space explicitly to 2D or 3D Layout Mode (idempotent, unlike
     /// [`UiMsg::ToggleFlythrough`]).
     SetFlythrough(bool),
+    /// Phase 4.4 — dismiss the Alt+letter menu overlay (its backdrop
+    /// click routes here; Escape has its own rung in the Esc ladder).
+    AltMenuClose,
     /// Fly-through ticker tick — advance the orbit yaw by one frame.
     FlythroughTick,
     /// OrCAD X 26.1 layer cycling (H2H-PLAN C6): step the active layer

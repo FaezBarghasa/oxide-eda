@@ -145,7 +145,7 @@ impl Oxide {
     /// submenu hover state machine), namespaced (ADR-0001 D3).
     pub(crate) fn dispatch_context_menu_message(&mut self, msg: ContextMenuMsg) -> Task<Message> {
         match msg {
-            ContextMenuMsg::Show(x, y) => {
+            ContextMenuMsg::Show(x, y, wx, wy) => {
                 // Altium convention: right-click during placement terminates
                 // the placement flow (tool-stuck OR ghost-armed OR pending
                 // power/port OR paused preview OR net-colour pen armed)
@@ -174,7 +174,16 @@ impl Oxide {
                     return Task::none();
                 }
                 if self.interaction_state.active_bar_menu.is_none() {
-                    self.interaction_state.context_menu = Some(ContextMenuState { x, y });
+                    // Phase 4.3 — Altium's per-object context menus:
+                    // hit-test the object under the cursor so the menu
+                    // leads with that class's actions. Empty space (or
+                    // a non-PCB canvas) keeps the generic menu.
+                    let object_class = self
+                        .active_pcb_engine()
+                        .and_then(|e| e.hit_test(wx, wy))
+                        .map(|item| item.kind);
+                    self.interaction_state.context_menu =
+                        Some(ContextMenuState { x, y, object_class });
                 }
                 Task::none()
             }

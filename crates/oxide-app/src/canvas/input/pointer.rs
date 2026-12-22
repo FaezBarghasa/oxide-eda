@@ -268,12 +268,15 @@ impl SchematicCanvas<'_> {
                     ToolMessage::CancelDrawing,
                 )));
             }
-            // Show context menu at screen position
+            // Show context menu at screen position. The world coords
+            // ride along (Phase 4.3) so the dispatch handler can
+            // hit-test the object class under the cursor.
             if let Some(cursor_pos) = cursor.position_in(bounds) {
                 let screen_x = bounds.x + cursor_pos.x;
                 let screen_y = bounds.y + cursor_pos.y;
+                let world = self.camera().screen_to_world(cursor_pos, bounds);
                 return Some(canvas::Action::publish(Message::ContextMenu(
-                    ContextMenuMsg::Show(screen_x, screen_y),
+                    ContextMenuMsg::Show(screen_x, screen_y, world.x as f64, world.y as f64),
                 )));
             }
         }

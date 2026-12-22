@@ -632,6 +632,47 @@ impl Oxide {
         ]
     }
 
+    /// Phase 4.4 — the Alt+letter menu overlay: the root menu opened
+    /// by `Alt+F`/`Alt+E`/… rendered as a floating panel under its
+    /// root button. iced_aw's MenuBar keeps its open state private, so
+    /// the keyboard path gets its own overlay; rows dispatch the same
+    /// `MenuMessage`s the mouse dropdown would.
+    pub(super) fn alt_menu_overlay(&self) -> Vec<Element<'_, Message>> {
+        use iced::widget::{column, row};
+
+        let Some(root) = self.ui_state.alt_menu_open.as_deref() else {
+            return Vec::new();
+        };
+        let main_window = self
+            .ui_state
+            .main_window_id
+            .unwrap_or_else(iced::window::Id::unique);
+        let menu_ctx = self.menu_context_for(main_window);
+        let entries = crate::menu_bar::alt_menu_entries(root, &menu_ctx);
+        let (x, panel_w) = crate::menu_bar::alt_menu_geometry(root, &menu_ctx);
+        let tokens = &self.document_state.panel_ctx.tokens;
+        let panel = oxide_widgets::active_bar_dropdown::view(entries, tokens, Some(panel_w))
+            .map(Message::Menu);
+        // Clamp so a right-edge root (Help) cannot push the panel off
+        // the window.
+        let (win_w, _win_h) = self.ui_state.window_size;
+        let edge_margin: f32 = 4.0;
+        let x = x.min((win_w - panel_w - edge_margin).max(0.0));
+        vec![
+            Self::dismiss_layer(Message::Ui(UiMsg::AltMenuClose)),
+            column![
+                iced::widget::Space::new().height(crate::menu_bar::MENU_BAR_HEIGHT),
+                row![
+                    iced::widget::Space::new().width(x),
+                    panel,
+                    iced::widget::Space::new().width(Length::Fill),
+                ]
+                .width(Length::Fill),
+            ]
+            .into(),
+        ]
+    }
+
     /// Dock drag-target highlight — paints the left / right / bottom dock
     /// zone the currently-dragged floating panel would snap into.
     pub(super) fn dock_drag_zone_overlay(&self) -> Option<Element<'_, Message>> {

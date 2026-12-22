@@ -162,37 +162,10 @@ impl Oxide {
         // the engine's history so they grey out when empty.
         // v0.14.2: surface the active tab's primitive-editor kind to
         // the menu so File ▸ Save / Save As enable themselves for
-        // `.snxsym` and `.snxfpt` standalone editor tabs.
-        let active_tab_kind = document.tabs.get(document.active_tab).map(|t| &t.kind);
-        let has_symbol_editor =
-            matches!(active_tab_kind, Some(crate::app::TabKind::SymbolEditor(_)));
-        let has_footprint_editor = matches!(
-            active_tab_kind,
-            Some(crate::app::TabKind::FootprintEditor(_))
-        );
-
-        let menu_ctx = crate::menu_bar::MenuContext {
-            has_schematic: self.has_active_schematic(),
-            has_pcb: self.has_active_pcb(),
-            has_project: document.active_project.is_some(),
-            has_selection: !interaction.canvas_for_window(window_id).selected.is_empty(),
-            can_undo: document
-                .engine_for_window(window_id, ui)
-                .map(|e| e.can_undo())
-                .unwrap_or(false),
-            can_redo: document
-                .engine_for_window(window_id, ui)
-                .map(|e| e.can_redo())
-                .unwrap_or(false),
-            has_symbol_editor,
-            has_footprint_editor,
-            // Secondary windows (detached modal, undocked tab) borrow
-            // the main window's scale. Good enough until per-window
-            // scale tracking lands — it's only wrong if the user drags
-            // a secondary window onto a monitor with a different DPI.
-            scale_factor: ui.main_window_scale,
-            active_keymap: Some(ui.active_keymap.clone()),
-        };
+        // `.snxsym` and `.snxfpt` standalone editor tabs. The editor
+        // flags live in `menu_context_for` — one source for the menu
+        // bar and the Phase 4.4 Alt+letter overlay alike.
+        let menu_ctx = self.menu_context_for(window_id);
         let menu_row = menu_bar::view(&document.panel_ctx.tokens, menu_ctx).map(Message::Menu);
 
         let left_has_panels = document.dock.has_panels(PanelPosition::Left);
@@ -421,6 +394,7 @@ impl Oxide {
             || ui.find_replace.open
             || ui.preferences_open
             || ui.keyboard_shortcuts_open
+            || ui.alt_menu_open.is_some()
             || ui.passive_calculator_open
             || ui.altium_catalog_modal.open
             || ui.first_run_tour_open

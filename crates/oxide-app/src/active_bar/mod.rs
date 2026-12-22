@@ -3,7 +3,7 @@
 //! 12 icon buttons, each with an optional dropdown menu.
 //! Matches Altium Designer's schematic editor Active Bar exactly.
 
-use iced::widget::{button, svg, text};
+use iced::widget::{button, row, svg, text};
 use iced::{Background, Border, Color, Element, Theme};
 use oxide_types::theme::{ThemeId, ThemeTokens};
 
@@ -161,6 +161,99 @@ pub enum ActiveBarMsg {
     /// `index` (0..N). No-op if the index is out of range or the slot is
     /// empty. Source: shortcut buttons in the Filter dropdown.
     ApplyCustomFilter(usize),
+    /// Phase 4.2 — routing chip row (PCB Active Bar). Cycle the
+    /// preferred routing track width (Altium's `3` key).
+    CycleRoutingWidth,
+    /// Phase 4.2 — cycle the preferred routing layer across the
+    /// board's signal layers (Altium's Shift+R layer hop).
+    CycleRoutingLayer,
+    /// Phase 4.2 — cycle the corner style (Altium's Shift+Spacebar).
+    CycleRoutingCorner,
+}
+
+/// Phase 4.2 — human-readable corner-style labels for the routing
+/// chip row. Index = `PcbCanvas::routing_corner_index`; order matches
+/// `oxide_router::CornerMode`'s variant order.
+pub const ROUTING_CORNER_NAMES: [&str; 4] = ["45°", "45° Arc", "90°", "Any"];
+
+/// Phase 4.2 — the routing chip row under the PCB Active Bar: net,
+/// track width, layer, corner mode. Altium keeps these values on the
+/// interactive routing controls (Tab opens the Properties panel, `3`
+/// cycles width, Shift+Spacebar cycles corner style); Oxide surfaces
+/// them as clickable chips while the Wire tool is active, so an Altium
+/// user reads and changes routing context without opening a dialog.
+pub fn view_routing_chips<'a>(
+    net_name: &str,
+    width_microns: u32,
+    layer_name: &str,
+    corner_index: usize,
+    tokens: &'a ThemeTokens,
+) -> Element<'a, ActiveBarMsg> {
+    let chip = |label: &str, value: String, on_press: Option<ActiveBarMsg>| {
+        // Owned colors: the style closure below captures these, not
+        // `tokens`, so the returned `Button` carries no reference
+        // lifetime of its own.
+        let hover_bg = crate::styles::ti(tokens.hover);
+        let panel_bg = crate::styles::ti(tokens.panel_bg);
+        let text_c = crate::styles::ti(tokens.text);
+        let border_c = crate::styles::ti(tokens.border);
+        let body = row![
+            text(label.to_string())
+                .size(10)
+                .color(crate::styles::ti(tokens.text_secondary)),
+            text(value).size(10).color(text_c),
+        ]
+        .align_y(iced::alignment::Vertical::Center)
+        .spacing(4);
+        let styled = button(body)
+            .padding([3, 8])
+            .style(move |_theme: &Theme, status| {
+                let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                button::Style {
+                    background: Some(Background::Color(if hovered { hover_bg } else { panel_bg })),
+                    text_color: text_c,
+                    border: Border {
+                        radius: 4.0.into(),
+                        width: 1.0,
+                        color: border_c,
+                    },
+                    ..button::Style::default()
+                }
+            });
+        match on_press {
+            Some(msg) => styled.on_press(msg),
+            None => styled,
+        }
+    };
+
+    let width_mm = format!("{:.3} mm", f64::from(width_microns) / 1000.0);
+    let corner = ROUTING_CORNER_NAMES
+        .get(corner_index)
+        .copied()
+        .unwrap_or(ROUTING_CORNER_NAMES[0])
+        .to_string();
+
+    row![
+        chip(
+            "Net",
+            if net_name.is_empty() {
+                "No Net".to_string()
+            } else {
+                net_name.to_string()
+            },
+            None
+        ),
+        chip("Width", width_mm, Some(ActiveBarMsg::CycleRoutingWidth)),
+        chip(
+            "Layer",
+            layer_name.to_string(),
+            Some(ActiveBarMsg::CycleRoutingLayer)
+        ),
+        chip("Corner", corner, Some(ActiveBarMsg::CycleRoutingCorner)),
+    ]
+    .align_y(iced::alignment::Vertical::Center)
+    .spacing(4)
+    .into()
 }
 
 /// Maximum number of user-defined custom filter presets exposed in the

@@ -9393,6 +9393,7 @@ dependencies = [
  "oxide-output",
  "oxide-physics",
  "oxide-rules",
+ "oxide-sexpr-importer",
  "oxide-types",
  "rayon",
  "rstar 0.12.2",

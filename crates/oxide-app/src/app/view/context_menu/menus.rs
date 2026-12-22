@@ -129,6 +129,13 @@ impl Oxide {
             .iter()
             .any(|item| item.kind == oxide_types::schematic::SelectedKind::ChildSheet);
         let active_submenu = self.interaction_state.context_submenu;
+        // Phase 4.3 — the object class under the right-click (hit-tested
+        // at Show time) leads the menu with that class's actions.
+        let object_class = self
+            .interaction_state
+            .context_menu
+            .as_ref()
+            .and_then(|m| m.object_class);
         // Shortcut hints read from the active keymap profile, falling
         // back to the historic Altium defaults when a command is unbound.
         let sc = CanvasShortcuts {
@@ -147,6 +154,7 @@ impl Oxide {
             child_sheet_selected,
             active_submenu,
             &sc,
+            object_class,
         );
         oxide_widgets::active_bar_dropdown::view(entries, tokens, Some(Self::CONTEXT_MENU_WIDTH))
     }
@@ -189,8 +197,50 @@ pub(super) fn canvas_menu_entries(
     child_sheet_selected: bool,
     active_submenu: Option<ContextSubmenu>,
     sc: &CanvasShortcuts,
+    object_class: Option<oxide_engine::SelectedPcbKind>,
 ) -> Vec<DropdownEntry<Message>> {
     let mut v: Vec<DropdownEntry<Message>> = Vec::with_capacity(24);
+
+    // Phase 4.3 — Altium's per-object context menus: the right-clicked
+    // object class's actions lead the menu. Empty space (or a
+    // non-PCB canvas) falls through to the generic entries below.
+    if let Some(kind) = object_class {
+        use oxide_engine::SelectedPcbKind;
+        match kind {
+            SelectedPcbKind::Footprint | SelectedPcbKind::Pad => {
+                v.push(dd_kb(
+                    Some(ic::icon_dd_rotate(tid)),
+                    "Rotate 90°",
+                    "Space",
+                    ContextAction::RotateSelected,
+                ));
+                v.push(dd_kb(
+                    Some(ic::icon_dd_delete(tid)),
+                    "Delete",
+                    "Del",
+                    ContextAction::Delete,
+                ));
+            }
+            SelectedPcbKind::Segment | SelectedPcbKind::Via => {
+                v.push(dd_kb(
+                    Some(ic::icon_dd_delete(tid)),
+                    "Delete",
+                    "Del",
+                    ContextAction::Delete,
+                ));
+            }
+            SelectedPcbKind::Zone => {
+                v.push(dd_msg(
+                    Some(ic::icon_dd_delete(tid)),
+                    "Repour All Polygons",
+                    "",
+                    Message::Menu(crate::menu_bar::MenuMessage::RepourPolygons),
+                ));
+            }
+            SelectedPcbKind::Graphic => {}
+        }
+        v.push(DropdownEntry::Separator);
+    }
 
     v.push(dd_msg(
         Some(ic::icon_dd_find_similar(tid)),

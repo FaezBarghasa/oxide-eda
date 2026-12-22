@@ -27,6 +27,8 @@ use iced::Subscription;
 struct OpenOverlays {
     find_replace_open: bool,
     kbd_shortcuts_open: bool,
+    /// Phase 4.4 — the Alt+letter menu overlay is open.
+    alt_menu_open: bool,
     first_run_tour_open: bool,
     prefs_open: bool,
     annotate_open: bool,
@@ -211,6 +213,12 @@ impl OpenOverlays {
             | OverlayId::PanelList
             | OverlayId::DockDragZone
             | OverlayId::FloatingPanels => None,
+
+            // ── Phase 4.4 — the Alt+letter menu overlay ─────────────
+            // State-gated like the dialogs: with no menu open the rung
+            // is silent, so the quiet-fixture assertion and the Esc
+            // ladder fall through to the next real surface.
+            OverlayId::AltMenu => self.alt_menu_open.then(|| Message::Ui(UiMsg::AltMenuClose)),
 
             // ── Dialogs ─────────────────────────────────────────────
             OverlayId::Preferences => self
@@ -446,6 +454,7 @@ impl Oxide {
         OpenOverlays {
             find_replace_open: self.ui_state.find_replace.open,
             kbd_shortcuts_open: self.ui_state.keyboard_shortcuts_open,
+            alt_menu_open: self.ui_state.alt_menu_open.is_some(),
             first_run_tour_open: self.ui_state.first_run_tour_open,
             prefs_open: self.ui_state.preferences_open
                 && !modal_detached(crate::app::state::ModalId::Preferences),
@@ -1389,6 +1398,7 @@ mod tests {
         let field_names = open_overlays_field_names![
             find_replace_open,
             kbd_shortcuts_open,
+            alt_menu_open,
             first_run_tour_open,
             prefs_open,
             annotate_open,
@@ -1426,6 +1436,7 @@ mod tests {
         let setters: &[(&str, EscapeSetter)] = &[
             ("find_replace_open", |o| o.find_replace_open = true),
             ("kbd_shortcuts_open", |o| o.kbd_shortcuts_open = true),
+            ("alt_menu_open", |o| o.alt_menu_open = true),
             ("first_run_tour_open", |o| o.first_run_tour_open = true),
             ("erc_open", |o| o.erc_open = true),
             ("annotate_open", |o| o.annotate_open = true),

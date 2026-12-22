@@ -324,15 +324,42 @@ impl Oxide {
         ];
 
         let bar = oxide_widgets::active_bar::view(items, tokens);
-        Some(
-            column![
-                iced::widget::Space::new().height(y_offset + 4.0),
-                container(bar)
+        // Phase 4.2 — the routing chip row: Altium keeps net / width /
+        // layer / corner-mode on the interactive routing controls;
+        // Oxide shows them as clickable chips under the icon bar while
+        // routing is armed (Wire tool) or a routing session is live.
+        let canvas = &interaction.pcb_canvas;
+        let routing_armed =
+            interaction.current_tool == crate::app::Tool::Wire || canvas.routing_net.get() != 0;
+        let mut overlay_column = column![
+            iced::widget::Space::new().height(y_offset + 4.0),
+            container(bar)
+                .width(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Center),
+        ];
+        if routing_armed {
+            let net_name = canvas.pending_net_name.borrow();
+            let chips = crate::active_bar::view_routing_chips(
+                &net_name,
+                canvas.routing_width_microns.get(),
+                &canvas.routing_layer_name.borrow(),
+                canvas.routing_corner_index.get(),
+                tokens,
+            )
+            .map(Message::ActiveBar);
+            overlay_column = overlay_column.push(
+                container(chips)
                     .width(Length::Fill)
-                    .align_x(iced::alignment::Horizontal::Center),
-            ]
-            .into(),
-        )
+                    .align_x(iced::alignment::Horizontal::Center)
+                    .padding(iced::Padding {
+                        top: 4.0,
+                        right: 0.0,
+                        bottom: 0.0,
+                        left: 0.0,
+                    }),
+            );
+        }
+        Some(overlay_column.into())
     }
 
     /// v0.13 — footprint editor active bar (+ its dropdown overlay)

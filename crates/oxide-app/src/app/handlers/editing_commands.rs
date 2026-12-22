@@ -87,6 +87,34 @@ impl Oxide {
     }
 
     pub(crate) fn handle_selection_delete_requested(&mut self) {
+        // Phase 4.3 — PCB objects delete through their own commands
+        // (Altium's Delete removes the right-clicked primitive):
+        // segment / via / footprint / zone each have a PcbCommand.
+        if self.has_active_pcb() {
+            let items: Vec<(uuid::Uuid, oxide_engine::SelectedPcbKind)> = self
+                .active_pcb_engine()
+                .map(|e| {
+                    e.selected_items()
+                        .iter()
+                        .map(|s| (s.uuid, s.kind))
+                        .collect()
+                })
+                .unwrap_or_default();
+            for (uuid, kind) in items {
+                use oxide_engine::{PcbCommand, SelectedPcbKind};
+                let cmd = match kind {
+                    SelectedPcbKind::Footprint | SelectedPcbKind::Pad => {
+                        PcbCommand::DeleteFootprint { uuid }
+                    }
+                    SelectedPcbKind::Segment => PcbCommand::DeleteSegment { uuid },
+                    SelectedPcbKind::Via => PcbCommand::DeleteVia { uuid },
+                    SelectedPcbKind::Zone => PcbCommand::DeleteZone { uuid },
+                    SelectedPcbKind::Graphic => continue,
+                };
+                self.apply_pcb_command(cmd);
+            }
+            return;
+        }
         if let Some(engine) = self.document_state.active_engine()
             && engine.has_selected_items(&self.interaction_state.active_canvas().selected)
             && self.apply_engine_command(

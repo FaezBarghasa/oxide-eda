@@ -163,7 +163,7 @@ impl MultiBoardSystem {
         }
         // Deterministic endpoint order within each net.
         for endpoints in components.values_mut() {
-            endpoints.sort_by(|a, b| a.key().cmp(&b.key()));
+            endpoints.sort_by_key(|e| e.key());
         }
 
         // Name each component from its first named link.

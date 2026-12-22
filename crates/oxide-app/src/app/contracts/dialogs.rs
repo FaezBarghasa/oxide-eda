@@ -149,7 +149,12 @@ pub enum RemoveMsg {
 /// right-click menu, and the shared submenu hover/open state machine.
 #[derive(Debug, Clone)]
 pub enum ContextMenuMsg {
-    Show(f32, f32),
+    /// Open the canvas context menu at screen `(x, y)`. The world
+    /// coordinates `(wx, wy)` ride along so the dispatch handler can
+    /// hit-test the object under the cursor (Phase 4.3 — Altium's
+    /// per-object context menus) without the app needing the canvas
+    /// bounds.
+    Show(f32, f32, f64, f64),
     Close,
     Action(ContextAction),
     /// Right-click landed on a specific tree node — open the per-node
@@ -303,17 +308,11 @@ pub enum FilePickerMsg {
 /// State of the in-app file picker modal (Phase 3.1). The directory
 /// being browsed persists across opens so a second Ctrl+O resumes
 /// where the user last was — Altium's Open dialog behaves the same.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct FilePickerState {
     /// Directory currently listed. `None` seeds from the user's home
     /// directory on first open.
     pub dir: Option<PathBuf>,
-}
-
-impl Default for FilePickerState {
-    fn default() -> Self {
-        Self { dir: None }
-    }
 }
 
 /// Project lifecycle message family (ADR-0001 D3). Namespaced under

@@ -1,6 +1,9 @@
 //! Top menu bar using iced_aw MenuBar with proper dropdown/submenu support.
 //!
-//! Altium-style menu structure: File, Edit, View, Place, Design, Tools, Window, Help.
+//! Altium-style menu structure: File, Edit, View, [Place], [Route], Design,
+//! Tools, Window, Help — where Place appears for the object editors
+//! (schematic / PCB / symbol / footprint) and Route for the PCB editor
+//! only, mirroring Altium's per-editor menu sets (Phase 4.1).
 //! iced_aw handles all overlay positioning, hover-to-switch, and keyboard navigation.
 //! Anchored on the left by the Oxide wordmark — PNGs rasterised from
 //! `brand/oxide-logo-{white,black}.svg` into `brand/generated/` at 1×/2×/3×
@@ -132,6 +135,13 @@ pub enum MenuMessage {
     OpenErcPanel,
     OpenMessagesPanel,
     OpenSignalPanel,
+    /// Phase 4.1 — Design ▸ Layer Stack Manager: Altium's stackup
+    /// editor entry. Oxide hosts the stackup in the LayerStack panel.
+    OpenLayerStackPanel,
+    /// Phase 4.1 — Design ▸ Rules: Altium's *PCB Rules and Constraints
+    /// Editor*. Oxide hosts the rules wizard in the NetClasses panel
+    /// (same target as the `D R` chord, bridge.rs).
+    OpenRulesPanel,
     // Place
     PlaceWire,
     PlaceBus,
@@ -277,9 +287,11 @@ const MENU_SHORTCUT_SIZE: f32 = 11.0;
 
 /// Root menu labels rendered by `view`. Listed here so chrome
 /// layout code can estimate the menu bar's natural width without
-/// re-laying out the actual widgets.
+/// re-laying out the actual widgets. Superset: Phase 4.1 made
+/// Place/Route context-dependent (Altium's per-editor menu sets),
+/// so the estimate always counts the worst case.
 const MENU_ROOT_LABELS: &[&str] = &[
-    "File", "Edit", "View", "Place", "Design", "Tools", "Window", "Help",
+    "File", "Edit", "View", "Place", "Route", "Design", "Tools", "Window", "Help",
 ];
 
 /// Approximate visible width of the menu bar in pixels. Includes the
@@ -336,6 +348,7 @@ impl MenuColors {
 
 mod view;
 
+pub use view::alt_menu_entries;
 pub use view::view;
 /// Menu-display label for `command_id`, sourced from the command table's
 /// terse `menu_label` (which falls back to the descriptive `label`). The
@@ -358,6 +371,43 @@ fn shortcut_for(ctx: &MenuContext, command_id: &str, fallback: &str) -> Option<S
             .and_then(|keymap| keymap.shortcut_label(&command))
             .unwrap_or_else(|| fallback.to_string()),
     )
+}
+
+/// Phase 4.4 — the Alt+letter menu overlay's anchor: `(x, panel_width)`
+/// in window pixels. `x` mirrors the RENDERED root order (persistent
+/// roots, then context-dependent Place/Route) so the overlay lands
+/// under the right root button; the width is the standard dropdown
+/// width. Kept next to [`MENU_ROOT_LABELS`] because both encode the
+/// menu bar's geometry.
+pub fn alt_menu_geometry(root: &str, ctx: &MenuContext) -> (f32, f32) {
+    // Same constants as `approx_menu_bar_width` — the overlay must
+    // track the bar's real layout, not its own estimate.
+    const PER_BTN_PADDING: f32 = 12.0;
+    const PX_PER_CHAR: f32 = 7.5;
+    const CHROME_LEFT_PAD: f32 = 8.0;
+    const WORDMARK_TO_MENU_GAP: f32 = 8.0;
+
+    // Rendered order — mirrors `view()`'s root assembly.
+    let mut roots: Vec<&str> = vec!["File", "Edit", "View"];
+    if ctx.has_schematic || ctx.has_pcb || ctx.has_symbol_editor || ctx.has_footprint_editor {
+        roots.push("Place");
+    }
+    if ctx.has_pcb {
+        roots.push("Route");
+    }
+    roots.extend(["Design", "Tools", "Window", "Help"]);
+
+    let mut x = CHROME_LEFT_PAD + WORDMARK_LOGICAL_W + WORDMARK_TO_MENU_GAP;
+    for r in &roots {
+        let w = r.chars().count() as f32 * PX_PER_CHAR + PER_BTN_PADDING;
+        if *r == root {
+            return (x, DROPDOWN_WIDTH);
+        }
+        x += w;
+    }
+    // Root not in the rendered order (e.g. Alt+P with no editor tab) —
+    // anchor at the menu strip's far edge rather than misplacing it.
+    (x, DROPDOWN_WIDTH)
 }
 
 /// Wrap a menu element in the toolbar-strip styled container used on

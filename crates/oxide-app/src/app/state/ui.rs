@@ -92,6 +92,12 @@ pub struct UiState {
     /// active keyboard-shortcut profile. Toggled from the Help menu
     /// and from F1.
     pub keyboard_shortcuts_open: bool,
+    /// Phase 4.4 — the root menu opened by Alt+letter keyboard access
+    /// (`Some("File")` after Alt+F). Altium's Windows-convention menu
+    /// activation: the menu renders as a floating overlay under its
+    /// root button. A second Alt+letter, Escape, or an item click
+    /// closes it. `None` = closed.
+    pub alt_menu_open: Option<String>,
     /// First-run tour overlay — a single dismissible card shown only
     /// before the user has dismissed it once. Initial value is read
     /// from prefs in `bootstrap`; transitions to `false` on the first

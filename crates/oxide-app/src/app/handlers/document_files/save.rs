@@ -57,11 +57,11 @@ impl Oxide {
         // `.kicad_pcb` via the TopoFlow exporter, `.PcbDoc` via the
         // Altium binary exporter — the same three serializers the open
         // path dispatches on.
-        if let Some(tab) = self.document_state.tabs.get(self.document_state.active_tab) {
-            if matches!(tab.kind, super::super::super::TabKind::Pcb) {
-                let path = tab.path.clone();
-                return Ok(self.save_active_pcb_tab(&path));
-            }
+        if let Some(tab) = self.document_state.tabs.get(self.document_state.active_tab)
+            && matches!(tab.kind, super::super::super::TabKind::Pcb)
+        {
+            let path = tab.path.clone();
+            return Ok(self.save_active_pcb_tab(&path));
         }
         if let Some(result) = self.with_active_schematic_session_mut(|session| session.save()) {
             result.context("save active schematic session")?;

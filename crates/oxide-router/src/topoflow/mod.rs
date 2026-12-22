@@ -9,7 +9,7 @@ pub mod topo;
 pub mod xpbd;
 
 pub use bridge::{apply_traces, board_to_spec, run_topoflow_board};
-pub use kicad::to_kicad_pcb;
+pub use kicad::{to_kicad_pcb, to_kicad_sch};
 
 pub use core::{
     BgaSpec, Board, Component, DesignRules, InfeasibilityCertificate, LayerKind, Net, Pad,

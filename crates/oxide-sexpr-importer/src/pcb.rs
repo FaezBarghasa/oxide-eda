@@ -217,14 +217,23 @@ fn parse_pad(node: &SExpr) -> Pad {
         })
         .unwrap_or_else(|| vec!["F.Cu".to_string()]);
     let net = node.find("net").and_then(|n| {
-        let num = n.items().get(1)?.as_u32()?;
-        let name = n
-            .items()
-            .get(2)
-            .and_then(SExpr::as_atom)
-            .unwrap_or("")
-            .to_string();
-        Some(PadNet { number: num, name })
+        let items = n.items();
+        let first = items.get(1)?.as_atom()?;
+        // Classic `(net <id> <name>)` writes the id as an integer;
+        // KiCad 10 references nets by name: `(net <name>)`.
+        if let Ok(num) = first.parse::<u32>() {
+            let name = items
+                .get(2)
+                .and_then(SExpr::as_atom)
+                .unwrap_or("")
+                .to_string();
+            Some(PadNet { number: num, name })
+        } else {
+            Some(PadNet {
+                number: 0,
+                name: first.to_string(),
+            })
+        }
     });
     let roundrect_ratio = node
         .find("roundrect_rratio")

@@ -350,6 +350,33 @@ impl Aabb {
 }
 
 impl SchematicSheet {
+    /// An empty sheet — same shape the open path seeds before parsing
+    /// into it (fresh uuid, version 1, empty collections). The I1
+    /// round-trip tests build sheets with this.
+    pub fn empty() -> Self {
+        Self {
+            uuid: Uuid::now_v7(),
+            version: 1,
+            generator: String::new(),
+            generator_version: String::new(),
+            paper_size: "A4".to_string(),
+            root_sheet_page: default_root_sheet_page(),
+            symbols: Vec::new(),
+            wires: Vec::new(),
+            junctions: Vec::new(),
+            labels: Vec::new(),
+            child_sheets: Vec::new(),
+            no_connects: Vec::new(),
+            text_notes: Vec::new(),
+            buses: Vec::new(),
+            bus_entries: Vec::new(),
+            drawings: Vec::new(),
+            no_erc_directives: Vec::new(),
+            title_block: HashMap::new(),
+            lib_symbols: HashMap::new(),
+        }
+    }
+
     /// Compute the bounding box of all elements in the sheet.
     pub fn content_bounds(&self) -> Option<Aabb> {
         let mut aabb: Option<Aabb> = None;

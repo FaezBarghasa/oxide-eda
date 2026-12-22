@@ -46,6 +46,48 @@ impl Oxide {
         self.active_pcb().is_some()
     }
 
+    /// The `MenuContext` the menu bar AND the Phase 4.4 Alt+letter
+    /// overlay render against — one source, so both surfaces agree on
+    /// which roots are live (Place belongs to the object editors,
+    /// Route to the PCB editor) and on the shortcut labels.
+    pub(crate) fn menu_context_for(
+        &self,
+        window_id: iced::window::Id,
+    ) -> crate::menu_bar::MenuContext {
+        let document = &self.document_state;
+        let interaction = &self.interaction_state;
+        let ui = &self.ui_state;
+        let active_tab_kind = document.tabs.get(document.active_tab).map(|t| &t.kind);
+        let has_symbol_editor =
+            matches!(active_tab_kind, Some(crate::app::TabKind::SymbolEditor(_)));
+        let has_footprint_editor = matches!(
+            active_tab_kind,
+            Some(crate::app::TabKind::FootprintEditor(_))
+        );
+        crate::menu_bar::MenuContext {
+            has_schematic: self.has_active_schematic(),
+            has_pcb: self.has_active_pcb(),
+            has_project: document.active_project.is_some(),
+            has_selection: !interaction.canvas_for_window(window_id).selected.is_empty(),
+            can_undo: document
+                .engine_for_window(window_id, ui)
+                .map(|e| e.can_undo())
+                .unwrap_or(false),
+            can_redo: document
+                .engine_for_window(window_id, ui)
+                .map(|e| e.can_redo())
+                .unwrap_or(false),
+            has_symbol_editor,
+            has_footprint_editor,
+            // Secondary windows (detached modal, undocked tab) borrow
+            // the main window's scale. Good enough until per-window
+            // scale tracking lands — it's only wrong if the user drags
+            // a secondary window onto a monitor with a different DPI.
+            scale_factor: ui.main_window_scale,
+            active_keymap: Some(ui.active_keymap.clone()),
+        }
+    }
+
     pub(crate) fn active_render_snapshot(
         &self,
     ) -> Option<&crate::schematic_runtime::SchematicRenderSnapshot> {

@@ -10,6 +10,7 @@
 //! names ("Top", "GND", …) are mapped onto them deterministically.
 
 use oxide_types::pcb::{PadShape, PadType, PcbBoard};
+use oxide_types::schematic::{LabelType, PinDirection, SchematicSheet};
 
 /// Serialise a [`PcbBoard`] to KiCad `.kicad_pcb` S-expression text.
 pub fn to_kicad_pcb(board: &PcbBoard) -> String {
@@ -84,8 +85,8 @@ pub fn to_kicad_pcb(board: &PcbBoard) -> String {
     for fp in &board.footprints {
         let fp_layer = map_layer_name(fp.layer.as_str(), &layers);
         out.push_str(&format!(
-            "\t(footprint \"{}\"\n\t\t(layer \"{}\")\n\t\t(uuid \"{}\")\n\t\t(at {} {})\n",
-            fp.footprint_id, fp_layer, fp.uuid, fp.position.x, fp.position.y
+            "\t(footprint \"{}\"\n\t\t(layer \"{}\")\n\t\t(uuid \"{}\")\n\t\t(at {} {})\n\t\t(property \"Reference\" \"{}\")\n\t\t(property \"Value\" \"{}\")\n",
+            fp.footprint_id, fp_layer, fp.uuid, fp.position.x, fp.position.y, fp.reference, fp.value
         ));
         for pad in &fp.pads {
             let at_x = pad.position.x - fp.position.x;
@@ -178,6 +179,180 @@ pub fn to_kicad_pcb(board: &PcbBoard) -> String {
     out
 }
 
+/// Serialise a [`SchematicSheet`] to KiCad `.kicad_sch` S-expression
+/// text (KiCad 10 syntax — the shape `oxide-sexpr-importer` reads
+/// back). I1 — the KiCad export, schematic side, mirroring
+/// [`to_kicad_pcb`].
+///
+/// Documented round-trip losses (the importer's read surface): symbol
+/// mirror flags, `is_power`, `dnp`/`in_bom`/`on_board`/
+/// `exclude_from_sim`/`locked`, `custom_properties`, `pin_uuids`,
+/// `instances`, child-sheet pins/instances, `LabelType::Power` (KiCad
+/// has no separate power-label tag — reads back as Net), non-KiCad pin
+/// directions (ThreeStatable/GroundReference/Differential/Clock/… read
+/// back as Passive), and every UUID (re-minted on import).
+pub fn to_kicad_sch(sheet: &SchematicSheet) -> String {
+    let mut out = String::new();
+    out.push_str("(kicad_sch\n\t(version 20241111)\n\t(generator \"oxide-eda\")\n");
+
+    // Library symbols with pins (the importer reads id + pins).
+    if !sheet.lib_symbols.is_empty() {
+        out.push_str("\t(lib_symbols\n");
+        // Deterministic order regardless of HashMap iteration.
+        let mut syms: Vec<_> = sheet.lib_symbols.values().collect();
+        syms.sort_by(|a, b| a.id.cmp(&b.id));
+        for ls in syms {
+            out.push_str(&format!("\t\t(symbol \"{}\"\n", esc_kicad(&ls.id)));
+            for (key, val) in [
+                ("Reference", &ls.reference),
+                ("Value", &ls.value),
+                ("Footprint", &ls.footprint),
+                ("Datasheet", &ls.datasheet),
+            ] {
+                if !val.is_empty() {
+                    out.push_str(&format!(
+                        "\t\t\t(property \"{key}\" \"{}\")\n",
+                        esc_kicad(val)
+                    ));
+                }
+            }
+            for lp in &ls.pins {
+                let dir = pin_direction_atom(lp.pin.direction);
+                out.push_str(&format!(
+                    "\t\t\t(pin {} (at {} {} {}) (length {})",
+                    dir, lp.pin.position.x, lp.pin.position.y, lp.pin.rotation, lp.pin.length
+                ));
+                if !lp.pin.name.is_empty() {
+                    out.push_str(&format!(" (name \"{}\")", esc_kicad(&lp.pin.name)));
+                }
+                if !lp.pin.number.is_empty() {
+                    out.push_str(&format!(" (number \"{}\")", esc_kicad(&lp.pin.number)));
+                }
+                out.push_str(")\n");
+            }
+            out.push_str("\t\t)\n");
+        }
+        out.push_str("\t)\n");
+    }
+
+    // Placed symbols — the importer reads lib_id, at (pos+rotation),
+    // unit, and the Reference/Value/Footprint/Datasheet + extra
+    // properties.
+    for sym in &sheet.symbols {
+        out.push_str(&format!(
+            "\t(symbol\n\t\t(lib_id \"{}\")\n\t\t(at {} {} {})\n\t\t(unit {})\n",
+            esc_kicad(&sym.lib_id),
+            sym.position.x,
+            sym.position.y,
+            sym.rotation,
+            sym.unit
+        ));
+        for (key, val) in [
+            ("Reference", &sym.reference),
+            ("Value", &sym.value),
+            ("Footprint", &sym.footprint),
+            ("Datasheet", &sym.datasheet),
+        ] {
+            out.push_str(&format!(
+                "\t\t(property \"{key}\" \"{}\")\n",
+                esc_kicad(val)
+            ));
+        }
+        // Extra user properties — deterministic key order.
+        let mut extra: Vec<_> = sym.fields.iter().collect();
+        extra.sort_by(|a, b| a.0.cmp(b.0));
+        for (k, v) in extra {
+            out.push_str(&format!(
+                "\t\t(property \"{}\" \"{}\")\n",
+                esc_kicad(k),
+                esc_kicad(v)
+            ));
+        }
+        out.push_str(&format!("\t\t(uuid \"{}\")\n\t)\n", sym.uuid));
+    }
+
+    // Wires — `(wire (pts (xy x y) (xy x y)) (stroke …) (uuid …))`.
+    for w in &sheet.wires {
+        out.push_str(&format!(
+            "\t(wire\n\t\t(pts (xy {} {}) (xy {} {}))\n\t\t(stroke (width {}) (type default))\n\t\t(uuid \"{}\")\n\t)\n",
+            w.start.x, w.start.y, w.end.x, w.end.y, w.stroke_width, w.uuid
+        ));
+    }
+
+    // Junctions.
+    for j in &sheet.junctions {
+        out.push_str(&format!(
+            "\t(junction (at {} {}) (diameter {}) (color 0 0 0 0) (uuid \"{}\"))\n",
+            j.position.x, j.position.y, j.diameter, j.uuid
+        ));
+    }
+
+    // No-connect flags.
+    for nc in &sheet.no_connects {
+        out.push_str(&format!(
+            "\t(no_connect (at {} {}) (uuid \"{}\"))\n",
+            nc.position.x, nc.position.y, nc.uuid
+        ));
+    }
+
+    // Labels — tag by type. `LabelType::Power` emits as a plain label
+    // (documented loss: KiCad has no separate power-label tag).
+    for l in &sheet.labels {
+        let tag = match l.label_type {
+            LabelType::Net => "label",
+            LabelType::Global => "global_label",
+            LabelType::Hierarchical => "hierarchical_label",
+            LabelType::Power => "label",
+        };
+        out.push_str(&format!(
+            "\t({} \"{}\" (at {} {} {}))\n",
+            tag,
+            esc_kicad(&l.text),
+            l.position.x,
+            l.position.y,
+            l.rotation
+        ));
+    }
+
+    // Child sheets — name/filename ride as Sheetname/Sheetfile
+    // properties (the importer's read surface).
+    for cs in &sheet.child_sheets {
+        out.push_str(&format!(
+            "\t(sheet\n\t\t(at {} {})\n\t\t(size {} {})\n\t\t(property \"Sheetname\" \"{}\")\n\t\t(property \"Sheetfile\" \"{}\")\n\t\t(uuid \"{}\")\n\t)\n",
+            cs.position.x,
+            cs.position.y,
+            cs.size.0,
+            cs.size.1,
+            esc_kicad(&cs.name),
+            esc_kicad(&cs.filename),
+            cs.uuid
+        ));
+    }
+
+    out.push(')');
+    out
+}
+
+/// Escape a string for KiCad S-expression atoms/strings.
+fn esc_kicad(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// KiCad pin-direction atom for a [`PinDirection`]. The importer reads
+/// six atoms back; the rest collapse to `passive` (documented loss).
+fn pin_direction_atom(dir: PinDirection) -> &'static str {
+    match dir {
+        PinDirection::Input => "input",
+        PinDirection::Output => "output",
+        PinDirection::Bidirectional => "bidirectional",
+        PinDirection::PowerInput => "power_in",
+        PinDirection::PowerOutput => "power_out",
+        PinDirection::OpenDrainLow => "open_collector",
+        PinDirection::Passive => "passive",
+        _ => "passive",
+    }
+}
+
 /// Look up a net's name by board net number (empty for unknown/unconnected).
 fn net_name(board: &PcbBoard, number: u32) -> String {
     board
@@ -268,6 +443,8 @@ fn pad_shape_name(shape: PadShape) -> &'static str {
 mod tests {
     use super::*;
     use oxide_types::pcb::{Footprint, LayerDef, NetDef, Pad, PadNet, Point};
+    use oxide_types::schematic::{FillType, HAlign, VAlign};
+    use uuid::Uuid;
 
     fn mini_board() -> PcbBoard {
         PcbBoard {
@@ -573,5 +750,263 @@ mod tests {
             flex_notes: Vec::new(),
             setup: None,
         }
+    }
+
+    /// I1 judge — schematic round-trip: `.kicad_sch` export →
+    /// `oxide-sexpr-importer` parse → the read surface survives: the
+    /// symbol with all four standard properties plus an extra user
+    /// property, wires, net/global/hierarchical labels, junctions,
+    /// no-connects, child sheets, and lib-symbol pins. Losses are
+    /// documented on `to_kicad_sch`.
+    #[test]
+    fn kicad_sch_round_trip_survives_the_read_surface() {
+        use oxide_types::schematic::{
+            ChildSheet, Junction, Label, LabelType, LibPin, LibSymbol, NoConnect, Pin,
+            PinDirection, PinShapeStyle, SchematicSheet, Symbol, Wire,
+        };
+
+        let mut sheet = SchematicSheet::empty();
+        // Lib symbol with two pins (one survives the direction atoms).
+        sheet.lib_symbols.insert(
+            "Device:R".to_string(),
+            LibSymbol {
+                id: "Device:R".to_string(),
+                reference: String::new(),
+                value: String::new(),
+                footprint: String::new(),
+                datasheet: String::new(),
+                description: String::new(),
+                keywords: String::new(),
+                fp_filters: String::new(),
+                in_bom: true,
+                on_board: true,
+                in_pos_files: true,
+                duplicate_pin_numbers_are_jumpers: false,
+                graphics: Vec::new(),
+                pins: vec![
+                    LibPin {
+                        unit: 1,
+                        body_style: 1,
+                        pin: Pin {
+                            direction: PinDirection::Passive,
+                            shape_style: PinShapeStyle::Plain,
+                            position: Point::new(0.0, -2.54),
+                            rotation: 90.0,
+                            length: 2.54,
+                            name: String::new(),
+                            number: "1".to_string(),
+                            visible: true,
+                            name_visible: true,
+                            number_visible: true,
+                        },
+                    },
+                    LibPin {
+                        unit: 1,
+                        body_style: 1,
+                        pin: Pin {
+                            direction: PinDirection::Input,
+                            shape_style: PinShapeStyle::Plain,
+                            position: Point::new(0.0, 2.54),
+                            rotation: 270.0,
+                            length: 2.54,
+                            name: "EN".to_string(),
+                            number: "2".to_string(),
+                            visible: true,
+                            name_visible: true,
+                            number_visible: true,
+                        },
+                    },
+                ],
+                show_pin_numbers: true,
+                show_pin_names: true,
+                pin_name_offset: 0.0,
+            },
+        );
+        // Placed symbol with every property the importer reads.
+        let mut sym = Symbol::empty();
+        sym.lib_id = "Device:R".to_string();
+        sym.reference = "R1".to_string();
+        sym.value = "10k".to_string();
+        sym.footprint = "Resistor_SMD:R_0603_1608Metric".to_string();
+        sym.datasheet = "~".to_string();
+        sym.position = Point::new(50.0, 40.0);
+        sym.rotation = 90.0;
+        sym.unit = 1;
+        sym.fields
+            .insert("Manufacturer".to_string(), "Yageo".to_string());
+        sheet.symbols.push(sym);
+        // Wire, junction, no-connect.
+        sheet.wires.push(Wire {
+            uuid: Uuid::now_v7(),
+            start: Point::new(10.0, 20.0),
+            end: Point::new(30.0, 20.0),
+            stroke_width: 0.15,
+        });
+        sheet.junctions.push(Junction {
+            uuid: Uuid::now_v7(),
+            position: Point::new(20.0, 20.0),
+            diameter: 0.0,
+            minted: false,
+        });
+        sheet.no_connects.push(NoConnect {
+            uuid: Uuid::now_v7(),
+            position: Point::new(70.0, 60.0),
+        });
+        // Three label types (Power emits as a plain label — documented).
+        for (label_type, text) in [
+            (LabelType::Net, "SIG_A"),
+            (LabelType::Global, "VCC"),
+            (LabelType::Hierarchical, "SUB"),
+        ] {
+            sheet.labels.push(Label {
+                uuid: Uuid::now_v7(),
+                text: text.to_string(),
+                position: Point::new(40.0, 30.0),
+                rotation: 0.0,
+                label_type,
+                shape: String::new(),
+                font_size: 1.27,
+                justify: HAlign::Left,
+                justify_v: VAlign::Bottom,
+            });
+        }
+        // Child sheet.
+        sheet.child_sheets.push(ChildSheet {
+            uuid: Uuid::now_v7(),
+            name: "Power Tree".to_string(),
+            filename: "power.kicad_sch".to_string(),
+            position: Point::new(60.0, 50.0),
+            size: (30.0, 20.0),
+            stroke_width: 0.15,
+            fill: FillType::None,
+            stroke_color: None,
+            fill_color: None,
+            fields_autoplaced: false,
+            pins: Vec::new(),
+            instances: Vec::new(),
+        });
+
+        let text = to_kicad_sch(&sheet);
+        assert!(text.starts_with("(kicad_sch"), "KiCad 10 root");
+        assert!(text.contains("(version 20241111)"));
+
+        let back = oxide_sexpr_importer::parse_sexpr_schematic(&text)
+            .expect("parse_sexpr_schematic must read the export");
+
+        // Symbol: every property the exporter wrote survives.
+        assert_eq!(back.symbols.len(), 1);
+        let s = &back.symbols[0];
+        assert_eq!(s.lib_id, "Device:R");
+        assert_eq!(s.reference, "R1");
+        assert_eq!(s.value, "10k");
+        assert_eq!(s.footprint, "Resistor_SMD:R_0603_1608Metric");
+        assert_eq!(s.datasheet, "~");
+        assert!((s.position.x - 50.0).abs() < 1e-9 && (s.position.y - 40.0).abs() < 1e-9);
+        assert!((s.rotation - 90.0).abs() < 1e-9);
+        assert_eq!(s.unit, 1);
+        assert_eq!(
+            s.fields.get("Manufacturer").map(|v| v.as_str()),
+            Some("Yageo"),
+            "extra user properties round-trip"
+        );
+
+        // Wire / junction / no-connect.
+        assert_eq!(back.wires.len(), 1);
+        assert!((back.wires[0].start.x - 10.0).abs() < 1e-9);
+        assert!((back.wires[0].end.x - 30.0).abs() < 1e-9);
+        assert_eq!(back.junctions.len(), 1);
+        assert!((back.junctions[0].position.x - 20.0).abs() < 1e-9);
+        assert_eq!(back.no_connects.len(), 1);
+        assert!((back.no_connects[0].position.x - 70.0).abs() < 1e-9);
+
+        // Labels: net / global / hierarchical survive by type.
+        assert_eq!(back.labels.len(), 3);
+        let find = |t: LabelType| {
+            back.labels
+                .iter()
+                .find(|l| l.label_type == t)
+                .unwrap_or_else(|| panic!("label {t:?} must survive"))
+        };
+        assert_eq!(find(LabelType::Net).text, "SIG_A");
+        assert_eq!(find(LabelType::Global).text, "VCC");
+        assert_eq!(find(LabelType::Hierarchical).text, "SUB");
+
+        // Child sheet: name/filename/position/size.
+        assert_eq!(back.child_sheets.len(), 1);
+        let cs = &back.child_sheets[0];
+        assert_eq!(cs.name, "Power Tree");
+        assert_eq!(cs.filename, "power.kicad_sch");
+        assert!((cs.position.x - 60.0).abs() < 1e-9);
+        assert!((cs.size.0 - 30.0).abs() < 1e-9 && (cs.size.1 - 20.0).abs() < 1e-9);
+
+        // Lib symbol: id + pins (direction atoms that KiCad names).
+        let ls = back.lib_symbols.get("Device:R").expect("lib symbol");
+        assert_eq!(ls.pins.len(), 2);
+        let pin1 = ls.pins.iter().find(|p| p.pin.number == "1").expect("pin 1");
+        assert_eq!(pin1.pin.direction, PinDirection::Passive);
+        let pin2 = ls.pins.iter().find(|p| p.pin.number == "2").expect("pin 2");
+        assert_eq!(pin2.pin.direction, PinDirection::Input);
+        assert_eq!(pin2.pin.name, "EN");
+    }
+
+    /// I1 judge — PCB round-trip: `.kicad_pcb` export →
+    /// `parse_sexpr_pcb` → thickness, layers, nets (by name — KiCad's
+    /// net-0 convention shifts numbers, documented), footprints with
+    /// pads (net by name), segments and vias survive.
+    #[test]
+    fn kicad_pcb_round_trip_survives_the_read_surface() {
+        let board = mini_board();
+        let text = to_kicad_pcb(&board);
+        let back = oxide_sexpr_importer::parse_sexpr_pcb(&text)
+            .expect("parse_sexpr_pcb must read the export");
+
+        assert!((back.thickness - 1.6).abs() < 1e-9, "thickness");
+        // Layers: names + types survive the KiCad mapping (the exporter
+        // writes KiCad's own layer names — F.Cu / In1.Cu / Edge.Cuts).
+        assert!(
+            back.layers
+                .iter()
+                .any(|l| l.name == "F.Cu" && l.layer_type == "signal"),
+            "F.Cu signal layer: {:?}",
+            back.layers
+        );
+        assert!(
+            back.layers
+                .iter()
+                .any(|l| l.name == "In1.Cu" && l.layer_type == "plane"),
+            "In1.Cu plane layer"
+        );
+        // Nets: by name. (Numbers shift: KiCad reserves net 0 for
+        // unconnected, so GND 0 → 1, SIG 1 → 2 — documented loss.)
+        assert!(back.nets.iter().any(|n| n.name == "GND"));
+        assert!(back.nets.iter().any(|n| n.name == "SIG"));
+        // Footprint + pad (net referenced by name).
+        assert_eq!(back.footprints.len(), 1);
+        let fp = &back.footprints[0];
+        assert_eq!(fp.reference, "U1");
+        assert_eq!(fp.value, "IC");
+        assert_eq!(fp.footprint_id, "SOIC8");
+        assert!((fp.position.x - 50.0).abs() < 1e-6 && (fp.position.y - 40.0).abs() < 1e-6);
+        assert_eq!(fp.pads.len(), 1);
+        let pad = &fp.pads[0];
+        assert_eq!(pad.number, "1");
+        assert_eq!(pad.pad_type, PadType::Smd);
+        assert_eq!(pad.shape, PadShape::Rect);
+        assert!((pad.size.x - 0.5).abs() < 1e-6 && (pad.size.y - 1.0).abs() < 1e-6);
+        assert_eq!(
+            pad.net.as_ref().map(|n| n.name.as_str()),
+            Some("SIG"),
+            "pad net survives by name"
+        );
+        // Segment.
+        assert_eq!(back.segments.len(), 1);
+        let seg = &back.segments[0];
+        assert!((seg.start.x - 45.0).abs() < 1e-6 && (seg.end.x - 60.0).abs() < 1e-6);
+        assert!((seg.width - 0.25).abs() < 1e-6);
+        // Via.
+        assert_eq!(back.vias.len(), 1);
+        let via = &back.vias[0];
+        assert!((via.position.x - 50.0).abs() < 1e-6 && (via.position.y - 20.0).abs() < 1e-6);
+        assert!((via.diameter - 0.6).abs() < 1e-6 && (via.drill - 0.3).abs() < 1e-6);
     }
 }

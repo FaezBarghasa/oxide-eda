@@ -1038,7 +1038,7 @@ mod tests {
             200,
         );
         assert!(
-            segs.len() >= 2 && segs.len() % 2 == 0,
+            segs.len() >= 2 && segs.len().is_multiple_of(2),
             "one drag must emit both pair members (got {} segments)",
             segs.len()
         );

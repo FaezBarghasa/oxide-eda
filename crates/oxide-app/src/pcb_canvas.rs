@@ -119,6 +119,17 @@ pub struct PcbCanvas {
     pub pending_net_name: std::cell::RefCell<String>,
     pub pending_corner_mode: std::cell::Cell<Option<oxide_router::CornerMode>>,
     pub pending_length_tuning: std::cell::Cell<Option<(i64, i64)>>,
+    /// Phase 4.2 — routing chip row on the PCB Active Bar (Altium's
+    /// Tab / `3` / Shift+Spacebar routing controls, made clickable).
+    /// Preferred routing track width in microns; the chip cycles it.
+    pub routing_width_microns: std::cell::Cell<u32>,
+    /// Preferred routing layer name; the chip cycles it and the canvas
+    /// consumes `pending_active_layer` for the live router layer.
+    pub routing_layer_name: std::cell::RefCell<String>,
+    /// Preferred corner-mode index into
+    /// `crate::active_bar::ROUTING_CORNER_NAMES`; the chip cycles it
+    /// and the canvas consumes `pending_corner_mode`.
+    pub routing_corner_index: std::cell::Cell<usize>,
     /// OrCAD X 26.1 retained measurements mirror (H2H-PLAN C11):
     /// (retained, in-progress points, armed mode) synced from
     /// UiState by `sync_measure_mirror` for the canvas draw path.
@@ -201,6 +212,9 @@ impl PcbCanvas {
             pending_net_name: std::cell::RefCell::new(String::new()),
             pending_corner_mode: std::cell::Cell::new(None),
             pending_length_tuning: std::cell::Cell::new(None),
+            routing_width_microns: std::cell::Cell::new(250),
+            routing_layer_name: std::cell::RefCell::new("F.Cu".to_string()),
+            routing_corner_index: std::cell::Cell::new(0),
             measure_mirror: std::cell::RefCell::new((Vec::new(), Vec::new(), None)),
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
             routing_net: std::cell::Cell::new(0),

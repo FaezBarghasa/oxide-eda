@@ -15,7 +15,7 @@ use iced::Task;
 
 use super::super::*;
 use crate::app::dispatch::input::InputTarget;
-use crate::keymap::{KeyStroke, ShortcutContext};
+use crate::keymap::{KeyStroke, KeyToken, ShortcutContext};
 
 impl Oxide {
     /// Resolve one forwarded keystroke against the active keymap,
@@ -33,6 +33,12 @@ impl Oxide {
     ) -> Task<Message> {
         self.begin_or_continue_chord(self.input_target(window));
         let contexts = self.shortcut_contexts(window);
+        // Phase 4.4 — pre-compute the Alt+letter menu target: when no
+        // chord matched, a bare Alt+letter toggles that root menu's
+        // keyboard overlay (Altium's Windows-convention menu access).
+        // Alt chords that DO match (Alt+A annotate, Alt+3 3D view)
+        // resolve above and never reach the fallback.
+        let alt_root = Self::alt_menu_root_for(&stroke);
         self.ui_state.keymap_pending_sequence.push(stroke.clone());
 
         if let Some(task) = self.take_keymap_match(&contexts) {
@@ -51,7 +57,45 @@ impl Oxide {
         }
 
         self.ui_state.keymap_pending_sequence.clear();
+        if let Some(label) = alt_root {
+            let current = self.ui_state.alt_menu_open.take();
+            self.ui_state.alt_menu_open = if current.as_deref() == Some(label.as_str()) {
+                None
+            } else {
+                Some(label)
+            };
+            return Task::none();
+        }
         Task::none()
+    }
+
+    /// Phase 4.4 — the root-menu label a bare Alt+letter stroke names
+    /// (Alt+F → File, Alt+E → Edit, …). `None` for any other stroke:
+    /// Alt chords with other modifiers, non-letter keys, and letters
+    /// with no menu root.
+    fn alt_menu_root_for(stroke: &KeyStroke) -> Option<String> {
+        let m = stroke.modifiers;
+        if !m.alt || m.ctrl || m.shift || m.command {
+            return None;
+        }
+        match &stroke.key {
+            KeyToken::Character(ch) => {
+                let label = match ch.as_str() {
+                    "f" => "File",
+                    "e" => "Edit",
+                    "v" => "View",
+                    "p" => "Place",
+                    "r" => "Route",
+                    "d" => "Design",
+                    "t" => "Tools",
+                    "w" => "Window",
+                    "h" => "Help",
+                    _ => return None,
+                };
+                Some(label.to_string())
+            }
+            _ => None,
+        }
     }
 
     /// Look the current pending sequence up in the active keymap.

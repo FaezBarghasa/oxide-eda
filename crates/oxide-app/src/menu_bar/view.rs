@@ -1,6 +1,7 @@
 //! Menu-bar view builder. Split from `menu_bar.rs` as pure code motion.
 
 use super::*;
+use oxide_widgets::active_bar_dropdown::DropdownEntry;
 
 // ─── View: Menu Bar ──────────────────────────────────────────
 
@@ -439,6 +440,22 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         menu_template(vec![
             annotation_submenu,
             separator(mc),
+            // Phase 4.1 — Altium's Design menu carries the board-level
+            // definition entries (design-environment-elements.md:
+            // Design » Layer Stack Manager, Design » Rules).
+            leaf_if(
+                "Layer Stack Manager",
+                None,
+                MenuMessage::OpenLayerStackPanel,
+                ctx.has_pcb,
+            ),
+            leaf_if(
+                "Rules…",
+                shortcut_for(&ctx, "open_rules_wizard", "D R"),
+                MenuMessage::OpenRulesPanel,
+                ctx.has_pcb,
+            ),
+            separator(mc),
             leaf_if(
                 &cmd_label("run_erc", "Electrical Rules Check"),
                 shortcut_for(&ctx, "run_erc", "F8"),
@@ -573,7 +590,9 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 ctx.has_pcb,
             ),
             leaf_if(
-                "Place Copper Polygon Zone",
+                // Altium's PCB Place menu calls this "Polygon Pour"
+                // (pcb.md: "Select the Place » Polygon Pour command").
+                "Polygon Pour",
                 None,
                 MenuMessage::PlacePcbPolygon,
                 ctx.has_pcb,
@@ -658,49 +677,58 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         ]),
     );
 
-    let mb: MenuBar<'static, MenuMessage, Theme, iced::Renderer> = MenuBar::new(vec![
-        file_menu,
-        edit_menu,
-        view_menu,
-        place_menu,
-        design_menu,
-        tools_menu,
-        route_menu,
-        window_menu,
-        help_menu,
-    ])
-    .spacing(1.0)
-    .padding([1, 4])
-    .close_on_item_click_global(true)
-    .close_on_background_click_global(true)
-    // `Backdrop` paints `styling.path` behind the active root while its
-    // dropdown is open, so "File / Edit / Place / …" stays visibly lit
-    // after the pointer leaves the root and enters the submenu — matches
-    // Altium. `FakeHovering` (the default) only affects items inside the
-    // dropdown and leaves the root dark.
-    .draw_path(DrawPath::Backdrop)
-    .style(move |_theme: &Theme, _status| menu_style::Style {
-        bar_background: Background::Color(mc.toolbar_bg),
-        bar_border: Border::default(),
-        bar_shadow: iced::Shadow::default(),
-        menu_background: Background::Color(mc.panel_bg),
-        menu_border: Border {
-            width: 1.0,
-            radius: 4.0.into(),
-            color: mc.border,
-        },
-        menu_shadow: iced::Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.5),
-            offset: iced::Vector::new(2.0, 4.0),
-            blur_radius: 8.0,
-        },
-        path: Background::Color(mc.hover),
-        path_border: Border {
-            width: 1.0,
-            radius: 2.0.into(),
-            color: mc.border,
-        },
-    });
+    // Phase 4.1 — Altium: "each editor has its own set of menus"
+    // (design-environment-elements.md ▸ Main Menus). The Place root
+    // belongs to the object editors (schematic / PCB / symbol /
+    // footprint); the Route root to the PCB editor only. An Altium
+    // user opening Oxide with no PCB tab must not see a Route menu —
+    // and a schematic-only user must not see one either.
+    let mut roots: Vec<Item<'static, MenuMessage, Theme, iced::Renderer>> =
+        vec![file_menu, edit_menu, view_menu];
+    if ctx.has_schematic || ctx.has_pcb || ctx.has_symbol_editor || ctx.has_footprint_editor {
+        roots.push(place_menu);
+    }
+    if ctx.has_pcb {
+        roots.push(route_menu);
+    }
+    roots.push(design_menu);
+    roots.push(tools_menu);
+    roots.push(window_menu);
+    roots.push(help_menu);
+
+    let mb: MenuBar<'static, MenuMessage, Theme, iced::Renderer> = MenuBar::new(roots)
+        .spacing(1.0)
+        .padding([1, 4])
+        .close_on_item_click_global(true)
+        .close_on_background_click_global(true)
+        // `Backdrop` paints `styling.path` behind the active root while its
+        // dropdown is open, so "File / Edit / Place / …" stays visibly lit
+        // after the pointer leaves the root and enters the submenu — matches
+        // Altium. `FakeHovering` (the default) only affects items inside the
+        // dropdown and leaves the root dark.
+        .draw_path(DrawPath::Backdrop)
+        .style(move |_theme: &Theme, _status| menu_style::Style {
+            bar_background: Background::Color(mc.toolbar_bg),
+            bar_border: Border::default(),
+            bar_shadow: iced::Shadow::default(),
+            menu_background: Background::Color(mc.panel_bg),
+            menu_border: Border {
+                width: 1.0,
+                radius: 4.0.into(),
+                color: mc.border,
+            },
+            menu_shadow: iced::Shadow {
+                color: Color::from_rgba(0.0, 0.0, 0.0, 0.5),
+                offset: iced::Vector::new(2.0, 4.0),
+                blur_radius: 8.0,
+            },
+            path: Background::Color(mc.hover),
+            path_border: Border {
+                width: 1.0,
+                radius: 2.0.into(),
+                color: mc.border,
+            },
+        });
 
     // Wordmark — white on dark themes, near-black on light themes. Picked
     // by toolbar background luminance so custom themes also resolve
@@ -743,4 +771,184 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         .spacing(10)
         .align_y(iced::Alignment::Center)
         .into()
+}
+
+// ─── Phase 4.4 — Alt+letter keyboard menu access ──────────────
+
+/// Keyboard-accessible command rows for the root menu opened by
+/// Alt+letter (`alt_menu_root_for`). A curated subset of the mouse
+/// dropdown: iced_aw's `MenuBar` keeps its open state private (no
+/// open-by-label API), so the keyboard path renders its own overlay
+/// from these rows. Each row dispatches the SAME `MenuMessage` the
+/// dropdown's row would, and shortcut hints come from the active
+/// keymap via `shortcut_for` — identical strings to the mouse menu.
+///
+/// Submenu launchers (Export, Annotation, Align, …) stay
+/// mouse/hover-only for now; the ratchet is the overlay's own test.
+pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<MenuMessage>> {
+    use oxide_widgets::active_bar_dropdown::{DropdownEntry, DropdownItem};
+    let row = |label: &str, command: &str, fallback: &str, msg: MenuMessage| {
+        let mut item = DropdownItem::new(label, msg);
+        if let Some(hint) = shortcut_for(ctx, command, fallback) {
+            item = item.shortcut(hint);
+        }
+        DropdownEntry::Item(item)
+    };
+    match root {
+        "File" => vec![
+            row(
+                "New Project",
+                "new_document",
+                "Ctrl+N",
+                MenuMessage::NewProject,
+            ),
+            row(
+                "Open...",
+                "open_document",
+                "Ctrl+O",
+                MenuMessage::OpenProject,
+            ),
+            row("Save", "save_document", "Ctrl+S", MenuMessage::Save),
+            row(
+                "Save As...",
+                "save_document_as",
+                "Ctrl+Shift+S",
+                MenuMessage::SaveAs,
+            ),
+            row("Exit", "", "Alt+F4", MenuMessage::Exit),
+        ],
+        "Edit" => vec![
+            row("Undo", "undo", "Ctrl+Z", MenuMessage::Undo),
+            row("Redo", "redo", "Ctrl+Y", MenuMessage::Redo),
+            row("Cut", "cut", "Ctrl+X", MenuMessage::Cut),
+            row("Copy", "copy", "Ctrl+C", MenuMessage::Copy),
+            row("Paste", "paste", "Ctrl+V", MenuMessage::Paste),
+            row("Delete", "delete_selection", "Del", MenuMessage::Delete),
+            row("Select All", "select_all", "Ctrl+A", MenuMessage::SelectAll),
+        ],
+        "View" => vec![
+            row(
+                "Zoom In",
+                "zoom_in_at_cursor",
+                "Ctrl+=",
+                MenuMessage::ZoomIn,
+            ),
+            row(
+                "Zoom Out",
+                "zoom_out_at_cursor",
+                "Ctrl+-",
+                MenuMessage::ZoomOut,
+            ),
+            row("Fit All", "zoom_to_fit", "Home", MenuMessage::ZoomFit),
+            row(
+                "Toggle Grid",
+                "toggle_visible_grid",
+                "Shift+Ctrl+G",
+                MenuMessage::ToggleGrid,
+            ),
+            row("Projects panel", "", "", MenuMessage::OpenProjectsPanel),
+            row("Properties panel", "", "", MenuMessage::OpenPropertiesPanel),
+            row("Messages panel", "", "", MenuMessage::OpenMessagesPanel),
+        ],
+        "Place" => vec![
+            row("Wire", "place_wire", "", MenuMessage::PlaceWire),
+            row("Bus", "place_bus", "", MenuMessage::PlaceBus),
+            row("Net Label", "place_net_label", "", MenuMessage::PlaceLabel),
+            row(
+                "Component...",
+                "place_component",
+                "",
+                MenuMessage::PlaceComponent,
+            ),
+            row("Text", "", "", MenuMessage::PlaceText),
+            row("No Connect", "", "", MenuMessage::PlaceNoConnect),
+            row("Sheet Entry", "", "", MenuMessage::PlaceSheetEntry),
+        ],
+        "Route" => vec![
+            row(
+                "Interactive Routing",
+                "place_wire",
+                "Ctrl+W",
+                MenuMessage::RouteInteractive,
+            ),
+            row(
+                "Interactive Differential Pair Routing",
+                "",
+                "Shift+W",
+                MenuMessage::RouteDiffPair,
+            ),
+            row("Interactive Multi-Routing", "", "", MenuMessage::RouteMulti),
+            row(
+                "Interactive Length Tuning",
+                "",
+                "Shift+T",
+                MenuMessage::RouteLengthTuning,
+            ),
+            row("Auto Route Board", "", "", MenuMessage::RouteAutoRoute),
+            row("Place Via", "", "", MenuMessage::PlacePcbVia),
+            row("Place Footprint / Pad", "", "", MenuMessage::PlacePcbPad),
+            row("Polygon Pour", "", "", MenuMessage::PlacePcbPolygon),
+        ],
+        "Design" => vec![
+            row(
+                "Layer Stack Manager",
+                "",
+                "",
+                MenuMessage::OpenLayerStackPanel,
+            ),
+            row(
+                "Rules...",
+                "open_rules_wizard",
+                "D R",
+                MenuMessage::OpenRulesPanel,
+            ),
+            row("Electrical Rules Check", "run_erc", "F8", MenuMessage::Erc),
+            row(
+                "Update PCB Document from Schematic (ECO)",
+                "",
+                "",
+                MenuMessage::UpdatePcbFromSchematic,
+            ),
+            row("Generate BOM", "", "", MenuMessage::ExportBom),
+        ],
+        "Tools" => vec![
+            row(
+                "Design Rule Check (DRC)",
+                "run_drc",
+                "",
+                MenuMessage::RunDrc,
+            ),
+            row(
+                "Document Options...",
+                "",
+                "",
+                MenuMessage::ToolsDocumentOptions,
+            ),
+        ],
+        "Window" => vec![
+            row(
+                "Tile Horizontally",
+                "",
+                "",
+                MenuMessage::WindowTileHorizontally,
+            ),
+            row("Tile Vertically", "", "", MenuMessage::WindowTileVertically),
+            row(
+                "Close All Documents",
+                "",
+                "",
+                MenuMessage::CloseAllDocuments,
+            ),
+        ],
+        "Help" => vec![
+            row(
+                "Keyboard Shortcuts",
+                "",
+                "F1",
+                MenuMessage::OpenKeyboardShortcuts,
+            ),
+            row("About Oxide", "", "", MenuMessage::About),
+        ],
+        _ => Vec::new(),
+    }
 }

@@ -156,7 +156,7 @@
   },
   {
     "id": "cycle_via_type",
-    "group": "PCB",
+    "group": "Pcb",
     "category": "modify"
   },
   {
@@ -811,12 +811,12 @@
   },
   {
     "id": "route_diff_pair",
-    "group": "PCB",
+    "group": "Pcb",
     "category": "modify"
   },
   {
     "id": "route_teardrops",
-    "group": "PCB",
+    "group": "Pcb",
     "category": "modify"
   },
   {
@@ -931,7 +931,7 @@
   },
   {
     "id": "start_length_tuning",
-    "group": "PCB",
+    "group": "Pcb",
     "category": "modify"
   },
   {

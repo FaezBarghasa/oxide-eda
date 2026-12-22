@@ -72,6 +72,12 @@ impl Oxide {
                 }
                 self.finish_update()
             }
+            UiMsg::AltMenuClose => {
+                // Phase 4.4 — backdrop click dismisses the Alt+letter
+                // menu overlay.
+                self.ui_state.alt_menu_open = None;
+                self.finish_update()
+            }
             UiMsg::FlythroughTick => {
                 if !self.ui_state.flythrough {
                     return self.finish_update();

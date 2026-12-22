@@ -58,6 +58,12 @@ pub struct TextEditState {
 pub struct ContextMenuState {
     pub x: f32,
     pub y: f32,
+    /// Phase 4.3 — the PCB object class under the right-click
+    /// (hit-tested at `ContextMenuMsg::Show` time). `None` = empty
+    /// space or a non-PCB canvas: the menu renders its generic
+    /// entries. `Some(kind)` prepends that class's object actions,
+    /// mirroring Altium's per-object context menus.
+    pub object_class: Option<oxide_engine::SelectedPcbKind>,
 }
 
 /// v0.18.10 — Altium-style grid picker popup state. Anchors the

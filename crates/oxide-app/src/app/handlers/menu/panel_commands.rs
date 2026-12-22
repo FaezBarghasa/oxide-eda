@@ -28,6 +28,12 @@ impl Oxide {
                 Some(self.show_panel(crate::panels::PanelKind::Messages))
             }
             MenuMessage::OpenSignalPanel => Some(self.show_panel(crate::panels::PanelKind::Signal)),
+            MenuMessage::OpenLayerStackPanel => {
+                Some(self.show_panel(crate::panels::PanelKind::LayerStack))
+            }
+            MenuMessage::OpenRulesPanel => {
+                Some(self.show_panel(crate::panels::PanelKind::NetClasses))
+            }
             MenuMessage::OpenPreferences => {
                 Some(self.update(Message::Preferences(PreferencesMsg::Open)))
             }

@@ -64,6 +64,10 @@ pub(crate) enum OverlayId {
     TabContextMenu,
     ProjectTreeContextMenu,
     GridPicker,
+    /// Phase 4.4 — the Alt+letter menu overlay (Alt+F opens File, …).
+    /// A chrome-level popover anchored under its root button; it owns
+    /// Esc before the overlay ladder runs.
+    AltMenu,
     PanelList,
     DockDragZone,
     FloatingPanels,
@@ -119,7 +123,7 @@ const PRE_BLOCKING: usize = 5;
 /// behaviour change to both the paint stack and the Esc precedence, and
 /// `paint_order_is_exhaustive_and_unique` keeps it honest about covering
 /// every [`OverlayId`] exactly once.
-pub(crate) const PAINT_ORDER: [OverlayId; 52] = [
+pub(crate) const PAINT_ORDER: [OverlayId; 53] = [
     OverlayId::ErrorNotice,
     OverlayId::NetlistIncompletePrompt,
     OverlayId::PrintPreview,
@@ -140,6 +144,7 @@ pub(crate) const PAINT_ORDER: [OverlayId; 52] = [
     OverlayId::TabContextMenu,
     OverlayId::ProjectTreeContextMenu,
     OverlayId::GridPicker,
+    OverlayId::AltMenu,
     OverlayId::PanelList,
     OverlayId::DockDragZone,
     OverlayId::FloatingPanels,
@@ -227,6 +232,7 @@ pub(crate) fn swallows_scroll(id: OverlayId) -> bool {
         | OverlayId::BomPreview
         | OverlayId::NetColorCustom
         | OverlayId::PlacementPaused
+        | OverlayId::AltMenu
         | OverlayId::SchematicActiveBar
         | OverlayId::PcbActiveBar
         | OverlayId::FootprintActiveBar
@@ -324,6 +330,7 @@ impl Oxide {
                 layers.extend(self.project_tree_context_menu_overlay())
             }
             OverlayId::GridPicker => layers.extend(self.grid_picker_overlay()),
+            OverlayId::AltMenu => layers.extend(self.alt_menu_overlay()),
             OverlayId::PanelList => layers.extend(self.panel_list_overlay()),
             OverlayId::DockDragZone => layers.extend(self.dock_drag_zone_overlay()),
             OverlayId::FloatingPanels => layers.extend(self.floating_panels_overlay()),

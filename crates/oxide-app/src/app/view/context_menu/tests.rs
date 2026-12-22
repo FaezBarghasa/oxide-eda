@@ -109,8 +109,8 @@ fn dd_msg_row_carries_message_and_optional_shortcut() {
 fn canvas_menu_grows_and_gates_on_selection() {
     let tokens = theme_tokens(TID);
     let sc = shortcuts();
-    let with = canvas_menu_entries(TID, &tokens, true, false, None, &sc);
-    let without = canvas_menu_entries(TID, &tokens, false, false, None, &sc);
+    let with = canvas_menu_entries(TID, &tokens, true, false, None, &sc, None);
+    let without = canvas_menu_entries(TID, &tokens, false, false, None, &sc, None);
 
     // Clipboard + find rows are always present.
     for row in ["Find Text...", "Cut", "Copy", "Paste", "Paste Special"] {
@@ -129,8 +129,8 @@ fn canvas_menu_grows_and_gates_on_selection() {
 fn canvas_child_sheet_adds_open_row() {
     let tokens = theme_tokens(TID);
     let sc = shortcuts();
-    let plain = canvas_menu_entries(TID, &tokens, false, false, None, &sc);
-    let child = canvas_menu_entries(TID, &tokens, false, true, None, &sc);
+    let plain = canvas_menu_entries(TID, &tokens, false, false, None, &sc, None);
+    let child = canvas_menu_entries(TID, &tokens, false, true, None, &sc, None);
     assert!(!has_row(&plain, "Open Child Sheet"));
     assert!(has_row(&child, "Open Child Sheet"));
 }
@@ -220,7 +220,7 @@ fn canvas_menu_find_similar_objects_is_live() {
     // J4 — Shift+F / Find Similar Objects must not be a disabled stub.
     let tokens = theme_tokens(TID);
     let sc = shortcuts();
-    let entries = canvas_menu_entries(TID, &tokens, true, false, None, &sc);
+    let entries = canvas_menu_entries(TID, &tokens, true, false, None, &sc, None);
     let item = entries
         .iter()
         .find_map(|e| match e {

@@ -78,14 +78,21 @@ fn test_widget_tree_menus_and_zero_stubs() {
         .main_window_id
         .unwrap_or_else(iced::window::Id::unique);
 
-    // 1. Traverse actual rendered main window widget tree via iced_test::simulator
+    // 1. Traverse actual rendered main window widget tree via iced_test::simulator.
+    // Phase 4.1 — Altium's per-editor menu sets: with no tab open the
+    // object-editor roots (Place, Route) are absent; the persistent
+    // roots always render.
     let mut ui = simulator(app.view(win_id));
-    for menu_label in ["File", "Edit", "View", "Place", "Design", "Tools", "Route"] {
+    for menu_label in ["File", "Edit", "View", "Design", "Tools", "Window", "Help"] {
         assert!(
             ui.find(menu_label).is_ok(),
             "Expected top-level menu '{menu_label}' in rendered widget tree"
         );
     }
+    assert!(
+        ui.find("Place").is_err() && ui.find("Route").is_err(),
+        "no-editor-tab state must not render Place/Route roots (Altium per-editor menu sets)"
+    );
 
     // 2. Assert zero leaf_stub calls remain anywhere in menu_bar/view.rs
     let menu_src = include_str!("../src/menu_bar/view.rs");
