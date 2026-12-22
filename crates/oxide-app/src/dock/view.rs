@@ -162,6 +162,14 @@ impl DockArea {
             .padding([5, 4])
             .style(button::text)
             .on_press(DockMessage::ClosePanel(position, region.active));
+        // Pin / undock button (Altium parity, plan Phase 1.5): Altium's
+        // panel title bars carry a pin that floats the panel into its
+        // own window. Same affordance here — emits the existing
+        // `UndockPanel` message the tab drag-out uses.
+        let undock_btn = button(svg_icon(icons::icon_undock(tid)))
+            .padding([5, 4])
+            .style(button::text)
+            .on_press(DockMessage::UndockPanel(position, region.active));
         let collapse_btn = button(collapse_icon)
             .padding([5, 4])
             .style(button::text)
@@ -183,6 +191,7 @@ impl DockArea {
             )
             .padding([5, 10]),
             Space::new().width(Length::Fill),
+            undock_btn,
             collapse_btn,
             close_btn,
         ]

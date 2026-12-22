@@ -217,6 +217,10 @@ pub enum UiMsg {
     /// animation. On: the ticker advances `flythrough_yaw` every frame
     /// and re-arms itself; the 3D viewport reads the animated yaw.
     ToggleFlythrough,
+    /// Phase 2.3 — Altium `Ctrl+Alt+2`/`Ctrl+Alt+3`: set the design
+    /// space explicitly to 2D or 3D Layout Mode (idempotent, unlike
+    /// [`UiMsg::ToggleFlythrough`]).
+    SetFlythrough(bool),
     /// Fly-through ticker tick — advance the orbit yaw by one frame.
     FlythroughTick,
     /// OrCAD X 26.1 layer cycling (H2H-PLAN C6): step the active layer

@@ -82,6 +82,28 @@ impl Oxide {
                 }
             }
             ThemeId::CatppuccinMocha => Theme::CatppuccinMocha,
+            ThemeId::AltiumLight => Theme::custom(
+                "Altium Light".to_string(),
+                iced::theme::Palette {
+                    background: iced::Color::from_rgb(1.0, 0.988, 0.973),
+                    text: iced::Color::from_rgb(0.102, 0.102, 0.102),
+                    primary: iced::Color::from_rgb(0.0, 0.471, 0.831),
+                    success: iced::Color::from_rgb(0.180, 0.490, 0.196),
+                    danger: iced::Color::from_rgb(0.827, 0.184, 0.184),
+                    warning: iced::Color::from_rgb(0.910, 0.569, 0.176),
+                },
+            ),
+            ThemeId::AltiumDark => Theme::custom(
+                "Altium Dark".to_string(),
+                iced::theme::Palette {
+                    background: iced::Color::from_rgb(0.231, 0.231, 0.231),
+                    text: iced::Color::from_rgb(0.902, 0.902, 0.902),
+                    primary: iced::Color::from_rgb(0.212, 0.635, 0.992),
+                    success: iced::Color::from_rgb(0.341, 0.651, 0.290),
+                    danger: iced::Color::from_rgb(0.957, 0.306, 0.306),
+                    warning: iced::Color::from_rgb(0.910, 0.569, 0.176),
+                },
+            ),
             ThemeId::VsCodeDark => Theme::custom(
                 "VS Code Dark".to_string(),
                 iced::theme::Palette {

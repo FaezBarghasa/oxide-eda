@@ -118,6 +118,19 @@ fn resolve(command: &AppCommandId) -> Option<Message> {
         }
         "place_no_connect" => Message::Tool(ToolMessage::SelectTool(Tool::NoConnect)),
         "place_text" => Message::Tool(ToolMessage::SelectTool(Tool::Text)),
+        "place_text_string" => Message::Tool(ToolMessage::SelectTool(Tool::Text)),
+        // Phase 2.3 — Altium `P V` Place Via: arms the canvas via tool
+        // through the existing menu handler.
+        "place_via" => Message::Menu(MenuMessage::PlacePcbVia),
+        // Phase 2.3 — Altium `D R` Design Rules & Constraints: opens the
+        // NetClasses panel, which hosts the rules wizard body.
+        "open_rules_wizard" => Message::Overlay(OverlayMsg::OpenPanel(
+            crate::panels::PanelKind::NetClasses,
+        )),
+        // Phase 2.3 — Altium `Ctrl+Alt+2` / `Ctrl+Alt+3` switch the PCB
+        // design space between 2D and 3D Layout Mode.
+        "view_layout_2d" => Message::Ui(UiMsg::SetFlythrough(false)),
+        "view_layout_3d" => Message::Ui(UiMsg::SetFlythrough(true)),
         "place_wire" => Message::Tool(ToolMessage::SelectTool(Tool::Wire)),
         "place_wire_to_bus_entry" => Message::Tool(ToolMessage::SelectTool(Tool::BusEntry)),
         "placement_accept" => Message::LassoCommit,
@@ -406,7 +419,6 @@ mod tests {
         "manage_bends",
         "navigate_up_hierarchy", "next_document_tab",
         "next_grid", "next_sheet", "open_datasheet",
-        "open_rules_wizard",
         "place_design_block",
         "place_global_label", "place_hierarchical_label", "place_ieee_symbol",
         "place_junction",

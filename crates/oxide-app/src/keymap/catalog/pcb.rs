@@ -21,6 +21,41 @@ pub(super) const PCB: &[CommandMetadata] = &[
         flags: CommandFlags::NONE,
         ..CommandMetadata::DEFAULT
     },
+    // ── Phase 2.3 Altium parity bindings ──
+    // Altium `P V` Place Via. Routes through the existing
+    // `MenuMessage::PlacePcbVia` handler (arms the canvas via tool).
+    CommandMetadata {
+        id: "place_via",
+        category: "modify",
+        label: "Place via",
+        menu_label: Some("Place Via"),
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    // Altium `Ctrl+Alt+2` / `Ctrl+Alt+3` — switch the PCB design space
+    // between 2D Layout Mode and 3D Layout Mode.
+    CommandMetadata {
+        id: "view_layout_2d",
+        category: "view",
+        label: "2D layout mode",
+        menu_label: Some("2D Layout Mode"),
+        group: CommandGroup::Pcb,
+        enable: Enablement::Always,
+        flags: CommandFlags::NONE,
+        ..CommandMetadata::DEFAULT
+    },
+    CommandMetadata {
+        id: "view_layout_3d",
+        category: "view",
+        label: "3D layout mode",
+        menu_label: Some("3D Layout Mode"),
+        group: CommandGroup::ThreeD,
+        enable: Enablement::Always,
+        flags: CommandFlags::NONE,
+        ..CommandMetadata::DEFAULT
+    },
     // ── H2H-PLAN Phase A2: top-Altium-family palette completion ──
     // Altium `PCB:AlignComponents` ("Align…"). The footprint editor has
     // the full align modal (`FootprintEditorMsg::AlignOpen`); the app

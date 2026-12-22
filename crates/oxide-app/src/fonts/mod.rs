@@ -771,7 +771,10 @@ fn read_prefs_json(path: &Path) -> Option<serde_json::Value> {
 // Theme
 // ──────────────────────────────────────────────────────────────────────
 
-/// Read the last-applied theme. Defaults to `ThemeId::Oxide`.
+/// Read the last-applied theme. Defaults to `ThemeId::AltiumLight`
+/// (Phase 1.2 of the Altium UX parity plan: fresh configs boot with
+/// the measured Altium light chrome so Altium muscle-memory users
+/// see a familiar surface from the first second).
 pub fn read_theme_pref() -> ThemeId {
     read_theme_pref_at(&prefs_path())
 }
@@ -782,7 +785,7 @@ pub fn read_theme_pref_at(path: &Path) -> ThemeId {
     read_prefs_json(path)
         .and_then(|json| json.get("theme").cloned())
         .and_then(|v| serde_json::from_value(v).ok())
-        .unwrap_or(ThemeId::Oxide)
+        .unwrap_or(ThemeId::AltiumLight)
 }
 
 /// Persist theme without clobbering other preference keys.

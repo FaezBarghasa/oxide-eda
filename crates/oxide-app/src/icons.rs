@@ -110,6 +110,7 @@ canonical_icon!(icon_shape_rect, "shape_rect.svg");
 canonical_icon!(icon_shapes, "shapes.svg");
 canonical_icon!(icon_sheetsym, "sheetsym.svg");
 canonical_icon!(icon_text, "text.svg");
+canonical_icon!(icon_undock, "undock.svg");
 canonical_icon!(icon_wire, "wire.svg");
 
 // ─── Chrome (window controls, search) ──────────────────────────────

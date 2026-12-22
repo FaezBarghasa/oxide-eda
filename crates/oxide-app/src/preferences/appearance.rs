@@ -44,6 +44,16 @@ pub(super) fn content_appearance<'a>(v: PrefsView<'a>) -> Element<'a, PrefMsg> {
 
     // Built-in theme data: (id, display name, description)
     let builtins: &[(ThemeId, &str, &str)] = &[
+        (
+            ThemeId::AltiumLight,
+            "Altium Light",
+            "Measured Altium Designer light chrome — parity default",
+        ),
+        (
+            ThemeId::AltiumDark,
+            "Altium Dark",
+            "Measured Altium dark chrome with #36a2fd status blue",
+        ),
         (ThemeId::Oxide, "Oxide", "Default Oxide schematic palette"),
         (
             ThemeId::Alplab,

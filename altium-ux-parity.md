@@ -1,0 +1,80 @@
+# Altium UX Parity — Extended Implementation Plan
+
+**Goal:** An Altium Designer user opens Oxide-EDA and their muscle memory, visual language, and menu/menu-bar/Active-Bar habits all still work — zero re-learning, zero habit change.
+
+**Evidence base:** `/tmp/opencode/altium-parity/REPORT.md` (v2), `DEEP-AUDIT.md`, `compare5/` composites. Measured gaps: theme divergence C=157 / E=127 (grid-dist/255), rfd dialog dead headless, Projects-panel layout D=78. Already in place and reusable: bundled `altium.toml` keymap profile (`assets/keyboard-shortcuts/altium.toml`), `ThemeId` system (`oxide-types/src/theme.rs:66`), Active Bar (`src/active_bar/`), status bar (`oxide-widgets/status_bar.rs`), F1 overlay (near-parity, dist 16), argv drop-in open (`bootstrap/new.rs:509`).
+
+**Pre-requisites:** none — all phases are independent of each other except Phase 8 (verification last).
+
+---
+
+## Phase 1 — Chrome & Theme: make Oxide *look* like Altium ✓ (2026-12-22, all five tasks done)
+Largest measured visual gap (light-vs-dark 157/127). Do first: every later screenshot diff depends on it.
+
+- [x] 1.1 Add `ThemeId::AltiumLight` + `AltiumDark` palettes — **done**: measured from refs (`#fffcf8` light chrome, `#3b3b3b`/`#404040`/`#4e4e4e` dark chrome, `#36a2fd` status blue); WCAG AA gate passes for both (oxide-types theme tests).
+- [x] 1.2 Wire theme pick into Preferences ▸ Appearance + fresh-config default — **done**: `read_theme_pref_at` defaults to AltiumLight; appearance list updated; PanelContext seed synced. Visual: cold-start grid distance **127 → 77** vs DesignSpace ref (target <70 — remaining delta is start-page vs design-space *layout*, i.e. Phase 5.1's dock preset, not theme). PCB-vs-training-thumb **83 → 64** ✓ under 70.
+- [x] 1.3 Quick Access Bar — **verified present**: chrome-strip search input is the QAB (placeholder "Search files, symbols, commands…"), registry-driven dropdown opens on first keystroke; widget test added.
+- [x] 1.4 Command Status Bar — **done**: `view_command_status_bar` in `app/view/chrome.rs`, pushed under the status bar while a non-Select tool runs; names the command + "Esc to finish"; widget test asserts both.
+- [x] 1.5 Panel chrome parity — **verified + extended**: title bars (title + collapse + close), accent-underlined flat tabs, collapsed vertical-tab rails, and uppercase section headers all exist in `dock/view.rs`; **added the missing pin/undock button** (`icon_undock` from existing `undock.svg`) emitting `UndockPanel`; test asserts float round-trip.
+
+## Phase 2 — Keyboard & Shortcuts: zero re-learning
+Already half-built (altium.toml profile exists). Make it *the* default and complete it.
+
+- [ ] 2.1 Audit `altium.toml` (110 lines) against `reference-docs/altium-designer/shortcut-keys/` (10 files) — list every Altium binding Oxide lacks or maps differently → Verify: coverage table committed as test fixture (`keymap/altium_coverage_test.rs`).
+- [ ] 2.2 Make `ProfileId::Altium` the shipped default profile for new installs (keep Classic as opt-in) → Verify: fresh-config boot has altium profile active; F1 overlay lists it.
+- [ ] 2.3 Implement the missing top bindings (place-via `P V`, design-rule manager `D R`, room transfer, `J` jump menu, `E` edit menu chords, undo/redo chords) → Verify: each binding has a keymap test; e2e test drives 5 chords through `iced_test::Simulator`.
+- [ ] 2.4 F1 overlay: group by Altium's menu order, show chord + command name + current-profile badge → Verify: composite `G_shortcuts` stays < 30; human eyeball.
+
+## Phase 3 — Open/Save/Start UX: the first 30 seconds
+- [ ] 3.1 rfd fallback: when portal+zenity+kdialog all absent, open Oxide's own file-picker panel (reuse command-palette list pattern) instead of silently returning `None` → Verify: under bare Xvfb, Ctrl+O now changes pixels and lists `*.kicad_pcb, *.PrjPcb, *.PcbDoc…`; widget-tree test.
+- [ ] 3.2 Recent-projects list on the start page (Altium Home Page parity: recent docs, pinned projects, "Open Project from Editor") → Verify: start-page screenshot shows recents after two opens; `shots5/s1_coldstart` composite improves.
+- [ ] 3.3 Open-dialog filters already match Altium's formats (verified `file_commands.rs:12-23`); add `.IntLib`/`.DbLib` hints and a "library files" section → Verify: dialog shows them; click-import of `examples/*.PcbLib` renders library tree.
+- [ ] 3.4 Save/Save-As flows: keep `.snx*` native, write-through on Altium/KiCad export without mode switch (Altium users never think about format) → Verify: e2e test opens `.PcbDoc`, edits, saves, reopens identical.
+
+## Phase 4 — Menus & Active Bar: where Altium hands live
+- [ ] 4.1 Menu-bar item audit vs `design-environment-elements.md` "Main Menus" + `shortcut-keys` docs: labels, order, separators, and Altium's context-dependent menus (Place/Route appear only in the right editor tab) → Verify: menu-tree snapshot test; xdotool click-scan produces the Altium menu map.
+- [ ] 4.2 **Context Active Bar** on PCB + SCH canvases (Altium's primary editing surface): routing bar with width/net/layer chips, place bar, selection menu — reuse `active_bar/dropdown.rs` patterns → Verify: Ctrl+W shows routing Active Bar with net name; composite vs `ActiveBar_InteractiveRouting2.webp` < 60.
+- [ ] 4.3 Right-click context menus: mirror Altium's context menu per object class (track/via/footprint/net) → Verify: widget-tree test finds each object's context menu; spot-check 5 objects via xdotool.
+- [ ] 4.4 Hover-to-switch menus (iced_aw already does this) + keyboard menu nav (Altium: `Alt+letter`) → Verify: Alt+F opens File menu via keyboard.
+
+## Phase 5 — Panels & Dock Layout: muscle-memory positions
+- [ ] 5.1 Default dock layout = Altium's: Projects left, Properties right, Messages bottom; SCH/PCB editors centre — encode as a `DockPreset::Altium` in `dock/state.rs` → Verify: fresh boot screenshot matches `DesignSpace_ADD.webp` layout bands (pixel-band test).
+- [ ] 5.2 View ▸ Panels menu listing every panel with Altium's names (Projects, Properties, Messages, ERC, DRC, Layer Stack Manager, Net Classes, Variants, BOM/ActiveBOM, OutJob…) → Verify: menu tree test; all 25 `PanelKind`s listed.
+- [ ] 5.3 Properties panel: Altium's section ordering + inline editing (unselected = board properties, selected = object properties) → Verify: select footprint → Properties shows pad table without dialogs (widget-tree test).
+- [ ] 5.4 Messages panel: ERC/DRC messages with Altium's status glyphs (warning/error icons, double-click = zoom to violation) → Verify: F9 populates it; double-click recenters canvas (e2e test).
+
+## Phase 6 — Editor Behaviors: habits that aren't visual
+- [ ] 6.1 **Selection Filter** + **Find Similar Objects** dialogs (Altium's two most-touched dialogs) — panels exist; add the modal Find-Similar with property checklist → Verify: dialog test; `SelectionFilter_PrePostSelection` composite < 60.
+- [ ] 6.2 Cursor-snap system + grid/guides docs parity (`pcb/cursor-snap-system.md`, `grids-guides.md`): snap-to-pad-center, snap radius indicator, snap toggle in status bar → Verify: routing click snaps to pad centre within 2px (geometry test).
+- [ ] 6.3 Measuring: `Ctrl+M` ruler + distance HUD in status bar (Altium's Reports ▸ Measurements) → Verify: two clicks show Δx/Δy/length in status bar.
+- [ ] 6.4 Cross-probe both directions from Properties/Messages/Navigator (already exists in context menu; add double-click affordance everywhere Altium has it) → Verify: e2e test asserts tab switch both ways.
+
+## Phase 7 — Deep-feature GUI (from DEEP-AUDIT verdicts)
+- [ ] 7.1 Embedded components: cavity shapes on footprints + placement orientation flag + cavity↔stack interaction rules (`pcb/embedded-components.md`) → Verify: `embedded_components_test.rs`; place-with-cavity renders in 3D.
+- [ ] 7.2 Panelization GUI: graphical editor + Properties/Parameters tabs over the existing engine (`oxide-output/panelization.rs`) → Verify: panel dialog test; V-score/rail preview on canvas.
+- [ ] 7.3 Rigid-flex bending lines: region planning UI + bending-line objects on flex substacks (engine already in `oxide-renderer/rigid_flex.rs`) → Verify: `flex_substacks_test.rs` extended; 3D fold preview screenshot.
+- [ ] 7.4 SI/PI analyzer workflow: prepare→configure→run→results panel over telecom/SI calculators (Altium SI Analyzer parity, not Keysight/CST interop) → Verify: analyzer panel test; eye-diagram renders for a routed net.
+- [ ] 7.5 Scripting task-coverage doc: map top-20 Altium script examples → REPL/MCP commands; publish as `docs/scripting-parity.md` → Verify: doc exists; each mapped command runs in REPL panel test.
+
+## Phase 8 — Verification: the parity gate (LAST)
+- [ ] 8.1 Re-run matched-state drives (`drive5.py`, `drive6.py` patterns) after all phases; regenerate composites into `compare-final/` → Verify: 8 composites exist with recorded grid distances.
+- [ ] 8.2 Threshold gate: every matched pair < 60/255 grid distance (today: G=16 ✓, B=29 ✓, F=29 ✓, H=34 ✓, D=78 ✗, A=83 ✗, E=127 ✗, C=157 ✗) → Verify: `parity_gate.py` prints PASS/FAIL per pair; CI job runs it.
+- [ ] 8.3 Human eyeball pass on the 8 composites (this agent has no vision — the user or a vision-capable agent does) → Verify: signed off or each mismatch gets a follow-up ticket.
+- [ ] 8.4 Real-user e2e: open `General_Plus.kicad_pcb` and `General_LCD(faez).PrjPcb` via argv, route 3 tracks, run DRC, export BOM+Gerber, quit — all without touching a doc → Verify: `real_user_e2e_gui_workflow_test.rs` extended with these exact projects.
+- [ ] 8.5 Record wontfix decisions in `PRODUCT.md`: Vault/365/workspace, seats/licensing/extensions, 3D-MID scope, DelphiScript/VBScript language parity → Verify: PRODUCT.md section exists; audits stop re-flagging.
+
+---
+
+## Done When
+- [ ] Cold-start and SCH-editor composites < 70 grid distance (from 127/157).
+- [ ] Altium keymap profile is the default and every binding in `shortcut-keys/` docs resolves to an Oxide command or a documented non-parity.
+- [ ] Ctrl+O works without portal/zenity/kdialog (in-app picker).
+- [ ] PCB/SCH canvases have context Active Bars matching `ActiveBar_*` refs.
+- [ ] Default dock layout = Altium's (Projects left / Properties right / Messages bottom).
+- [ ] `parity_gate.py` PASS on all 8 matched pairs + e2e with the two real projects.
+- [ ] `altium.toml` coverage table, scripting-parity doc, and PRODUCT.md wontfix section committed.
+
+## Notes
+- Phases 1–3 are the critical path (look → feel → first-open); 4–6 are parallel; 7 is optional depth; 8 always last.
+- Every screenshot comparison in this repo is pixel/grid-metric based (no vision in the audit agent) — Phase 8.3 is the human/vision checkpoint.
+- The concurrent-WIP duplicate `FlashFirmware` arm in `panel_controls.rs` (2 build warnings) should be cleaned in Phase 2 or 4 as drive-by.

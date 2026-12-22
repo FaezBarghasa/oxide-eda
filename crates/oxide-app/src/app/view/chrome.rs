@@ -556,6 +556,75 @@ impl Oxide {
         .into()
     }
 
+    /// Command Status Bar (Altium parity, plan Phase 1.4): a thin strip
+    /// directly under the status bar that names the command currently in
+    /// progress and shows its exit chord — Altium's "Command Status"
+    /// band. Rendered only while a non-Select tool is active; Esc ends
+    /// every command, so the hint is always the same.
+    pub(super) fn view_command_status_bar<'a>(
+        &self,
+        tokens: &oxide_types::theme::ThemeTokens,
+    ) -> Element<'a, Message> {
+        use iced::widget::{Space, container, row, text};
+        use iced::{Background, Border, Length};
+
+        let tool = self.interaction_state.current_tool;
+        let label = match tool {
+            crate::app::Tool::Select => return Space::new().width(0).height(0).into(),
+            crate::app::Tool::Wire => "Interactive Routing — click pads to route",
+            crate::app::Tool::Bus => "Bus Drawing — click to place bus segments",
+            crate::app::Tool::Label => "Net Label — click to place a label",
+            crate::app::Tool::Component => "Component Place — click to place a symbol",
+            crate::app::Tool::Text => "Text — click to place a text string",
+            crate::app::Tool::NoConnect => "No-Connect flag — click a pin to flag it",
+            crate::app::Tool::BusEntry => "Bus Entry — click to place a bus entry",
+            crate::app::Tool::Line => "Line Drawing — click start, click end",
+            crate::app::Tool::Rectangle => "Rectangle — click two corners",
+            crate::app::Tool::Circle => "Circle — click centre, click radius",
+            crate::app::Tool::Arc => "Arc — click start, mid, end",
+            crate::app::Tool::Polyline => "Polyline — click points, Enter to commit",
+        };
+        let text_c = crate::styles::ti(tokens.text);
+        let muted_c = crate::styles::ti(tokens.text_secondary);
+        let accent_c = crate::styles::ti(tokens.accent);
+        // Copy the panel background + border out of the borrow before
+        // the style closure captures them — the closure must be 'static.
+        let (pr, pg, pb) = (tokens.panel_bg.r, tokens.panel_bg.g, tokens.panel_bg.b);
+        let border_c = crate::styles::ti(tokens.border);
+        let strip = container(
+            row![
+                text(label).size(10).color(text_c),
+                Space::new().width(Length::Fill),
+                text("Esc").size(10).color(accent_c),
+                text(" to finish").size(10).color(muted_c),
+            ]
+            .align_y(iced::Alignment::Center)
+            .padding(iced::Padding {
+                top: 0.0,
+                right: 10.0,
+                bottom: 0.0,
+                left: 10.0,
+            }),
+        )
+        .width(Length::Fill)
+        .height(20)
+        .align_y(iced::alignment::Vertical::Center)
+        .style(move |_: &iced::Theme| container::Style {
+            background: Some(Background::Color(iced::Color::from_rgb(
+                pr as f32 / 255.0,
+                pg as f32 / 255.0,
+                pb as f32 / 255.0,
+            ))),
+            border: Border {
+                color: border_c,
+                width: 0.0,
+                radius: 0.0.into(),
+            },
+            ..container::Style::default()
+        });
+        strip.into()
+    }
+
     pub(super) fn view_dock_panel(
         &self,
         pos: PanelPosition,

@@ -64,6 +64,13 @@ impl Color {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeId {
+    /// Altium Designer light chrome, measured from
+    /// `design-environment__AD_Env_MainElements_DesignSpace_ADD.webp`
+    /// and the SCH tutorial refs (#fffcf8 panels). Parity default.
+    AltiumLight,
+    /// Altium Designer dark chrome, measured from the PCB training
+    /// thumbnail (#3b3b3b panels, #4e4e4e menu bar, #36a2fd status).
+    AltiumDark,
     CatppuccinMocha,
     VsCodeDark,
     Oxide,
@@ -83,6 +90,8 @@ pub enum ThemeId {
 impl ThemeId {
     /// All built-in themes (excludes Custom).
     pub const BUILTINS: &[ThemeId] = &[
+        ThemeId::AltiumLight,
+        ThemeId::AltiumDark,
         ThemeId::OxideDarkV2,
         ThemeId::Oxide,
         ThemeId::Alplab,
@@ -98,6 +107,8 @@ impl ThemeId {
 
     pub fn label(self) -> &'static str {
         match self {
+            ThemeId::AltiumLight => "Altium Light (Parity)",
+            ThemeId::AltiumDark => "Altium Dark (Parity)",
             ThemeId::CatppuccinMocha => "Catppuccin Mocha",
             ThemeId::VsCodeDark => "VS Code Dark",
             ThemeId::Oxide => "Oxide (Altium Classic)",
@@ -182,6 +193,96 @@ pub struct CanvasColors {
 const fn c(r: u8, g: u8, b: u8) -> Color {
     Color { r, g, b, a: 0xFF }
 }
+
+// ===== Altium Light (Parity) =====
+//
+// Measured from reference/reference-pics: the DesignSpace screenshot's
+// light panels and the SCH tutorial refs are uniformly #fffcf8 (warm
+// white) chrome; selection/status blue is #36a2fd (PCB training
+// thumbnail). Panel backgrounds sit one step darker (#f4f2ec) so docks
+// read as separate surfaces, exactly like Altium's.
+
+const ALTIUM_LIGHT_TOKENS: ThemeTokens = ThemeTokens {
+    bg: c(0xFF, 0xFC, 0xF8),
+    paper: c(0xFF, 0xFF, 0xFF),
+    text: c(0x1A, 0x1A, 0x1A),
+    text_secondary: c(0x6B, 0x6B, 0x66),
+    accent: c(0x00, 0x78, 0xD4),
+    border: c(0xD7, 0xD4, 0xCC),
+    panel_bg: c(0xF4, 0xF2, 0xEC),
+    toolbar_bg: c(0xFF, 0xFC, 0xF8),
+    statusbar_bg: c(0xE8, 0xE6, 0xE0),
+    selection: c(0xCC, 0xE4, 0xFF),
+    hover: c(0xEC, 0xE9, 0xE2),
+    error: c(0xD3, 0x2F, 0x2F),
+    warning: c(0xE8, 0x91, 0x2D),
+    success: c(0x2E, 0x7D, 0x32),
+};
+
+const ALTIUM_LIGHT_CANVAS: CanvasColors = CanvasColors {
+    background: c(0xFF, 0xFC, 0xF8),
+    paper: c(0xFF, 0xFF, 0xFF),
+    wire: c(0x00, 0x00, 0x80),
+    junction: c(0x00, 0x00, 0x80),
+    body: c(0x80, 0x60, 0x00),
+    body_fill: c(0xFF, 0xFF, 0x80),
+    pin: c(0x00, 0x00, 0x00),
+    reference: c(0x80, 0x00, 0x00),
+    value: c(0x00, 0x00, 0x80),
+    net_label: c(0x80, 0x00, 0x00),
+    global_label: c(0x80, 0x00, 0x00),
+    hier_label: c(0x80, 0x00, 0x00),
+    no_connect: c(0x80, 0x00, 0x00),
+    power: c(0x80, 0x00, 0x00),
+    selection: c(0x36, 0xA2, 0xFD),
+    bus: c(0x00, 0x00, 0x80),
+    grid: c(0xD0, 0xD0, 0xD0),
+    cursor: c(0x00, 0x00, 0x00),
+};
+
+// ===== Altium Dark (Parity) =====
+//
+// Measured from the PCB training thumbnail and DesignSpace dark refs:
+// #3b3b3b panel chrome, #404040 status band, #4e4e4e menu bar,
+// #36a2fd status/selection blue, near-black PCB canvas.
+
+const ALTIUM_DARK_TOKENS: ThemeTokens = ThemeTokens {
+    bg: c(0x3B, 0x3B, 0x3B),
+    paper: c(0x40, 0x40, 0x40),
+    text: c(0xE6, 0xE6, 0xE6),
+    text_secondary: c(0xB0, 0xB0, 0xB0),
+    accent: c(0x36, 0xA2, 0xFD),
+    border: c(0x4E, 0x4E, 0x4E),
+    panel_bg: c(0x35, 0x35, 0x35),
+    toolbar_bg: c(0x40, 0x40, 0x40),
+    statusbar_bg: c(0x2F, 0x7F, 0xD1),
+    selection: c(0x2F, 0x6F, 0xB0),
+    hover: c(0x4A, 0x4A, 0x4A),
+    error: c(0xF4, 0x4E, 0x4E),
+    warning: c(0xE8, 0x91, 0x2D),
+    success: c(0x57, 0xA6, 0x4A),
+};
+
+const ALTIUM_DARK_CANVAS: CanvasColors = CanvasColors {
+    background: c(0x2D, 0x2D, 0x2D),
+    paper: c(0x26, 0x26, 0x26),
+    wire: c(0x7E, 0xC6, 0x99),
+    junction: c(0x7E, 0xC6, 0x99),
+    body: c(0x58, 0xA6, 0xFF),
+    body_fill: c(0x2F, 0x2F, 0x2F),
+    pin: c(0xD4, 0xD4, 0xD4),
+    reference: c(0xF0, 0x88, 0x3E),
+    value: c(0x7E, 0xE7, 0x87),
+    net_label: c(0xA5, 0xD6, 0xFF),
+    global_label: c(0xD2, 0xA8, 0xFF),
+    hier_label: c(0xFF, 0xA6, 0x57),
+    no_connect: c(0xF8, 0x51, 0x49),
+    power: c(0xFF, 0x7B, 0x72),
+    selection: c(0x36, 0xA2, 0xFD),
+    bus: c(0x38, 0x8B, 0xFD),
+    grid: c(0x4A, 0x4A, 0x4A),
+    cursor: c(0xE6, 0xE6, 0xE6),
+};
 
 // ===== Catppuccin Mocha =====
 
@@ -503,6 +604,8 @@ const NORD_CANVAS: CanvasColors = CanvasColors {
 
 pub fn theme_tokens(id: ThemeId) -> ThemeTokens {
     match id {
+        ThemeId::AltiumLight => ALTIUM_LIGHT_TOKENS,
+        ThemeId::AltiumDark => ALTIUM_DARK_TOKENS,
         ThemeId::CatppuccinMocha => CATPPUCCIN_MOCHA_TOKENS,
         ThemeId::VsCodeDark => VSCODE_DARK_TOKENS,
         ThemeId::Oxide => OXIDE_TOKENS,
@@ -517,6 +620,8 @@ pub fn theme_tokens(id: ThemeId) -> ThemeTokens {
 
 pub fn canvas_colors(id: ThemeId) -> CanvasColors {
     match id {
+        ThemeId::AltiumLight => ALTIUM_LIGHT_CANVAS,
+        ThemeId::AltiumDark => ALTIUM_DARK_CANVAS,
         ThemeId::CatppuccinMocha => CATPPUCCIN_MOCHA_CANVAS,
         ThemeId::VsCodeDark => VSCODE_DARK_CANVAS,
         ThemeId::Oxide => OXIDE_CANVAS,

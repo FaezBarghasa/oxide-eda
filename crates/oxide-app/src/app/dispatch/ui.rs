@@ -56,6 +56,22 @@ impl Oxide {
                     self.finish_update()
                 }
             }
+            UiMsg::SetFlythrough(want) => {
+                // Phase 2.3 — Altium Ctrl+Alt+2/3: idempotent set. Only
+                // arms/re-arms the orbit ticker on an actual change.
+                if self.ui_state.flythrough != *want {
+                    self.ui_state.flythrough = *want;
+                    if *want {
+                        return Task::perform(
+                            async {
+                                tokio::time::sleep(std::time::Duration::from_millis(16)).await;
+                            },
+                            |_| Message::Ui(UiMsg::FlythroughTick),
+                        );
+                    }
+                }
+                self.finish_update()
+            }
             UiMsg::FlythroughTick => {
                 if !self.ui_state.flythrough {
                     return self.finish_update();

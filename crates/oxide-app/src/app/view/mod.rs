@@ -357,6 +357,13 @@ impl Oxide {
             main = main.push(layer_strip);
         }
         let main = main.push(status);
+        // Command Status Bar (Phase 1.4): appears directly under the
+        // status bar while a command is in progress (non-Select tool).
+        let main = if matches!(interaction.current_tool, crate::app::Tool::Select) {
+            main
+        } else {
+            main.push(self.view_command_status_bar(&document.panel_ctx.tokens))
+        };
 
         // Borderless window needs its own edge-resize hit zones — the OS
         // frame would normally handle this, but `decorations: false`
