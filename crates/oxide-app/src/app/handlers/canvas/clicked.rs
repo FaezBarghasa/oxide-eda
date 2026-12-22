@@ -216,7 +216,9 @@ impl Oxide {
                                 drill: via.drill_size as f64 / 1000.0,
                                 layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
                                 net: net_id,
-                                via_type: oxide_types::pcb::ViaType::Through,
+                                // P20 — the via-type picker decides the
+                                // placed via's type (default Through).
+                                via_type: self.interaction_state.via_type,
                                 via_span: None,
                             });
                         }

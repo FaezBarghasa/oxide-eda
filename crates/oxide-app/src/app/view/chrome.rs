@@ -394,6 +394,7 @@ impl Oxide {
                 stack.into()
             }
             ModalId::Preferences => self.view_preferences_body(),
+            ModalId::FilePicker => self.view_file_picker_body(),
             ModalId::FindReplace
             | ModalId::RenameDialog
             | ModalId::RemoveDialog
@@ -561,6 +562,144 @@ impl Oxide {
     /// progress and shows its exit chord — Altium's "Command Status"
     /// band. Rendered only while a non-Select tool is active; Esc ends
     /// every command, so the hint is always the same.
+    /// Phase 3.1 — in-app file picker body (the rfd fallback). Lists
+    /// the current directory: sub-directories first (click to enter),
+    /// then files (click to open), with Altium library files grouped
+    /// under a LIBRARIES heading. Breadcrumb + Up-directory navigation,
+    /// Cancel footer. Renders inside the detached FilePicker modal.
+    pub(super) fn view_file_picker_body<'a>(&self) -> Element<'a, Message> {
+        use crate::app::FilePickerMsg;
+        use iced::widget::{button, container, mouse_area, row, scrollable, text, Column, Space};
+        use iced::{Alignment, Length};
+
+        let tokens = &self.document_state.panel_ctx.tokens;
+        let text_c = crate::styles::ti(tokens.text);
+        let muted_c = crate::styles::ti(tokens.text_secondary);
+        let accent_c = crate::styles::ti(tokens.accent);
+
+        let dir = self.ui_state.file_picker.dir.clone().unwrap_or_else(|| {
+            dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"))
+        });
+
+        // Breadcrumb — every segment clickable back to that prefix.
+        let mut crumbs = row![].spacing(2).align_y(Alignment::Center);
+        let mut prefix = std::path::PathBuf::new();
+        for comp in dir.components() {
+            prefix.push(comp.as_os_str());
+            let label = comp.as_os_str().to_string_lossy().to_string();
+            let target = prefix.clone();
+            crumbs = crumbs.push(
+                mouse_area(
+                    container(text(label).size(10).color(accent_c))
+                        .padding([2, 4]),
+                )
+                .on_press(Message::FilePicker(FilePickerMsg::EnterDir(target))),
+            );
+        }
+
+        // Entries: directories first, then files; library extensions
+        // grouped under their own heading (Phase 3.3).
+        let entries = crate::app::dir_listing::list_dir_or_report(&dir, "file picker");
+        let is_library = |p: &std::path::Path| {
+            p.extension()
+                .map(|e| {
+                    matches!(
+                        e.to_string_lossy().to_lowercase().as_str(),
+                        "schlib" | "pcblib" | "intlib" | "dblib"
+                    )
+                })
+                .unwrap_or(false)
+        };
+        let mut dirs: Vec<_> = entries.iter().filter(|p| p.is_dir()).collect();
+        let mut files: Vec<_> = entries.iter().filter(|p| !p.is_dir()).collect();
+        dirs.sort_by_key(|p| p.file_name().map(|f| f.to_string_lossy().to_lowercase()));
+        files.sort_by_key(|p| (is_library(p), p.file_name().map(|f| f.to_string_lossy().to_lowercase())));
+
+        let entry_row = |p: &std::path::Path| -> Element<'a, Message> {
+            let name = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+            let glyph = if p.is_dir() { "▸ " } else { "  " };
+            let target = p.to_path_buf();
+            mouse_area(
+                container(
+                    row![
+                        text(glyph).size(11).color(text_c),
+                        text(name).size(11).color(text_c),
+                        Space::new().width(Length::Fill),
+                    ]
+                    .align_y(Alignment::Center),
+                )
+                .padding([3, 6]),
+            )
+            .on_press(if p.is_dir() {
+                Message::FilePicker(FilePickerMsg::EnterDir(target))
+            } else {
+                Message::FilePicker(FilePickerMsg::ChooseFile(target))
+            })
+            .into()
+        };
+
+        let mut body = Column::new().spacing(0);
+        for d in &dirs {
+            body = body.push(entry_row(d));
+        }
+        if !files.is_empty() {
+            let libs: Vec<_> = files.iter().filter(|p| is_library(p)).collect();
+            let plain: Vec<_> = files.iter().filter(|p| !is_library(p)).collect();
+            if !libs.is_empty() {
+                body = body.push(
+                    container(text("LIBRARIES").size(9).color(muted_c))
+                        .padding(iced::Padding {
+                            top: 6.0,
+                            right: 6.0,
+                            bottom: 2.0,
+                            left: 6.0,
+                        }),
+                );
+                for p in libs {
+                    body = body.push(entry_row(p));
+                }
+            }
+            for p in plain {
+                body = body.push(entry_row(p));
+            }
+        }
+        if dirs.is_empty() && files.is_empty() {
+            body = body.push(container(text("(empty directory)").size(11).color(muted_c)).padding([6, 6]));
+        }
+
+        // Up-directory + Cancel footer.
+        let parent = dir.parent().map(|p| p.to_path_buf());
+        let footer = row![
+            button(text("↑ Up").size(11).color(text_c))
+                .padding([4, 8])
+                .style(crate::styles::menu_item(tokens))
+                .on_press_maybe(parent.map(|p| Message::FilePicker(FilePickerMsg::EnterDir(p)))),
+            Space::new().width(Length::Fill),
+            button(text("Cancel").size(11).color(muted_c))
+                .padding([4, 8])
+                .style(crate::styles::menu_item(tokens))
+                .on_press(Message::FilePicker(FilePickerMsg::Cancel)),
+        ]
+        .align_y(Alignment::Center)
+        .padding([6, 8]);
+
+        container(
+            Column::new()
+                .spacing(4)
+                .push(container(crumbs).padding([6, 8]))
+                .push(scrollable(body).height(Length::Fill))
+                .push(container(footer).padding(iced::Padding {
+                    top: 0.0,
+                    right: 4.0,
+                    bottom: 6.0,
+                    left: 4.0,
+                })),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+    }
+
     pub(super) fn view_command_status_bar<'a>(
         &self,
         tokens: &oxide_types::theme::ThemeTokens,

@@ -190,6 +190,9 @@ pub enum ModalId {
     MoveSelection,
     /// F5 net-color palette.
     NetColorPalette,
+    /// Phase 3.1 — in-app file picker (rfd fallback for portal-less
+    /// Linux + the start-page Browse path).
+    FilePicker,
     /// Parameter manager — bulk parameter editor.
     ParameterManager,
     // Reserved for future draggable modals — wired in when each dialog's

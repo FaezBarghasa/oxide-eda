@@ -10,7 +10,7 @@ impl Oxide {
                     rfd::AsyncFileDialog::new()
                         .set_title("Open Project, Schematic or Altium Document")
                         .add_filter("All Supported (*.snxprj, *.oxsch, *.docsch, *.aeda, *.oxpcb, *.snxsch, *.snxpcb, *.PrjPcb, *.SchDoc, *.PcbDoc, *.kicad_pcb, *.kicad_sch)", &[
-                            "snxprj", "oxsch", "docsch", "aeda", "oxpcb", "snxsch", "snxpcb", "prjpcb", "schdoc", "pcbdoc", "schlib", "pcblib", "intlib", "kicad_pcb", "kicad_sch"
+                            "snxprj", "oxsch", "docsch", "aeda", "oxpcb", "snxsch", "snxpcb", "prjpcb", "schdoc", "pcbdoc", "schlib", "pcblib", "intlib", "dblib", "kicad_pcb", "kicad_sch"
                         ])
                         .add_filter("Oxide Project (*.snxprj)", &["snxprj"])
                         .add_filter("Oxide Schematic (AEDA v2.0) (*.oxsch, *.docsch, *.aeda)", &["oxsch", "docsch", "aeda"])
@@ -21,13 +21,20 @@ impl Oxide {
                         .add_filter("Altium Designer Project (*.PrjPcb)", &["prjpcb"])
                         .add_filter("Altium Schematic (*.SchDoc)", &["schdoc"])
                         .add_filter("Altium PCB (*.PcbDoc)", &["pcbdoc"])
-                        .add_filter("Altium Libraries (*.SchLib, *.PcbLib, *.IntLib)", &["schlib", "pcblib", "intlib"])
+                        .add_filter("Altium Libraries (*.SchLib, *.PcbLib, *.IntLib, *.DbLib)", &["schlib", "pcblib", "intlib", "dblib"])
                         .add_filter("All files", &["*"])
                         .pick_file()
                         .await
                         .map(|file| file.path().to_path_buf())
                 },
-                |p| Message::File(FileMsg::Opened(p)),
+                // Phase 3.1 — rfd resolves `None` when no native dialog
+                // backend is reachable (portal-less Linux, headless
+                // sessions). Fall back to the in-app picker instead of
+                // silently doing nothing.
+                |p| match p {
+                    Some(p) => Message::File(FileMsg::Opened(Some(p))),
+                    None => Message::Overlay(OverlayMsg::OpenFilePicker),
+                },
             )),
             MenuMessage::Save => Some(self.update(Message::File(FileMsg::Save))),
             MenuMessage::SaveAs => Some(Task::perform(

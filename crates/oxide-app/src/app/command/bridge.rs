@@ -148,6 +148,13 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         "run_erc" => Message::Erc(ErcMsg::Run),
         "run_drc" => Message::Menu(MenuMessage::RunDrc),
         "run_simulation" => Message::Menu(MenuMessage::RunSimulation),
+        // P19 — interactive length tuning + differential-pair routing
+        // (catalog ids reach the existing menu handlers).
+        "start_length_tuning" => Message::Menu(MenuMessage::RouteLengthTuning),
+        "route_diff_pair" => Message::Menu(MenuMessage::RouteDiffPair),
+        // P20 — teardrop generation + via-type picker.
+        "route_teardrops" => Message::Menu(MenuMessage::RouteTeardrops),
+        "cycle_via_type" => Message::Menu(MenuMessage::CycleViaType),
         "update_pcb_from_schematic" => Message::Menu(MenuMessage::UpdatePcbFromSchematic),
         "save_document" => Message::File(FileMsg::Save),
         "save_document_as" => Message::Menu(MenuMessage::SaveAs),

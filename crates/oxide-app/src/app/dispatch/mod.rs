@@ -53,6 +53,7 @@ impl Oxide {
             Message::Tool(msg) => self.dispatch_tool_message(msg),
             Message::Edit(msg) => self.dispatch_edit_message(msg),
             Message::File(msg) => self.dispatch_file_message(msg),
+            Message::FilePicker(msg) => self.dispatch_file_picker_message(msg),
             Message::Export(msg) => self.dispatch_export_message(msg),
             Message::PrintPreview(msg) => self.dispatch_print_preview_message(msg),
             Message::BomPreview(msg) => self.dispatch_bom_preview_message(msg),
@@ -310,6 +311,11 @@ impl Oxide {
                                 self.ui_state.annotate_reset_confirm = false
                             }
                             ModalId::ErcDialog => self.ui_state.erc_dialog_open = false,
+                            ModalId::FilePicker => {
+                                // FilePickerState holds only the browsed
+                                // directory — the window's own removal
+                                // (above) is the close; nothing to reset.
+                            }
                             ModalId::Preferences => {
                                 // Backstop for a Preferences window destroyed
                                 // outside the guarded close paths (which all

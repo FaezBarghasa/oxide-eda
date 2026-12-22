@@ -285,6 +285,37 @@ pub enum FileMsg {
     },
 }
 
+/// In-app file picker message family (Phase 3.1). The rfd native
+/// dialog needs an XDG portal / window manager to present; on
+/// portal-less Linux (and every headless test session) it resolves to
+/// `None`, so the app falls back to this self-contained picker modal.
+/// Routed to `dispatch_file_picker_message`.
+#[derive(Debug, Clone)]
+pub enum FilePickerMsg {
+    /// Navigate into a sub-directory.
+    EnterDir(PathBuf),
+    /// Open the picked file (closes the picker).
+    ChooseFile(PathBuf),
+    /// Cancel — close the picker without opening anything.
+    Cancel,
+}
+
+/// State of the in-app file picker modal (Phase 3.1). The directory
+/// being browsed persists across opens so a second Ctrl+O resumes
+/// where the user last was — Altium's Open dialog behaves the same.
+#[derive(Debug, Clone)]
+pub struct FilePickerState {
+    /// Directory currently listed. `None` seeds from the user's home
+    /// directory on first open.
+    pub dir: Option<PathBuf>,
+}
+
+impl Default for FilePickerState {
+    fn default() -> Self {
+        Self { dir: None }
+    }
+}
+
 /// Project lifecycle message family (ADR-0001 D3). Namespaced under
 /// `Message::Project` and routed to `dispatch_project_message`.
 #[derive(Debug, Clone)]

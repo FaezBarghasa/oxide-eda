@@ -1,7 +1,7 @@
 //! Projects and Navigator panel views plus the project-tree model.
 
 use super::*;
-use iced::widget::column;
+use iced::widget::{button, column};
 
 /// Per-sheet info for the project tree.
 #[derive(Debug, Clone)]
@@ -312,15 +312,35 @@ pub fn view_projects<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             .width(Length::Fill)
             .into()
         } else {
-            column![
+            // Phase 3.2 — Projects empty state doubles as the recent-
+            // files entry point (Altium Home Page parity): one-click
+            // reopens for the last successful opens, newest first.
+            let mut recent_col = column![
                 text("No project open").size(11).color(muted),
                 text("").size(4),
                 text("File > Open to begin").size(10).color(muted),
             ]
-            .spacing(2)
-            .padding(6)
-            .width(Length::Fill)
-            .into()
+            .spacing(2);
+            let recents = crate::fonts::read_recent_pref();
+            if !recents.is_empty() {
+                recent_col = recent_col.push(text("").size(4));
+                recent_col = recent_col.push(text("Recent").size(9).color(muted));
+                for entry in &recents {
+                    let name = std::path::Path::new(entry)
+                        .file_name()
+                        .map(|f| f.to_string_lossy().to_string())
+                        .unwrap_or_else(|| entry.clone());
+                    let path = std::path::PathBuf::from(entry);
+                    recent_col = recent_col.push(
+                        button(text(name).size(10).color(theme_ext::accent(&ctx.tokens)))
+                            .padding([2, 4])
+                            .width(Length::Fill)
+                            .style(crate::styles::menu_item(&ctx.tokens))
+                            .on_press(PanelMsg::OpenRecent(path)),
+                    );
+                }
+            }
+            recent_col.padding(6).width(Length::Fill).into()
         }
     } else {
         // Render the persistent tree — toggle state is preserved.

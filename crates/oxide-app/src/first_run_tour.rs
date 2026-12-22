@@ -45,6 +45,13 @@ pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
             text("F1 for keyboard shortcuts")
                 .size(11)
                 .color(text_primary),
+            // Phase 3.1 — the start-page Browse path into the in-app
+            // file picker (Altium Home Page parity: always a visible
+            // way to open something).
+            button(text("Browse…").size(11).color(text_primary))
+                .padding([3, 8])
+                .on_press(Message::Overlay(OverlayMsg::OpenFilePicker))
+                .style(styles::menu_item(tokens)),
         ]
         .spacing(4),
     )

@@ -805,6 +805,11 @@
     "category": "modify"
   },
   {
+    "id": "route_diff_pair",
+    "group": "PCB",
+    "category": "modify"
+  },
+  {
     "id": "rubber_stamp_copy",
     "group": "General",
     "category": "edit"
@@ -913,6 +918,11 @@
     "id": "smart_paste",
     "group": "General",
     "category": "edit"
+  },
+  {
+    "id": "start_length_tuning",
+    "group": "PCB",
+    "category": "modify"
   },
   {
     "id": "switch_segment_posture",

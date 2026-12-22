@@ -251,6 +251,20 @@ impl Oxide {
                 crate::diagnostics::log_info("Place Via armed: click on PCB canvas to place via");
                 Some(Task::none())
             }
+            MenuMessage::CycleViaType => {
+                use oxide_types::pcb::ViaType;
+                self.interaction_state.via_type = match self.interaction_state.via_type {
+                    ViaType::Through => ViaType::Blind,
+                    ViaType::Blind => ViaType::Buried,
+                    ViaType::Buried => ViaType::Micro,
+                    ViaType::Micro => ViaType::Through,
+                };
+                crate::diagnostics::log_info(format!(
+                    "Via type cycled to {:?}",
+                    self.interaction_state.via_type
+                ));
+                Some(Task::none())
+            }
             MenuMessage::PlacePcbPad => {
                 self.interaction_state.current_tool = Tool::Component;
                 crate::diagnostics::log_info(

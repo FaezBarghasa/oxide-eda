@@ -127,6 +127,330 @@ Each release section is authored **before** the `vX.Y.Z` tag is created, so the 
 - **One GPU scene renderer, not two** — `schematic_shader` was a second, unmounted copy of `scene_shader`'s five pipelines that had drifted apart from it on upload skipping, overlay compositing, draw order and error reporting; mounting it as written would have deep-copied the whole `Scene` every frame and dropped every overlay. It is gone, and `scene_shader` is now parameterised by a `SceneSurface` marker so each editor surface gets its own pipeline slot — iced keys a stored pipeline by the primitive's `TypeId` in one process-wide map, so two surfaces sharing a type would overwrite each other's instance buffers and camera. The deleted copy held the only test in the tree pinning the glyph-atlas `trim` override; that guard now watches the pipeline that actually renders.
 - **Preferences draft-seeding deduplicated** — opening and reverting the dialog now share one `seed_preferences_drafts_from_live()` helper instead of two independently-maintained copies of the same 8 assignments, closing the add-a-field-to-one-but-not-the-other drift hazard. The native-close revert backstop is now gated on the dirty flag (skips the keymap-profile rebuild + canvas cache clears on a no-op close), the double content-cache invalidation in `revert_preferences_drafts` is gone, and boot reads the persisted GPU-render preference once instead of three times.
 
+## [26.12.1] — 2026-12-15
+
+The **v26.12.1** patch — 98 commits, 2026-12-09 → 2026-12-15. The SS-0b
+admission wave finishes (parts 2–5), community-testing fixes land (the dead
+mouse zone beside the welcome card, T-junction key perf), and the first
+proposed ADR of the line — run-time plugins — is opened.
+
+### Added — admission subject SS-0b (parts 2–5)
+
+- **Catalog capability, session-wide list and mode gate** (part 2) — admission
+  gates edits on catalog capability with a fail-closed session-wide list and an
+  Allow-only pass; preference-only writers stay read, and each edit of a list is
+  admitted with every row's class kept.
+- **Consent tickets** (part 3) — the core holds the tickets: revisions move on
+  content changes only, a discard of unsaved content moves the revision, the
+  revision tracker fails closed, and only admission drives a consent store.
+- **Owed-work re-admission and rollback** (part 4) — owed work is admitted
+  again, and an unsolved or denied sketch move is rolled back.
+- **Decision journal** (part 5) — admission's decisions are journalled with a
+  golden table, monotonicity and the ambient-read ratchet; with no ceiling,
+  only the core's own policy snapshot row is admitted (ADR-0008 D21).
+  ADR-0008's exit notes record the SS-0b decisions on exit checks (1) and (9)
+  and NP2, and **ADR-0009 run-time plugins** lands as proposed.
+
+### Fixed — community & platform
+
+- **The mouse works beside the welcome card and a floating panel** (#3951).
+- **Design Checklist** reads in a narrow window, a number typed with a comma is
+  refused with one clear reason, and the 3D stack legend steps aside for
+  popovers (#3942); a linked check that did not cover the whole design says
+  "incomplete" with its warnings counted, not "Check passes" (#3937); DRC rule
+  remarks no longer fail Validate, deliberate rule notes are warnings, and
+  findings survive the line cap (#3919, #3921).
+- **`restore_revisions`** waits for work under way in a footprint, symbol or
+  block diagram (#3933), refuses a document that moved since the caller's
+  confirm via `expect_revisions` (#3931), and Undo mid-shape no longer draws on
+  a missing point (#3936).
+- **Windows packaging** — the icon, version block and manifest link to
+  `signex.exe` only (#3928), and the main thread reserves an 8 MB stack on MSVC
+  targets so startup fits a small stack (#3797, #3804, #3807).
+- **Schematic** — edge-pan stops at the sheet limit and the off-sheet cue
+  measures only bodies and labels (#3859), a part outside the sheet border
+  shows a warning cue (#3845), and agent and CLI placements snap to the sheet's
+  own grid, kept in the `.snxsch` header (#2874).
+
+### Breaking changes
+
+- **The CLI keymap commands are removed** (#3349, #3451); the quit's keymap
+  wait is pinned and two 26.12.0 notes corrected (#3771).
+
+### Changed — perf, CI & architecture guards
+
+- **Bare T-junction keys** are faster for schematic drags and drops, with docs
+  for release builds (#3946). **Ratsnest** `join_islands` and `euclidean_mst`
+  use the R-tree `Prim` (#3842), and `ear_clip` indexes non-convex vertices
+  with a `PointGrid` (#3832).
+- `ci(deny)` fails a crate locked at a second version (#3947); Windows and
+  Linux release builds get more memory (#3944); the UI-free state gate judges
+  on type-resolved Dylint facts with its fail-open corners closed; headless
+  probes pin what a headless run decides before IoPorts splits, and each test
+  process gets its own fixture temp folder so agent tests no longer pass or
+  fail by run order (#3836).
+
+[Full changelog](https://github.com/alplabai/oxide/compare/v26.12.0...v26.12.1)
+
+## [26.12.0] — 2026-12-09
+
+The **v26.12.0** milestone — 727 commits, 2026-11-25 → 2026-12-09. Timing
+diagrams end to end, a headless batch CLI and the `signex-io` contract, the
+CPU render fallback and hidden Hardware acceleration preference, BOM Studio
+Build quantities, the Design Notebook, Variants, and the ADR-0008
+shared-sessions wave.
+
+### Added — timing diagrams (`signex-wavedrom`, W1–W6, G19)
+
+- **`signex-wavedrom`**, a WaveJSON-to-SVG timing diagram engine, with register
+  diagrams, rich text, threshold levels and timing templates (G19 PR 1–2), then
+  over/under bars, gap marks and piece-wise lanes clipped to the wave area
+  (PR 3).
+- Timing diagram blocks in the Design Notebook editor, preview and export
+  (W1/W2), the sheet object with its model and `snxsch/1.12` (W3), draw and
+  export (W4), and the full timing sheets with kit migration and the stock
+  library generator (W5/W6).
+
+### Added — headless batch & IO contract
+
+- **`signex-batch`** (#1304), a headless CLI for ERC, BOM, PDF and netlist;
+  `outjob` writes the board outputs and runs DRC in Validate, with BOM library
+  columns, declared pages inside the project folder, and ERC DSL link
+  confinement (#3683, #3647, #3649).
+- **`signex-io`**, the contract crate with `Reply` and `perform` (IO-1), a
+  hardened Reply contract with pinned Send bounds, and effect scope types with
+  no `Default` on `Origin` (#3654).
+
+### Added — render, BOM & admission
+
+- **CPU render fallback** — the PCB draws on the CPU when GPU Render can't
+  run, the 3D view says it needs a graphics card, and a hidden Hardware
+  acceleration preference is added (#3721, refs #199, #3698, #3711, #3714).
+- **BOM Studio Build quantities** and overages are saved with the project
+  (#3717), with lifecycle badges (#3630).
+- **SS-0b part 1** — the admission subject, ceiling, membership and rule ids;
+  **IdSource part 2** — the engine draws every derived id from the host's
+  `IdSource`, the id allowlist is empty, and a CI gate sees every minting
+  call (#2429).
+
+### Added — editors, library & notebook
+
+- **Design Notebook** — Python cells run in a sandboxed worker (#3276), safety
+  and follow-up batches (G7, #3444), and the combo C notebook tab with block
+  diagram and power tree (#3382).
+- **Variants (P23)** — live parts read, Compare pricing, Fitted/Not fitted
+  with Shift+N, the board follows the variant, and a status-bar segment
+  (#3370); Gerber viewer Measure and Compare with the board (G3, #3396).
+- **Library** — the Import Library dialog with preview, progress, loss report,
+  mount and update (#3216); editor row locks plus per-user identity with
+  row/part edit locks (#3411, #3430); embedded STEP models in footprint files
+  with headless checks and git textconv; and a library CLI port (LG7b).
+- **Schematic** — user sheet templates (`.snxsht`) and the Device Sheet Symbol
+  tool (T1, #3557); layout rules, modules and layout policy checks (#3702)
+  with the layout checks as ERC rules (#3690); G12's snippets panel, live ERC
+  switch, Change Component pin mapping, net tie, page numbering and BOM
+  computed columns (#3410); MCU/FPGA pin assignments import as net labels with
+  a preview (#1303).
+- **PCB** — board dimensions on pads and drill holes plus six dimension kinds
+  (#3637, #3630), Net Blanket pours, via types and plating, the Interactive
+  Routing page in Properties (G16), loop removal (G17) and gloss while routing
+  (G18), routing close-out with shaped pours, thermal relief and the teardrop
+  rule, and dense STEP export through a solidcore fork (#3608).
+- **Extension points** — XPa extension points (#3064–#3086, #3085, #3086;
+  #3452).
+
+### Changed — ADRs
+
+- **ADR-0008 shared sessions** goes from proposed through three review
+  revisions to its acceptance link — set-asides, leases, grace-period results
+  and the Lost settle gap all recorded. **ADR-0006** closes slice 4a, decides
+  the 5a port questions, ties the test-tier layout to link count, and records
+  that the core crate is `signex-core`, not `signex-workspace`.
+
+[Full changelog](https://github.com/alplabai/oxide/compare/v26.11.1...v26.12.0)
+
+## [26.11.1] — 2026-11-25
+
+The **v26.11.1** patch — 370 commits, 2026-11-17 → 2026-11-25. The Graphite
+redesign's second wave, the i18n catalog reaches the export and sketch
+surfaces, and the engine's keep-wires pass lands its correctness review.
+
+### Added — Graphite redesign, second wave
+
+- **Graphite second wave** — PCB panels, shell, dialogs, project, library,
+  sketch and board editing (#2729), with batch 7a adding the sheet right-click
+  menu, undocked routing, Object List, Net Inspector By Component, Filter
+  panels, Navigator, Components panel, Active Bar and menus over floating
+  panels (#2620), and batch 7b adding Find and Replace, Find Similar, Paste
+  Array, Parameter Manager, the net colour palette, Move Selection and
+  placement pause (#2570).
+- **Graphite dialog family** — the ERC dialog with a source strip, severity
+  count tiles and a Profile menu (#2413); Re-prefix confirm with count tiles,
+  a change table and skip pills, the Annotate dialog with ticked sheets and a
+  reset confirm (#2262); Positional Re-Annotate with order cards and a preview
+  list, Update PCB with count tiles and a Problems card (#2533); Assign
+  Footprints filter chips, ticked bar, reason pills and footprint preview
+  (#2248); Number Schematic Sheets greys Apply on a clash (#2247).
+- **Fab tier profiles** — cards with a separate layer count and editable
+  built-ins, Your profiles rows, card steppers, and profile
+  edit/reset/rename/duplicate (#2536–#2538).
+
+### Added — i18n & commands
+
+- **i18n catalog** — PDF page setup, BOM preview, export filters and Find text
+  render from the catalog (#2060 part A); edit-tail and load notices get
+  catalog ids (#2644); the sketch toolkit and exit set move to catalog entries
+  (#2518); Graphite ERC, Messages and DRC panel strings follow.
+- **Command operands** — a `targets` operand kind for the uuid lists commands
+  act on (#2326 slice 6.P1), operand forms for the drawing-order steps and
+  Delete (6.P2b), board menu selection commands run their operand handlers
+  through one translator (6.P2a), agent and CLI placements take the project
+  defaults rather than the person's form (6.P3), and slice 7 records what a
+  need reads, core facts and catalog refusals (#2672).
+
+### Added — widgets, sketch hosts & PCB gate
+
+- **Document-tab shell** with toolbar, sub-tabs, body and footer, a history
+  graph widget with lane layout, fork and merge curves and a commit detail
+  strip, compact group headers and target-band bars (#2523); the sketch
+  toolkit gains a host model for footprint and board sketches with one chrome
+  and one way out on both hosts (#2518).
+- **PCB Design gate** — routing soak, drag stretch, dimensions, orientation
+  tile and Save Project As (#2921); mockup-gap batches 4–7 close Components
+  search, Library Browser, Change Component, the Pin table tab, PCB panel
+  modes and the DXF check step, then board sketch, PCB Properties, read-only
+  projects and the user guide refresh (#2847–#2913).
+
+### Fixed — engine keep-wires correctness
+
+- The guarded keep-wires pass lands its review fixes: a held pin stays on its
+  plain net whatever the reference, a carried point joins two named nets under
+  the netlist's name, a guarded round does not dot a dotless T the plain move
+  leaves bare, a kept power port's pins are held, the refused pin-dot notice
+  names only the parts moved, and the fallback-rate caps count only real
+  fallbacks against measured values (32.2% measured, cap 34%).
+
+### Changed — toolchain & docs
+
+- `iced` pinned to the `iced-signex-v0.15.0-alpha.9` fork (vello_cpu,
+  multithreaded) (#2820); the tag's test job builds with line tables only
+  (#2934); a code of conduct, security policy and accessibility statement are
+  added (#2861) with a Simplified Chinese README (#2541); ADR-0006 declares its
+  closed exceptions for the slice 2 and 3 wrappers (#2705).
+
+[Full changelog](https://github.com/alplabai/oxide/compare/v26.11.0...v26.11.1)
+
+## [26.11.0] — 2026-11-17
+
+The **v26.11.0** milestone — 1,000 commits, 2026-07-23 → 2026-11-17, the
+first CalVer release of the line. Release versioning switched from SemVer to
+CalVer (`YY.MM.MICRO`) (#2032) and `v26.11.0-rc.1` was the first CalVer
+release candidate of the Community Preview (#2160); the Graphite design
+preview became the README hero image (#2159). This section carries the
+`v1.0.0-rc.1` editor-polish wave (703 commits), the Community Preview
+batches, and the Graphite redesign's first look — it summarises by theme
+rather than listing every commit.
+
+### Added — schematic & PCB editors
+
+- **Schematic editor wave (the v1.0.0-rc.1 work)** — in-place designator,
+  value and footprint editing with field-edit shortcuts and multi-selection
+  Properties (#1698); repeat placement with increment, clipboard paste with
+  re-designation, rubber stamp and Paste Array (#1676); cross-sheet net
+  navigation with jump-to-partners and persistent highlight (#1678); the
+  junction tool (#1686) and Break Wire with collinear merge (#1674); net
+  classes drawn, exported and assigned from labels (#1191, #1170) with buses
+  across sheets (#1189, #1167); ERC rule profiles as `.snxrules` files with a
+  Preferences editor, Save-as, the User Default store and drift-on-open
+  (#1501, #1615) plus HTML/PDF/JSON reports (#1687); autosave and crash
+  recovery for schematics, symbols and footprints (#1184, #1162, #1480,
+  #1243); the electrical-quantity core with SI prefixes and typed value
+  editors with unit and range pickers (#1587, #1636, #1700); alternate symbols
+  and per-row documents (#1396, #1239); cached distributor prices in the BOM
+  (#1218); the macOS system menu bar with native dialogs (#1632); schematic
+  GPU drag mounted behind a default-off gate (#1597, #1496).
+- **PCB editor wave** — typed layers, `pcb-geom`, net-to-pad, board commands
+  and a 10k bench (#2194); the renderer through `pcb-geom` with canvas
+  selection and ratsnest (#2211); one board engine per open `.snxpcb` behind
+  the Document model (#2235); the board-editing round from hands-on testing
+  with New PCB/Schematic setup dialogs (#2382); rotatable board view — 90°,
+  180° and any angle (#2322); footprint designator and value editing on the
+  board with Positional and Back Annotate (#2289, #2296); the Assign
+  Footprints dialog and Net Inspector panel (#2284); read-only DRC for
+  clearance, shorts and unconnected nets (#2228) then `signex-drc-dsl`, the
+  DRC rule language with scoped clearance, track width and via size (#2324),
+  rule ids with built-in severities and the `rules.drc` section (#2313), and
+  the rule-set hash with drift, Update from profile and Save as profile
+  (#2329); `check_erc` and `check_drc` on demand with one check-result shape
+  and a baseline (#2304, #2336).
+
+### Added — headless agents & CLI
+
+- **`signex-cli`** runs commands headless from JSON Lines with capabilities
+  and path confinement (#2184) and attaches to a running Signex that has the
+  project open, else runs headless and holds the project (#2243).
+- **Agents** connect over a user-only socket, off by default (#2221); save,
+  close and assign net classes on a named document over the live channel
+  (#2231); list and read documents by `DocumentId` or path without UI state
+  (#2185); apply edits as one labelled undo step with an expected revision and
+  revert only their own step (#2217); carry their origin, with every agent
+  document change one labelled undo step (#2279) and their edits listed in the
+  file's save commit message (#2287, #2282).
+
+### Added — i18n & commands
+
+- **`signex-i18n`** — the `Localized` type and a persisted runtime language
+  switch (#2183); window title, status bar, tooltips, placeholders and pick
+  lists render from the catalog (#2432) and in-panel text and panel-side views
+  follow (#2441); menus, native menu, commands, palette and keymap labels
+  come from the catalog (#2315); error cards, dialog window titles and file
+  dialogs too (#2380, #2414); modifier and key display names come from the
+  catalog (#2340).
+- **Keymaps** — the platform modifier `Mod`, platform sections and per-OS
+  shortcut hints (#2292), then the built-in standard set on Mod, macOS-only
+  shortcuts and a one-time ⌘ prompt (#2308).
+
+### Breaking changes
+
+- **The command catalog moves into `signex-commands`** and the application
+  core is guarded (#2438, slice 1b #2450) — consumers of the catalog now go
+  through the new crate, with the catalog grouped by domain area and command
+  ids locked (#2454); headless refuses commands that only work in a window,
+  from a classification in the catalog.
+- **Engine ids are minted by the caller through `IdSource`** (#2442, part 1) —
+  the engine no longer mints its own object ids; part 2 (the engine draws every
+  derived id from the host's `IdSource`) lands in 26.12.0.
+
+### Changed — architecture & performance
+
+- **One Document model** — a `Document` trait and `DocumentKey` answer the
+  dirty query, Close Project / Close Library and Save All routing read it
+  (#2142, #2151), with one `History<S>` per window undo stack and one undo
+  target per window (#2147, #2137).
+- **Performance** — drag ghosts derive nets incrementally, 1.4× faster per
+  step (#2145); panning moves retained schematic content instead of
+  re-tessellating it (#2078); grid dots and crosses draw as rectangles, not one
+  tessellated path each (#2074); sheet opens, rename checks and
+  alternate-symbol lookup leave the update loop (#1977); `codegen-units = 1`
+  and thin LTO apply to shipped binaries only (#2069).
+- **Component Preview overhaul** (Altium component view) — symbol previews
+  draw on the real schematic sheet with zoom and pan, footprint previews use
+  the footprint editor's renderer, and undocked-window actions finish on their
+  own sheet (#2019, #2035, #2012); texts draw at true size with vector outlines
+  past the atlas (#2083). The iced fork's new APIs are adopted — pinch zoom,
+  window placement and geometry, borders, draw order — with the icon font
+  drawn by Signex (#2033).
+
+### Added — Graphite first look
+
+- **Graphite redesign** — one Graphite Light/Dark look across the whole app
+  (#2229); pinned Projects on the Start screen above Recent (#2310); New
+  Project creates a folder named after the project (#2303); versioned library
+  symbol bodies, with new placements always using the current library symbol
+  (#2219).
+
+[Full changelog](https://github.com/alplabai/oxide/compare/v0.15.0...v26.11.0)
+
 ## [0.15.0] — 2026-07-23
 
 The **v0.15.0 "Editor Fixes"** milestone — 43 commits, 2026-07-15 → 2026-07-23.

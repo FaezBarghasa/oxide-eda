@@ -40,7 +40,7 @@ shrink.
 | `cycle_unit` | Cycle display unit | view | `Ctrl+Q`, `Q` | `Ctrl+Q` |
 | `cycle_wire_bus_graphic_mode` | Cycle wire/bus/graphic-line mode: free, 90 degrees, 45 degrees | interactive | — | `Shift+Space` |
 | `cycle_wiring_mode` | Change wiring mode while dragging connected electrical objects | interactive | `Ctrl+Space` | — |
-| `delete_selection` | Delete selection | edit | `Delete` | `Delete` |
+| `delete_selection` | Delete selection | edit | `Ctrl+E`, `Delete` | `Delete` |
 | `drag_keep_connections` | Drag while keeping connections | modify | — | `G` |
 | `duplicate` | Duplicate | edit | `Ctrl+D` | `Ctrl+D` |
 | `edit_footprint_field` | Edit footprint field | edit | — | `F` |
@@ -63,7 +63,7 @@ shrink.
 | `measure_distance` | Measure distance | view | `Ctrl+M` | — |
 | `mirror_x` | Mirror along X-axis | modify | `X` | `X` |
 | `mirror_y` | Mirror along Y-axis | modify | `Y` | `Y` |
-| `move_object` | Move object | modify | `M M` | — |
+| `move_object` | Move object | modify | `M M`, `M` | — |
 | `move_selection` | Move | modify | — | `M` |
 | `new_document` | New | file | — | `Ctrl+N` |
 | `next_document_tab` | Next open document tab | window | `Ctrl+Tab` | — |
@@ -111,13 +111,13 @@ shrink.
 | `toggle_schematic_list_panel` | Toggle schematic list panel | panels | `Shift+F12` | — |
 | `toggle_search_panel` | Show/hide search panel | search | — | `Ctrl+G` |
 | `toggle_selection` | Add/remove object from selection | select | `Shift+Click` | — |
-| `toggle_visible_grid` | Toggle visible grid | view | `Ctrl+Shift+G` | `Ctrl+Shift+G` |
+| `toggle_visible_grid` | Toggle visible grid | view | `Shift+Ctrl+G`, `Ctrl+Shift+G` | `Ctrl+Shift+G` |
 | `undo` | Undo | edit | `Ctrl+Z` | `Ctrl+Z` |
 | `undo_last_segment` | Undo last segment while drawing | interactive | — | `Backspace` |
 | `unselect_all` | Unselect all | select | — | `Ctrl+Shift+A` |
 | `zoom_in_at_cursor` | Zoom in at cursor | view | `PageUp` | `F1` |
 | `zoom_out_at_cursor` | Zoom out at cursor | view | `PageDown` | `F2` |
-| `zoom_to_all_objects` | Zoom to all objects | view | — | `Ctrl+Home` |
+| `zoom_to_all_objects` | Zoom to all objects | view | `Ctrl+Home` | `Ctrl+Home` |
 | `zoom_to_fit` | Zoom to fit | view | — | `Home` |
 | `zoom_to_selection_area` | Zoom to selection area | view | — | `Ctrl+F5` |
 
@@ -227,13 +227,17 @@ shrink.
 | `cycle_layer_backward` | Cycle Layer Backward | view | `Shift+PageDown` | `Shift+PageDown` |
 | `cycle_layer_forward` | Cycle Layer Forward | view | `Shift+PageUp` | `Shift+PageUp` |
 | `manage_bends` | Manage Bends… | modify | — | — |
-| `open_rules_wizard` | Rule wizard… | validation | — | — |
+| `open_rules_wizard` | Rule wizard… | validation | `D R` | — |
+| `place_via` | Place via | modify | `P V` | — |
 | `recall_last_layer_visibility` | Recall Last Layer Visibility | view | `Ctrl+Shift+PageUp` | `Ctrl+Shift+PageUp` |
+| `route_diff_pair` | Route differential pair | modify | — | — |
 | `run_drc` | Run design rule check | validation | `F9` | — |
 | `select_inside_area` | Select inside area | select | — | — |
 | `select_overlapped` | Select overlapped | select | `Shift+Tab` | — |
 | `selection_filter` | Selection filter | select | — | — |
 | `selection_memory` | Cycle selection memory | select | — | — |
+| `start_length_tuning` | Start length tuning | modify | — | — |
+| `view_layout_2d` | 2D layout mode | view | `Ctrl+Alt+2` | — |
 
 ## 3D
 
@@ -242,3 +246,4 @@ shrink.
 | `footprint_mode_pads` | Switch footprint editor to Pads mode | library | `2` | `2` |
 | `footprint_mode_sketch` | Switch footprint editor to Sketch mode | library | `1` | `1` |
 | `footprint_mode_view_3d` | Switch footprint editor to 3D View mode | library | `3` | `3` |
+| `view_layout_3d` | 3D layout mode | view | `Ctrl+Alt+3` | — |

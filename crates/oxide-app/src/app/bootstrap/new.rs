@@ -280,6 +280,7 @@ impl Oxide {
                 net_color_undo: Vec::new(),
                 net_color_custom: crate::app::state::NetColorCustomState::default(),
                 command_palette: crate::app::command_palette::CommandPaletteState::default(),
+            file_picker: crate::app::FilePickerState::default(),
             },
             document_state: DocumentState {
                 dock,
@@ -423,6 +424,7 @@ impl Oxide {
             },
             interaction_state: InteractionState {
                 current_tool: Tool::Select,
+                via_type: oxide_types::pcb::ViaType::Through,
                 canvas: sch_canvas,
                 canvases: std::collections::HashMap::new(),
                 pcb_canvas,

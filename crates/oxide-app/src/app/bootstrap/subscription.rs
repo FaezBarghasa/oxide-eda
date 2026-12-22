@@ -360,6 +360,9 @@ fn modal_overlay_id(modal: crate::app::state::ModalId) -> Option<OverlayId> {
         ModalId::ErcDialog => Some(OverlayId::ErcDialog),
         ModalId::Preferences => Some(OverlayId::Preferences),
         ModalId::FindReplace => Some(OverlayId::FindReplace),
+        // Phase 3.1 — the in-app picker is a detached modal without an
+        // OverlayId (same gap class as the others listed above).
+        ModalId::FilePicker => None,
         ModalId::RenameDialog => Some(OverlayId::RenameDialog),
         ModalId::RemoveDialog => Some(OverlayId::RemoveDialog),
         ModalId::PrintPreview => Some(OverlayId::PrintPreview),

@@ -202,6 +202,9 @@ pub enum MenuMessage {
     RouteCorner45,
     RouteCornerRounded,
     PlacePcbVia,
+    /// P20 — cycle the via-type picker (Through → Blind → Buried →
+    /// Micro → …). The next canvas-placed via takes the selected type.
+    CycleViaType,
     PlacePcbPad,
     PlacePcbPolygon,
     RepourPolygons,

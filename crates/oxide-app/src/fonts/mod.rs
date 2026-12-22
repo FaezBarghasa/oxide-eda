@@ -202,7 +202,7 @@ pub fn system_font_families() -> &'static Vec<String> {
 /// `legacy_posix_prefs_path()` at all — so the legacy migration never
 /// runs and never reads/writes the developer's real config directory.
 /// Issue #437, hoisted in #440.
-fn prefs_path() -> PathBuf {
+pub fn prefs_path() -> PathBuf {
     use std::sync::OnceLock;
     static PATH: OnceLock<PathBuf> = OnceLock::new();
     PATH.get_or_init(|| {
@@ -799,6 +799,48 @@ pub fn write_theme_pref_at(path: &Path, theme: ThemeId) {
         if let Ok(value) = serde_json::to_value(theme) {
             prefs.insert("theme".to_string(), value);
         }
+    })
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Recent files (Phase 3.2 — Altium Home Page parity)
+// ──────────────────────────────────────────────────────────────────────
+
+/// Maximum recent entries persisted (Altium's Home page keeps ~9).
+pub const MAX_RECENT: usize = 9;
+
+/// Read the recent-files list (newest first). Absent file ⇒ empty.
+pub fn read_recent_pref() -> Vec<String> {
+    read_recent_pref_at(&prefs_path())
+}
+
+/// Same as [`read_recent_pref`] but reads from `path` — exposed for
+/// integration tests that inject a tempdir prefs file.
+pub fn read_recent_pref_at(path: &Path) -> Vec<String> {
+    read_prefs_json(path)
+        .and_then(|json| json.get("recent").cloned())
+        .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok())
+        .unwrap_or_default()
+}
+
+/// Record a successful open: newest first, de-duplicated, capped at
+/// [`MAX_RECENT`].
+pub fn push_recent_pref(path: &std::path::Path) {
+    push_recent_pref_at(&prefs_path(), path);
+}
+
+/// Same as [`push_recent_pref`] but writes to `path` — exposed for tests.
+pub fn push_recent_pref_at(path: &Path, file: &std::path::Path) {
+    let key = file.to_string_lossy().into_owned();
+    update_prefs_json(path, "recent", |prefs| {
+        let mut list: Vec<String> = prefs
+            .get("recent")
+            .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
+            .unwrap_or_default();
+        list.retain(|existing| existing != &key);
+        list.insert(0, key);
+        list.truncate(MAX_RECENT);
+        prefs.insert("recent".to_string(), serde_json::json!(list));
     })
 }
 

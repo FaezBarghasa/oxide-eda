@@ -8,7 +8,7 @@ use crate::rules::{
     AcidTrapRule, AnnularRingRule, ClearanceRule, ComponentClearanceRule, CopperSliverRule,
     CreepageClearanceRule, DesignRule, DiffPairPhaseRule, HighSpeedRule, HoleToHoleRule,
     NetAntennaRule, PolygonConnectRule, ReturnPathRule, RoutingLayerRule, SilkscreenRule,
-    SolderMaskRule, ViaStyleRule, WidthRule, WireBondingRule,
+    SolderMaskRule, ViaInPadPolicy, ViaInPadRule, ViaStyleRule, WidthRule, WireBondingRule,
 };
 use crate::scope::RuleScope;
 use crate::violation::RuleViolation;
@@ -94,6 +94,12 @@ impl ConstraintManager {
             preferred_drill: 300,
             preferred_diameter: 600,
         }));
+        // P20 — via-in-pad allowed as-is (the permissive default;
+        // designs requiring VIPPO flip the policy to RequireFilled).
+        cm.add_rule(DesignRule::ViaInPad(ViaInPadRule {
+            scope: RuleScope::Global,
+            policy: ViaInPadPolicy::Allowed,
+        }));
         // Global standard solder mask (50µm expansion, 100µm min sliver)
         cm.add_rule(DesignRule::SolderMask(SolderMaskRule {
             scope: RuleScope::Global,
@@ -138,6 +144,12 @@ impl ConstraintManager {
             min_diameter: 350,
             preferred_drill: 200,
             preferred_diameter: 450,
+        }));
+        // P20 — HDI boards require filled VIPPO vias inside pads
+        // (microvia technology; through/blind/buried are flagged).
+        cm.add_rule(DesignRule::ViaInPad(ViaInPadRule {
+            scope: RuleScope::Global,
+            policy: ViaInPadPolicy::RequireFilled,
         }));
         // Global solder mask (30µm expansion, 70µm min sliver)
         cm.add_rule(DesignRule::SolderMask(SolderMaskRule {
@@ -287,6 +299,27 @@ impl ConstraintManager {
             .iter()
             .filter_map(|r| match r {
                 DesignRule::ViaStyle(v) if v.scope.matches(net, net_class, room) => Some(v),
+                _ => None,
+            })
+            .collect();
+
+        candidates.sort_by_key(|v| std::cmp::Reverse(v.scope.specificity()));
+        candidates.first().copied()
+    }
+
+    /// Resolve the most specific [`ViaInPadRule`] (P20 via-in-pad /
+    /// VIPPO policy) for a given net, net class, and room.
+    pub fn resolve_via_in_pad_rule(
+        &self,
+        net: &str,
+        net_class: Option<&str>,
+        room: Option<&str>,
+    ) -> Option<&ViaInPadRule> {
+        let mut candidates: Vec<&ViaInPadRule> = self
+            .rules
+            .iter()
+            .filter_map(|r| match r {
+                DesignRule::ViaInPad(v) if v.scope.matches(net, net_class, room) => Some(v),
                 _ => None,
             })
             .collect();
@@ -1079,6 +1112,55 @@ impl ConstraintManager {
                 drill_microns,
             ) {
                 violations.push(v);
+            }
+        }
+
+        // 2b. Via-in-pad / VIPPO (P20): a via whose centre falls inside
+        // a footprint pad is a via-in-pad. Geometry floor: the test uses
+        // the axis-aligned pad bounding box (pad `rotation` ignored).
+        // The policy decides: `Allowed` passes, `RequireFilled` needs
+        // the VIPPO microvia technology (`ViaType::Micro`), `Refuse`
+        // flags any via inside a pad.
+        for via in &board.vias {
+            let net_name = get_net_name(via.net);
+            let obj_id = format!("Via_{}", via.uuid);
+            let inside_pad = board.footprints.iter().any(|fp| {
+                fp.pads.iter().any(|pad| {
+                    (via.position.x - pad.position.x).abs() <= pad.size.x / 2.0
+                        && (via.position.y - pad.position.y).abs() <= pad.size.y / 2.0
+                })
+            });
+            if !inside_pad {
+                continue;
+            }
+            if let Some(rule) = self.resolve_via_in_pad_rule(&net_name, None, None) {
+                let violation = match rule.policy {
+                    ViaInPadPolicy::Allowed => None,
+                    ViaInPadPolicy::RequireFilled
+                        if via.via_type == oxide_types::pcb::ViaType::Micro =>
+                    {
+                        None // filled VIPPO via — allowed
+                    }
+                    ViaInPadPolicy::RequireFilled => Some(format!(
+                        "Via-in-pad on '{obj_id}' (net '{net_name}') must be a filled VIPPO via (microvia technology); found {:?} via inside a pad",
+                        via.via_type
+                    )),
+                    ViaInPadPolicy::Refuse => Some(format!(
+                        "Via-in-pad on '{obj_id}' (net '{net_name}'): via inside a pad is refused by policy ({:?} via)",
+                        via.via_type
+                    )),
+                };
+                if let Some(message) = violation {
+                    violations.push(RuleViolation {
+                        violation_type: crate::violation::RuleViolationType::ViaInPadViolation,
+                        message,
+                        scope: rule.scope.clone(),
+                        required_value: format!("{:?}", rule.policy),
+                        actual_value: format!("{:?}", via.via_type),
+                        location: Some((via.position.x, via.position.y)),
+                        object_ids: vec![obj_id],
+                    });
+                }
             }
         }
 

@@ -226,6 +226,7 @@ impl Oxide {
             ModalId::NetColorPalette => iced::Size::new(520.0, 480.0),
             ModalId::ParameterManager => iced::Size::new(900.0, 560.0),
             ModalId::Preferences => iced::Size::new(900.0, 620.0),
+            ModalId::FilePicker => iced::Size::new(640.0, 520.0),
             ModalId::FindReplace => iced::Size::new(420.0, 180.0),
             ModalId::RenameDialog => iced::Size::new(420.0, 200.0),
             ModalId::RemoveDialog => iced::Size::new(560.0, 260.0),

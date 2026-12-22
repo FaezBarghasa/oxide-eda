@@ -969,12 +969,12 @@ These were all verified absent/partial in the audit — each is a standalone 2�
 
 | Phase | Scope | Status |
 |---|---|---|
-| **P17** | Doc-truth contradictions | 🟡 defined |
+| **P17** | Doc-truth contradictions | ✅ `MAX_SIGNAL_LAYERS` unified (1 grep hit, `oxide-types` re-exported by `oxide-physics`); README ERC 11→20 + roadmap gates fixed; CHANGELOG backfilled (v26.11.0/v26.11.1/v26.12.0/v26.12.1, v1.0.0-rc.1 folded per rc convention) |
 | **P18** | Multi-board design | ✅ `multiboard_system.rs` (manifest, union-find net propagation, cross-board probe, validate) — 6 engine tests; judge grep returns code in `oxide-types` |
-| **P19** | Length tuning UI | 🟡 defined |
+| **P19** | Length tuning UI | ✅ `start_length_tuning` + `route_diff_pair` commands (COMMANDS.md); engine tests: all 4 trace types tune, diff-pair matches in one drag, obstacle + unreachable-target refuse rather than distort |
 | **P20** | Micro-feature sweep | 🟡 defined |
 | **P21** | Importer coverage | ✅ 12-row matrix above — every format binary ✅/🔴 with test or recorded reason |
-| **P22** | Reference corpus cleanup | 🟡 defined |
+| **P22** | Reference corpus cleanup | ✅ 53 renames (magic-byte sniffed), 109 dedupe (83 groups, hash-verified keepers), 6,688/6,688 PIL decode pass, 111 doc→pic links fixed + 1 recorded non-gap — `reference/CORPUS_CLEANUP.md` |
 | **P23** | Query language breadth | 🟡 defined |
 | **P24** | Scripting language | 🟡 defined |
 | **P25** | Altium write-back verification | ✅ full-stream write-back (Tracks/Nets/Board/pad-owner/via-type) + field-inventory round-trip test + CLI geometry round-trip (`export-altium` → re-import) |

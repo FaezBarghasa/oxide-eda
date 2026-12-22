@@ -31,8 +31,8 @@ pub use rules::{
     AcidTrapRule, AnnularRingRule, BondBallType, ClearanceRule, ComponentClearanceRule,
     CopperSliverRule, CreepageClearanceRule, DesignRule, DiffPairPhaseRule, HighSpeedRule,
     HoleToHoleRule, NetAntennaRule, ObjectType, PolygonConnectRule, ReturnPathRule,
-    RoomPlacementRule, RoutingLayerRule, SilkscreenRule, SolderMaskRule, ViaStyleRule, WidthRule,
-    WireBondingRule,
+    RoomPlacementRule, RoutingLayerRule, SilkscreenRule, SolderMaskRule, ViaInPadPolicy,
+    ViaInPadRule, ViaStyleRule, WidthRule, WireBondingRule,
 };
 pub use scope::RuleScope;
 pub use violation::{RuleViolation, RuleViolationType};

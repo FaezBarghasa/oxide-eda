@@ -100,6 +100,32 @@ pub struct ViaStyleRule {
     pub preferred_diameter: Microns,
 }
 
+/// Via-in-pad policy (P20 — VIPPO support). A via whose centre falls
+/// inside a footprint pad is a **via-in-pad**; the policy decides
+/// whether that is allowed and what the via must be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ViaInPadPolicy {
+    /// Via-in-pad allowed as-is (the permissive default — matches the
+    /// pre-P20 behaviour where every via placement was accepted).
+    #[default]
+    Allowed,
+    /// Via-in-pad must be a filled VIPPO via (`ViaType::Micro`, the
+    /// microvia/filled technology); through/blind/buried vias inside
+    /// pads are flagged.
+    RequireFilled,
+    /// Via-in-pad refused outright — any via inside a pad is flagged.
+    Refuse,
+}
+
+/// Via-in-pad / VIPPO design rule. Geometry floor: the pad test uses
+/// the axis-aligned pad bounding box (pad `rotation` ignored — a
+/// rotated pad's bbox is the documented approximation).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViaInPadRule {
+    pub scope: RuleScope,
+    pub policy: ViaInPadPolicy,
+}
+
 /// Copper polygon pour / thermal relief connection style rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PolygonConnectRule {
@@ -307,4 +333,6 @@ pub enum DesignRule {
     AcidTrap(AcidTrapRule),
     CopperSliver(CopperSliverRule),
     WireBonding(WireBondingRule),
+    /// P20 — via-in-pad / VIPPO policy.
+    ViaInPad(ViaInPadRule),
 }

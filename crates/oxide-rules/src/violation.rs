@@ -30,6 +30,8 @@ pub enum RuleViolationType {
     AcidTrapViolation,
     CopperSliverViolation,
     WireBondLengthOutOfRange,
+    /// P20 — via-in-pad policy violation (VIPPO).
+    ViaInPadViolation,
 }
 
 /// Detailed design rule violation report with actionable delta metrics.

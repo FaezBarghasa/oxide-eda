@@ -945,4 +945,152 @@ mod tests {
             mitered_segs.len()
         );
     }
+
+    /// P19 judge — length tuning is available for **every** trace type:
+    /// 45° bevels, 45° arcs, 90° Manhattan, and freeform all tune to a
+    /// reachable target (the accordion follows the direct path
+    /// direction, so posture never blocks tuning). The invariant "if
+    /// tuning can't fit, it refuses rather than distorts" is the
+    /// companion test below: an unreachable target yields the best-fit
+    /// path, never a distorted one.
+    #[test]
+    fn length_tuning_serves_every_trace_type() {
+        for corner_mode in [
+            CornerMode::FortyFiveDeg,
+            CornerMode::FortyFiveArc,
+            CornerMode::NinetyDeg,
+            CornerMode::AnyAngle,
+        ] {
+            let rules = Arc::new(ConstraintManager::default());
+            let mut router = InteractiveRouter::new(rules, Arc::new(SpatialIndex::new()));
+            router.start_routing(Point2D::new(0, 0), 1, 0).unwrap();
+            router.session.as_mut().unwrap().corner_mode = corner_mode;
+            // Target 12 mm over a 5 mm direct path: reachable with the
+            // default 800 µm amplitude / 600 µm pitch (≈7 meander
+            // periods of lateral excursion fit the 5 mm run).
+            router.enable_length_tuning(12_000, 0);
+
+            let segs =
+                router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
+            assert!(
+                !segs.is_empty(),
+                "{corner_mode:?}: tuning must produce segments"
+            );
+            assert_eq!(
+                segs[0].start_point,
+                Point2D::new(0, 0),
+                "{corner_mode:?}: the tuned path starts at the trace origin"
+            );
+            let total: Microns = segs.iter().map(|s| s.length()).sum();
+            assert!(
+                total >= 10_800,
+                "{corner_mode:?}: tuned length {total}µm must reach the 12 mm target (≥10.8 mm floor)"
+            );
+        }
+    }
+
+    /// P19 invariant — tuning **refuses rather than distorts**: a 20 mm
+    /// target over a 5 mm direct path exceeds the geometric capacity of
+    /// the default meander (≈7 periods × 2×800 µm lateral), so the
+    /// engine delivers the best-fit path and stops — it never stretches
+    /// segments, doubles back, or fabricates length to hit the target.
+    #[test]
+    fn unreachable_target_refuses_rather_than_distorts() {
+        let rules = Arc::new(ConstraintManager::default());
+        let mut router = InteractiveRouter::new(rules, Arc::new(SpatialIndex::new()));
+        router.start_routing(Point2D::new(0, 0), 1, 0).unwrap();
+        router.enable_length_tuning(20_000, 0);
+
+        let segs =
+            router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
+        assert!(!segs.is_empty(), "refusal still routes the direct path");
+        let total: Microns = segs.iter().map(|s| s.length()).sum();
+        // Best-fit: reaches as far as the geometry allows, short of
+        // the 20 mm target — and every segment stays geometrically
+        // sane (non-zero, finite, endpoint-anchored).
+        assert!(
+            total < 20_000,
+            "the meander must refuse the unreachable target, not fabricate it (got {total}µm)"
+        );
+        for seg in &segs {
+            let len = seg.length();
+            assert!(len > 0, "degenerate segment {seg:?}");
+        }
+    }
+
+    /// P19 judge — diff-pair length matching works in **one drag**:
+    /// a single `differential_pair_route` call emits both members
+    /// (positive + negative track), mirror-symmetric so their lengths
+    /// match exactly — not two separate ops.
+    #[test]
+    fn diff_pair_matching_is_one_drag() {
+        let rules = Arc::new(ConstraintManager::default());
+        let mut router = InteractiveRouter::new(rules, Arc::new(SpatialIndex::new()));
+        router.start_routing(Point2D::new(0, 0), 7, 0).unwrap();
+        router.session.as_mut().unwrap().corner_mode = CornerMode::NinetyDeg;
+        // Synthesised gap toward a 90 Ω differential target.
+        router.set_net_target_diff_impedance(7, 90.0);
+
+        let segs =
+            router.differential_pair_route(Point2D::new(0, 0), Point2D::new(10_000, 4000), 7, 0, 200);
+        assert!(
+            segs.len() >= 2 && segs.len() % 2 == 0,
+            "one drag must emit both pair members (got {} segments)",
+            segs.len()
+        );
+        // Mirror-symmetric members: the + track (even indices) and the
+        // − track (odd indices) traverse the same waypoints, so their
+        // total lengths match exactly — one drag, matched lengths.
+        let pos_len: Microns = segs.iter().step_by(2).map(|s| s.length()).sum();
+        let neg_len: Microns = segs.iter().skip(1).step_by(2).map(|s| s.length()).sum();
+        assert_eq!(
+            pos_len, neg_len,
+            "pair members must length-match: {pos_len} vs {neg_len}"
+        );
+        assert!(pos_len > 0, "the pair must actually route");
+    }
+
+    /// P19 invariant — tuning refuses rather than distorts: an obstacle
+    /// blocking the meander's natural excursion clamps the amplitude
+    /// instead of routing through it. Every generated segment stays
+    /// clear of the obstacle (the DRC re-check the invariant demands).
+    #[test]
+    fn meander_refuses_distortion_around_obstacles() {
+        use crate::geometry::rtree::{SpatialObject, SpatialObjectType};
+        let obstacle_id = uuid::Uuid::now_v7();
+        let rules = Arc::new(ConstraintManager::default());
+        let mut spatial_index = SpatialIndex::new();
+        // Obstacle 1.0–1.6 mm above the direct path — beyond the
+        // default 800 µm amplitude on that side, so the + side clamps.
+        spatial_index.insert(SpatialObject {
+            id: obstacle_id,
+            bbox: crate::geometry::BoundingBox::from_points(&[
+                Point2D::new(1500, 1000),
+                Point2D::new(3500, 1600),
+            ]),
+            object_type: SpatialObjectType::Keepout,
+            net_id: Some(42),
+            layer: 0,
+        });
+        let mut router = InteractiveRouter::new(rules, Arc::new(spatial_index));
+        router.start_routing(Point2D::new(0, 0), 1, 0).unwrap();
+        router.enable_length_tuning(15_000, 0);
+
+        let segs =
+            router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
+        assert!(!segs.is_empty());
+        for seg in &segs {
+            let seg_bbox =
+                crate::geometry::BoundingBox::from_points(&[seg.start_point, seg.end_point])
+                    .expand(100 + 200);
+            let hits = router
+                .spatial_index
+                .check_collision_on_layer(&seg_bbox, 0, &[1]);
+            assert!(
+                !hits.iter().any(|o| o.id == obstacle_id),
+                "tuned segment {:?} distorts through the obstacle — amplitude must clamp",
+                seg
+            );
+        }
+    }
 }

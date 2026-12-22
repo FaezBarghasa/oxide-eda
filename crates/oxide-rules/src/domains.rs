@@ -92,7 +92,8 @@ pub fn domain_of(rule: &DesignRule) -> ConstraintDomain {
         | DesignRule::AcidTrap(_)
         | DesignRule::CopperSliver(_)
         | DesignRule::PolygonConnect(_)
-        | DesignRule::NetAntenna(_) => ConstraintDomain::Dfm,
+        | DesignRule::NetAntenna(_)
+        | DesignRule::ViaInPad(_) => ConstraintDomain::Dfm,
     }
 }
 
@@ -110,7 +111,8 @@ pub fn category_of(rule: &DesignRule) -> RuleCategory {
         | DesignRule::AnnularRing(_)
         | DesignRule::HoleToHole(_)
         | DesignRule::AcidTrap(_)
-        | DesignRule::CopperSliver(_) => RuleCategory::Manufacturing,
+        | DesignRule::CopperSliver(_)
+        | DesignRule::ViaInPad(_) => RuleCategory::Manufacturing,
         DesignRule::WireBonding(_) => RuleCategory::Routing,
     }
 }
@@ -137,6 +139,7 @@ pub fn rule_kind_name(rule: &DesignRule) -> &'static str {
         DesignRule::AcidTrap(_) => "acid_trap",
         DesignRule::CopperSliver(_) => "copper_sliver",
         DesignRule::WireBonding(_) => "wire_bonding",
+        DesignRule::ViaInPad(_) => "via_in_pad",
     }
 }
 
@@ -178,7 +181,7 @@ mod tests {
             vec![
                 "Physical: [width]".to_string(),
                 "Spacing: [clearance]".to_string(),
-                "DFM: [net_antenna, silkscreen, solder_mask, via_style]".to_string(),
+                "DFM: [net_antenna, silkscreen, solder_mask, via_in_pad, via_style]".to_string(),
             ]
         );
     }
@@ -265,23 +268,36 @@ mod tests {
             DesignRule::AcidTrap(AcidTrapRule::new(g.clone(), 100.0)),
             DesignRule::CopperSliver(CopperSliverRule::new(g.clone(), 100)),
             DesignRule::WireBonding(WireBondingRule {
-                scope: g,
+                scope: g.clone(),
                 ball_type: BondBallType::Spherical,
                 min_length_um: 500,
                 max_length_um: 3000,
                 min_pitch_um: 100,
             }),
+            DesignRule::ViaInPad(ViaInPadRule {
+                scope: g,
+                policy: crate::rules::ViaInPadPolicy::RequireFilled,
+            }),
         ];
-        assert_eq!(rules.len(), 19, "variant count drift — update this test");
+        assert_eq!(rules.len(), 20, "variant count drift — update this test");
         for rule in &rules {
             let _ = domain_of(rule); // must not panic / miss a variant
             let _ = category_of(rule);
             assert!(!rule_kind_name(rule).is_empty());
         }
         // Spot-check the taxonomy joins.
-        let wire = rules.last().unwrap();
+        let wire = rules
+            .iter()
+            .find(|r| rule_kind_name(r) == "wire_bonding")
+            .expect("wire_bonding representative");
         assert_eq!(domain_of(wire), ConstraintDomain::WireBonding);
         assert_eq!(category_of(wire), RuleCategory::Routing);
+        let vippo = rules
+            .iter()
+            .find(|r| rule_kind_name(r) == "via_in_pad")
+            .expect("via_in_pad representative");
+        assert_eq!(domain_of(vippo), ConstraintDomain::Dfm);
+        assert_eq!(category_of(vippo), RuleCategory::Manufacturing);
         let phase = &rules[11];
         assert_eq!(domain_of(phase), ConstraintDomain::DiffPair);
         assert_eq!(category_of(phase), RuleCategory::HighSpeed);

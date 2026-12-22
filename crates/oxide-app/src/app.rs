@@ -33,7 +33,8 @@ pub(crate) mod view;
 pub use contracts::{
     AnnotateMsg, AppQuitConfirmState, BomPreviewMsg, CommandPaletteMsg, ContextAction,
     ContextMenuMsg, ContextMenuState, ContextSubmenu, DragTarget, EditMsg, EnableVersionControlMsg,
-    EnableVersionControlState, ErcMsg, ExportMsg, FileMsg, GridPickerState, GridPropertiesMsg,
+    EnableVersionControlState, ErcMsg, ExportMsg, FileMsg, FilePickerMsg, FilePickerState,
+    GridPickerState, GridPropertiesMsg,
     GridPropertiesState, Message, MoveSelectionMsg, NetColorMsg, OverlayMsg, ParameterManagerMsg,
     PreferencesMsg, PrintPreviewMsg, ProjectCloseChoice, ProjectCloseConfirmState, ProjectMsg,
     ProjectOptionsState, ProjectTreeAction, ProjectTreeContextMenuState, RemoveChoice,
@@ -46,7 +47,8 @@ pub use documents::{
     LocalColorSlot, SchematicTabSession, SymbolEditorState, TabDocument, TabInfo, TabKind, Tool,
 };
 pub use state::{
-    DocumentState, InteractionState, KeymapRecorderState, LoadedProject, Oxide, ProjectId, UiState,
+    DocumentState, InteractionState, KeymapRecorderState, LoadedProject, ModalId, Oxide, ProjectId,
+    UiState, WindowKind,
 };
 
 // Re-exported so modal dialogs outside `state` can reference the type.

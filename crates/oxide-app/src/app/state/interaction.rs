@@ -8,6 +8,11 @@ use super::super::{ContextMenuState, DragTarget, DrawMode, TextEditState, Tool};
 
 pub struct InteractionState {
     pub current_tool: Tool,
+    /// P20 — via-type picker: the type the next canvas-placed via
+    /// takes (cycled with the `cycle_via_type` command; Altium's
+    /// blind/buried/microvia selection). Geometry already supports all
+    /// four (`ViaType`); this exposes them at placement time.
+    pub via_type: oxide_types::pcb::ViaType,
     /// The main-window schematic canvas. Every non-main window carries
     /// its own `CanvasSlot` inside `canvases`, keyed by that
     /// window's `iced::window::Id`. The event-dispatch layer swaps a

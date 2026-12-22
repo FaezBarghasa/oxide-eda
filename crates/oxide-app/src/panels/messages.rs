@@ -963,6 +963,9 @@ pub enum PanelMsg {
     SetSheetColor(SheetColor),
     /// Run Altium-grade DRC rules
     RunDrc,
+    /// Phase 3.2 — one-click reopen of a recent file from the Projects
+    /// panel's empty state (Altium Home Page parity).
+    OpenRecent(std::path::PathBuf),
     /// Clear DRC violation results
     ClearDrc,
     /// Focus and zoom PCB camera on DRC violation by index

@@ -18,8 +18,15 @@ impl Oxide {
         self.interaction_state.editing_text = None;
         self.interaction_state.context_menu = None;
 
-        match self.open_document_path(path) {
-            Ok(task) => task,
+        match self.open_document_path(path.clone()) {
+            Ok(task) => {
+                // Phase 3.2 — Altium Home Page parity: every successful
+                // open lands in the persisted recent-files list, which
+                // the Projects panel's empty state offers as one-click
+                // reopens.
+                crate::fonts::push_recent_pref(&path);
+                task
+            }
             Err(error) => {
                 crate::diagnostics::log_error("Failed to open document path", &error);
                 iced::Task::none()

@@ -628,6 +628,11 @@ impl Oxide {
             crate::panels::PanelMsg::SelectCustomFilterTab(idx) => {
                 self.handle_select_custom_filter_tab(*idx);
             }
+            // Phase 3.2 — recent-file one-click reopen routes through
+            // the normal document-open path.
+            crate::panels::PanelMsg::OpenRecent(path) => {
+                follow = Task::done(Message::File(FileMsg::Opened(Some(path.clone()))));
+            }
             crate::panels::PanelMsg::RunDrc => {
                 if let Some(board) = self.active_pcb() {
                     let cm = oxide_rules::ConstraintManager::standard_default();
@@ -932,7 +937,9 @@ impl Oxide {
                                 .map(|l| l.name.clone())
                                 .collect(),
                             net: net_number,
-                            via_type: oxide_types::pcb::ViaType::Through,
+                            // P20 — the via-type picker decides the
+                            // placed via's type (default Through).
+                            via_type: self.interaction_state.via_type,
                             via_span: None,
                         },
                     });

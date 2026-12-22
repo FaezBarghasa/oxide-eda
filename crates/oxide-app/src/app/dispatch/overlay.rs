@@ -19,6 +19,10 @@ impl Oxide {
             }
             OverlayMsg::OpenFind => self.handle_find_replace_open_requested(false),
             OverlayMsg::OpenReplace => self.handle_find_replace_open_requested(true),
+            // Phase 3.1 — in-app file picker (rfd fallback).
+            OverlayMsg::OpenFilePicker => {
+                self.handle_detach_modal(super::super::state::ModalId::FilePicker)
+            }
             OverlayMsg::CloseKeyboardShortcuts => {
                 self.ui_state.keyboard_shortcuts_open = false;
                 Task::none()
@@ -549,6 +553,27 @@ impl Oxide {
             && self.interaction_state.submenu_unhovered_since.is_none()
         {
             self.interaction_state.submenu_unhovered_since = Some(std::time::Instant::now());
+        }
+    }
+
+    /// Phase 3.1 — in-app file picker dispatch (rfd fallback).
+    pub(super) fn dispatch_file_picker_message(&mut self, message: FilePickerMsg) -> Task<Message> {
+        match message {
+            FilePickerMsg::EnterDir(path) => {
+                self.ui_state.file_picker.dir = Some(path);
+                Task::none()
+            }
+            FilePickerMsg::ChooseFile(path) => {
+                // Remember where the user opened from (Altium's Open
+                // dialog resumes in the last directory), then close the
+                // picker and route the pick through the normal open path.
+                self.ui_state.file_picker.dir = path.parent().map(|p| p.to_path_buf());
+                let close = self.close_detached_modal(super::super::state::ModalId::FilePicker);
+                Task::batch([close, Task::done(Message::File(FileMsg::Opened(Some(path))))])
+            }
+            FilePickerMsg::Cancel => {
+                self.close_detached_modal(super::super::state::ModalId::FilePicker)
+            }
         }
     }
 }

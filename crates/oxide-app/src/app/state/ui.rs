@@ -440,6 +440,8 @@ pub struct UiState {
     /// row. The chrome-strip search bar is the always-rendered input;
     /// `open` gates the dropdown overlay only.
     pub command_palette: super::super::command_palette::CommandPaletteState,
+    /// Phase 3.1 — in-app file picker state (rfd fallback).
+    pub file_picker: crate::app::FilePickerState,
 }
 
 impl UiState {

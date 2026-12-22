@@ -1104,3 +1104,128 @@ fn test_incremental_vs_full_drc_randomized_property_equivalence() {
         board.segments[target_seg_idx].width = original_width;
     }
 }
+
+/// P20 judge — via-in-pad / VIPPO: the `ViaInPadRule` policy decides
+/// whether a via whose centre falls inside a footprint pad is allowed
+/// (default), must be a filled VIPPO microvia (`RequireFilled`, the HDI
+/// preset), or refused outright (`Refuse`). A via outside every pad is
+/// never flagged. Geometry floor: axis-aligned pad bbox (pad rotation
+/// ignored — documented).
+#[test]
+fn test_via_in_pad_vippo_policy() {
+    use oxide_rules::{ViaInPadPolicy, ViaInPadRule};
+    use oxide_types::pcb::{Footprint, Pad, PadShape, PadType, PcbBoard, Point, Via, ViaType};
+    use oxide_types::Uuid;
+
+    // Board with one via INSIDE pad 1 (10,10 ± 1×1 mm) and one via
+    // OUTSIDE every pad (50,50).
+    let board_with = |via_type: ViaType| {
+        let mut board = PcbBoard::default();
+        board.footprints.push(Footprint {
+            uuid: Uuid::new_v4(),
+            reference: "U1".to_string(),
+            value: String::new(),
+            footprint_id: "QFP-test".to_string(),
+            position: Point::new(10.0, 10.0),
+            rotation: 0.0,
+            layer: "Top Layer".to_string(),
+            locked: false,
+            pads: vec![Pad {
+                uuid: Uuid::new_v4(),
+                number: "1".to_string(),
+                pad_type: PadType::Smd,
+                shape: PadShape::Rect,
+                position: Point::new(10.0, 10.0),
+                size: Point::new(2.0, 2.0),
+                drill: None,
+                layers: vec!["Top Layer".to_string()],
+                net: None,
+                roundrect_ratio: 0.0,
+            }],
+            graphics: Vec::new(),
+            properties: Vec::new(),
+            bodies: Vec::new(),
+        });
+        for (x, y) in [(10.0, 10.0), (50.0, 50.0)] {
+            board.vias.push(Via {
+                uuid: Uuid::new_v4(),
+                position: Point::new(x, y),
+                diameter: 0.6,
+                drill: 0.3,
+                layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
+                net: 0,
+                via_type,
+                via_span: None,
+            });
+        }
+        board
+    };
+
+    let count_vippo = |cm: &ConstraintManager, board: &PcbBoard| {
+        cm.run_drc(board)
+            .iter()
+            .filter(|v| v.violation_type == RuleViolationType::ViaInPadViolation)
+            .count()
+    };
+
+    // 1. Default (standard_default) policy is Allowed: through vias
+    //    inside pads pass — the permissive pre-P20 behaviour.
+    let cm = ConstraintManager::standard_default();
+    assert_eq!(
+        count_vippo(&cm, &board_with(ViaType::Through)),
+        0,
+        "Allowed policy must not flag via-in-pad"
+    );
+
+    // 2. HDI preset (RequireFilled): a Through via inside the pad is
+    //    flagged (exactly one — the outside-pad via never is); the
+    //    filled VIPPO microvia passes.
+    let cm = ConstraintManager::hdi_advanced_default();
+    assert_eq!(
+        count_vippo(&cm, &board_with(ViaType::Through)),
+        1,
+        "RequireFilled must flag the through via inside the pad (and only it)"
+    );
+    assert_eq!(
+        count_vippo(&cm, &board_with(ViaType::Micro)),
+        0,
+        "filled VIPPO (Micro) via must pass RequireFilled"
+    );
+
+    // 3. Refuse: any via inside a pad is flagged, any type.
+    let mut cm = ConstraintManager::new();
+    cm.add_rule(DesignRule::ViaInPad(ViaInPadRule {
+        scope: RuleScope::Global,
+        policy: ViaInPadPolicy::Refuse,
+    }));
+    assert_eq!(
+        count_vippo(&cm, &board_with(ViaType::Blind)),
+        1,
+        "Refuse must flag the via inside the pad"
+    );
+
+    // 4. Scope resolution: a net-class-scoped Refuse overrides the
+    //    global Allowed default for that class only.
+    let mut cm = ConstraintManager::new();
+    cm.add_rule(DesignRule::ViaInPad(ViaInPadRule {
+        scope: RuleScope::Global,
+        policy: ViaInPadPolicy::Allowed,
+    }));
+    cm.add_rule(DesignRule::ViaInPad(ViaInPadRule {
+        scope: RuleScope::NetClass("HDI".to_string()),
+        policy: ViaInPadPolicy::Refuse,
+    }));
+    assert_eq!(
+        cm.resolve_via_in_pad_rule("SIG", None, None)
+            .map(|r| r.policy)
+            .unwrap_or(ViaInPadPolicy::Allowed),
+        ViaInPadPolicy::Allowed,
+        "global default applies to non-HDI nets"
+    );
+    assert_eq!(
+        cm.resolve_via_in_pad_rule("SIG", Some("HDI"), None)
+            .map(|r| r.policy),
+        Some(ViaInPadPolicy::Refuse),
+        "net-class scope overrides for HDI nets"
+    );
+}

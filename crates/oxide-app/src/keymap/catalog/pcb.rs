@@ -21,6 +21,57 @@ pub(super) const PCB: &[CommandMetadata] = &[
         flags: CommandFlags::NONE,
         ..CommandMetadata::DEFAULT
     },
+    // ── P19 — interactive length tuning (accordion/trombone) ──
+    // Altium's `Route → Interactive Length Tuning` family. Routes
+    // through `MenuMessage::RouteLengthTuning` (arms the canvas
+    // LengthTuning mode + tuning HUD; amplitude/pitch hotkeys 1–4).
+    CommandMetadata {
+        id: "start_length_tuning",
+        category: "modify",
+        label: "Start length tuning",
+        menu_label: Some("Interactive Length Tuning"),
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    // Altium's differential-pair routing: one drag emits both pair
+    // members with synthesised gap (impedance target via
+    // `set_net_target_diff_impedance`).
+    CommandMetadata {
+        id: "route_diff_pair",
+        category: "modify",
+        label: "Route differential pair",
+        menu_label: Some("Differential Pair"),
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    // P20 — teardrop generation (engine existed with no menu command;
+    // routes through `MenuMessage::RouteTeardrops`).
+    CommandMetadata {
+        id: "route_teardrops",
+        category: "modify",
+        label: "Route teardrops",
+        menu_label: Some("Teardrops"),
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::MUTATES,
+        ..CommandMetadata::DEFAULT
+    },
+    // P20 — via-type picker: cycles Through → Blind → Buried → Micro.
+    // The next canvas-placed via takes the selected type.
+    CommandMetadata {
+        id: "cycle_via_type",
+        category: "modify",
+        label: "Cycle via type",
+        menu_label: Some("Cycle Via Type"),
+        group: CommandGroup::Pcb,
+        enable: Enablement::RequiresDocument(DocumentKind::Pcb),
+        flags: CommandFlags::NONE,
+        ..CommandMetadata::DEFAULT
+    },
     // ── Phase 2.3 Altium parity bindings ──
     // Altium `P V` Place Via. Routes through the existing
     // `MenuMessage::PlacePcbVia` handler (arms the canvas via tool).
