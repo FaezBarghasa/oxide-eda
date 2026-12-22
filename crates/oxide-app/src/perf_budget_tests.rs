@@ -85,6 +85,25 @@ fn spine_board() -> PcbBoard {
                     number: "2".to_string(),
                     pad_type: PadType::Smd,
                     shape: PadShape::Rect,
+                    uuid: Uuid::new_v4(),
+                    number: "1".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::Rect,
+                    position: Point::new(0.0, 0.0),
+                    size: Point::new(1.0, 1.0),
+                    drill: None,
+                    layers: vec!["TopCopper".to_string()],
+                    net: Some(PadNet {
+                        number: net,
+                        name: board.nets[(net - 1) as usize].name.clone(),
+                    }),
+                    roundrect_ratio: 0.0,
+                },
+                Pad {
+                    uuid: Uuid::new_v4(),
+                    number: "2".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::Rect,
                     position: Point::new(2.0, 0.0),
                     size: Point::new(1.0, 1.0),
                     drill: None,
@@ -98,6 +117,7 @@ fn spine_board() -> PcbBoard {
             ],
             graphics: Vec::new(),
             bodies: Vec::new(),
+                    testpoint: Default::default(),
         });
     }
     board.vias = vec![
@@ -109,6 +129,8 @@ fn spine_board() -> PcbBoard {
             layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
             net: 1,
             via_type: ViaType::Through,
+            back_drill_depth_um: None,
+            via_type: ViaType::Through,
             via_span: None,
         },
         Via {
@@ -118,6 +140,8 @@ fn spine_board() -> PcbBoard {
             drill: 0.3,
             layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
             net: 2,
+            via_type: ViaType::Through,
+            back_drill_depth_um: None,
             via_type: ViaType::Through,
             via_span: None,
         },

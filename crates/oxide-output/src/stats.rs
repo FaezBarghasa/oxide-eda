@@ -104,6 +104,7 @@ mod tests {
                 layers: vec!["F.Cu".into(), "B.Cu".into()],
                 net: 0,
                 via_type: Default::default(),
+                back_drill_depth_um: None,
                 via_span: None,
             }],
             ..PcbBoard::default()

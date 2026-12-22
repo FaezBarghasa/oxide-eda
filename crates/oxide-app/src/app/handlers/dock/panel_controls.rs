@@ -939,6 +939,8 @@ impl Oxide {
                             // P20 — the via-type picker decides the
                             // placed via's type (default Through).
                             via_type: self.interaction_state.via_type,
+                            back_drill_depth_um: None,
+                            via_type: self.interaction_state.via_type,
                             via_span: None,
                         },
                     });
@@ -1647,6 +1649,25 @@ impl Oxide {
                                 .pads
                                 .iter()
                                 .map(|pad| oxide_types::pcb::Pad {
+                                    uuid: uuid::Uuid::new_v4(),
+                                    number: pad.number.clone(),
+                                    pad_type: match pad.kind {
+                                        oxide_library::PadKind::Tht => {
+                                            oxide_types::pcb::PadType::Thru
+                                        }
+                                        oxide_library::PadKind::NptHole => {
+                                            oxide_types::pcb::PadType::NpThru
+                                        }
+                                        oxide_library::PadKind::ConnectorPad => {
+                                            oxide_types::pcb::PadType::Connect
+                                        }
+                                        _ => oxide_types::pcb::PadType::Smd,
+                                    },
+                                    shape: match pad.shape {
+                                        oxide_library::PadShape::Rect => {
+                                            oxide_types::pcb::PadShape::Rect
+                                        }
+                                        oxide_library::PadShape::Round => {
                                     uuid: uuid::Uuid::new_v4(),
                                     number: pad.number.clone(),
                                     pad_type: match pad.kind {

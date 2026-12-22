@@ -23,6 +23,25 @@ impl Oxide {
             .cloned()
     }
 
+    /// P1 #1 — sync the selected PCB via for the Properties panel's
+    /// via-properties branch (back-drill depth, type, span): the
+    /// FIRST selected via of the active board, mirroring
+    /// [`compute_selected_footprint`]. `None` when no PCB is active
+    /// or nothing selected.
+    fn compute_selected_via(&self) -> Option<oxide_types::pcb::Via> {
+        let engine = self.active_pcb_engine()?;
+        let sel = engine
+            .selected_items()
+            .iter()
+            .find(|s| s.kind == oxide_engine::SelectedPcbKind::Via)?;
+        engine
+            .board()
+            .vias
+            .iter()
+            .find(|v| v.uuid == sel.uuid)
+            .cloned()
+    }
+
     /// [`crate::panels::LibraryRowDetail`] the Properties panel
     /// renders. Returns `None` for any other active tab kind, or
     /// when the browser tab has no row selected.
@@ -537,6 +556,7 @@ impl Oxide {
             selected_uuid,
             selected_kind,
             selected_footprint: self.compute_selected_footprint(),
+            selected_via: self.compute_selected_via(),
             selection_info,
             drawing_edit_buf,
             drawing_edit_buf_for,
@@ -759,28 +779,47 @@ impl Oxide {
         }
     }
 
-    /// S4.8 — testpoint candidates: every `Connect`/`Thru` pad on the
-    /// active board, as manager rows.
+    /// S4.8 + P1 #9 — testpoint candidates for the Testpoint Manager.
+    /// When any pad on the board carries an explicit testpoint
+    /// attribute (the Properties-panel cycle), exactly those pads are
+    /// listed; otherwise the panel falls back to its `PadType::
+    /// Connect`/`Thru` heuristic so unattributed boards still surface
+    /// candidates.
     fn compute_testpoints(&self) -> Vec<crate::panels::testpoint_manager::TestpointEntry> {
         let Some(engine) = self.active_pcb_engine() else {
             return Vec::new();
         };
         let board = engine.board();
+        let has_attribute = board.footprints.iter().any(|fp| {
+            fp.pads
+                .iter()
+                .any(|p| !matches!(p.testpoint, oxide_types::pcb::TestpointKind::None))
+        });
         let mut rows = Vec::new();
         for fp in &board.footprints {
             for pad in &fp.pads {
-                let is_candidate = matches!(
-                    pad.pad_type,
-                    oxide_types::pcb::PadType::Connect | oxide_types::pcb::PadType::Thru
-                );
-                if !is_candidate {
+                let candidate = if has_attribute {
+                    !matches!(pad.testpoint, oxide_types::pcb::TestpointKind::None)
+                } else {
+                    matches!(
+                        pad.pad_type,
+                        oxide_types::pcb::PadType::Connect | oxide_types::pcb::PadType::Thru
+                    )
+                };
+                if !candidate {
                     continue;
                 }
+                let kind = if has_attribute {
+                    pad.testpoint.label().to_string()
+                } else {
+                    format!("{:?}", pad.pad_type)
+                };
                 rows.push(crate::panels::testpoint_manager::TestpointEntry {
                     reference: fp.reference.clone(),
                     pad_number: pad.number.clone(),
                     net: pad.net.as_ref().map(|n| n.name.clone()).unwrap_or_default(),
                     uuid: pad.uuid,
+                    kind,
                 });
             }
         }

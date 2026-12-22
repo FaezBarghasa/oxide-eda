@@ -250,6 +250,7 @@ impl RoomManager {
                             net: src_via.net,
                             via_type: src_via.via_type,
                             via_span: src_via.via_span,
+                            back_drill_depth_um: src_via.back_drill_depth_um,
                         });
                     }
                 }

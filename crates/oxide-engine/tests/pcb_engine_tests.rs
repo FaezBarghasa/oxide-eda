@@ -97,6 +97,8 @@ fn test_pcb_engine_routing_segments_and_vias() {
         layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
+        via_type: ViaType::Through,
         via_span: None,
     };
 

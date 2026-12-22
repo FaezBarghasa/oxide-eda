@@ -506,6 +506,7 @@ fn test_batch_drc_evaluation() {
         net: 1,
         via_type: oxide_types::pcb::ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     });
     board.vias.push(oxide_types::pcb::Via {
         uuid: uuid::Uuid::new_v4(),
@@ -516,6 +517,7 @@ fn test_batch_drc_evaluation() {
         net: 2,
         via_type: oxide_types::pcb::ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     });
 
     let violations = cm.run_drc(&board);
@@ -780,6 +782,7 @@ fn test_d9_net_tie_exempts_tied_nets_from_clearance_violations() {
                     name: "AGND".into(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: oxide_types::pcb::TestpointKind::None,
             },
             oxide_types::pcb::Pad {
                 uuid: uuid::Uuid::new_v4(),
@@ -795,6 +798,7 @@ fn test_d9_net_tie_exempts_tied_nets_from_clearance_violations() {
                     name: "DGND".into(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: oxide_types::pcb::TestpointKind::None,
             },
         ],
         graphics: vec![],
@@ -837,6 +841,7 @@ fn test_hdi_via_style_and_aspect_ratio_rules() {
         net: 1,
         via_type: ViaType::Micro,
         via_span: None,
+        back_drill_depth_um: None,
     });
 
     let violations = cm.run_drc(&board);
@@ -955,6 +960,7 @@ fn test_rayon_parallel_drc_equivalence_and_speedup() {
             layers: vec!["Top Layer".into(), "Bottom Layer".into()],
             via_type: oxide_types::pcb::ViaType::Through,
             via_span: None,
+            back_drill_depth_um: None,
         });
     }
 
@@ -1037,6 +1043,7 @@ fn test_incremental_vs_full_drc_randomized_property_equivalence() {
             layers: vec!["Top Layer".into(), "Bottom Layer".into()],
             via_type: oxide_types::pcb::ViaType::Through,
             via_span: None,
+            back_drill_depth_um: None,
         });
     }
 
@@ -1141,6 +1148,7 @@ fn test_via_in_pad_vippo_policy() {
                 layers: vec!["Top Layer".to_string()],
                 net: None,
                 roundrect_ratio: 0.0,
+                testpoint: oxide_types::pcb::TestpointKind::None,
             }],
             graphics: Vec::new(),
             properties: Vec::new(),
@@ -1156,6 +1164,7 @@ fn test_via_in_pad_vippo_policy() {
                 net: 0,
                 via_type,
                 via_span: None,
+                back_drill_depth_um: None,
             });
         }
         board

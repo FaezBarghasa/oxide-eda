@@ -34,6 +34,25 @@ pub struct EditorPad {
     pub drill_diameter_mm: Option<f64>,
     /// v0.20 — Altium-parity pad-stack overrides.
     pub stack: PadStackUi,
+    pub number: String,
+    pub position_mm: (f64, f64),
+    pub size_mm: (f64, f64),
+    pub kind: PadKind,
+    pub shape: PadShape,
+    /// Layers the pad lives on — first entry is treated as the
+    /// primary layer for hit-test/visibility gating.
+    pub layers: Vec<LayerId>,
+    /// v0.15 — bidirectional sketch ↔ pads link.
+    pub sketch_entity_id: Option<oxide_sketch::id::SketchEntityId>,
+    /// v0.16 — outline-corner Points minted when the pad enters Sketch
+    /// mode. Order: `[ne, se, sw, nw]`. Construction-flagged.
+    pub corner_entity_ids: Option<[oxide_sketch::id::SketchEntityId; 4]>,
+    /// v0.16.6 — pad rotation in degrees.
+    pub rotation_deg: f64,
+    /// v0.18.12 — drill diameter (mm) for through-hole / NPT pads.
+    pub drill_diameter_mm: Option<f64>,
+    /// v0.20 — Altium-parity pad-stack overrides.
+    pub stack: PadStackUi,
     /// v0.20 — top-side surface treatment.
     pub feature_top: PadFeature,
     /// v0.20 — bottom-side surface treatment.
@@ -103,6 +122,25 @@ impl Default for PadStackUi {
 }
 
 impl EditorPad {
+    pub fn new_default(number: String, position_mm: (f64, f64)) -> Self {
+        Self {
+            number,
+            position_mm,
+            size_mm: (NEW_PAD_SIZE_MM, NEW_PAD_SIZE_MM),
+            kind: PadKind::Smd,
+            shape: PadShape::Rect,
+            layers: vec![
+                LayerId::new("F.Cu"),
+                LayerId::new("F.Mask"),
+                LayerId::new("F.Paste"),
+            ],
+            sketch_entity_id: None,
+            corner_entity_ids: None,
+            rotation_deg: 0.0,
+            drill_diameter_mm: None,
+            stack: PadStackUi::default(),
+            feature_top: PadFeature::None,
+            feature_bottom: PadFeature::None,
     pub fn new_default(number: String, position_mm: (f64, f64)) -> Self {
         Self {
             number,
@@ -353,8 +391,28 @@ impl EditorPad {
         let drill = self.drill_diameter_mm.map(|d| oxide_library::Drill {
             diameter: d,
             slot_length: None,
+        testpoint: Default::default(),
         });
         Pad {
+            number: self.number.clone(),
+            kind: self.kind,
+            shape: self.shape.clone(),
+            size: [self.size_mm.0, self.size_mm.1],
+            position: [self.position_mm.0, self.position_mm.1],
+            rotation: self.rotation_deg,
+            layers: self.layers.clone(),
+            drill,
+            solder_mask_margin: None,
+            paste_margin: None,
+            template: self.template.clone(),
+            template_library: self.template_library.clone(),
+            paste_margin_top: self.stack.paste_margin_top,
+            paste_margin_bottom: self.stack.paste_margin_bottom,
+            paste_enabled_top: self.stack.paste_enabled_top,
+            paste_enabled_bottom: self.stack.paste_enabled_bottom,
+            mask_margin_top: self.stack.mask_margin_top,
+            mask_margin_bottom: self.stack.mask_margin_bottom,
+            mask_tented_top: self.stack.mask_tented_top,
             number: self.number.clone(),
             kind: self.kind,
             shape: self.shape.clone(),

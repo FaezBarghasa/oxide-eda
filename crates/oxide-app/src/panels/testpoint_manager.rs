@@ -1,9 +1,11 @@
 //! S4.8 (seamless-UX plan) — the **Testpoint Manager** panel. AD's
 //! `adding-testpoints.md` flow: every testpoint candidate on the board
-//! in one list, click → select + camera focus. Oxide carries testpoint
-//! candidates as `PadType::Connect` / `Thru` pads; this panel is the
-//! manager surface over them (a dedicated pad testpoint *attribute*
-//! lands with the S5 object work).
+//! in one list, click → select + camera focus. P1 #9 landed the
+//! dedicated pad testpoint *attribute* (`Pad::testpoint`, cycled from
+//! the Properties panel): when any pad carries one, exactly those pads
+//! are listed; otherwise the panel falls back to its `PadType::
+//! Connect`/`Thru` heuristic so unattributed boards still surface
+//! candidates.
 
 use iced::widget::{Column, Space, button, container, row, scrollable, text};
 use iced::{Element, Length};
@@ -24,6 +26,9 @@ pub struct TestpointEntry {
     pub net: String,
     /// Pad uuid for select + focus.
     pub uuid: uuid::Uuid,
+    /// Testpoint kind label ("Connect" / "Thru" from the explicit
+    /// attribute, or the `PadType` when falling back to the heuristic).
+    pub kind: String,
 }
 
 /// Render the Testpoint Manager panel.
@@ -49,8 +54,9 @@ pub fn view_testpoint_manager<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg
     if ctx.testpoints.is_empty() {
         col = col.push(
             text(
-                "No testpoint candidates — open a PCB document; \
-                 Connect/Thru pads become rows here.",
+                "No testpoint candidates — open a PCB document, then \
+                 mark pads via Properties ▸ Testpoint (or rely on the \
+                 Connect/Thru pad-type heuristic).",
             )
             .size(10)
             .color(muted),
@@ -65,6 +71,7 @@ pub fn view_testpoint_manager<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg
                 text(format!("{}·{}", entry.reference, entry.pad_number))
                     .size(10)
                     .color(primary),
+                text(format!("[{}]", entry.kind)).size(9).color(accent),
                 Space::new().width(Length::Fill),
                 text(if entry.net.is_empty() {
                     "—".to_string()

@@ -35,6 +35,7 @@ fn test_d11_teardrop_generation_drc_and_cam_export() {
             name: "VCC".to_string(),
         }),
         roundrect_ratio: 0.0,
+        testpoint: Default::default(),
     };
 
     let fp = Footprint {
@@ -61,6 +62,8 @@ fn test_d11_teardrop_generation_drc_and_cam_export() {
         drill: 0.3,
         layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
         net: 1,
+        via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_type: ViaType::Through,
         via_span: None,
     });

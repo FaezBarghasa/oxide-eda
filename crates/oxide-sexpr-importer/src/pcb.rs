@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use oxide_types::pcb::{
     DrillDef, Footprint, LayerDef, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard, Point,
-    Segment, Via, ViaType, Zone,
+    Segment, TestpointKind, Via, ViaType, Zone,
 };
 use uuid::Uuid;
 
@@ -252,6 +252,7 @@ fn parse_pad(node: &SExpr) -> Pad {
         layers,
         net,
         roundrect_ratio,
+        testpoint: TestpointKind::None,
     }
 }
 
@@ -321,6 +322,7 @@ fn parse_via(node: &SExpr) -> Option<Via> {
         net,
         via_type: ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     })
 }
 

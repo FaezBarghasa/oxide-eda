@@ -51,6 +51,7 @@ fn chamfered_repro_pad() -> EditorPad {
             top_right: true,
             ..Default::default()
         },
+    testpoint: Default::default(),
     };
     pad
 }
@@ -455,6 +456,25 @@ fn translating_a_chamfered_pad_carries_its_chamfer_anchor_with_it() {
         &mut app,
         &path,
         FootprintEditorMsg::MovePad {
+            idx: 0,
+            x_mm: 5.0,
+            y_mm: 3.0,
+        },
+    );
+
+    let editor = app.document_state.footprint_editors.get(&path).unwrap();
+    let pad = &editor.state.pads[0];
+    assert_eq!(
+        pad.position_mm,
+        (5.0, 3.0),
+        "pre-condition: the pad moved to (5, 3)"
+    );
+    let sketch = editor.primitive().sketch.as_ref().expect("sketch present");
+
+    let anchor = sidecar_point(sketch, pad, "chamfer_ne_anchor1");
+    assert!(
+        (anchor.0 - 5.75).abs() < 1e-9 && (anchor.1 - 2.5).abs() < 1e-9,
+        "the NE chamfer anchor must ride the (+5, +3) translation to (5.75, 2.5). Got \
             idx: 0,
             x_mm: 5.0,
             y_mm: 3.0,

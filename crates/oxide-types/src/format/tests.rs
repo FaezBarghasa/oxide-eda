@@ -420,6 +420,7 @@ fn snxpcb_round_trip_with_data() {
             name: "VCC".into(),
         }),
         roundrect_ratio: 0.25,
+        testpoint: crate::pcb::TestpointKind::None,
     };
     let pad2 = Pad {
         uuid: Uuid::parse_str("0192a8c0-0011-7000-8000-000000000002").unwrap(),
@@ -435,6 +436,7 @@ fn snxpcb_round_trip_with_data() {
             name: "GND".into(),
         }),
         roundrect_ratio: 0.25,
+        testpoint: crate::pcb::TestpointKind::None,
     };
 
     let footprint = Footprint {
@@ -494,6 +496,7 @@ fn snxpcb_round_trip_with_data() {
         layers: vec!["TopCopper".into(), "BottomCopper".into()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_span: None,
     });
 

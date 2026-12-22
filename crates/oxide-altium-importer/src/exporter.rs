@@ -871,6 +871,7 @@ mod tests {
                         name: "GND".into(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: oxide_types::pcb::TestpointKind::None,
                 },
                 Pad {
                     uuid: Uuid::new_v4(),
@@ -886,6 +887,7 @@ mod tests {
                         name: "VCC".into(),
                     }),
                     roundrect_ratio: 0.25,
+                    testpoint: oxide_types::pcb::TestpointKind::None,
                 },
             ],
             graphics: Vec::new(),

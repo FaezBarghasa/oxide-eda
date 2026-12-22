@@ -48,6 +48,25 @@ fn open_board() -> Oxide {
         uuid: Uuid::new_v4(),
         reference: "U1".to_string(),
         value: "BGA".to_string(),
+            uuid: Uuid::new_v4(),
+            number: (i + 1).to_string(),
+            pad_type: PadType::Smd,
+            shape: PadShape::Rect,
+            position: Point::new(-3.0 + (i % 4) as f64 * 2.0, -1.0 + (i / 4) as f64 * 2.0),
+            size: Point::new(0.8, 0.8),
+            drill: None,
+            layers: vec!["TopCopper".to_string()],
+            net: Some(PadNet {
+                number: 1,
+                name: "DQ0".to_string(),
+            }),
+            roundrect_ratio: 0.0,
+        })
+        .collect();
+    board.footprints = vec![Footprint {
+        uuid: Uuid::new_v4(),
+        reference: "U1".to_string(),
+        value: "BGA".to_string(),
         footprint_id: "Package_BGA:BGA-8".to_string(),
         position: Point::new(30.0, 22.0),
         rotation: 0.0,
@@ -66,6 +85,8 @@ fn open_board() -> Oxide {
         drill: 0.3,
         layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
         net: 1,
+        via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_type: ViaType::Through,
         via_span: None,
     }];

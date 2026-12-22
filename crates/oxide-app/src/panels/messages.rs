@@ -656,6 +656,12 @@ pub enum PanelMsg {
     /// footprint (Altium's cross-probe: clicking the object's
     /// identity header focuses it in the design space).
     FocusSelectedFootprint(uuid::Uuid),
+    /// P1 #9 — cycle the testpoint attribute (None → Connect → Thru
+    /// → None) of every pad in the selected footprint. AD marks
+    /// testpoint pads explicitly (`adding-testpoints.md`); this is
+    /// the Properties-panel surface that writes the attribute the
+    /// Testpoint Manager panel reads.
+    CycleFootprintTestpoint(uuid::Uuid),
     /// Toggle a symbol's mirror_x.
     ToggleSymbolMirrorX(uuid::Uuid),
     /// Toggle a symbol's mirror_y.

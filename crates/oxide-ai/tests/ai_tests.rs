@@ -137,6 +137,7 @@ fn test_co_layout_write_path_is_rule_validated_and_deterministic() {
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
+            testpoint: Default::default(),
     });
 
     // (a) Rule check: every diff item carries a validation string, and

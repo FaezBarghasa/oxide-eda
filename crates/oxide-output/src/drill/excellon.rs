@@ -209,6 +209,7 @@ mod tests {
             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
             net: 1,
             via_type: ViaType::Through,
+            back_drill_depth_um: None,
             via_span: None,
         });
 

@@ -41,6 +41,7 @@ fn create_sample_board() -> PcbBoard {
         layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_span: None,
     });
 
@@ -72,6 +73,7 @@ fn create_sample_board() -> PcbBoard {
         layers: vec!["F.Cu".to_string()],
         net: None,
         roundrect_ratio: 0.0,
+        testpoint: oxide_types::pcb::TestpointKind::None,
     });
 
     // Through-hole Pad
@@ -89,6 +91,7 @@ fn create_sample_board() -> PcbBoard {
         layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
         net: None,
         roundrect_ratio: 0.0,
+        testpoint: oxide_types::pcb::TestpointKind::None,
     });
 
     // Silkscreen outline on footprint

@@ -143,6 +143,7 @@ mod tests {
             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
             net: 0,
             via_type: oxide_types::pcb::ViaType::Through,
+            back_drill_depth_um: None,
             via_span: None,
         });
         board.vias.push(Via {
@@ -153,6 +154,7 @@ mod tests {
             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
             net: 0,
             via_type: oxide_types::pcb::ViaType::Through,
+            back_drill_depth_um: None,
             via_span: None,
         });
 
@@ -185,6 +187,7 @@ mod tests {
             layers: vec!["*.Cu".to_string()],
             net: None,
             roundrect_ratio: 0.0,
+            testpoint: oxide_types::pcb::TestpointKind::None,
         });
         board.footprints.push(fp);
 

@@ -331,6 +331,7 @@ mod tests {
                     name: "GND".to_string(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: oxide_types::pcb::TestpointKind::None,
             }],
             graphics: vec![],
             properties: vec![],
@@ -360,6 +361,7 @@ mod tests {
                     name: "GND".to_string(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: oxide_types::pcb::TestpointKind::None,
             }],
             graphics: vec![],
             properties: vec![],
@@ -399,6 +401,7 @@ mod tests {
             layers: vec!["TopCopper".to_string(), "In1.GND".to_string()],
             net: 1,
             via_type: oxide_types::pcb::ViaType::Through,
+            back_drill_depth_um: None,
             via_span: None,
         });
         board.segments.push(oxide_types::pcb::Segment {

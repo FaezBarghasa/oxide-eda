@@ -103,6 +103,8 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                         layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
                         net: net.number,
                         via_type: ViaType::Through,
+                        back_drill_depth_um: None,
+                        via_type: ViaType::Through,
                         via_span: None,
                     }));
                     count += 1;
@@ -161,6 +163,25 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
                     number: "2".to_string(),
                     pad_type: PadType::Smd,
                     shape: PadShape::RoundRect,
+                    uuid: Uuid::new_v4(),
+                    number: "1".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::RoundRect,
+                    position: Point::new(-0.5, 0.0),
+                    size: Point::new(0.6, 0.6),
+                    drill: None,
+                    layers: vec!["F.Cu".to_string()],
+                    net: Some(PadNet {
+                        number: 1,
+                        name: "VCC".to_string(),
+                    }),
+                    roundrect_ratio: 0.25,
+                },
+                Pad {
+                    uuid: Uuid::new_v4(),
+                    number: "2".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::RoundRect,
                     position: Point::new(0.5, 0.0),
                     size: Point::new(0.6, 0.6),
                     drill: None,
@@ -174,6 +195,7 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
             ],
             graphics: Vec::new(),
             bodies: Vec::new(),
+                    testpoint: Default::default(),
         };
         operations.push(CoLayoutOp::AddFootprint(cap_fp));
         operations.push(CoLayoutOp::AddVia(Via {
@@ -183,6 +205,8 @@ pub fn plan_operation(prompt: &str, board: &PcbBoard) -> CoLayoutProposal {
             drill: 0.25,
             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
             net: 2,
+            via_type: ViaType::Through,
+            back_drill_depth_um: None,
             via_type: ViaType::Through,
             via_span: None,
         }));
@@ -281,6 +305,7 @@ mod tests {
             }],
             graphics: vec![],
             bodies: Vec::new(),
+                testpoint: Default::default(),
         });
 
         let fanout = plan_operation("Fanout BGA U1 with 0.2mm tracks", &board);

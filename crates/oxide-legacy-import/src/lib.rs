@@ -116,6 +116,7 @@ fn pad(number: &str, position: Point, size: f64) -> Pad {
         layers: Vec::new(),
         net: None,
         roundrect_ratio: 0.0,
+        testpoint: oxide_types::pcb::TestpointKind::None,
     }
 }
 

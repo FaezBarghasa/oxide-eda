@@ -114,6 +114,32 @@ impl Oxide {
                     self.interaction_state.pcb_canvas.clear_content_cache();
                 }
             }
+            crate::panels::PanelMsg::CycleFootprintTestpoint(uuid) => {
+                // P1 #9 — cycle the testpoint attribute of every pad
+                // in the footprint (None → Connect → Thru → None).
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    let next = fp
+                        .pads
+                        .first()
+                        .map(|p| p.testpoint.next())
+                        .unwrap_or(oxide_types::pcb::TestpointKind::Connect);
+                    for pad in fp.pads.iter_mut() {
+                        pad.testpoint = next;
+                    }
+                    crate::diagnostics::log_info(format!(
+                        "Testpoint: {} pads of {} marked {:?}.",
+                        fp.pads.len(),
+                        fp.reference,
+                        next
+                    ));
+                }
+            }
             crate::panels::PanelMsg::ToggleSymbolMirrorX(uuid) => {
                 self.apply_engine_command(
                     oxide_engine::Command::MirrorSelection {

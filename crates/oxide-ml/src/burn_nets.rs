@@ -669,6 +669,7 @@ mod tests {
                 name: format!("NET{net}"),
             }),
             roundrect_ratio: 0.0,
+            testpoint: oxide_types::pcb::TestpointKind::None,
         };
         let mut board = PcbBoard::default();
         board.footprints.push(Footprint {

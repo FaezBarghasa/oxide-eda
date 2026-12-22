@@ -31,6 +31,10 @@ pub fn view_active_bom<'a>(
     col = col.push(separator(&ctx.tokens));
 
     let mut total_cost = 0.0_f64;
+    let mut healthy_n = 0usize;
+    let mut review_n = 0usize;
+    let mut no_stock_n = 0usize;
+    let mut no_choice_n = 0usize;
     for item in items {
         let preferred = item.preferred_choice();
         let (mpn, stock, price, rank_label) = match preferred {
@@ -45,10 +49,19 @@ pub fn view_active_bom<'a>(
             }
             None => ("Unassigned", 0, 0.0, "Unranked".to_string()),
         };
-        // F4 health column: the verdict's label + semantic token
-        // colour — never colour alone (WCAG 1.4.1), never a unicode
-        // pictograph (A5 convention).
         let health = item.health();
+        match health {
+            BomHealth::Healthy => healthy_n += 1,
+            BomHealth::ReviewLifecycle => review_n += 1,
+            BomHealth::NoStock => no_stock_n += 1,
+            BomHealth::NoChoices => no_choice_n += 1,
+        }
+        let alt_count = item.choices.len().saturating_sub(1);
+        let alt_badge = if alt_count > 0 {
+            format!(" (+{alt_count} alt)")
+        } else {
+            String::new()
+        };
         let health_color = match health {
             BomHealth::Healthy => theme_ext::success_color(&ctx.tokens),
             BomHealth::ReviewLifecycle => theme_ext::warning_color(&ctx.tokens),
@@ -61,7 +74,7 @@ pub fn view_active_bom<'a>(
                     .size(10)
                     .color(dna::TEXT_PRIMARY),
                 Space::new().width(Length::Fill),
-                text(format!("{mpn} [{rank_label}] {stock}pcs ${price:.3}"))
+                text(format!("{mpn} [{rank_label}]{alt_badge} {stock}pcs ${price:.3}"))
                     .size(9)
                     .color(dna::TEXT_MUTED_AA),
                 Space::new().width(6).height(Length::Shrink),
@@ -74,9 +87,19 @@ pub fn view_active_bom<'a>(
 
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text(format!("Board Unit Cost: ${total_cost:.2}"))
-            .size(10)
-            .color(dna::ACCENT_OXIDE),
+        row![
+            text(format!("Board Unit Cost: ${total_cost:.2}"))
+                .size(10)
+                .color(dna::ACCENT_OXIDE),
+            Space::new().width(Length::Fill),
+            text(format!(
+                "Lines: {}  OK:{healthy_n}  Rev:{review_n}  OOS:{no_stock_n}  None:{no_choice_n}",
+                items.len()
+            ))
+            .size(9)
+            .color(dna::TEXT_MUTED_AA),
+        ]
+        .align_y(iced::Alignment::Center),
     );
     col.into()
 }

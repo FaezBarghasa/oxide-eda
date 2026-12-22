@@ -134,6 +134,8 @@ fn test_phase4_daily_workflow_end_to_end_on_t2() {
         layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
         net: 10,
         via_type: oxide_types::pcb::ViaType::Through,
+        back_drill_depth_um: None,
+        via_type: oxide_types::pcb::ViaType::Through,
         via_span: None,
     });
     board.segments.push(oxide_types::pcb::Segment {

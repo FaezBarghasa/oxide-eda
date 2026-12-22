@@ -204,6 +204,21 @@ fn view_selected_footprint_properties<'a>(
         action_btn("Delete", PanelMsg::DeleteFootprintCmd(uuid)),
     ]);
 
+    // P1 #9 — testpoint attribute (AD `adding-testpoints.md`). Shows
+    // the current attribute and cycles None → Connect → Thru → None
+    // across every pad of the footprint; the Testpoint Manager panel
+    // lists the marked pads.
+    let tp_label = fp
+        .pads
+        .first()
+        .map(|p| p.testpoint.label().to_string())
+        .unwrap_or_else(|| "—".to_string());
+    col = col.push(row![
+        text("Testpoint").size(11).color(muted),
+        Space::new().width(Length::Fill),
+        action_btn(tp_label, PanelMsg::CycleFootprintTestpoint(uuid)),
+    ]);
+
     // Pad table — # / Type / Shape / Size / Drill / Net.
     col = col.push(section_title("Pads", &ctx.tokens));
     let header = |label: &str| -> Element<'_, PanelMsg> {
@@ -271,6 +286,99 @@ fn view_selected_footprint_properties<'a>(
     container(col).width(Length::Fill).into()
 }
 
+/// P1 #1 — the Properties panel's **via branch**: the selected via's
+/// identity + placement + diameters + type/span + the COMMITTED
+/// back-drill depth written by Route ▸ Back-drill's geometry commit.
+/// Read-only (the engine owns via geometry); the value of the branch
+/// is that the committed stub removal is visible and survives
+/// save/reload — Altium's "selected = object properties".
+fn view_selected_via_properties<'a>(
+    v: &'a oxide_types::pcb::Via,
+    ctx: &'a PanelContext,
+) -> Element<'a, PanelMsg> {
+    let palette = PanelPalette::from_tokens(&ctx.tokens);
+    let PanelPalette {
+        muted,
+        primary,
+        input_bg,
+        input_bdr,
+        ..
+    } = palette;
+
+    let mut col = Column::new().spacing(4).padding(8).width(Length::Fill);
+    col = col.push(text("Via").size(12).color(primary));
+
+    col = col.push(section_title("Placement", &ctx.tokens));
+    col = col.push(form_input_row(
+        "X (mm)",
+        &format!("{:.3}", v.position.x),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_input_row(
+        "Y (mm)",
+        &format!("{:.3}", v.position.y),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+
+    col = col.push(section_title("Electrical", &ctx.tokens));
+    col = col.push(form_input_row(
+        "Net",
+        &format!("#{}", v.net),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_input_row(
+        "Diameter (mm)",
+        &format!("{:.3}", v.diameter),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_input_row(
+        "Drill (mm)",
+        &format!("{:.3}", v.drill),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+
+    col = col.push(section_title("Construction", &ctx.tokens));
+    col = col.push(form_input_row(
+        "Type",
+        &format!("{:?}", v.via_type),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_input_row(
+        "Span",
+        &match v.via_span {
+            Some(s) => format!("L{} → L{}", s.start_layer, s.end_layer),
+            None => "Full board".to_string(),
+        },
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_input_row(
+        "Back-drill depth",
+        &match v.back_drill_depth_um {
+            Some(d) => format!("{d:.0} µm"),
+            None => "not back-drilled".to_string(),
+        },
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+
+    col.into()
+}
+
 pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let palette = PanelPalette::from_tokens(&ctx.tokens);
     let PanelPalette {
@@ -323,6 +431,13 @@ pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             // placement + pad table instead of the board summary.
             if let Some(fp) = ctx.selected_footprint.as_ref() {
                 return view_selected_footprint_properties(fp, ctx);
+            }
+            // P1 #1 — selected via = via properties (Altium's
+            // "selected = object properties"): position, diameters,
+            // type, span and the COMMITTED back-drill depth written
+            // by Route ▸ Back-drill.
+            if let Some(v) = ctx.selected_via.as_ref() {
+                return view_selected_via_properties(v, ctx);
             }
             let mut pcb_col = column![
                 text("PCB Properties").size(12).color(primary),

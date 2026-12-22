@@ -196,6 +196,44 @@ pub struct PadNet {
 }
 
 // ---------------------------------------------------------------------------
+// Testpoint attribute (AD `adding-testpoints.md`)
+// ---------------------------------------------------------------------------
+
+/// A pad's testpoint attribute. AD marks testpoint pads explicitly;
+/// the Testpoint Manager panel lists every pad carrying one, falling
+/// back to its thru-hole heuristic when no attribute is set.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TestpointKind {
+    /// Not a testpoint (default).
+    #[default]
+    None,
+    /// Testpoint accessible on the component side only.
+    Connect,
+    /// Testpoint accessible from both sides (thru).
+    Thru,
+}
+
+impl TestpointKind {
+    /// Cycle None → Connect → Thru → None (Properties-panel button).
+    pub fn next(self) -> Self {
+        match self {
+            TestpointKind::None => TestpointKind::Connect,
+            TestpointKind::Connect => TestpointKind::Thru,
+            TestpointKind::Thru => TestpointKind::None,
+        }
+    }
+
+    /// Display label for panels / Properties.
+    pub fn label(self) -> &'static str {
+        match self {
+            TestpointKind::None => "None",
+            TestpointKind::Connect => "Connect",
+            TestpointKind::Thru => "Thru",
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Pad
 // ---------------------------------------------------------------------------
 
@@ -214,6 +252,11 @@ pub struct Pad {
     pub net: Option<PadNet>,
     #[serde(default)]
     pub roundrect_ratio: f64,
+    /// Testpoint attribute (P1 #9): `None` = not a testpoint. The
+    /// Testpoint Manager prefers explicitly-marked pads over its
+    /// thru-hole heuristic when any pad carries an attribute.
+    #[serde(default)]
+    pub testpoint: TestpointKind,
 }
 
 // ---------------------------------------------------------------------------
@@ -315,6 +358,13 @@ pub struct Via {
     pub via_type: ViaType,
     #[serde(default)]
     pub via_span: Option<ViaSpan>,
+    /// Committed back-drill depth in µm (P1 #1): `Some(depth)` means
+    /// the via stub above the deepest high-speed layer is removed to
+    /// this depth by an oversize drill. Written by Route ▸ Back-drill
+    /// (geometry commit) and surfaced read-only in the Properties
+    /// panel's via branch.
+    #[serde(default)]
+    pub back_drill_depth_um: Option<f64>,
 }
 
 fn default_via_type() -> ViaType {

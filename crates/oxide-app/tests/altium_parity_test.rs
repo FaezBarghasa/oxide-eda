@@ -156,6 +156,7 @@ fn dock_title_bar_pin_button_emits_undock() {
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
+            testpoint: Default::default(),
     });
     drop(app.update(Message::File(FileMsg::PcbOpenFinished {
         path: std::path::PathBuf::from("parity.snxpcb"),

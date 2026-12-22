@@ -351,7 +351,10 @@ fn parse_vias(records: &[AltiumRecord], board: &mut PcbBoard) {
             layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
             net,
             via_type,
+            back_drill_depth_um: None,
+            via_type,
             via_span,
+            back_drill_depth_um: None,
         });
     }
 }
@@ -503,6 +506,8 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
             layers: vec!["Multi-Layer".to_string()],
             net: None,
             roundrect_ratio: 0.0,
+            testpoint: Default::default(),
+            testpoint: Default::default(),
         };
 
         if let Some(fp) = board.footprints.last_mut() {
@@ -601,11 +606,31 @@ pub fn parse_pads(records: &[AltiumRecord], board: &mut PcbBoard) {
                         .filter(|s| !s.is_empty())
                         .unwrap_or(&format!("NET_{net_id}"))
                         .to_string(),
+            uuid: Uuid::now_v7(),
+            number: name,
+            pad_type,
+            shape,
+            position: Point::new(x, y),
+            size: Point::new(size_x, size_y),
+            drill: drill_def,
+            layers: vec![layer_str.to_string()],
+            // P25 write-back: NETNAME carries the real net name when
+            // the exporter wrote it; real Altium files fall back to
+            // the synthesised `NET_{id}` name (unchanged behaviour).
+            net: if net_id > 0 {
+                Some(oxide_types::pcb::PadNet {
+                    number: net_id,
+                    name: rec
+                        .get("NETNAME")
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(&format!("NET_{net_id}"))
+                        .to_string(),
                 })
             } else {
                 None
             },
             roundrect_ratio: ratio,
+            testpoint: Default::default(),
         };
 
         // Attach the pad to its owning footprint (FOOTPRINT key) when
@@ -671,7 +696,10 @@ fn parse_all_pcb_records(records: &[AltiumRecord], board: &mut PcbBoard) {
                 layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
                 net,
                 via_type: ViaType::Through,
+                back_drill_depth_um: None,
+                via_type: ViaType::Through,
                 via_span: None,
+                back_drill_depth_um: None,
             });
         }
     }
@@ -704,7 +732,10 @@ fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
                 layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
                 net: 0,
                 via_type: ViaType::Through,
+                back_drill_depth_um: None,
+                via_type: ViaType::Through,
                 via_span: None,
+                back_drill_depth_um: None,
             });
         }
         off += rec_len;

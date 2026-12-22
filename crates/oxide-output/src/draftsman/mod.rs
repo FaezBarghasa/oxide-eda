@@ -349,6 +349,7 @@ mod tests {
             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
             net: 0,
             via_type: oxide_types::pcb::ViaType::Through,
+            back_drill_depth_um: None,
             via_span: None,
         });
 

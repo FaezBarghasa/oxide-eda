@@ -39,6 +39,7 @@ fn smd_pad(net: u32) -> Pad {
             name: format!("NET{net}"),
         }),
         roundrect_ratio: 0.0,
+        testpoint: oxide_types::pcb::TestpointKind::None,
     }
 }
 

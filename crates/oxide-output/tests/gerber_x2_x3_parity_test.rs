@@ -76,6 +76,7 @@ fn build_manufacturing_test_board() -> PcbBoard {
             }),
             drill: None,
             roundrect_ratio: 0.0,
+            testpoint: oxide_types::pcb::TestpointKind::None,
         });
     }
     board.footprints.push(u1);
@@ -99,6 +100,7 @@ fn build_manufacturing_test_board() -> PcbBoard {
         layers: vec!["Top Layer".into(), "Bottom Layer".into()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_span: None,
     });
 

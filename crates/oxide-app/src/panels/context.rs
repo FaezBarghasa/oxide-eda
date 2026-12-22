@@ -128,6 +128,12 @@ pub struct PanelContext {
     /// from board properties to this object's properties + pad table
     /// when it is `Some` — Altium's "selected = object properties".
     pub selected_footprint: Option<oxide_types::pcb::Footprint>,
+    /// P1 #1 — the selected PCB via (the first selected via of the
+    /// active board). The Properties panel renders the via branch
+    /// (position / net / diameters / type / span / committed
+    /// back-drill depth) when it is `Some` and no footprint is
+    /// selected — Altium's "selected = object properties".
+    pub selected_via: Option<oxide_types::pcb::Via>,
     /// Description of the selected item (for single selection).
     pub selection_info: Vec<(String, String)>,
     /// Transient numeric-input buffers for the drawing properties

@@ -328,6 +328,7 @@ mod tests {
                         name: "GND".into(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: crate::pcb::TestpointKind::None,
                 }],
                 ..Footprint::default()
             }],
@@ -348,6 +349,7 @@ mod tests {
                 net: 1,
                 via_type: crate::pcb::ViaType::default(),
                 via_span: None,
+                back_drill_depth_um: None,
             }],
             zones: vec![Zone {
                 uuid: Uuid::new_v4(),

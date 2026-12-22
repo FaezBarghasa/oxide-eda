@@ -254,6 +254,7 @@ impl EcoEngine {
                             layers: vec!["TopCopper".to_string()],
                             net: None,
                             roundrect_ratio: 0.0,
+                            testpoint: oxide_types::pcb::TestpointKind::None,
                         });
                         synthetic_pads.push(oxide_types::pcb::Pad {
                             uuid: Uuid::new_v4(),
@@ -269,6 +270,7 @@ impl EcoEngine {
                             layers: vec!["TopCopper".to_string()],
                             net: None,
                             roundrect_ratio: 0.0,
+                            testpoint: oxide_types::pcb::TestpointKind::None,
                         });
                     }
 

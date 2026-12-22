@@ -85,6 +85,7 @@ fn create_deterministic_test_board() -> PcbBoard {
             name: "GND".to_string(),
         }),
         roundrect_ratio: 0.0,
+        testpoint: oxide_types::pcb::TestpointKind::None,
     };
     let pad2 = Pad {
         uuid: Uuid::from_u128(0x018f401a_1234_7000_8000_000000000011),
@@ -100,6 +101,7 @@ fn create_deterministic_test_board() -> PcbBoard {
             name: "+3V3".to_string(),
         }),
         roundrect_ratio: 0.0,
+        testpoint: oxide_types::pcb::TestpointKind::None,
     };
 
     board.footprints.push(Footprint {
@@ -144,6 +146,7 @@ fn create_deterministic_test_board() -> PcbBoard {
         layers: vec!["Top Layer".to_string(), "In1.GND".to_string()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_span: None,
     });
 

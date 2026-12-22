@@ -162,6 +162,8 @@ impl Oxide {
                                             layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
                                             net: pad_net.number,
                                             via_type: oxide_types::pcb::ViaType::Through,
+                                            back_drill_depth_um: None,
+                                            via_type: oxide_types::pcb::ViaType::Through,
                                             via_span: None,
                                         };
                                         new_segments.push(seg);
@@ -308,10 +310,12 @@ impl Oxide {
         }
     }
 
-    /// S4.1 — back-drill report: run `oxide-physics`' back-drill
-    /// calculation over the board's vias + stackup and surface the
-    /// summary in the Messages panel (AD's back-drilling workflow's
-    /// report half; the geometry commit lands with the via properties).
+    /// S4.1 — back-drill report + **geometry commit** (P1 #1): runs
+    /// `oxide-physics`' back-drill calculation over the board's vias +
+    /// stackup, surfaces the summary in the Messages panel, AND writes
+    /// each targeted via's `back_drill_depth_um` onto the board so the
+    /// committed stub removal survives save/reload and shows in the
+    /// Properties panel's via branch (AD's back-drilling workflow).
     fn handle_backdrill_report(&mut self) {
         let Some(board) = self.active_pcb().cloned() else {
             return;
@@ -360,6 +364,32 @@ impl Oxide {
             summary.total_backdrilled,
             summary.max_residual_stub_um,
         ));
+        // ── Geometry commit ── write each target's depth onto its via.
+        let Some(engine) = self.active_pcb_engine_mut() else {
+            return;
+        };
+        let mut committed_board = engine.board().clone();
+        let mut committed = 0usize;
+        for target in &summary.targets {
+            for via in committed_board.vias.iter_mut() {
+                if via.net == target.net_id
+                    && (via.position.x - target.position.x).abs() < 1e-6
+                    && (via.position.y - target.position.y).abs() < 1e-6
+                {
+                    via.back_drill_depth_um = Some(target.drill_depth_um);
+                    committed += 1;
+                    break;
+                }
+            }
+        }
+        if committed > 0 {
+            drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard {
+                board: committed_board,
+            }));
+            crate::diagnostics::log_info(format!(
+                "Back-drill: committed {committed} via back-drill depth(s) onto the board."
+            ));
+        }
     }
 
     /// S4.3 — via stitching: place a through-via at every junction of
@@ -450,6 +480,8 @@ impl Oxide {
                         drill: 0.25,
                         layers: all_layers.clone(),
                         net,
+                        via_type: oxide_types::pcb::ViaType::Through,
+                        back_drill_depth_um: None,
                         via_type: oxide_types::pcb::ViaType::Through,
                         via_span: None,
                     };

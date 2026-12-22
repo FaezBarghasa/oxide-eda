@@ -203,6 +203,7 @@ mod tests {
                     name: net_name.to_string(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: oxide_types::pcb::TestpointKind::None,
             }],
             graphics: Vec::new(),
             bodies: Vec::new(),

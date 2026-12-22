@@ -56,6 +56,7 @@ fn sample_test_board() -> PcbBoard {
             layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
             net: 1,
             via_type: ViaType::Through,
+            back_drill_depth_um: None,
             via_span: None,
         }],
         zones: Vec::new(),

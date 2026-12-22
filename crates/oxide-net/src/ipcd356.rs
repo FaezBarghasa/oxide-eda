@@ -527,6 +527,23 @@ SIG_B\tU1-2
                         name: "SIG_A".to_string(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: oxide_types::pcb::TestpointKind::None,
+                },
+                Pad {
+                    uuid: Uuid::new_v4(),
+                    number: "2".to_string(),
+                    pad_type: PadType::Smd,
+                    shape: PadShape::Rect,
+                    position: Point::new(0.0, 0.0),
+                    size: Point::new(0.6, 0.8),
+                    drill: None,
+                    layers: vec!["TopCopper".to_string()],
+                    net: Some(oxide_types::pcb::PadNet {
+                        number: 1,
+                        name: "SIG_A".to_string(),
+                    }),
+                    roundrect_ratio: 0.0,
+                    testpoint: oxide_types::pcb::TestpointKind::None,
                 },
                 Pad {
                     uuid: Uuid::new_v4(),
@@ -542,6 +559,7 @@ SIG_B\tU1-2
                         name: "GND".to_string(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: oxide_types::pcb::TestpointKind::None,
                 },
             ],
             ..Default::default()

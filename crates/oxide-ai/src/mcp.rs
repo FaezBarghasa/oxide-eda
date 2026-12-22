@@ -2390,6 +2390,7 @@ mod tests {
                 }],
                 graphics: Vec::new(),
                 bodies: Vec::new(),
+                    testpoint: Default::default(),
             });
         }
         board

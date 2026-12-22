@@ -14,7 +14,8 @@ use super::tsv::{format_f64, parse_f64, parse_i64, parse_uuid};
 use super::units::{mm_to_nm, nm_to_mm};
 use super::*;
 use crate::pcb::{
-    DrillDef, Footprint, Pad, PadNet, PadShape, PadType, Point as PcbPoint, Segment, Via, ViaType,
+    DrillDef, Footprint, Pad, PadNet, PadShape, PadType, Point as PcbPoint, Segment, TestpointKind,
+    Via, ViaType,
 };
 use uuid::Uuid;
 
@@ -443,6 +444,7 @@ pub(in crate::format) fn row_to_pad(row: PcbPadRow, extras: PadExtras) -> Pad {
         layers: split_layers(&row.layers),
         net,
         roundrect_ratio: row.roundrect_ratio,
+        testpoint: TestpointKind::None,
     }
 }
 
@@ -502,5 +504,6 @@ pub(in crate::format) fn row_to_via(row: PcbViaRow) -> Via {
         net: row.net,
         via_type: parse_via_type(&row.via_type),
         via_span: None,
+        back_drill_depth_um: None,
     }
 }

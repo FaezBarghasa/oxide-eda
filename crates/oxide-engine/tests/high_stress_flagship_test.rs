@@ -64,6 +64,44 @@ fn make_pad(
         roundrect_ratio: 0.25,
     }
 }
+    Pad {
+        uuid: Uuid::new_v4(),
+        number: number.to_string(),
+        pad_type,
+        shape,
+        position: pos,
+        size,
+        drill: drill.map(|d| DrillDef {
+            diameter: d,
+            shape: "circle".to_string(),
+        }),
+        layers,
+        net: net.map(|(num, name)| PadNet {
+            number: num,
+            name: name.to_string(),
+        }),
+        roundrect_ratio: 0.25,
+    }
+}
+
+        uuid: Uuid::new_v4(),
+        number: number.to_string(),
+        pad_type,
+        shape,
+        position: pos,
+        size,
+        drill: drill.map(|d| DrillDef {
+            diameter: d,
+            shape: "circle".to_string(),
+        }),
+        layers,
+        net: net.map(|(num, name)| PadNet {
+            number: num,
+            name: name.to_string(),
+        }),
+        roundrect_ratio: 0.25,
+    }
+}
 
 fn make_smd_0402(
     ref_des: &str,
@@ -627,6 +665,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
             layers: vec!["TopCopper".to_string(), target_layer.to_string()],
             net: net_num,
             via_type: ViaType::Micro,
+            back_drill_depth_um: None,
+            via_type: ViaType::Micro,
             via_span: Some(ViaSpan::new(0, (idx % 4 + 1) as u8)),
         });
 
@@ -705,6 +745,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         layers: vec!["TopCopper".to_string(), "In4.PWR01_VCORE".to_string()],
         net: 3,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
+        via_type: ViaType::Through,
         via_span: None,
     });
     board.vias.push(Via {
@@ -715,6 +757,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         layers: vec!["TopCopper".to_string(), "In1.GND01".to_string()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
+        via_type: ViaType::Through,
         via_span: None,
     });
     board.vias.push(Via {
@@ -724,6 +768,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         drill: 0.25,
         layers: vec!["TopCopper".to_string(), "In8.SIG03_PCIE".to_string()],
         net: 13,
+        via_type: ViaType::Blind,
+        back_drill_depth_um: None,
         via_type: ViaType::Blind,
         via_span: Some(ViaSpan::new(0, 8)),
     });

@@ -35,6 +35,44 @@ fn make_pad(
         roundrect_ratio: 0.25,
     }
 }
+    Pad {
+        uuid: Uuid::new_v4(),
+        number: number.to_string(),
+        pad_type,
+        shape,
+        position: pos,
+        size,
+        drill: drill.map(|d| DrillDef {
+            diameter: d,
+            shape: "circle".to_string(),
+        }),
+        layers,
+        net: net.map(|(num, name)| PadNet {
+            number: num,
+            name: name.to_string(),
+        }),
+        roundrect_ratio: 0.25,
+    }
+}
+
+        uuid: Uuid::new_v4(),
+        number: number.to_string(),
+        pad_type,
+        shape,
+        position: pos,
+        size,
+        drill: drill.map(|d| DrillDef {
+            diameter: d,
+            shape: "circle".to_string(),
+        }),
+        layers,
+        net: net.map(|(num, name)| PadNet {
+            number: num,
+            name: name.to_string(),
+        }),
+        roundrect_ratio: 0.25,
+    }
+}
 
 fn make_soic14(ref_des: &str, pos: Point, layer: &str) -> Footprint {
     let mut pads = Vec::new();
@@ -278,6 +316,8 @@ fn test_generate_and_verify_real_verifiable_fixtures() {
         layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
+        via_type: ViaType::Through,
         via_span: None,
     });
     synth_board.vias.push(Via {
@@ -287,6 +327,8 @@ fn test_generate_and_verify_real_verifiable_fixtures() {
         drill: 0.4,
         layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
         net: 2,
+        via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_type: ViaType::Through,
         via_span: None,
     });
@@ -663,6 +705,8 @@ fn test_generate_and_verify_real_verifiable_fixtures() {
         layers: vec!["TopCopper".to_string(), "In1.GND".to_string()],
         net: 1,
         via_type: ViaType::Through,
+        back_drill_depth_um: None,
+        via_type: ViaType::Through,
         via_span: None,
     });
     bga_board.vias.push(Via {
@@ -672,6 +716,8 @@ fn test_generate_and_verify_real_verifiable_fixtures() {
         drill: 0.3,
         layers: vec!["TopCopper".to_string(), "In4.PWR".to_string()],
         net: 2,
+        via_type: ViaType::Through,
+        back_drill_depth_um: None,
         via_type: ViaType::Through,
         via_span: None,
     });
