@@ -803,12 +803,26 @@ mod tests {
             Point::new(0.0, 80.0),
         ];
         board.layers = vec![
-            LayerDef { id: 0, name: "Top Layer".into(), layer_type: "Signal".into() },
-            LayerDef { id: 1, name: "Bottom Layer".into(), layer_type: "Signal".into() },
+            LayerDef {
+                id: 0,
+                name: "Top Layer".into(),
+                layer_type: "Signal".into(),
+            },
+            LayerDef {
+                id: 1,
+                name: "Bottom Layer".into(),
+                layer_type: "Signal".into(),
+            },
         ];
         board.nets = vec![
-            NetDef { number: 1, name: "GND".into() },
-            NetDef { number: 2, name: "VCC".into() },
+            NetDef {
+                number: 1,
+                name: "GND".into(),
+            },
+            NetDef {
+                number: 2,
+                name: "VCC".into(),
+            },
         ];
         board.segments.push(Segment {
             uuid: Uuid::new_v4(),
@@ -845,9 +859,15 @@ mod tests {
                     shape: PadShape::Rect,
                     position: Point::new(19.0, 60.0),
                     size: Point::new(1.7, 1.7),
-                    drill: Some(DrillDef { diameter: 1.0, shape: "circle".into() }),
+                    drill: Some(DrillDef {
+                        diameter: 1.0,
+                        shape: "circle".into(),
+                    }),
                     layers: vec!["Multi-Layer".into()],
-                    net: Some(PadNet { number: 1, name: "GND".into() }),
+                    net: Some(PadNet {
+                        number: 1,
+                        name: "GND".into(),
+                    }),
                     roundrect_ratio: 0.0,
                 },
                 Pad {
@@ -859,7 +879,10 @@ mod tests {
                     size: Point::new(0.8, 0.9),
                     drill: None,
                     layers: vec!["Top Layer".into()],
-                    net: Some(PadNet { number: 2, name: "VCC".into() }),
+                    net: Some(PadNet {
+                        number: 2,
+                        name: "VCC".into(),
+                    }),
                     roundrect_ratio: 0.25,
                 },
             ],
@@ -894,8 +917,12 @@ mod tests {
         // ── Outline: exact vertices (mil quantisation ≤ 0.5 mil). ──
         assert_eq!(back.outline.len(), 4, "board outline survives");
         for (a, b) in board.outline.iter().zip(&back.outline) {
-            assert!((a.x - b.x).abs() < 0.02 && (a.y - b.y).abs() < 0.02,
-                "outline vertex {:?} → {:?}", a, b);
+            assert!(
+                (a.x - b.x).abs() < 0.02 && (a.y - b.y).abs() < 0.02,
+                "outline vertex {:?} → {:?}",
+                a,
+                b
+            );
         }
         // ── Layer stack: the importer seeds its own 6-layer default
         //    stack (Top/Bottom signal, mask, silkscreen); the exported
@@ -945,17 +972,29 @@ mod tests {
         assert_eq!(p1.pad_type, PadType::Thru, "Multi-Layer pad stays Thru");
         assert_eq!(p2.pad_type, PadType::Smd, "Top-Layer pad stays Smd");
         assert_eq!(p2.shape, PadShape::RoundRect);
-        assert!((p2.roundrect_ratio - 0.25).abs() < 0.01,
-            "round-rect ratio survives: {}", p2.roundrect_ratio);
-        assert_eq!(p1.net.as_ref().map(|n| (n.number, n.name.as_str())),
-            Some((1, "GND")), "pad net name survives");
-        assert_eq!(p2.net.as_ref().map(|n| (n.number, n.name.as_str())),
-            Some((2, "VCC")));
+        assert!(
+            (p2.roundrect_ratio - 0.25).abs() < 0.01,
+            "round-rect ratio survives: {}",
+            p2.roundrect_ratio
+        );
+        assert_eq!(
+            p1.net.as_ref().map(|n| (n.number, n.name.as_str())),
+            Some((1, "GND")),
+            "pad net name survives"
+        );
+        assert_eq!(
+            p2.net.as_ref().map(|n| (n.number, n.name.as_str())),
+            Some((2, "VCC"))
+        );
         // Pads attached to their OWNER footprint (FOOTPRINT key), not
         // merely "the last one".
         assert_eq!(fp.pads.len(), 2);
         // ── Zones. ──
-        assert_eq!(back.zones.len(), 1, "zone survives (outline not leaked as zone)");
+        assert_eq!(
+            back.zones.len(),
+            1,
+            "zone survives (outline not leaked as zone)"
+        );
         let zone = &back.zones[0];
         assert_eq!(zone.net_name, "GND pour");
         assert_eq!(zone.net, 1);
@@ -975,6 +1014,9 @@ mod tests {
         //  * `Via::layers` (always re-imported as Top+Bottom).
         //  * UUIDs — re-minted by `Uuid::now_v7` on import.
         assert!(back.footprints[0].graphics.is_empty());
-        assert_eq!(back.vias[0].layers, vec!["Top Layer".to_string(), "Bottom Layer".to_string()]);
+        assert_eq!(
+            back.vias[0].layers,
+            vec!["Top Layer".to_string(), "Bottom Layer".to_string()]
+        );
     }
 }

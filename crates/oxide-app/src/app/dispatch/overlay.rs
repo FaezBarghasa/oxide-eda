@@ -569,7 +569,10 @@ impl Oxide {
                 // picker and route the pick through the normal open path.
                 self.ui_state.file_picker.dir = path.parent().map(|p| p.to_path_buf());
                 let close = self.close_detached_modal(super::super::state::ModalId::FilePicker);
-                Task::batch([close, Task::done(Message::File(FileMsg::Opened(Some(path))))])
+                Task::batch([
+                    close,
+                    Task::done(Message::File(FileMsg::Opened(Some(path)))),
+                ])
             }
             FilePickerMsg::Cancel => {
                 self.close_detached_modal(super::super::state::ModalId::FilePicker)

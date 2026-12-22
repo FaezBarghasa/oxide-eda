@@ -1001,8 +1001,7 @@ mod tests {
         router.start_routing(Point2D::new(0, 0), 1, 0).unwrap();
         router.enable_length_tuning(20_000, 0);
 
-        let segs =
-            router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
+        let segs = router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
         assert!(!segs.is_empty(), "refusal still routes the direct path");
         let total: Microns = segs.iter().map(|s| s.length()).sum();
         // Best-fit: reaches as far as the geometry allows, short of
@@ -1031,8 +1030,13 @@ mod tests {
         // Synthesised gap toward a 90 Ω differential target.
         router.set_net_target_diff_impedance(7, 90.0);
 
-        let segs =
-            router.differential_pair_route(Point2D::new(0, 0), Point2D::new(10_000, 4000), 7, 0, 200);
+        let segs = router.differential_pair_route(
+            Point2D::new(0, 0),
+            Point2D::new(10_000, 4000),
+            7,
+            0,
+            200,
+        );
         assert!(
             segs.len() >= 2 && segs.len() % 2 == 0,
             "one drag must emit both pair members (got {} segments)",
@@ -1076,8 +1080,7 @@ mod tests {
         router.start_routing(Point2D::new(0, 0), 1, 0).unwrap();
         router.enable_length_tuning(15_000, 0);
 
-        let segs =
-            router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
+        let segs = router.length_tuning_route(Point2D::new(0, 0), Point2D::new(5000, 0), 1, 0, 200);
         assert!(!segs.is_empty());
         for seg in &segs {
             let seg_bbox =

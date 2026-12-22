@@ -544,7 +544,10 @@ impl Oxide {
         })();
         match result {
             Ok(()) => {
-                crate::diagnostics::log_info(format!("[save] Wrote {} (PCB write-through)", path.display()));
+                crate::diagnostics::log_info(format!(
+                    "[save] Wrote {} (PCB write-through)",
+                    path.display()
+                ));
                 let label = path
                     .file_name()
                     .map(|f| f.to_string_lossy().into_owned())

@@ -569,7 +569,7 @@ impl Oxide {
     /// Cancel footer. Renders inside the detached FilePicker modal.
     pub(super) fn view_file_picker_body<'a>(&self) -> Element<'a, Message> {
         use crate::app::FilePickerMsg;
-        use iced::widget::{button, container, mouse_area, row, scrollable, text, Column, Space};
+        use iced::widget::{Column, Space, button, container, mouse_area, row, scrollable, text};
         use iced::{Alignment, Length};
 
         let tokens = &self.document_state.panel_ctx.tokens;
@@ -577,9 +577,10 @@ impl Oxide {
         let muted_c = crate::styles::ti(tokens.text_secondary);
         let accent_c = crate::styles::ti(tokens.accent);
 
-        let dir = self.ui_state.file_picker.dir.clone().unwrap_or_else(|| {
-            dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"))
-        });
+        let dir =
+            self.ui_state.file_picker.dir.clone().unwrap_or_else(|| {
+                dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"))
+            });
 
         // Breadcrumb — every segment clickable back to that prefix.
         let mut crumbs = row![].spacing(2).align_y(Alignment::Center);
@@ -589,11 +590,8 @@ impl Oxide {
             let label = comp.as_os_str().to_string_lossy().to_string();
             let target = prefix.clone();
             crumbs = crumbs.push(
-                mouse_area(
-                    container(text(label).size(10).color(accent_c))
-                        .padding([2, 4]),
-                )
-                .on_press(Message::FilePicker(FilePickerMsg::EnterDir(target))),
+                mouse_area(container(text(label).size(10).color(accent_c)).padding([2, 4]))
+                    .on_press(Message::FilePicker(FilePickerMsg::EnterDir(target))),
             );
         }
 
@@ -613,10 +611,18 @@ impl Oxide {
         let mut dirs: Vec<_> = entries.iter().filter(|p| p.is_dir()).collect();
         let mut files: Vec<_> = entries.iter().filter(|p| !p.is_dir()).collect();
         dirs.sort_by_key(|p| p.file_name().map(|f| f.to_string_lossy().to_lowercase()));
-        files.sort_by_key(|p| (is_library(p), p.file_name().map(|f| f.to_string_lossy().to_lowercase())));
+        files.sort_by_key(|p| {
+            (
+                is_library(p),
+                p.file_name().map(|f| f.to_string_lossy().to_lowercase()),
+            )
+        });
 
         let entry_row = |p: &std::path::Path| -> Element<'a, Message> {
-            let name = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+            let name = p
+                .file_name()
+                .map(|f| f.to_string_lossy().to_string())
+                .unwrap_or_default();
             let glyph = if p.is_dir() { "▸ " } else { "  " };
             let target = p.to_path_buf();
             mouse_area(
@@ -646,15 +652,14 @@ impl Oxide {
             let libs: Vec<_> = files.iter().filter(|p| is_library(p)).collect();
             let plain: Vec<_> = files.iter().filter(|p| !is_library(p)).collect();
             if !libs.is_empty() {
-                body = body.push(
-                    container(text("LIBRARIES").size(9).color(muted_c))
-                        .padding(iced::Padding {
-                            top: 6.0,
-                            right: 6.0,
-                            bottom: 2.0,
-                            left: 6.0,
-                        }),
-                );
+                body = body.push(container(text("LIBRARIES").size(9).color(muted_c)).padding(
+                    iced::Padding {
+                        top: 6.0,
+                        right: 6.0,
+                        bottom: 2.0,
+                        left: 6.0,
+                    },
+                ));
                 for p in libs {
                     body = body.push(entry_row(p));
                 }
@@ -664,7 +669,8 @@ impl Oxide {
             }
         }
         if dirs.is_empty() && files.is_empty() {
-            body = body.push(container(text("(empty directory)").size(11).color(muted_c)).padding([6, 6]));
+            body = body
+                .push(container(text("(empty directory)").size(11).color(muted_c)).padding([6, 6]));
         }
 
         // Up-directory + Cancel footer.

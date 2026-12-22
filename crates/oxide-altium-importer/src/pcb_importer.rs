@@ -336,12 +336,10 @@ fn parse_vias(records: &[AltiumRecord], board: &mut PcbBoard) {
             _ => ViaType::Through,
         };
         let via_span = match (rec.get_i64("VIAFROM"), rec.get_i64("VIATO")) {
-            (Some(from), Some(to)) if from > 0 || to > 0 => {
-                Some(oxide_types::pcb::ViaSpan::new(
-                    from.clamp(0, u8::MAX as i64) as u8,
-                    to.clamp(0, u8::MAX as i64) as u8,
-                ))
-            }
+            (Some(from), Some(to)) if from > 0 || to > 0 => Some(oxide_types::pcb::ViaSpan::new(
+                from.clamp(0, u8::MAX as i64) as u8,
+                to.clamp(0, u8::MAX as i64) as u8,
+            )),
             _ => None,
         };
 
@@ -614,8 +612,12 @@ pub fn parse_pads(records: &[AltiumRecord], board: &mut PcbBoard) {
         // present; otherwise fall back to the last footprint (the
         // pre-P25 behaviour real Altium files rely on).
         let owner = rec.get("FOOTPRINT").filter(|s| !s.is_empty());
-        let owner_idx = owner
-            .and_then(|ref_des| board.footprints.iter().position(|fp| fp.reference == ref_des));
+        let owner_idx = owner.and_then(|ref_des| {
+            board
+                .footprints
+                .iter()
+                .position(|fp| fp.reference == ref_des)
+        });
         let target_idx = owner_idx.or_else(|| board.footprints.len().checked_sub(1));
         if let Some(idx) = target_idx {
             board.footprints[idx].pads.push(pad);
@@ -714,7 +716,11 @@ fn parse_polygons(records: &[AltiumRecord], board: &mut PcbBoard) {
         // P25: only true polygon records — the Board stream also
         // carries `RECORD=BoardOutline` (VX/VY vertices, no
         // POLYGONTYPE), which parse_board_metadata owns.
-        if rec.get("POLYGONTYPE").map(|t| t.eq_ignore_ascii_case("Polygon")) != Some(true) {
+        if rec
+            .get("POLYGONTYPE")
+            .map(|t| t.eq_ignore_ascii_case("Polygon"))
+            != Some(true)
+        {
             continue;
         }
         let mut pts = Vec::new();

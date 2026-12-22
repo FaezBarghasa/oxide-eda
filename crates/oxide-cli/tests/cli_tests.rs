@@ -1071,8 +1071,7 @@ fn test_cli_export_altium_round_trip_geometry() {
 
     // Re-import the exported .PcbDoc.
     let bytes = fs::read(&out).expect("read exported .PcbDoc");
-    let back =
-        oxide_altium_importer::import_pcbdoc_bytes(&bytes).expect("reimport .PcbDoc");
+    let back = oxide_altium_importer::import_pcbdoc_bytes(&bytes).expect("reimport .PcbDoc");
 
     // Geometry identity: counts + coordinates (mil quantisation ≤ 0.5
     // mil = 0.0127 mm; sample every 8th object to keep the test fast).

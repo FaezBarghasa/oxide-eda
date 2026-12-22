@@ -124,9 +124,9 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         "place_via" => Message::Menu(MenuMessage::PlacePcbVia),
         // Phase 2.3 — Altium `D R` Design Rules & Constraints: opens the
         // NetClasses panel, which hosts the rules wizard body.
-        "open_rules_wizard" => Message::Overlay(OverlayMsg::OpenPanel(
-            crate::panels::PanelKind::NetClasses,
-        )),
+        "open_rules_wizard" => {
+            Message::Overlay(OverlayMsg::OpenPanel(crate::panels::PanelKind::NetClasses))
+        }
         // Phase 2.3 — Altium `Ctrl+Alt+2` / `Ctrl+Alt+3` switch the PCB
         // design space between 2D and 3D Layout Mode.
         "view_layout_2d" => Message::Ui(UiMsg::SetFlythrough(false)),

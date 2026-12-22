@@ -1114,8 +1114,8 @@ fn test_incremental_vs_full_drc_randomized_property_equivalence() {
 #[test]
 fn test_via_in_pad_vippo_policy() {
     use oxide_rules::{ViaInPadPolicy, ViaInPadRule};
-    use oxide_types::pcb::{Footprint, Pad, PadShape, PadType, PcbBoard, Point, Via, ViaType};
     use oxide_types::Uuid;
+    use oxide_types::pcb::{Footprint, Pad, PadShape, PadType, PcbBoard, Point, Via, ViaType};
 
     // Board with one via INSIDE pad 1 (10,10 ± 1×1 mm) and one via
     // OUTSIDE every pad (50,50).

@@ -280,7 +280,7 @@ impl Oxide {
                 net_color_undo: Vec::new(),
                 net_color_custom: crate::app::state::NetColorCustomState::default(),
                 command_palette: crate::app::command_palette::CommandPaletteState::default(),
-            file_picker: crate::app::FilePickerState::default(),
+                file_picker: crate::app::FilePickerState::default(),
             },
             document_state: DocumentState {
                 dock,

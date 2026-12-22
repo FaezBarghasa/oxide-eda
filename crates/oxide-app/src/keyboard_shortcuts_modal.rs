@@ -50,9 +50,7 @@ pub fn view<'a>(
                 .size(MODAL_HEADER_TITLE_SIZE)
                 .color(text_primary),
             Space::new().width(8),
-            text(active_profile_name)
-                .size(9)
-                .color(text_secondary),
+            text(active_profile_name).size(9).color(text_secondary),
             Space::new().width(Length::Fill),
             close_x_button(
                 Message::Overlay(OverlayMsg::CloseKeyboardShortcuts),
@@ -97,9 +95,26 @@ pub fn view<'a>(
     // scan pattern transfers unchanged. Unknown categories keep their
     // relative order after the known ones.
     const ALTIUM_MENU_ORDER: &[&str] = &[
-        "file", "edit", "view", "place", "select", "modify", "interactive", "design",
-        "navigation", "panels", "library", "preferences", "reports", "search", "window",
-        "help", "validation", "simulation", "pcb_sync", "commands",
+        "file",
+        "edit",
+        "view",
+        "place",
+        "select",
+        "modify",
+        "interactive",
+        "design",
+        "navigation",
+        "panels",
+        "library",
+        "preferences",
+        "reports",
+        "search",
+        "window",
+        "help",
+        "validation",
+        "simulation",
+        "pcb_sync",
+        "commands",
     ];
     categories.sort_by_key(|category| {
         ALTIUM_MENU_ORDER

@@ -12,11 +12,10 @@ use oxide_app::app::{FileMsg, FilePickerMsg, Message, Oxide};
 /// OS-window open takes (`handle_detach_modal` + `WindowKind::DetachedModal`).
 fn open_picker_and_render(app: &mut Oxide) -> iced::window::Id {
     let id = iced::window::Id::unique();
-    app.ui_state
-        .windows
-        .insert(id, oxide_app::app::WindowKind::DetachedModal(
-            oxide_app::app::ModalId::FilePicker,
-        ));
+    app.ui_state.windows.insert(
+        id,
+        oxide_app::app::WindowKind::DetachedModal(oxide_app::app::ModalId::FilePicker),
+    );
     id
 }
 
@@ -30,9 +29,7 @@ fn in_app_picker_renders_with_cancel_footer() {
         .parent()
         .unwrap()
         .join("fixtures/verifiable");
-    drop(app.update(Message::FilePicker(FilePickerMsg::EnterDir(
-        fixtures,
-    ))));
+    drop(app.update(Message::FilePicker(FilePickerMsg::EnterDir(fixtures))));
     let id = open_picker_and_render(&mut app);
     let mut ui = simulator(app.view(id));
     assert!(
@@ -143,7 +140,10 @@ fn pcb_save_writes_back_through_the_originating_format() {
         title: "roundtrip.kicad_pcb".to_string(),
         result: Ok(Box::new(board)),
     })));
-    assert!(app.has_active_pcb(), "opened .kicad_pcb must yield an active PCB");
+    assert!(
+        app.has_active_pcb(),
+        "opened .kicad_pcb must yield an active PCB"
+    );
     // Mutate: add a segment through the same command path the canvas uses.
     app.apply_pcb_command(oxide_engine::PcbCommand::AddSegment {
         segment: oxide_types::pcb::Segment {
@@ -165,6 +165,9 @@ fn pcb_save_writes_back_through_the_originating_format() {
     );
     // Re-parse: the saved file must parse back with the added segment.
     let parsed = oxide_sexpr_importer::parse_sexpr_pcb(&after).expect("saved .kicad_pcb re-parses");
-    assert!(!parsed.segments.is_empty(), "re-parsed board carries segments");
+    assert!(
+        !parsed.segments.is_empty(),
+        "re-parsed board carries segments"
+    );
     drop(std::fs::remove_dir_all(&dir));
 }
