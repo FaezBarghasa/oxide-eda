@@ -144,6 +144,9 @@ pub enum OverlayMsg {
     TogglePanelList,
     /// Open (dock) a panel of the given kind in the right column.
     OpenPanel(crate::panels::PanelKind),
+    /// Phase 3.1 — open the in-app file picker (rfd fallback for
+    /// portal-less Linux; also the start-page "Browse…" path).
+    OpenFilePicker,
     /// Open the Find modal (replace row hidden).
     OpenFind,
     /// Open the Find/Replace modal with the replace row visible.

@@ -59,6 +59,10 @@ pub enum Message {
     /// File / save message family (ADR-0001 D3). Namespaced under
     /// `Message::File` and routed to `dispatch_file_message`.
     File(FileMsg),
+    /// In-app file picker modal message family (Phase 3.1 — the rfd
+    /// fallback for portal-less Linux). Routed to
+    /// `dispatch_file_picker_message`.
+    FilePicker(FilePickerMsg),
     /// Edit-command message family (ADR-0001 D3). Namespaced under
     /// `Message::Edit` and routed to `dispatch_edit_message`.
     Edit(EditMsg),

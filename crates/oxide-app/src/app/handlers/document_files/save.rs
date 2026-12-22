@@ -60,7 +60,7 @@ impl Oxide {
         if let Some(tab) = self.document_state.tabs.get(self.document_state.active_tab) {
             if matches!(tab.kind, super::super::super::TabKind::Pcb) {
                 let path = tab.path.clone();
-                return self.save_active_pcb_tab(&path);
+                return Ok(self.save_active_pcb_tab(&path));
             }
         }
         if let Some(result) = self.with_active_schematic_session_mut(|session| session.save()) {
@@ -522,23 +522,26 @@ impl Oxide {
             .extension()
             .map(|e| e.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        let result: anyhow::Result<()> = match ext.as_str() {
-            "kicad_pcb" => {
-                let text = oxide_router::topoflow::to_kicad_pcb(&board);
-                std::fs::write(path, text).context("write .kicad_pcb")
+        let result: anyhow::Result<()> = (|| -> anyhow::Result<()> {
+            match ext.as_str() {
+                "kicad_pcb" => {
+                    let text = oxide_router::topoflow::to_kicad_pcb(&board);
+                    std::fs::write(path, text).context("write .kicad_pcb")?;
+                }
+                "pcbdoc" => {
+                    let bytes = oxide_altium_importer::exporter::export_pcbdoc_bytes(&board)
+                        .context("serialise .PcbDoc")?;
+                    std::fs::write(path, bytes).context("write .PcbDoc")?;
+                }
+                _ => {
+                    let text = oxide_types::format::SnxPcb::new(board)
+                        .write_string()
+                        .context("serialise .snxpcb/.oxpcb")?;
+                    std::fs::write(path, text).context("write snxpcb")?;
+                }
             }
-            "pcbdoc" => {
-                let bytes = oxide_altium_importer::exporter::export_pcbdoc_bytes(&board)
-                    .context("serialise .PcbDoc")?;
-                std::fs::write(path, bytes).context("write .PcbDoc")
-            }
-            _ => {
-                let text = oxide_types::format::SnxPcb::new(board)
-                    .write_string()
-                    .context("serialise .snxpcb/.oxpcb")?;
-                std::fs::write(path, text).context("write snxpcb")
-            }
-        };
+            Ok(())
+        })();
         match result {
             Ok(()) => {
                 crate::diagnostics::log_info(format!("[save] Wrote {} (PCB write-through)", path.display()));

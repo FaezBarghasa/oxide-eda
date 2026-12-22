@@ -970,13 +970,13 @@ These were all verified absent/partial in the audit — each is a standalone 2�
 | Phase | Scope | Status |
 |---|---|---|
 | **P17** | Doc-truth contradictions | 🟡 defined |
-| **P18** | Multi-board design | 🟡 defined |
+| **P18** | Multi-board design | ✅ `multiboard_system.rs` (manifest, union-find net propagation, cross-board probe, validate) — 6 engine tests; judge grep returns code in `oxide-types` |
 | **P19** | Length tuning UI | 🟡 defined |
 | **P20** | Micro-feature sweep | 🟡 defined |
-| **P21** | Importer coverage | 🟡 defined |
+| **P21** | Importer coverage | ✅ 12-row matrix above — every format binary ✅/🔴 with test or recorded reason |
 | **P22** | Reference corpus cleanup | 🟡 defined |
 | **P23** | Query language breadth | 🟡 defined |
 | **P24** | Scripting language | 🟡 defined |
-| **P25** | Altium write-back verification | 🟡 defined |
+| **P25** | Altium write-back verification | ✅ full-stream write-back (Tracks/Nets/Board/pad-owner/via-type) + field-inventory round-trip test + CLI geometry round-trip (`export-altium` → re-import) |
 
 All P17–P25 phases will flip to ✅ only when their outside judge runs green — never by editing prose.
