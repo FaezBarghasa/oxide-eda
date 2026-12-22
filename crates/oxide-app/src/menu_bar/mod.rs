@@ -17,6 +17,7 @@ use iced_aw::style::menu_bar as menu_style;
 use oxide_types::theme::ThemeTokens;
 
 use crate::keymap::{AppCommandId, CompiledKeymap};
+use crate::panels::PanelKind;
 use crate::styles;
 
 /// Wordmark PNGs pre-rasterised from `oxide-logo-{white,black}.svg` at
@@ -135,6 +136,12 @@ pub enum MenuMessage {
     OpenErcPanel,
     OpenMessagesPanel,
     OpenSignalPanel,
+    /// Phase 5.2 — View ▸ Panels submenu: every panel kind opens
+    /// through this one variant (Altium's "Panels button at the bottom
+    /// right of the design space" surface, now keyboard/menu
+    /// reachable). The seven `Open*Panel` variants above predate the
+    /// submenu and stay as stable API.
+    OpenPanel(PanelKind),
     /// Phase 4.1 — Design ▸ Layer Stack Manager: Altium's stackup
     /// editor entry. Oxide hosts the stackup in the LayerStack panel.
     OpenLayerStackPanel,

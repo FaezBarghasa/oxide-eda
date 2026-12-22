@@ -5,6 +5,24 @@ use super::symbol_ctx::build_symbol_editor_panel_ctx;
 impl Oxide {
     /// F15 — When the active tab is a Library Browser AND a row is
     /// selected in that tab's browser state, build the
+    /// Phase 5.3 — sync the selected PCB footprint for the Properties
+    /// panel's object-properties branch: the FIRST selected footprint
+    /// of the active board (Altium's single-selection object
+    /// properties). `None` when no PCB is active or nothing selected.
+    fn compute_selected_footprint(&self) -> Option<oxide_types::pcb::Footprint> {
+        let engine = self.active_pcb_engine()?;
+        let sel = engine
+            .selected_items()
+            .iter()
+            .find(|s| s.kind == oxide_engine::SelectedPcbKind::Footprint)?;
+        engine
+            .board()
+            .footprints
+            .iter()
+            .find(|f| f.uuid == sel.uuid)
+            .cloned()
+    }
+
     /// [`crate::panels::LibraryRowDetail`] the Properties panel
     /// renders. Returns `None` for any other active tab kind, or
     /// when the browser tab has no row selected.
@@ -87,7 +105,7 @@ impl Oxide {
         })
     }
 
-    pub(crate) fn refresh_panel_ctx(&mut self) {
+    pub fn refresh_panel_ctx(&mut self) {
         // Build per-project panel info from every loaded project in the
         // workspace. The `project_name` / `project_file` / `pcb_file` /
         // `sheets` legacy singletons mirror whichever entry is `is_active`
@@ -518,6 +536,7 @@ impl Oxide {
             selection_count,
             selected_uuid,
             selected_kind,
+            selected_footprint: self.compute_selected_footprint(),
             selection_info,
             drawing_edit_buf,
             drawing_edit_buf_for,

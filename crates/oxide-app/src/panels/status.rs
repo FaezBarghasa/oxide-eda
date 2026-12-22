@@ -231,7 +231,7 @@ pub fn view_messages<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     );
     col = col.push(separator(&ctx.tokens));
 
-    if ctx.diagnostics.is_empty() {
+    if ctx.diagnostics.is_empty() && ctx.drc_violations.is_empty() {
         col = col.push(
             text("No runtime messages yet")
                 .size(10)
@@ -273,12 +273,21 @@ pub fn view_messages<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 .padding([4, 8])
                 .into()
         };
+        // Phase 5.4 — the glyph column header (Altium paints a status
+        // icon beside every message row).
+        let glyph_th = |label: &str| -> Element<'a, PanelMsg> {
+            container(text(label.to_string()).size(11).color(muted))
+                .padding([4, 0])
+                .width(Length::Fixed(20.0))
+                .into()
+        };
         // Header row — background fill, no border (separator line
         // below sits in its own element so the table reads as a grid
         // of horizontal rules instead of individually framed boxes).
         col = col.push(
             container(
                 row![
+                    glyph_th(""),
                     container(th("#")).width(Length::Fixed(48.0)),
                     container(th("Level")).width(Length::Fixed(64.0)),
                     container(th("Source")).width(Length::Fixed(180.0)),
@@ -320,9 +329,38 @@ pub fn view_messages<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                     .padding([4, 8])
                     .into()
             };
+            // Phase 5.4 — Altium's status glyph per row: error ✕,
+            // warning △, info ⓘ (debug/trace carry none). Tinted with
+            // the level colour through `svg::Style`.
+            let glyph_el = match entry.level {
+                crate::diagnostics::DiagnosticLevel::Error => {
+                    Some((crate::icons::icon_error(ctx.theme_id), level_color))
+                }
+                crate::diagnostics::DiagnosticLevel::Warning => {
+                    Some((crate::icons::icon_warning(ctx.theme_id), level_color))
+                }
+                crate::diagnostics::DiagnosticLevel::Info => {
+                    Some((crate::icons::icon_info(ctx.theme_id), level_color))
+                }
+                crate::diagnostics::DiagnosticLevel::Debug
+                | crate::diagnostics::DiagnosticLevel::Trace => None,
+            };
+            let glyph_cell: Element<'a, PanelMsg> = match glyph_el {
+                Some((handle, color)) => iced::widget::svg(handle)
+                    .width(12)
+                    .height(12)
+                    .style(move |_: &Theme, _| iced::widget::svg::Style { color: Some(color) })
+                    .into(),
+                None => container(iced::widget::Space::new())
+                    .width(Length::Fixed(20.0))
+                    .into(),
+            };
             col = col.push(
                 container(
                     row![
+                        container(glyph_cell)
+                            .padding([4, 0])
+                            .width(Length::Fixed(20.0)),
                         container(cell(format!("#{}", entry.id), muted, 11.0))
                             .width(Length::Fixed(48.0)),
                         container(cell(entry.level.label().to_string(), level_color, 11.0,))
@@ -346,6 +384,47 @@ pub fn view_messages<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             // borders so the table reads as a stack of records with
             // shared separators, matching Altium's Messages panel.
             col = col.push(separator(border));
+        }
+    }
+
+    // Phase 5.4 — Altium's Messages panel lists DRC violations too.
+    // Each row carries the warning glyph and clicks through the
+    // existing `FocusDrcViolation` path — the canvas re-centres on
+    // the violation (Altium's double-click cross-probe).
+    if !ctx.drc_violations.is_empty() {
+        let n = ctx.drc_violations.len();
+        let title = if n == 1 {
+            "Design Rule Check (1 violation)".to_string()
+        } else {
+            format!("Design Rule Check ({n} violations)")
+        };
+        col = col.push(section_title(&title, &ctx.tokens));
+        let warn_color = theme_ext::warning_color(&ctx.tokens);
+        for (vi, v) in ctx.drc_violations.iter().enumerate() {
+            let row_btn: Element<'a, PanelMsg> = iced::widget::button(
+                container(
+                    row![
+                        iced::widget::svg(crate::icons::icon_warning(ctx.theme_id))
+                            .width(12)
+                            .height(12)
+                            .style(move |_: &Theme, _| iced::widget::svg::Style {
+                                color: Some(warn_color),
+                            }),
+                        container(
+                            text(v.message.clone())
+                                .size(11)
+                                .color(theme_ext::text_primary(&ctx.tokens),)
+                        )
+                        .padding([4, 8]),
+                    ]
+                    .align_y(iced::Alignment::Center),
+                )
+                .padding([2, 4]),
+            )
+            .on_press(PanelMsg::FocusDrcViolation(vi))
+            .into();
+            col = col.push(row_btn);
+            col = col.push(separator(&ctx.tokens));
         }
     }
 

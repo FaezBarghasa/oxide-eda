@@ -96,6 +96,173 @@ pub const PROPERTY_LABEL_PORTION: u16 = 2;
 pub const PROPERTY_CONTROL_PORTION: u16 = 5;
 pub const PROPERTY_ROW_PAD_X: u16 = 6;
 
+/// Phase 5.3 — the Properties panel's object-properties branch for a
+/// selected PCB footprint. Altium's ordering: identity (inline
+/// editable), placement (inline editable), the pad table, then the
+/// Rotate/Delete actions — an Altium user edits the selected object
+/// without ever opening a dialog.
+fn view_selected_footprint_properties<'a>(
+    fp: &'a oxide_types::pcb::Footprint,
+    ctx: &'a PanelContext,
+) -> Element<'a, PanelMsg> {
+    let palette = PanelPalette::from_tokens(&ctx.tokens);
+    let PanelPalette {
+        muted,
+        primary,
+        border: border_c,
+        input_bg,
+        input_bdr,
+        ..
+    } = palette;
+
+    let uuid = fp.uuid;
+    let mut col = Column::new().spacing(4).padding(8).width(Length::Fill);
+
+    // Header — the selected object's identity.
+    col = col.push(
+        text(format!("Footprint {}", fp.reference))
+            .size(12)
+            .color(primary),
+    );
+
+    // Identity section — inline-editable (Altium edits in place).
+    col = col.push(form_edit_row("Reference", &fp.reference, muted, move |s| {
+        PanelMsg::EditFootprintReference(uuid, s)
+    }));
+    col = col.push(form_edit_row("Value", &fp.value, muted, move |s| {
+        PanelMsg::EditFootprintValue(uuid, s)
+    }));
+    col = col.push(form_input_row(
+        "Library",
+        &fp.footprint_id,
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+
+    // Placement section — inline-editable coordinates + rotation.
+    col = col.push(section_title("Placement", &ctx.tokens));
+    col = col.push(form_mm_edit_row(
+        "X (mm)",
+        fp.position.x as f32,
+        move |v| PanelMsg::EditFootprintPositionX(uuid, v),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_mm_edit_row(
+        "Y (mm)",
+        fp.position.y as f32,
+        move |v| PanelMsg::EditFootprintPositionY(uuid, v),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_mm_edit_row(
+        "Rotation (°)",
+        fp.rotation as f32,
+        move |v| PanelMsg::EditFootprintRotation(uuid, v),
+        muted,
+        input_bg,
+        input_bdr,
+    ));
+    col = col.push(form_input_row(
+        "Layer", &fp.layer, muted, input_bg, input_bdr,
+    ));
+
+    // Actions — the two existing PcbCommands, surfaced inline.
+    let action_btn = |label: &str, msg: PanelMsg| -> Element<'_, PanelMsg> {
+        button(text(label.to_string()).size(11).color(primary))
+            .padding([3, 8])
+            .on_press(msg)
+            .style(move |_: &Theme, status: button::Status| button::Style {
+                background: if matches!(status, button::Status::Hovered) {
+                    Some(Background::Color(crate::styles::ti(ctx.tokens.hover)))
+                } else {
+                    None
+                },
+                border: Border {
+                    radius: 4.0.into(),
+                    width: 1.0,
+                    color: border_c,
+                },
+                text_color: primary,
+                ..button::Style::default()
+            })
+            .into()
+    };
+    col = col.push(row![
+        action_btn("Rotate 90°", PanelMsg::RotateFootprintCmd(uuid)),
+        action_btn("Delete", PanelMsg::DeleteFootprintCmd(uuid)),
+    ]);
+
+    // Pad table — # / Type / Shape / Size / Drill / Net.
+    col = col.push(section_title("Pads", &ctx.tokens));
+    let header = |label: &str| -> Element<'_, PanelMsg> {
+        container(text(label.to_string()).size(10).color(muted))
+            .padding([2, 4])
+            .into()
+    };
+    col = col.push(row![
+        container(header("#")).width(Length::Fixed(28.0)),
+        container(header("Type")).width(Length::Fixed(52.0)),
+        container(header("Shape")).width(Length::Fixed(52.0)),
+        container(header("Size")).width(Length::Fill),
+        container(header("Drill")).width(Length::Fixed(48.0)),
+        container(header("Net")).width(Length::Fill),
+    ]);
+    for pad in &fp.pads {
+        let type_label = match pad.pad_type {
+            oxide_types::pcb::PadType::Thru => "Thru",
+            oxide_types::pcb::PadType::Smd => "SMD",
+            oxide_types::pcb::PadType::Connect => "Conn",
+            oxide_types::pcb::PadType::NpThru => "Npth",
+        };
+        let shape_label = match pad.shape {
+            oxide_types::pcb::PadShape::Circle => "Circle",
+            oxide_types::pcb::PadShape::Rect => "Rect",
+            oxide_types::pcb::PadShape::Oval => "Oval",
+            oxide_types::pcb::PadShape::Trapezoid => "Trap",
+            oxide_types::pcb::PadShape::RoundRect => "RRect",
+            oxide_types::pcb::PadShape::Custom => "Custom",
+        };
+        let size_label = format!("{:.2}×{:.2}", pad.size.x, pad.size.y);
+        let drill_label = pad
+            .drill
+            .as_ref()
+            .map(|d| format!("{:.2}", d.diameter))
+            .unwrap_or_else(|| "—".to_string());
+        let net_label = pad
+            .net
+            .as_ref()
+            .map(|n| n.name.clone())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| "—".to_string());
+        col = col.push(row![
+            container(text(pad.number.clone()).size(10).color(primary))
+                .padding([2, 4])
+                .width(Length::Fixed(28.0)),
+            container(text(type_label.to_string()).size(10).color(muted))
+                .padding([2, 4])
+                .width(Length::Fixed(52.0)),
+            container(text(shape_label.to_string()).size(10).color(muted))
+                .padding([2, 4])
+                .width(Length::Fixed(52.0)),
+            container(text(size_label).size(10).color(muted))
+                .padding([2, 4])
+                .width(Length::Fill),
+            container(text(drill_label).size(10).color(muted))
+                .padding([2, 4])
+                .width(Length::Fixed(48.0)),
+            container(text(net_label).size(10).color(primary))
+                .padding([2, 4])
+                .width(Length::Fill),
+        ]);
+    }
+
+    container(col).width(Length::Fill).into()
+}
+
 pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let palette = PanelPalette::from_tokens(&ctx.tokens);
     let PanelPalette {
@@ -143,6 +310,12 @@ pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
     if !ctx.has_schematic {
         if ctx.has_pcb {
+            // Phase 5.3 — selected = object properties (Altium): the
+            // panel switches to the selected footprint's identity +
+            // placement + pad table instead of the board summary.
+            if let Some(fp) = ctx.selected_footprint.as_ref() {
+                return view_selected_footprint_properties(fp, ctx);
+            }
             let mut pcb_col = column![
                 text("PCB Properties").size(12).color(primary),
                 Space::new().height(8.0),

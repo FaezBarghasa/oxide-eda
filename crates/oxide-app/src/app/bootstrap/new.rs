@@ -22,13 +22,16 @@ impl Oxide {
                 // layout and every later "open panel X" agree on one
                 // home per kind (#641).
                 let mut d = DockArea::new();
+                // Phase 5.1 — the fresh-config layout is Altium's:
+                // Projects pinned left, Properties right, Messages
+                // bottom, editor centre (DesignSpace_ADD.webp). The
+                // remaining boot panels follow `default_for` — one
+                // home per kind, shared with every later "open panel X".
+                d.seed_preset(crate::dock::DockPreset::Altium);
                 for kind in [
-                    PanelKind::Projects,
                     PanelKind::Components,
                     PanelKind::Library,
                     PanelKind::Signal,
-                    PanelKind::Properties,
-                    PanelKind::Messages,
                     PanelKind::Erc,
                 ] {
                     d.add_panel(PanelPosition::default_for(kind), kind);
@@ -349,6 +352,7 @@ impl Oxide {
                     selection_count: 0,
                     selected_uuid: None,
                     selected_kind: None,
+                    selected_footprint: None,
                     selection_info: vec![],
                     drawing_edit_buf: std::collections::HashMap::new(),
                     drawing_edit_buf_for: None,

@@ -28,6 +28,7 @@ impl Oxide {
                 Some(self.show_panel(crate::panels::PanelKind::Messages))
             }
             MenuMessage::OpenSignalPanel => Some(self.show_panel(crate::panels::PanelKind::Signal)),
+            MenuMessage::OpenPanel(kind) => Some(self.show_panel(*kind)),
             MenuMessage::OpenLayerStackPanel => {
                 Some(self.show_panel(crate::panels::PanelKind::LayerStack))
             }

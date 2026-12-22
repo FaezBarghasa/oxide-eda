@@ -36,6 +36,71 @@ impl Oxide {
                     true,
                 );
             }
+            // ── Phase 5.3 — selected PCB footprint inline editing ──
+            crate::panels::PanelMsg::EditFootprintReference(uuid, new_value) => {
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    fp.reference = new_value.clone();
+                }
+            }
+            crate::panels::PanelMsg::EditFootprintValue(uuid, new_value) => {
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    fp.value = new_value.clone();
+                }
+            }
+            crate::panels::PanelMsg::EditFootprintPositionX(uuid, x) => {
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    fp.position.x = *x as f64;
+                }
+            }
+            crate::panels::PanelMsg::EditFootprintPositionY(uuid, y) => {
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    fp.position.y = *y as f64;
+                }
+            }
+            crate::panels::PanelMsg::EditFootprintRotation(uuid, deg) => {
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    fp.rotation = *deg as f64;
+                }
+            }
+            crate::panels::PanelMsg::RotateFootprintCmd(uuid) => {
+                self.apply_pcb_command(oxide_engine::PcbCommand::RotateFootprint {
+                    uuid: *uuid,
+                    delta_deg: 90.0,
+                });
+            }
+            crate::panels::PanelMsg::DeleteFootprintCmd(uuid) => {
+                self.apply_pcb_command(oxide_engine::PcbCommand::DeleteFootprint { uuid: *uuid });
+            }
             crate::panels::PanelMsg::ToggleSymbolMirrorX(uuid) => {
                 self.apply_engine_command(
                     oxide_engine::Command::MirrorSelection {

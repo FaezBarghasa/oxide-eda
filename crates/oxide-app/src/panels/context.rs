@@ -120,6 +120,11 @@ pub struct PanelContext {
     pub selected_uuid: Option<uuid::Uuid>,
     /// Kind of the single selected item.
     pub selected_kind: Option<oxide_types::schematic::SelectedKind>,
+    /// Phase 5.3 — the selected PCB footprint (the first selected
+    /// footprint of the active board). The Properties panel switches
+    /// from board properties to this object's properties + pad table
+    /// when it is `Some` — Altium's "selected = object properties".
+    pub selected_footprint: Option<oxide_types::pcb::Footprint>,
     /// Description of the selected item (for single selection).
     pub selection_info: Vec<(String, String)>,
     /// Transient numeric-input buffers for the drawing properties

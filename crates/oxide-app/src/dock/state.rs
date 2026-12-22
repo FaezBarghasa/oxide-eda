@@ -3,6 +3,17 @@
 use super::types::*;
 use crate::panels::{self, PanelKind};
 
+/// Phase 5.1 — named default dock layouts. `Altium` is the fresh-config
+/// layout: the one Altium Designer users expect on first launch
+/// (Projects pinned left, Properties right, Messages bottom, editor
+/// centre — `DesignSpace_ADD.webp`). Boot seeds via
+/// [`DockArea::seed_preset`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DockPreset {
+    #[default]
+    Altium,
+}
+
 impl Default for DockArea {
     fn default() -> Self {
         Self::new()
@@ -33,6 +44,22 @@ impl DockArea {
             floating: Vec::new(),
             tab_drag: None,
             hovered_tab: None,
+        }
+    }
+
+    /// Phase 5.1 — the preset's canonical placements. `Altium` mirrors
+    /// Altium Designer's design space (`DesignSpace_ADD.webp`): the
+    /// Projects panel pinned/docked **left**, Properties **right**,
+    /// Messages **bottom**, editor centre — the layout an Altium user
+    /// expects on first launch. Boot seeds via [`DockPreset::seed`];
+    /// users rearrange freely after that.
+    pub fn seed_preset(&mut self, preset: DockPreset) {
+        match preset {
+            DockPreset::Altium => {
+                self.add_panel(PanelPosition::Left, PanelKind::Projects);
+                self.add_panel(PanelPosition::Right, PanelKind::Properties);
+                self.add_panel(PanelPosition::Bottom, PanelKind::Messages);
+            }
         }
     }
 

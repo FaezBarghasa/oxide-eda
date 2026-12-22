@@ -28,13 +28,15 @@ impl PanelPosition {
             | PanelKind::Waveform
             | PanelKind::Telecom
             | PanelKind::McuConsole
-            | PanelKind::SimulationDashboard => PanelPosition::Bottom,
+            | PanelKind::SimulationDashboard
+            // Phase 5.1 — Altium docks Messages at the bottom of the
+            // design space (DesignSpace_ADD.webp), not the right.
+            | PanelKind::Messages => PanelPosition::Bottom,
             PanelKind::Harness => PanelPosition::Right,
             PanelKind::Repl => PanelPosition::Bottom,
             PanelKind::Navigator
             | PanelKind::QuickNav
             | PanelKind::Properties
-            | PanelKind::Messages
             | PanelKind::Filter
             | PanelKind::SchFilter
             | PanelKind::SchList

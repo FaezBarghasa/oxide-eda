@@ -794,36 +794,38 @@ mod tests {
         };
         use uuid::Uuid;
 
-        let mut board = PcbBoard::default();
-        board.thickness = 1.6;
-        board.outline = vec![
-            Point::new(0.0, 0.0),
-            Point::new(100.0, 0.0),
-            Point::new(100.0, 80.0),
-            Point::new(0.0, 80.0),
-        ];
-        board.layers = vec![
-            LayerDef {
-                id: 0,
-                name: "Top Layer".into(),
-                layer_type: "Signal".into(),
-            },
-            LayerDef {
-                id: 1,
-                name: "Bottom Layer".into(),
-                layer_type: "Signal".into(),
-            },
-        ];
-        board.nets = vec![
-            NetDef {
-                number: 1,
-                name: "GND".into(),
-            },
-            NetDef {
-                number: 2,
-                name: "VCC".into(),
-            },
-        ];
+        let mut board = PcbBoard {
+            thickness: 1.6,
+            outline: vec![
+                Point::new(0.0, 0.0),
+                Point::new(100.0, 0.0),
+                Point::new(100.0, 80.0),
+                Point::new(0.0, 80.0),
+            ],
+            layers: vec![
+                LayerDef {
+                    id: 0,
+                    name: "Top Layer".into(),
+                    layer_type: "Signal".into(),
+                },
+                LayerDef {
+                    id: 1,
+                    name: "Bottom Layer".into(),
+                    layer_type: "Signal".into(),
+                },
+            ],
+            nets: vec![
+                NetDef {
+                    number: 1,
+                    name: "GND".into(),
+                },
+                NetDef {
+                    number: 2,
+                    name: "VCC".into(),
+                },
+            ],
+            ..PcbBoard::default()
+        };
         board.segments.push(Segment {
             uuid: Uuid::new_v4(),
             start: Point::new(10.0, 10.0),

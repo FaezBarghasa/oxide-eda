@@ -88,6 +88,11 @@ canonical_icon!(icon_align, "align.svg");
 canonical_icon!(icon_check, "check.svg");
 canonical_icon!(icon_chevron_45, "chevron_45.svg");
 canonical_icon!(icon_close, "close.svg");
+// Phase 5.4 — Messages-panel status glyphs (Altium's warning/error/
+// info icons). Tinted per row through `svg::Style::color`.
+canonical_icon!(icon_warning, "warning.svg");
+canonical_icon!(icon_error, "error.svg");
+canonical_icon!(icon_info, "info.svg");
 canonical_icon!(icon_collapse_down, "collapse_down.svg");
 canonical_icon!(icon_collapse_left, "collapse_left.svg");
 canonical_icon!(icon_collapse_right, "collapse_right.svg");

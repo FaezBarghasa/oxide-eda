@@ -634,6 +634,24 @@ pub enum PanelMsg {
     EditSymbolValue(uuid::Uuid, String),
     /// Edit a symbol's footprint (committed on submit).
     EditSymbolFootprint(uuid::Uuid, String),
+    // ── Phase 5.3 — selected PCB footprint inline editing ─────────
+    // The Properties panel's object-properties branch edits the
+    // selected footprint in place (Altium edits object properties
+    // inline, never through a dialog).
+    /// Edit the footprint's reference designator.
+    EditFootprintReference(uuid::Uuid, String),
+    /// Edit the footprint's value.
+    EditFootprintValue(uuid::Uuid, String),
+    /// Edit the footprint's X position (mm).
+    EditFootprintPositionX(uuid::Uuid, f32),
+    /// Edit the footprint's Y position (mm).
+    EditFootprintPositionY(uuid::Uuid, f32),
+    /// Edit the footprint's rotation (degrees).
+    EditFootprintRotation(uuid::Uuid, f32),
+    /// Rotate the footprint 90° (PcbCommand::RotateFootprint).
+    RotateFootprintCmd(uuid::Uuid),
+    /// Delete the footprint (PcbCommand::DeleteFootprint).
+    DeleteFootprintCmd(uuid::Uuid),
     /// Toggle a symbol's mirror_x.
     ToggleSymbolMirrorX(uuid::Uuid),
     /// Toggle a symbol's mirror_y.

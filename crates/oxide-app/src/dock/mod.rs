@@ -8,4 +8,5 @@ mod state;
 mod types;
 mod view;
 
+pub use state::DockPreset;
 pub use types::{DockArea, DockMessage, FloatingPanel, PanelPosition, PanelSite};

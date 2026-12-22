@@ -275,6 +275,21 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         ]),
     );
 
+    // Phase 5.2 — View ▸ Panels: every panel kind, under Altium's
+    // names (design-environment-elements.md: "click the Panels button
+    // at the bottom right of the design space then select the desired
+    // panel"). One submenu listing ALL_PANELS replaces the flat
+    // entries the pre-parity View menu carried.
+    let panels_submenu: Item<'static, MenuMessage, Theme, iced::Renderer> = Item::with_menu(
+        submenu_item_btn("Panels", mc),
+        menu_template(
+            crate::panels::ALL_PANELS
+                .iter()
+                .map(|&kind| leaf(kind.label(), None, MenuMessage::OpenPanel(kind), mc))
+                .collect(),
+        ),
+    );
+
     let view_menu = Item::with_menu(
         root_btn("View", mc),
         menu_template(vec![
@@ -317,14 +332,9 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
             ),
             separator(mc),
             // Panel-open entries are always available — panels work
-            // without an active document (show empty state).
-            leaf("Projects", None, MenuMessage::OpenProjectsPanel, mc),
-            leaf("Components", None, MenuMessage::OpenComponentsPanel, mc),
-            leaf("Navigator", None, MenuMessage::OpenNavigatorPanel, mc),
-            leaf("Properties", None, MenuMessage::OpenPropertiesPanel, mc),
-            leaf("ERC", None, MenuMessage::OpenErcPanel, mc),
-            leaf("Messages", None, MenuMessage::OpenMessagesPanel, mc),
-            leaf("Signal", None, MenuMessage::OpenSignalPanel, mc),
+            // without an active document (show empty state). Phase
+            // 5.2 moved them under one Altium-named "Panels" submenu.
+            panels_submenu,
         ]),
     );
 
