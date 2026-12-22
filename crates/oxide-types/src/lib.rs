@@ -15,6 +15,7 @@ pub mod layer;
 pub mod markup;
 pub mod measure;
 pub mod multiboard_mcad;
+pub mod multiboard_system;
 pub mod net;
 pub mod pad_outline;
 pub mod pcb;

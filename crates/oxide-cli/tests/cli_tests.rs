@@ -1063,8 +1063,8 @@ fn test_cli_export_altium_round_trip_geometry() {
     assert!(out.exists(), "export-altium must write the .PcbDoc");
 
     // Source geometry — the same loader the CLI itself uses.
-    let content =
-        std::str::from_utf8(&fs::read(&board_path).expect("read source .snxpcb")).unwrap();
+    let source_bytes = fs::read(&board_path).expect("read source .snxpcb");
+    let content = std::str::from_utf8(&source_bytes).unwrap();
     let orig = oxide_types::format::SnxPcb::parse(content)
         .expect("parse source .snxpcb")
         .board;

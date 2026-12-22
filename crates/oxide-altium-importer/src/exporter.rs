@@ -390,8 +390,17 @@ fn dxp(mm: f64) -> i64 {
 fn write_cfb(streams: &[(&str, Vec<u8>)]) -> Result<Vec<u8>, AltiumImportError> {
     let n_streams = streams.len();
     let dir_sectors = ((n_streams + 1) * 128).div_ceil(SECTOR_SIZE) as u32;
-    // Sector layout: 0=FAT, 1..1+dir=directory, then stream data.
-    let dir_start = 1u32;
+    // Sector layout: [FAT sectors][directory][stream data]. The FAT
+    // spans `fat_sectors` sectors (the fixed 128-entry single-FAT
+    // layout overflowed on full-board exports once P25 added the
+    // Tracks/Nets/Board streams); the count is bounded by a first pass
+    // with a single FAT sector, then the layout shifts.
+    let mut probe_next = 1u32 + dir_sectors;
+    for (_, data) in streams {
+        probe_next += (data.len().div_ceil(SECTOR_SIZE)).max(1) as u32;
+    }
+    let fat_sectors = probe_next.div_ceil((SECTOR_SIZE / 4) as u32).max(1);
+    let dir_start = fat_sectors;
     let mut next_sector = dir_start + dir_sectors;
     let mut stream_start: Vec<u32> = Vec::new();
     let mut stream_sectors: Vec<u32> = Vec::new();
@@ -403,8 +412,14 @@ fn write_cfb(streams: &[(&str, Vec<u8>)]) -> Result<Vec<u8>, AltiumImportError> 
     }
     let total_sectors = next_sector as usize;
 
-    // FAT
-    let mut fat = vec![FREESECT; SECTOR_SIZE / 4];
+    // FAT — sized to cover every sector in the container. The former
+    // fixed single-FAT-sector layout (128 entries) overflowed on
+    // full-board exports once P25 added the Tracks/Nets/Board streams;
+    // the reader locates FAT sectors through the header's DIFAT, so
+    // multiple FAT sectors are transparent to it.
+    let fat_entries = total_sectors;
+    let fat_sectors = fat_entries.div_ceil(SECTOR_SIZE / 4).max(1);
+    let mut fat = vec![FREESECT; fat_entries];
     fat[0] = FATSECT;
     for i in 0..dir_sectors {
         fat[(dir_start + i) as usize] = if i + 1 < dir_sectors {
@@ -423,7 +438,8 @@ fn write_cfb(streams: &[(&str, Vec<u8>)]) -> Result<Vec<u8>, AltiumImportError> 
             };
         }
     }
-    let fat_bytes: Vec<u8> = fat.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let mut fat_bytes: Vec<u8> = fat.iter().flat_map(|v| v.to_le_bytes()).collect();
+    fat_bytes.resize(fat_sectors * SECTOR_SIZE, 0);
 
     // Directory entries: 0=root, 1..=streams linked via right_sibling.
     let mut dir = vec![0u8; dir_sectors as usize * SECTOR_SIZE];
@@ -470,17 +486,19 @@ fn write_cfb(streams: &[(&str, Vec<u8>)]) -> Result<Vec<u8>, AltiumImportError> 
     out[28..30].copy_from_slice(&0xFFFEu16.to_le_bytes()); // byte order
     out[30..32].copy_from_slice(&9u16.to_le_bytes()); // sector shift 512
     out[32..34].copy_from_slice(&6u16.to_le_bytes()); // mini sector shift 64
-    out[44..48].copy_from_slice(&1u32.to_le_bytes()); // num FAT sectors
+    out[44..48].copy_from_slice(&(fat_sectors as u32).to_le_bytes()); // num FAT sectors
     out[48..52].copy_from_slice(&dir_start.to_le_bytes()); // first dir sector
     out[56..60].copy_from_slice(&4096u32.to_le_bytes()); // mini cutoff
     out[60..64].copy_from_slice(&ENDOFCHAIN.to_le_bytes()); // first MiniFAT (none)
     out[64..68].copy_from_slice(&0u32.to_le_bytes()); // num MiniFAT
     out[68..72].copy_from_slice(&ENDOFCHAIN.to_le_bytes()); // first DIFAT
     out[72..76].copy_from_slice(&0u32.to_le_bytes()); // num DIFAT
-    out[76..80].copy_from_slice(&0u32.to_le_bytes()); // DIFAT[0] = FAT sector 0
-    for i in 1..109 {
+    // DIFAT: FAT sector locations (the reader enumerates them from
+    // here — this is what makes a multi-sector FAT transparent).
+    for i in 0..109 {
         let off = 76 + i * 4;
-        out[off..off + 4].copy_from_slice(&FREESECT.to_le_bytes());
+        let val = if i < fat_sectors { i as u32 } else { FREESECT };
+        out[off..off + 4].copy_from_slice(&val.to_le_bytes());
     }
     assert_eq!(
         total_sectors * SECTOR_SIZE + SECTOR_SIZE,

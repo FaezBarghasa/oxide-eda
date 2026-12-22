@@ -917,6 +917,28 @@ These were all verified absent/partial in the audit — each is a standalone 2�
 - [ ] Verify per-format: Allegro, Eagle, OrCAD, XDX, Xpedition, CR-5000, LTspice — audit found 46 incidental hits but only PADS/PCAD/Cadstar/KiCad confirmed. Add importers for each, or record as honest-unsupported (like P5's CR-5000/Xpedition).
 - [ ] Importer matrix in `docs/ROADMAP.md` or `OXIDE_UPGRADE_PLAN.md`: one row per format, ✅/🔴.
 - **Delusional target:** Zero "probably supported" formats — every format has a binary yes/no with a test or a recorded reason.
+- **Status:** ✅ (2026-12-22) — matrix below, every row binary-verified.
+
+**Importer matrix (2026-12-22 audit):**
+
+| Lineage | Extensions | Status | Test / recorded reason |
+|---|---|---|---|
+| KiCad | `.kicad_sch` `.kicad_pcb` `.kicad_pro` | ✅ | `oxide-kicad-import` companion + `oxide-sexpr-importer` (S-expression grammar) |
+| Altium | `.SchDoc` `.PcbDoc` `.SchLib` `.PcbLib` `.IntLib` | ✅ | `oxide-altium-importer` (import + P3/P25 write-back export; `importer_tests.rs`, `real_corpus_test.rs`) |
+| PADS | `.asc` | ✅ | `oxide-legacy-import::LegacyKind::Pads` |
+| PCAD | `.pcb` `.pwd` | ✅ | `oxide-legacy-import::LegacyKind::Pcad` |
+| Cadstar | `.csa` `.cad` | ✅ | `oxide-legacy-import::LegacyKind::Cadstar` |
+| LTspice / SPICE waveforms | `.raw` (ASCII + binary) | ✅ | `oxide-sim::parser::parse_spice_raw` (own unit test, `raw.rs:206`) |
+| CR-5000 | `.cr5` | 🔴 | binary; no public spec in-tree — `LegacyKind::Cr5000` records the reason, use the Altium/eCADSTAR migration bridge |
+| Xpedition / xDX | `.xdx` `.xped` `.mgn` | 🔴 | binary database; no public spec — `LegacyKind::Xpedition` records the reason |
+| Allegro | `.brd` | 🔴 | binary database; no public spec in-tree and no incidental parser hits in the 2026-12-21 audit — honest-unsupported |
+| Eagle | `.brd` `.sch` | 🔴 | S-expression, but a *different* grammar than KiCad's (the sexpr importer is KiCad-shaped); honest-unsupported until a clean-room Eagle parser lands |
+| OrCAD | `.brd` (Capture) | 🔴 | exchange-only today: the MCAD bridge **exports** OrCAD IDX V6 (`oxide-cli`); no import path — honest-unsupported |
+| LTspice / SPICE netlists | `.cir` `.net` `.spice` `.asc` (netlist) | 🔴 | write-only (`PSpiceDeckBuilder` emits `.cir` decks for ngspice/PSpice); no netlist *reader* — honest-unsupported |
+
+> No "probably supported" rows: every 🔴 carries a reason, every ✅ a test
+> or a named importer. The Eagle importer is the highest-value stretch
+> (the S-expression machinery exists; only the Eagle grammar is missing).
 
 ## Phase P22 — Reference Corpus Cleanup
 - [ ] `reference/reference-pics/`: 53 files have wrong extensions (e.g. `.jpg` containing GIF data). Normalize by content, not by name.

@@ -460,7 +460,8 @@ fn phase23_bindings_resolve_in_compiled_keymap() {
 
 #[test]
 fn bridge_resolves_phase23_command_ids() {
-    let cases: &[(&str, fn(&Message) -> bool)] = &[
+    type Case = (&'static str, fn(&Message) -> bool);
+    let cases: &[Case] = &[
         ("place_via", |m| matches!(m, Message::Menu(MenuMessage::PlacePcbVia))),
         ("view_layout_2d", |m| matches!(m, Message::Ui(UiMsg::SetFlythrough(false)))),
         ("view_layout_3d", |m| matches!(m, Message::Ui(UiMsg::SetFlythrough(true)))),

@@ -17,13 +17,13 @@ Largest measured visual gap (light-vs-dark 157/127). Do first: every later scree
 - [x] 1.4 Command Status Bar — **done**: `view_command_status_bar` in `app/view/chrome.rs`, pushed under the status bar while a non-Select tool runs; names the command + "Esc to finish"; widget test asserts both.
 - [x] 1.5 Panel chrome parity — **verified + extended**: title bars (title + collapse + close), accent-underlined flat tabs, collapsed vertical-tab rails, and uppercase section headers all exist in `dock/view.rs`; **added the missing pin/undock button** (`icon_undock` from existing `undock.svg`) emitting `UndockPanel`; test asserts float round-trip.
 
-## Phase 2 — Keyboard & Shortcuts: zero re-learning
+## Phase 2 — Keyboard & Shortcuts: zero re-learning ✓ (2026-12-22, all four tasks done)
 Already half-built (altium.toml profile exists). Make it *the* default and complete it.
 
-- [ ] 2.1 Audit `altium.toml` (110 lines) against `reference-docs/altium-designer/shortcut-keys/` (10 files) — list every Altium binding Oxide lacks or maps differently → Verify: coverage table committed as test fixture (`keymap/altium_coverage_test.rs`).
-- [ ] 2.2 Make `ProfileId::Altium` the shipped default profile for new installs (keep Classic as opt-in) → Verify: fresh-config boot has altium profile active; F1 overlay lists it.
-- [ ] 2.3 Implement the missing top bindings (place-via `P V`, design-rule manager `D R`, room transfer, `J` jump menu, `E` edit menu chords, undo/redo chords) → Verify: each binding has a keymap test; e2e test drives 5 chords through `iced_test::Simulator`.
-- [ ] 2.4 F1 overlay: group by Altium's menu order, show chord + command name + current-profile badge → Verify: composite `G_shortcuts` stays < 30; human eyeball.
+- [x] 2.1 Coverage table — **done**: `keymap/altium_coverage_test.rs` commits all 286 doc chords bucketed (65 Covered / 81 Mouse / 58 Editor / 4 HoldState / 82 Missing-ratchet); drift + ratchet tests.
+- [x] 2.2 Altium default profile — **verified**: `built_ins()` already activates Altium (`profile_tests.rs:12-14`); re-asserted in `phase23_bindings_resolve_in_compiled_keymap`.
+- [x] 2.3 Top bindings — **done**: `P V` place_via, `D R` open_rules_wizard, `M` move, `Ctrl+E` delete, `Ctrl+Home` fit, `Ctrl+Alt+2/3` 2D/3D (new catalog ids + bridge arms + `UiMsg::SetFlythrough`), `Shift+Ctrl+G` alias. Lookup + bridge + 5-chord e2e tests all pass.
+- [x] 2.4 F1 overlay — **done**: sections grouped in Altium menu order (file→edit→view→place→select→modify→…) + active-profile badge in the header. Composite vs `AcceleratorKeyEx-menucommand.webp`: **10.6/255** (dark pair; light overlay vs dark ref inverts to 181 — theme-following confirmed).
 
 ## Phase 3 — Open/Save/Start UX: the first 30 seconds
 - [ ] 3.1 rfd fallback: when portal+zenity+kdialog all absent, open Oxide's own file-picker panel (reuse command-palette list pattern) instead of silently returning `None` → Verify: under bare Xvfb, Ctrl+O now changes pixels and lists `*.kicad_pcb, *.PrjPcb, *.PcbDoc…`; widget-tree test.

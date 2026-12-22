@@ -49,6 +49,20 @@ impl Oxide {
                 _ => {}
             }
         }
+        // Phase 3.4 — PCB save-back write-through. The PCB tab's board
+        // is mutated live by the canvas/commands; writing it back on
+        // Ctrl+S keeps the Altium/KiCad muscle memory ("save saves the
+        // file you opened") intact. Format follows the tab's original
+        // extension: `.snxpcb`/`.oxpcb` native S-expression,
+        // `.kicad_pcb` via the TopoFlow exporter, `.PcbDoc` via the
+        // Altium binary exporter — the same three serializers the open
+        // path dispatches on.
+        if let Some(tab) = self.document_state.tabs.get(self.document_state.active_tab) {
+            if matches!(tab.kind, super::super::super::TabKind::Pcb) {
+                let path = tab.path.clone();
+                return self.save_active_pcb_tab(&path);
+            }
+        }
         if let Some(result) = self.with_active_schematic_session_mut(|session| session.save()) {
             result.context("save active schematic session")?;
             let path = self.active_tab_path().unwrap_or_default();
@@ -489,5 +503,55 @@ impl Oxide {
         );
 
         self.refresh_panel_ctx();
+    }
+
+    /// Phase 3.4 — write the live PCB board back to its originating
+    /// file. The format follows the tab's extension so an Altium or
+    /// KiCad user's Ctrl+S round-trips the format they opened:
+    ///
+    /// | extension    | writer                                    |
+    /// |--------------|-------------------------------------------|
+    /// | `.kicad_pcb` | `oxide_router::topoflow::to_kicad_pcb`    |
+    /// | `.PcbDoc`    | `oxide_altium_importer::exporter::export_pcbdoc_bytes` |
+    /// | `.snxpcb` / `.oxpcb` / other | `SnxPcb::new(board).write_string()` |
+    fn save_active_pcb_tab(&mut self, path: &std::path::Path) -> iced::Task<Message> {
+        let Some(board) = self.active_pcb().cloned() else {
+            return iced::Task::none();
+        };
+        let ext = path
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let result: anyhow::Result<()> = match ext.as_str() {
+            "kicad_pcb" => {
+                let text = oxide_router::topoflow::to_kicad_pcb(&board);
+                std::fs::write(path, text).context("write .kicad_pcb")
+            }
+            "pcbdoc" => {
+                let bytes = oxide_altium_importer::exporter::export_pcbdoc_bytes(&board)
+                    .context("serialise .PcbDoc")?;
+                std::fs::write(path, bytes).context("write .PcbDoc")
+            }
+            _ => {
+                let text = oxide_types::format::SnxPcb::new(board)
+                    .write_string()
+                    .context("serialise .snxpcb/.oxpcb")?;
+                std::fs::write(path, text).context("write snxpcb")
+            }
+        };
+        match result {
+            Ok(()) => {
+                crate::diagnostics::log_info(format!("[save] Wrote {} (PCB write-through)", path.display()));
+                let label = path
+                    .file_name()
+                    .map(|f| f.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+                self.commit_save_to_project_git(path, &format!("Save {label}"));
+            }
+            Err(e) => crate::diagnostics::log_error("PCB save failed", &e),
+        }
+        self.save_active_project_if_dirty();
+        self.refresh_panel_ctx();
+        iced::Task::none()
     }
 }
