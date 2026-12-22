@@ -155,6 +155,11 @@
     "category": "view"
   },
   {
+    "id": "cycle_via_type",
+    "group": "PCB",
+    "category": "modify"
+  },
+  {
     "id": "cycle_wire_bus_graphic_mode",
     "group": "General",
     "category": "interactive"
@@ -806,6 +811,11 @@
   },
   {
     "id": "route_diff_pair",
+    "group": "PCB",
+    "category": "modify"
+  },
+  {
+    "id": "route_teardrops",
     "group": "PCB",
     "category": "modify"
   },

@@ -226,11 +226,13 @@ shrink.
 | `align_components` | Align… | modify | — | — |
 | `cycle_layer_backward` | Cycle Layer Backward | view | `Shift+PageDown` | `Shift+PageDown` |
 | `cycle_layer_forward` | Cycle Layer Forward | view | `Shift+PageUp` | `Shift+PageUp` |
+| `cycle_via_type` | Cycle via type | modify | — | — |
 | `manage_bends` | Manage Bends… | modify | — | — |
 | `open_rules_wizard` | Rule wizard… | validation | `D R` | — |
 | `place_via` | Place via | modify | `P V` | — |
 | `recall_last_layer_visibility` | Recall Last Layer Visibility | view | `Ctrl+Shift+PageUp` | `Ctrl+Shift+PageUp` |
 | `route_diff_pair` | Route differential pair | modify | — | — |
+| `route_teardrops` | Route teardrops | modify | — | — |
 | `run_drc` | Run design rule check | validation | `F9` | — |
 | `select_inside_area` | Select inside area | select | — | — |
 | `select_overlapped` | Select overlapped | select | `Shift+Tab` | — |

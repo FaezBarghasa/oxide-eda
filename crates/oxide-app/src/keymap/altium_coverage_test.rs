@@ -480,6 +480,61 @@ fn bridge_resolves_phase23_command_ids() {
 }
 
 #[test]
+fn bridge_resolves_p19_p20_command_ids() {
+    // P19 — interactive length tuning + diff-pair routing;
+    // P20 — teardrops + via-type picker. Every id must exist in the
+    // catalog and resolve through the bridge to its menu handler.
+    type Case = (&'static str, fn(&Message) -> bool);
+    let cases: &[Case] = &[
+        (
+            "start_length_tuning",
+            |m| matches!(m, Message::Menu(MenuMessage::RouteLengthTuning)),
+        ),
+        (
+            "route_diff_pair",
+            |m| matches!(m, Message::Menu(MenuMessage::RouteDiffPair)),
+        ),
+        (
+            "route_teardrops",
+            |m| matches!(m, Message::Menu(MenuMessage::RouteTeardrops)),
+        ),
+        (
+            "cycle_via_type",
+            |m| matches!(m, Message::Menu(MenuMessage::CycleViaType)),
+        ),
+    ];
+    for case in cases {
+        let (id, predicate) = (case.0, case.1);
+        let command = AppCommandId::new(id).unwrap_or_else(|e| panic!("{id} must be a catalog id: {e}"));
+        let msg = crate::app::command::bridge::resolve(&command)
+            .unwrap_or_else(|| panic!("bridge must resolve `{id}`"));
+        assert!(predicate(&msg), "`{id}` must resolve to the expected message, got {msg:?}");
+    }
+}
+
+#[test]
+fn via_type_picker_cycles_and_placement_follows_it() {
+    // P20 — the via-type picker cycles Through → Blind → Buried →
+    // Micro → Through, and the canvas placement path reads the
+    // selection (interaction_state.via_type).
+    let (mut app, _) = Oxide::new();
+    use oxide_types::pcb::ViaType;
+    assert_eq!(
+        app.interaction_state.via_type,
+        ViaType::Through,
+        "default via type is Through"
+    );
+    let mut cycle = || {
+        drop(app.update(Message::Menu(MenuMessage::CycleViaType)));
+        app.interaction_state.via_type
+    };
+    assert_eq!(cycle(), ViaType::Blind);
+    assert_eq!(cycle(), ViaType::Buried);
+    assert_eq!(cycle(), ViaType::Micro);
+    assert_eq!(cycle(), ViaType::Through, "the cycle wraps");
+}
+
+#[test]
 fn e2e_five_chords_drive_the_app() {
     // Route the five Phase 2.3 chords through the real key dispatch and
     // assert the resulting app state — the same `route_key` path the

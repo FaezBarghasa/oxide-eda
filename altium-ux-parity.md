@@ -25,11 +25,11 @@ Already half-built (altium.toml profile exists). Make it *the* default and compl
 - [x] 2.3 Top bindings — **done**: `P V` place_via, `D R` open_rules_wizard, `M` move, `Ctrl+E` delete, `Ctrl+Home` fit, `Ctrl+Alt+2/3` 2D/3D (new catalog ids + bridge arms + `UiMsg::SetFlythrough`), `Shift+Ctrl+G` alias. Lookup + bridge + 5-chord e2e tests all pass.
 - [x] 2.4 F1 overlay — **done**: sections grouped in Altium menu order (file→edit→view→place→select→modify→…) + active-profile badge in the header. Composite vs `AcceleratorKeyEx-menucommand.webp`: **10.6/255** (dark pair; light overlay vs dark ref inverts to 181 — theme-following confirmed).
 
-## Phase 3 — Open/Save/Start UX: the first 30 seconds
-- [ ] 3.1 rfd fallback: when portal+zenity+kdialog all absent, open Oxide's own file-picker panel (reuse command-palette list pattern) instead of silently returning `None` → Verify: under bare Xvfb, Ctrl+O now changes pixels and lists `*.kicad_pcb, *.PrjPcb, *.PcbDoc…`; widget-tree test.
-- [ ] 3.2 Recent-projects list on the start page (Altium Home Page parity: recent docs, pinned projects, "Open Project from Editor") → Verify: start-page screenshot shows recents after two opens; `shots5/s1_coldstart` composite improves.
-- [ ] 3.3 Open-dialog filters already match Altium's formats (verified `file_commands.rs:12-23`); add `.IntLib`/`.DbLib` hints and a "library files" section → Verify: dialog shows them; click-import of `examples/*.PcbLib` renders library tree.
-- [ ] 3.4 Save/Save-As flows: keep `.snx*` native, write-through on Altium/KiCad export without mode switch (Altium users never think about format) → Verify: e2e test opens `.PcbDoc`, edits, saves, reopens identical.
+## Phase 3 — Open/Save/Start UX: the first 30 seconds ✓ (2026-12-22, all four tasks done)
+- [x] 3.1 rfd fallback — **done**: `FileMsg::Opened(None)` routes to an in-app picker modal (`ModalId::FilePicker`, `FilePickerMsg` family: breadcrumb + directory listing + Up/Cancel) instead of silently doing nothing; first-run card gained a "Browse…" button. Widget tests + **in-situ proof**: Ctrl+O under bare Xvfb changes 4,083 cells (picker renders where rfd had nothing to show).
+- [x] 3.2 Recent projects — **done**: `read/write/push_recent_pref*` in `fonts/mod.rs` (max 9, de-duped, newest first), recorded on every successful open, offered as one-click rows in the Projects panel empty state (`PanelMsg::OpenRecent`); test asserts the row renders.
+- [x] 3.3 Dialog filters — **done**: `.DbLib` added to All Supported + Altium Libraries filters; the in-app picker groups `.SchLib/.PcbLib/.IntLib/.DbLib` under a LIBRARIES heading.
+- [x] 3.4 Save write-through — **done**: `save_active_pcb_tab` writes the live board back in the originating format (`.kicad_pcb` → TopoFlow S-expression, `.PcbDoc` → Altium binary exporter, `.snxpcb/.oxpcb` → native); test opens the real `General_Plus.kicad_pcb`, adds a segment, saves, re-parses with the segment.
 
 ## Phase 4 — Menus & Active Bar: where Altium hands live
 - [ ] 4.1 Menu-bar item audit vs `design-environment-elements.md` "Main Menus" + `shortcut-keys` docs: labels, order, separators, and Altium's context-dependent menus (Place/Route appear only in the right editor tab) → Verify: menu-tree snapshot test; xdotool click-scan produces the Altium menu map.
