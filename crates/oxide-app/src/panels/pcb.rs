@@ -23,8 +23,9 @@ use super::context::PanelContext;
 use super::messages::PanelMsg;
 use super::widgets::{section_title, separator};
 
-/// The thirteen PCB-panel modes, in AD's dropdown order.
-pub const PCB_PANEL_MODES: [&str; 13] = [
+/// The PCB-panel modes, in AD's dropdown order (+ Rooms /
+/// BoardInsight from the P1/P2 parity batches).
+pub const PCB_PANEL_MODES: [&str; 15] = [
     "Nets",
     "Components",
     "xSignals",
@@ -38,6 +39,8 @@ pub const PCB_PANEL_MODES: [&str; 13] = [
     "LayerStackRegions",
     "Unions",
     "PadViaTemplates",
+    "Rooms",
+    "BoardInsight",
 ];
 
 /// One browsable row in a mode list.
@@ -71,6 +74,10 @@ pub struct PcbPanelData {
     pub layerstack_regions: Vec<PcbPanelRow>,
     pub unions: Vec<PcbPanelRow>,
     pub pad_via_templates: Vec<PcbPanelRow>,
+    /// P2 — PCB rooms (rule scoping + multi-channel sheets).
+    pub rooms: Vec<PcbPanelRow>,
+    /// P1 #10 — Board Insight overlay stats (clearance / density).
+    pub board_insight: Vec<PcbPanelRow>,
 }
 
 impl PcbPanelData {
@@ -90,6 +97,8 @@ impl PcbPanelData {
             10 => &self.layerstack_regions,
             11 => &self.unions,
             12 => &self.pad_via_templates,
+            13 => &self.rooms,
+            14 => &self.board_insight,
             _ => &[],
         }
     }
@@ -100,17 +109,19 @@ fn empty_state(mode: usize) -> &'static str {
     match mode {
         0 => "No nets — place a footprint to create net connections.",
         1 => "No components — place a footprint first.",
-        2 => "No xSignals defined yet (S4.9 wires the xSignal wizard).",
+        2 => "No xSignals — Design ▸ Create xSignal from Selection bundles the selected nets.",
         3 => "No from-to connections derivable from the current board.",
-        4 => "No split planes — the SplitPlane editor (S4.2) creates them.",
+        4 => "No split planes — Design ▸ Create Split Plane makes one from the outline.",
         5 => "No differential pairs — route one with Route ▸ Differential Pair.",
         6 => "No polygon pours — place one with Place ▸ Polygon Pour.",
         7 => "No vias on the board.",
         8 => "No 3D bodies — footprints without `bodies` fall back to pads.",
         9 => "No component classes defined.",
         10 => "No flex regions — the Layer Stack Manager lists flex substacks.",
-        11 => "No unions yet (S5.3 lands the union object).",
-        12 => "No pad/via templates yet (S5.1 lands the template library).",
+        11 => "No unions — Design ▸ Create Union from Selection groups the selected objects.",
+        12 => "No pad/via templates — Route ▸ Save Via as Template captures the selected via.",
+        13 => "No rooms — Design ▸ Create Room from Selection outlines the selected footprints.",
+        14 => "Board Insight is off — Design ▸ Toggle Board Insight enables the overlay.",
         _ => "",
     }
 }

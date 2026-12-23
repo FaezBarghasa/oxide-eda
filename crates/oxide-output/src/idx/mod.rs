@@ -150,9 +150,11 @@ mod tests {
                 layers: vec!["Top Layer".to_string()],
                 net: None,
                 roundrect_ratio: 0.0,
+                testpoint: Default::default(),
             }],
             graphics: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         board.flex_substacks.push(FlexSubstack {
             name: "Hinge A".to_string(),

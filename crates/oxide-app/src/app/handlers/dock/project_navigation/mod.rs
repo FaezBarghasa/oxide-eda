@@ -204,6 +204,9 @@ impl Oxide {
             ProjectTreeAction::OpenProjectOptions(tree_path) => {
                 self.open_project_options_dialog(tree_path);
             }
+            ProjectTreeAction::PackProject(tree_path) => {
+                self.pack_project(tree_path);
+            }
             ProjectTreeAction::AddExistingToProject(tree_path) => {
                 return self.add_existing_to_project(tree_path);
             }

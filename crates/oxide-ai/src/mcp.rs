@@ -1605,6 +1605,7 @@ impl McpServer {
                     graphics: Vec::new(),
                     properties: Vec::new(),
                     bodies: Vec::new(),
+                    cavity: None,
                 });
                 ctx.dirty_board = true;
                 "placed"
@@ -2387,10 +2388,11 @@ mod tests {
                         name: "GND".to_string(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: Default::default(),
                 }],
                 graphics: Vec::new(),
                 bodies: Vec::new(),
-                    testpoint: Default::default(),
+                cavity: None,
             });
         }
         board

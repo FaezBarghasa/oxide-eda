@@ -69,25 +69,7 @@ fn small_board() -> PcbBoard {
                         name: "GND".to_string(),
                     }),
                     roundrect_ratio: 0.0,
-                },
-                Pad {
-                    uuid: Uuid::new_v4(),
-                    number: "2".to_string(),
-                    pad_type: PadType::Smd,
-                    shape: PadShape::Rect,
-                    uuid: Uuid::new_v4(),
-                    number: "1".to_string(),
-                    pad_type: PadType::Smd,
-                    shape: PadShape::Rect,
-                    position: Point::new(-2.0, 0.0),
-                    size: Point::new(1.0, 1.0),
-                    drill: None,
-                    layers: vec!["TopCopper".to_string()],
-                    net: Some(PadNet {
-                        number: 1,
-                        name: "GND".to_string(),
-                    }),
-                    roundrect_ratio: 0.0,
+                    testpoint: Default::default(),
                 },
                 Pad {
                     uuid: Uuid::new_v4(),
@@ -103,29 +85,12 @@ fn small_board() -> PcbBoard {
                         name: "GND".to_string(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: Default::default(),
                 },
             ],
             graphics: Vec::new(),
             bodies: Vec::new(),
-        }],
-        vias: vec![Via {
-                    uuid: Uuid::new_v4(),
-                    number: "2".to_string(),
-                    pad_type: PadType::Smd,
-                    shape: PadShape::Rect,
-                    position: Point::new(2.0, 0.0),
-                    size: Point::new(1.0, 1.0),
-                    drill: None,
-                    layers: vec!["TopCopper".to_string()],
-                    net: Some(PadNet {
-                        number: 1,
-                        name: "GND".to_string(),
-                    }),
-                    roundrect_ratio: 0.0,
-                },
-            ],
-            graphics: Vec::new(),
-            bodies: Vec::new(),
+            cavity: None,
         }],
         vias: vec![Via {
             uuid: Uuid::new_v4(),
@@ -135,9 +100,8 @@ fn small_board() -> PcbBoard {
             layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
             net: 1,
             via_type: ViaType::Through,
-            back_drill_depth_um: None,
-            via_type: ViaType::Through,
             via_span: None,
+            back_drill_depth_um: None,
         }],
         ..PcbBoard::default()
     }
@@ -339,10 +303,11 @@ fn mid_drc_tints_colliding_bodies_in_the_mesh() {
                 name: "GND".to_string(),
             }),
             roundrect_ratio: 0.0,
+            testpoint: Default::default(),
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
-            testpoint: Default::default(),
+        cavity: None,
     });
 
     let colliding = mid_drc_collisions(&board);
@@ -427,25 +392,7 @@ fn library_body_shapes_mesh_cylinder_and_dome() {
                 name: "GND".to_string(),
             }),
             roundrect_ratio: 0.0,
-        }],
-        graphics: Vec::new(),
-        bodies: vec![Body3D {
-            uuid: Uuid::new_v4(),
-            number: "1".to_string(),
-            pad_type: PadType::Thru,
-            shape: PadShape::Circle,
-            position: Point::new(0.0, 0.0),
-            size: Point::new(1.5, 1.5),
-            drill: Some(oxide_types::pcb::DrillDef {
-                diameter: 0.8,
-                shape: String::new(),
-            }),
-            layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
-            net: Some(PadNet {
-                number: 1,
-                name: "GND".to_string(),
-            }),
-            roundrect_ratio: 0.0,
+            testpoint: Default::default(),
         }],
         graphics: Vec::new(),
         bodies: vec![Body3D {
@@ -456,6 +403,7 @@ fn library_body_shapes_mesh_cylinder_and_dome() {
             side_color: [0.8, 0.1, 0.1, 1.0],
             outline: None,
         }],
+        cavity: None,
     });
 
     let mesh = build_board_mesh(&board, &BoardMeshOptions::default());
@@ -531,10 +479,11 @@ fn snapshot_3d_mid_drc() {
                 name: "GND".to_string(),
             }),
             roundrect_ratio: 0.0,
+            testpoint: Default::default(),
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
-            testpoint: Default::default(),
+        cavity: None,
     });
     drop(app.update(Message::File(FileMsg::PcbOpenFinished {
         path: std::path::PathBuf::from("test_3d_mid_drc.snxpcb"),

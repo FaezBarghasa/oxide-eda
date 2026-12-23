@@ -302,6 +302,7 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
     }
 
@@ -391,6 +392,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         board.segments.push(Segment {
             uuid: uuid::Uuid::new_v4(),

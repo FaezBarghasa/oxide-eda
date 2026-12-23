@@ -236,6 +236,11 @@ fn empty_pcb_board() -> oxide_types::pcb::PcbBoard {
         texts: vec![],
         flex_substacks: Vec::new(),
         flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: Default::default(),
     }
 }
 

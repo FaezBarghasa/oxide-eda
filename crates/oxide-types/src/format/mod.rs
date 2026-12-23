@@ -700,6 +700,7 @@ impl SnxPcb {
                     graphics: Vec::new(),
                     properties: Vec::new(),
                     bodies: Vec::new(),
+                    cavity: None,
                 });
             }
         }
@@ -745,6 +746,11 @@ impl SnxPcb {
             texts: board_extras.texts,
             flex_substacks: Vec::new(),
             flex_notes: Vec::new(),
+            rooms: Vec::new(),
+            xsignals: Vec::new(),
+            pad_via_templates: Vec::new(),
+            unions: Vec::new(),
+            board_insight: crate::pcb::BoardInsightSettings::default(),
         };
 
         Ok(SnxPcb {

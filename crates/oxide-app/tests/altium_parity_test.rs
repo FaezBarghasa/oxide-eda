@@ -153,10 +153,11 @@ fn dock_title_bar_pin_button_emits_undock() {
                 name: "VCC".to_string(),
             }),
             roundrect_ratio: 0.0,
+            testpoint: Default::default(),
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
-            testpoint: Default::default(),
+        cavity: None,
     });
     drop(app.update(Message::File(FileMsg::PcbOpenFinished {
         path: std::path::PathBuf::from("parity.snxpcb"),

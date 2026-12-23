@@ -336,6 +336,7 @@ mod tests {
             graphics: vec![],
             properties: vec![],
             bodies: Vec::new(),
+            cavity: None,
         };
 
         let fp2 = Footprint {
@@ -366,6 +367,7 @@ mod tests {
             graphics: vec![],
             properties: vec![],
             bodies: Vec::new(),
+            cavity: None,
         };
 
         board.footprints.push(fp1);

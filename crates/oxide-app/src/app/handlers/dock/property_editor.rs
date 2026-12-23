@@ -140,6 +140,50 @@ impl Oxide {
                     ));
                 }
             }
+            crate::panels::PanelMsg::ToggleFootprintCavity(uuid) => {
+                // P1 #5 — toggle the embedded-component cavity: on →
+                // pocket sized from the pad bbox (+1 mm margin),
+                // 0.8 mm deep; off → surface-mount again.
+                if let Some(engine) = self.active_pcb_engine_mut()
+                    && let Some(fp) = engine
+                        .board_mut()
+                        .footprints
+                        .iter_mut()
+                        .find(|f| f.uuid == *uuid)
+                {
+                    if fp.cavity.is_some() {
+                        fp.cavity = None;
+                        crate::diagnostics::log_info(format!(
+                            "Embedded: cavity removed from {} (surface-mount).",
+                            fp.reference
+                        ));
+                    } else {
+                        let (mut w, mut h) = (2.0_f64, 2.0_f64);
+                        if !fp.pads.is_empty() {
+                            let xs: Vec<f64> = fp.pads.iter().map(|p| p.position.x).collect();
+                            let ys: Vec<f64> = fp.pads.iter().map(|p| p.position.y).collect();
+                            w = (xs.iter().cloned().fold(f64::MIN, f64::max)
+                                - xs.iter().cloned().fold(f64::MAX, f64::min))
+                            .max(0.5);
+                            h = (ys.iter().cloned().fold(f64::MIN, f64::max)
+                                - ys.iter().cloned().fold(f64::MAX, f64::min))
+                            .max(0.5);
+                        }
+                        fp.cavity = Some(oxide_types::pcb::EmbeddedCavity {
+                            center: oxide_types::pcb::Point::new(0.0, 0.0),
+                            size: oxide_types::pcb::Point::new(w + 1.0, h + 1.0),
+                            depth_mm: 0.8,
+                            orientation_deg: fp.rotation,
+                        });
+                        crate::diagnostics::log_info(format!(
+                            "Embedded: cavity {:.1}×{:.1} mm × 0.8 mm on {}.",
+                            w + 1.0,
+                            h + 1.0,
+                            fp.reference
+                        ));
+                    }
+                }
+            }
             crate::panels::PanelMsg::ToggleSymbolMirrorX(uuid) => {
                 self.apply_engine_command(
                     oxide_engine::Command::MirrorSelection {

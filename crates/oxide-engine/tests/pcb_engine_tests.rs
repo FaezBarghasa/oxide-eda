@@ -23,6 +23,7 @@ fn test_pcb_engine_footprint_lifecycle_and_undo() {
         pads: Vec::new(),
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     };
 
     // 1. Place footprint
@@ -97,9 +98,8 @@ fn test_pcb_engine_routing_segments_and_vias() {
         layers: vec!["F.Cu".to_string(), "B.Cu".to_string()],
         net: 1,
         via_type: ViaType::Through,
-        back_drill_depth_um: None,
-        via_type: ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     };
 
     engine
@@ -143,6 +143,7 @@ fn test_pcb_engine_hit_test_and_move_selection() {
         pads: Vec::new(),
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     };
     engine
         .execute(PcbCommand::PlaceFootprint { footprint: fp })

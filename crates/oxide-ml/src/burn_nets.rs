@@ -685,6 +685,7 @@ mod tests {
             pads: vec![pad(7), pad(7), pad(9)],
             graphics: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         let f = extract_features(&board, 7, "NET7");
         assert_eq!(f.fanout_norm, 2.0 / 32.0, "two pads on net 7");

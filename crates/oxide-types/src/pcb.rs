@@ -322,6 +322,27 @@ pub struct Footprint {
     /// fallback body (the pre-B3 behaviour).
     #[serde(default)]
     pub bodies: Vec<crate::bodies::Body3D>,
+    /// Embedded-component cavity (P1 #5, AD `embedded-components.md`):
+    /// a routed pocket in the core laminate the component sits in.
+    /// `None` = surface-mount on copper. Geometry is footprint-local
+    /// millimetres; `orientation_deg` rotates the pocket with the part.
+    #[serde(default)]
+    pub cavity: Option<EmbeddedCavity>,
+}
+
+/// Embedded-component cavity shape on a footprint (P1 #5).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EmbeddedCavity {
+    /// Pocket centre, footprint-local mm.
+    pub center: Point,
+    /// Pocket size, mm.
+    pub size: Point,
+    /// Pocket depth into the core laminate, mm.
+    #[serde(default)]
+    pub depth_mm: f64,
+    /// Pocket rotation with the component, degrees.
+    #[serde(default)]
+    pub orientation_deg: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -478,6 +499,116 @@ pub struct PcbBoard {
     /// manufacturing outputs.
     #[serde(default)]
     pub flex_notes: Vec<String>,
+    /// PCB rooms (P2, AD `rooms.md`): named rectangles scoping rules
+    /// (`Net > NetClass > Room > Global`) and grouping footprints.
+    /// `channel_id` links a room to a multi-channel design sheet.
+    #[serde(default)]
+    pub rooms: Vec<BoardRoom>,
+    /// xSignal groups (P1 #7, AD `xsignals.md`): named bundles of
+    /// nets routed/length-matched as one high-speed channel.
+    #[serde(default)]
+    pub xsignals: Vec<XSignalDef>,
+    /// Pad & via templates (P2, AD `pad-via-templates.md`): named
+    /// reusable pad/via stacks the placement tools instantiate.
+    #[serde(default)]
+    pub pad_via_templates: Vec<PadViaTemplate>,
+    /// Object unions (P2): named groups of board objects moved /
+    /// ruled together (PCB panel "Unions" mode).
+    #[serde(default)]
+    pub unions: Vec<BoardUnion>,
+    /// Board Insight display settings (P1 #10): clearance/density
+    /// overlay thresholds driven from Preferences.
+    #[serde(default)]
+    pub board_insight: BoardInsightSettings,
+}
+
+/// A PCB room: a named outline region with rule scoping (P2).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BoardRoom {
+    pub uuid: Uuid,
+    #[serde(default)]
+    pub name: String,
+    /// Multi-channel sheet this room belongs to (AD multi-channel
+    /// designs); `None` for a plain room.
+    #[serde(default)]
+    pub channel_id: Option<String>,
+    #[serde(default)]
+    pub outline: Vec<Point>,
+    #[serde(default)]
+    pub locked: bool,
+}
+
+/// An xSignal: a named bundle of nets (P1 #7).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct XSignalDef {
+    pub uuid: Uuid,
+    #[serde(default)]
+    pub name: String,
+    /// Net numbers in the bundle, in routing order.
+    #[serde(default)]
+    pub nets: Vec<u32>,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// A reusable pad/via template stack (P2).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PadViaTemplate {
+    pub uuid: Uuid,
+    #[serde(default)]
+    pub name: String,
+    /// "pad" or "via".
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub diameter_mm: f64,
+    #[serde(default)]
+    pub drill_mm: f64,
+    #[serde(default)]
+    pub shape: String,
+    #[serde(default)]
+    pub layers: Vec<String>,
+}
+
+/// A named union of board objects (P2, PCB panel "Unions" mode).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BoardUnion {
+    pub uuid: Uuid,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub members: Vec<Uuid>,
+}
+
+/// Board Insight overlay settings (P1 #10).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BoardInsightSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    /// Clearance warning threshold, mm.
+    #[serde(default = "default_insight_clearance")]
+    pub min_clearance_mm: f64,
+    /// Density warning threshold, percent of board area covered.
+    #[serde(default = "default_insight_density")]
+    pub density_threshold_pct: f64,
+}
+
+fn default_insight_clearance() -> f64 {
+    0.15
+}
+
+fn default_insight_density() -> f64 {
+    60.0
+}
+
+impl Default for BoardInsightSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            min_clearance_mm: default_insight_clearance(),
+            density_threshold_pct: default_insight_density(),
+        }
+    }
 }
 
 impl Default for PcbBoard {
@@ -499,6 +630,11 @@ impl Default for PcbBoard {
             texts: Vec::new(),
             flex_substacks: Vec::new(),
             flex_notes: Vec::new(),
+            rooms: Vec::new(),
+            xsignals: Vec::new(),
+            pad_via_templates: Vec::new(),
+            unions: Vec::new(),
+            board_insight: BoardInsightSettings::default(),
         }
     }
 }

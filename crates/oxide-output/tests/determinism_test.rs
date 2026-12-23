@@ -68,6 +68,11 @@ fn create_deterministic_test_board() -> PcbBoard {
         zones: Vec::new(),
         flex_substacks: Vec::new(),
         flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: Default::default(),
     };
 
     // Deterministic U1 Footprint with static UUIDs
@@ -117,6 +122,7 @@ fn create_deterministic_test_board() -> PcbBoard {
         graphics: Vec::new(),
         properties: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // Deterministic segments

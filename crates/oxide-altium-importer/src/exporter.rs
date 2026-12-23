@@ -581,10 +581,12 @@ mod tests {
                 layers: vec!["Top Layer".into()],
                 net: None,
                 roundrect_ratio: 0.0,
+                testpoint: Default::default(),
             }],
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         board.vias.push(Via {
             uuid: uuid::Uuid::new_v4(),
@@ -595,6 +597,7 @@ mod tests {
             net: 1,
             via_type: oxide_types::pcb::ViaType::Through,
             via_span: None,
+            back_drill_depth_um: None,
         });
 
         let bytes = export_pcbdoc_bytes(&board).expect("export");
@@ -843,6 +846,7 @@ mod tests {
             net: 1,
             via_type: ViaType::Blind,
             via_span: Some(ViaSpan::new(0, 1)),
+            back_drill_depth_um: None,
         });
         board.footprints.push(Footprint {
             uuid: Uuid::new_v4(),
@@ -893,6 +897,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         board.zones.push(Zone {
             uuid: Uuid::new_v4(),

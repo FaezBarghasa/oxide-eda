@@ -80,6 +80,7 @@ fn synthetic_board(seed: usize, n_bga: usize, n_nets: usize, n_layers: usize) ->
                         name: format!("NET{}", (b % 8) + 1),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: Default::default(),
                 },
                 oxide_types::pcb::Pad {
                     uuid: uuid::Uuid::now_v7(),
@@ -98,11 +99,13 @@ fn synthetic_board(seed: usize, n_bga: usize, n_nets: usize, n_layers: usize) ->
                         name: "GND".to_string(),
                     }),
                     roundrect_ratio: 0.0,
+                    testpoint: Default::default(),
                 },
             ],
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
     }
     board

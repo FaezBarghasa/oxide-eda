@@ -62,47 +62,9 @@ fn make_pad(
             name: name.to_string(),
         }),
         roundrect_ratio: 0.25,
+        testpoint: Default::default(),
     }
 }
-    Pad {
-        uuid: Uuid::new_v4(),
-        number: number.to_string(),
-        pad_type,
-        shape,
-        position: pos,
-        size,
-        drill: drill.map(|d| DrillDef {
-            diameter: d,
-            shape: "circle".to_string(),
-        }),
-        layers,
-        net: net.map(|(num, name)| PadNet {
-            number: num,
-            name: name.to_string(),
-        }),
-        roundrect_ratio: 0.25,
-    }
-}
-
-        uuid: Uuid::new_v4(),
-        number: number.to_string(),
-        pad_type,
-        shape,
-        position: pos,
-        size,
-        drill: drill.map(|d| DrillDef {
-            diameter: d,
-            shape: "circle".to_string(),
-        }),
-        layers,
-        net: net.map(|(num, name)| PadNet {
-            number: num,
-            name: name.to_string(),
-        }),
-        roundrect_ratio: 0.25,
-    }
-}
-
 fn make_smd_0402(
     ref_des: &str,
     value: &str,
@@ -146,6 +108,7 @@ fn make_smd_0402(
         pads,
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     }
 }
 
@@ -421,6 +384,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         pads: soc_pads,
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // U2: LPDDR5 16-bit RAM Chip 0 (8x8 BGA @ 0.65mm pitch) at (20.0, 28.0)
@@ -465,6 +429,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         pads: ram_pads,
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // U4: PMIC (QFN-32 with thermal pad) at (42.5, 8.0)
@@ -518,6 +483,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         pads: pmic_pads,
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // NT1: Star-Ground Net-Tie (exempts AGND and GND from DRC clearance) at (12.0, 48.0)
@@ -567,6 +533,7 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         pads: net_tie_pads,
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // Decoupling Capacitors Matrix (C1..C8 around SoC & PMIC)
@@ -665,9 +632,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
             layers: vec!["TopCopper".to_string(), target_layer.to_string()],
             net: net_num,
             via_type: ViaType::Micro,
-            back_drill_depth_um: None,
-            via_type: ViaType::Micro,
             via_span: Some(ViaSpan::new(0, (idx % 4 + 1) as u8)),
+            back_drill_depth_um: None,
         });
 
         // Inner stripline breakout escape segment
@@ -745,9 +711,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         layers: vec!["TopCopper".to_string(), "In4.PWR01_VCORE".to_string()],
         net: 3,
         via_type: ViaType::Through,
-        back_drill_depth_um: None,
-        via_type: ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     });
     board.vias.push(Via {
         uuid: Uuid::new_v4(),
@@ -757,9 +722,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         layers: vec!["TopCopper".to_string(), "In1.GND01".to_string()],
         net: 1,
         via_type: ViaType::Through,
-        back_drill_depth_um: None,
-        via_type: ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     });
     board.vias.push(Via {
         uuid: Uuid::new_v4(),
@@ -769,9 +733,8 @@ fn test_generate_and_verify_high_stress_titan_sbc_12layer() {
         layers: vec!["TopCopper".to_string(), "In8.SIG03_PCIE".to_string()],
         net: 13,
         via_type: ViaType::Blind,
-        back_drill_depth_um: None,
-        via_type: ViaType::Blind,
         via_span: Some(ViaSpan::new(0, 8)),
+        back_drill_depth_um: None,
     });
 
     // -------------------------------------------------------------

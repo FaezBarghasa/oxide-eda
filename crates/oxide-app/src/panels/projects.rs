@@ -1,7 +1,7 @@
 //! Projects and Navigator panel views plus the project-tree model.
 
 use super::*;
-use iced::widget::{button, column};
+use iced::widget::{button, column, scrollable};
 
 /// Per-sheet info for the project tree.
 #[derive(Debug, Clone)]
@@ -340,7 +340,14 @@ pub fn view_projects<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                     );
                 }
             }
-            recent_col.padding(6).width(Length::Fill).into()
+            // F1 (parity follow-up) — the recent rows sit below the
+            // "No project open" header; with 7+ recents they overflow
+            // a short panel and become unclickable. Scrollable so
+            // every row stays reachable.
+            scrollable(recent_col.padding(6).width(Length::Fill))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
         }
     } else {
         // Render the persistent tree — toggle state is preserved.

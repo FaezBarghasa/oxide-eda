@@ -242,6 +242,51 @@ pub enum MenuMessage {
     /// Design ▸ Panelize Board… — `oxide-output` step-&-repeat
     /// panelization (rails, tooling holes, fiducials, V-scores).
     DesignPanelize,
+    /// Design ▸ Create Room from Selection — P2 room object (outline
+    /// = selected footprints' bbox).
+    DesignCreateRoom,
+    /// Design ▸ Create Channel Room — multi-channel room variant with
+    /// a channel id (P2).
+    DesignCreateChannelRoom,
+    /// Design ▸ Create xSignal from Selection — bundle the selected
+    /// segments'/pads' nets into an xSignal (P1 #7).
+    DesignCreateXSignal,
+    /// Design ▸ Create Union from Selection — group selected objects
+    /// into a named union (P2).
+    DesignCreateUnion,
+    /// Design ▸ Create Split Plane — split-filled zone from the board
+    /// outline inset (P1 #2 editor depth).
+    DesignCreateSplitPlane,
+    /// Design ▸ Toggle Board Insight — clearance/density overlay
+    /// settings surface (P1 #10).
+    DesignToggleBoardInsight,
+    /// Design ▸ Rigid-Flex Fold Preview — 90° deformed-mesh preview
+    /// stats + IPC-2223 check (P1 #4).
+    DesignRigidFlexFoldPreview,
+    /// Design ▸ Insert Barcode — barcode graphic + text at the
+    /// selected footprint (P2).
+    DesignInsertBarcode,
+    /// Design ▸ Add Printed-Electronics Layer — a printed-electronics
+    /// layer definition (P2).
+    DesignAddPrintedLayer,
+    /// Route ▸ Save Via as Template — capture the selected (or first)
+    /// via as a reusable pad/via template (P2).
+    RouteSaveViaTemplate,
+    /// Design ▸ SI Analyzer — impedance/eye summary for the longest
+    /// net (P1 #6).
+    DesignSiAnalyzer,
+    /// Design ▸ IBIS Models — list IBIS models in mounted libraries
+    /// (P1 #6).
+    DesignIbisModels,
+    /// Design ▸ Panelize Preview — draw V-score graphics on the board
+    /// (P1 #3 canvas preview).
+    DesignPanelizePreview,
+    /// Design ▸ Refactor Net Name — design refactoring: suffix the
+    /// selected net's name across nets/pads/segments/vias (P2).
+    DesignRefactorNet,
+    /// Design ▸ Replicate Selected Room — layout replication: copy
+    /// the selected room + its footprints offset by +10/+10 mm (P2).
+    DesignReplicateRoom,
 }
 
 /// Context passed into `view` so each menu leaf can decide whether to

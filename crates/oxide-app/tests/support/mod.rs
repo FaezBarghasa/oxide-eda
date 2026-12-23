@@ -196,7 +196,6 @@ fn make_footprint(index: usize) -> Footprint {
             solder_mask_margin: Some(0.05),
             paste_margin: Some(-0.025),
             ..Pad::default()
-            testpoint: Default::default(),
         });
     }
 

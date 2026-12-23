@@ -508,6 +508,7 @@ mod tests {
                 graphics: Vec::new(),
                 properties: Vec::new(),
                 bodies: Vec::new(),
+                cavity: None,
             }],
             segments: vec![oxide_types::pcb::Segment {
                 uuid: uuid::Uuid::now_v7(),
@@ -525,8 +526,6 @@ mod tests {
                 layers: vec!["Top".to_string(), "Bottom".to_string()],
                 net: 0,
                 via_type: oxide_types::pcb::ViaType::Through,
-                back_drill_depth_um: None,
-                via_type: oxide_types::pcb::ViaType::Through,
                 via_span: None,
                 back_drill_depth_um: None,
             }],
@@ -535,6 +534,11 @@ mod tests {
             texts: Vec::new(),
             flex_substacks: Vec::new(),
             flex_notes: Vec::new(),
+            rooms: Vec::new(),
+            xsignals: Vec::new(),
+            pad_via_templates: Vec::new(),
+            unions: Vec::new(),
+            board_insight: Default::default(),
             setup: None,
         }
     }
@@ -727,6 +731,7 @@ mod tests {
                     graphics: Vec::new(),
                     properties: Vec::new(),
                     bodies: Vec::new(),
+                    cavity: None,
                 },
                 Footprint {
                     uuid: uuid::Uuid::now_v7(),
@@ -744,6 +749,7 @@ mod tests {
                     graphics: Vec::new(),
                     properties: Vec::new(),
                     bodies: Vec::new(),
+                    cavity: None,
                 },
             ],
             segments: Vec::new(),
@@ -753,6 +759,11 @@ mod tests {
             texts: Vec::new(),
             flex_substacks: Vec::new(),
             flex_notes: Vec::new(),
+            rooms: Vec::new(),
+            xsignals: Vec::new(),
+            pad_via_templates: Vec::new(),
+            unions: Vec::new(),
+            board_insight: Default::default(),
             setup: None,
         }
     }

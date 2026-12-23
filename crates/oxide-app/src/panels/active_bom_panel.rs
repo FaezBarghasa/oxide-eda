@@ -74,15 +74,48 @@ pub fn view_active_bom<'a>(
                     .size(10)
                     .color(dna::TEXT_PRIMARY),
                 Space::new().width(Length::Fill),
-                text(format!("{mpn} [{rank_label}]{alt_badge} {stock}pcs ${price:.3}"))
-                    .size(9)
-                    .color(dna::TEXT_MUTED_AA),
+                text(format!(
+                    "{mpn} [{rank_label}]{alt_badge} {stock}pcs ${price:.3}"
+                ))
+                .size(9)
+                .color(dna::TEXT_MUTED_AA),
                 Space::new().width(6).height(Length::Shrink),
                 text(health.label()).size(9).color(health_color),
             ]
             .spacing(4)
             .align_y(iced::Alignment::Center),
         );
+        // P1 #12 — ActiveBOM depth: every PartChoice (rank, supplier,
+        // lifecycle, stock, price) so alternate-part solutions are
+        // reviewable in-panel like AD's Solutions tab.
+        if !compact.enabled && item.choices.len() > 1 {
+            let mut sorted: Vec<&oxide_types::active_bom::PartChoice> =
+                item.choices.iter().collect();
+            sorted.sort_by_key(|c| c.rank);
+            for (i, choice) in sorted.iter().enumerate() {
+                let marker = if i == 0 { "▸" } else { " " };
+                col = col.push(
+                    row![
+                        text(format!(
+                            "  {marker} #{:?} {} · {} · {:?} · {}pcs · ${:.3}",
+                            choice.rank,
+                            choice.mpn,
+                            choice.supplier,
+                            choice.lifecycle,
+                            choice.stock,
+                            choice.unit_price_usd
+                        ))
+                        .size(9)
+                        .color(dna::TEXT_MUTED_AA),
+                        Space::new().width(Length::Fill),
+                        text(choice.manufacturer.clone())
+                            .size(9)
+                            .color(dna::TEXT_MUTED_AA),
+                    ]
+                    .spacing(4),
+                );
+            }
+        }
     }
 
     col = col.push(separator(&ctx.tokens));

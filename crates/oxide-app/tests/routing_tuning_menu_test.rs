@@ -56,9 +56,11 @@ fn board_with_track() -> PcbBoard {
                 name: "CLK_P".to_string(),
             }),
             roundrect_ratio: 0.0,
+            testpoint: Default::default(),
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     }];
     board.segments = vec![Segment {
         uuid: Uuid::new_v4(),

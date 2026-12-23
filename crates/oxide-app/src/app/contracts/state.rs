@@ -246,6 +246,10 @@ pub enum ProjectTreeAction {
     OpenProjectRenameDialog(Vec<usize>),
     /// v0.9 project-root: open the Project Options metadata modal.
     OpenProjectOptions(Vec<usize>),
+    /// P2 — Project Packager: bundle the project directory's design
+    /// files into a `<project>.pack/` folder + manifest (was the
+    /// disabled "(v4.2)" stub).
+    PackProject(Vec<usize>),
     /// v0.9 project-root: open a file dialog and add the picked file
     /// to the project. Files outside the project directory are copied
     /// in; files already inside just trigger a tree refresh.

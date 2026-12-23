@@ -684,6 +684,7 @@ fn test_drc_3d_component_and_enclosure_clearance() {
             ..Default::default()
         }],
         bodies: Vec::new(),
+        cavity: None,
     });
     board.footprints.push(oxide_types::pcb::Footprint {
         uuid: uuid::Uuid::new_v4(),
@@ -698,6 +699,7 @@ fn test_drc_3d_component_and_enclosure_clearance() {
         graphics: vec![],
         properties: vec![],
         bodies: Vec::new(),
+        cavity: None,
     });
 
     let violations = cm.run_drc(&board);
@@ -804,6 +806,7 @@ fn test_d9_net_tie_exempts_tied_nets_from_clearance_violations() {
         graphics: vec![],
         properties: vec![],
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // With Net-Tie: must be exempted! Zero violations
@@ -1153,6 +1156,7 @@ fn test_via_in_pad_vippo_policy() {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         for (x, y) in [(10.0, 10.0), (50.0, 50.0)] {
             board.vias.push(Via {

@@ -662,6 +662,10 @@ pub enum PanelMsg {
     /// the Properties-panel surface that writes the attribute the
     /// Testpoint Manager panel reads.
     CycleFootprintTestpoint(uuid::Uuid),
+    /// P1 #5 — toggle an embedded-component cavity on the footprint
+    /// (AD `embedded-components.md`): mounts the part in a routed
+    /// core pocket sized from its pad bbox.
+    ToggleFootprintCavity(uuid::Uuid),
     /// Toggle a symbol's mirror_x.
     ToggleSymbolMirrorX(uuid::Uuid),
     /// Toggle a symbol's mirror_y.

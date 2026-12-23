@@ -207,6 +207,7 @@ mod tests {
             }],
             graphics: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         // U1+U2 share GND but sit in opposite corners; J1 shares VCC with U1.
         let board = PcbBoard {

@@ -3040,6 +3040,11 @@ mod tests {
             texts: Vec::new(),
             flex_substacks: Vec::new(),
             flex_notes: Vec::new(),
+            rooms: Vec::new(),
+            xsignals: Vec::new(),
+            pad_via_templates: Vec::new(),
+            unions: Vec::new(),
+            board_insight: Default::default(),
         };
         let spatial = std::sync::Arc::new(oxide_router::SpatialIndex::build(&board));
         let mut router = oxide_router::interactive::InteractiveRouter::new(rules, spatial);
@@ -3187,6 +3192,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         board_a.footprints.push(r1.clone());
 

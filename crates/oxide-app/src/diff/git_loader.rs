@@ -166,6 +166,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         board_v1.footprints.push(r1);
 
@@ -198,6 +199,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         board_v2.footprints.push(c1);
 

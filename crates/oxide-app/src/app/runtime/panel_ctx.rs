@@ -761,6 +761,109 @@ impl Oxide {
             }
         }
 
+        // P1 #7 — xSignals: named net bundles on the board.
+        for xs in &board.xsignals {
+            let names: Vec<String> = xs
+                .nets
+                .iter()
+                .filter_map(|n| board.nets.iter().find(|nd| nd.number == *n))
+                .map(|nd| nd.name.clone())
+                .collect();
+            data.xsignals.push(PcbPanelRow {
+                label: xs.name.clone(),
+                detail: if names.is_empty() {
+                    xs.description.clone()
+                } else {
+                    names.join(", ")
+                },
+                uuid: Some(xs.uuid),
+                focus_kind: "xsignal",
+            });
+        }
+
+        // P2 — Unions: named object groups.
+        for u in &board.unions {
+            data.unions.push(PcbPanelRow {
+                label: u.name.clone(),
+                detail: format!("{} member(s)", u.members.len()),
+                uuid: Some(u.uuid),
+                focus_kind: "union",
+            });
+        }
+
+        // P2 — PadViaTemplates: reusable pad/via stacks.
+        for t in &board.pad_via_templates {
+            data.pad_via_templates.push(PcbPanelRow {
+                label: t.name.clone(),
+                detail: format!(
+                    "{} · Ø{:.2} drill {:.2} · {}",
+                    t.kind, t.diameter_mm, t.drill_mm, t.shape
+                ),
+                uuid: Some(t.uuid),
+                focus_kind: "template",
+            });
+        }
+
+        // P2 — Rooms: named outline regions (+ channel link).
+        for r in &board.rooms {
+            data.rooms.push(PcbPanelRow {
+                label: r.name.clone(),
+                detail: match &r.channel_id {
+                    Some(ch) => format!("channel {ch} · {} pts", r.outline.len()),
+                    None => format!("{} pts", r.outline.len()),
+                },
+                uuid: Some(r.uuid),
+                focus_kind: "room",
+            });
+        }
+
+        // P1 #10 — Board Insight: enabled state + density stat.
+        if board.board_insight.enabled {
+            let (bw, bh) = if board.outline.len() >= 2 {
+                let xs: Vec<f64> = board.outline.iter().map(|p| p.x).collect();
+                let ys: Vec<f64> = board.outline.iter().map(|p| p.y).collect();
+                (
+                    (xs.iter().cloned().fold(f64::MIN, f64::max)
+                        - xs.iter().cloned().fold(f64::MAX, f64::min))
+                    .max(1.0),
+                    (ys.iter().cloned().fold(f64::MIN, f64::max)
+                        - ys.iter().cloned().fold(f64::MAX, f64::min))
+                    .max(1.0),
+                )
+            } else {
+                (100.0, 80.0)
+            };
+            // Footprint coverage ≈ sum of pad bounding boxes.
+            let mut covered = 0.0_f64;
+            for fp in &board.footprints {
+                for pad in &fp.pads {
+                    covered += pad.size.x.max(0.0) * pad.size.y.max(0.0);
+                }
+            }
+            let density_pct = (covered / (bw * bh) * 100.0).min(100.0);
+            data.board_insight.push(PcbPanelRow {
+                label: "Density".to_string(),
+                detail: format!(
+                    "{density_pct:.1}% of board (threshold {:.0}%)",
+                    board.board_insight.density_threshold_pct
+                ),
+                uuid: None,
+                focus_kind: "insight",
+            });
+            data.board_insight.push(PcbPanelRow {
+                label: "Min clearance".to_string(),
+                detail: format!("{:.2} mm rule", board.board_insight.min_clearance_mm),
+                uuid: None,
+                focus_kind: "insight",
+            });
+            data.board_insight.push(PcbPanelRow {
+                label: "Vias".to_string(),
+                detail: format!("{} via(s)", board.vias.len()),
+                uuid: None,
+                focus_kind: "insight",
+            });
+        }
+
         data
     }
 

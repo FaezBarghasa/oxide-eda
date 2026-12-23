@@ -172,6 +172,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         fp.pads.push(Pad {
             uuid: Uuid::new_v4(),

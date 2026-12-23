@@ -97,6 +97,7 @@ fn sample_board() -> PcbBoard {
         pads,
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
 
     // The diff pair and the high-speed bus carry matched-length runs;
@@ -225,6 +226,7 @@ fn holdout_board(name: &str, fanout: usize, segments: usize, layers: usize) -> P
         pads: (0..fanout).map(|_| smd_pad(1)).collect(),
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
     for _ in 0..segments {
         board.segments.push(Segment {

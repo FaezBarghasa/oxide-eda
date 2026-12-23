@@ -49,7 +49,6 @@ fn test_board() -> Board {
             diameter_mm: 0.4,
             layer_mask: 0xFFFF_FFFF,
             swap_bank: None,
-            testpoint: Default::default(),
         });
         let b_id = pads.len();
         pads.push(Pad {
@@ -61,7 +60,6 @@ fn test_board() -> Board {
             diameter_mm: 0.4,
             layer_mask: 0xFFFF_FFFF,
             swap_bank: None,
-            testpoint: Default::default(),
         });
         nets.push(Net {
             id: n,

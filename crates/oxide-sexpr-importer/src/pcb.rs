@@ -173,6 +173,7 @@ fn parse_footprint(node: &SExpr) -> Footprint {
         properties: Vec::new(),
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     }
 }
 

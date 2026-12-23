@@ -59,6 +59,11 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         // spine-board import path carries neither today.
         flex_substacks: Vec::new(),
         flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: oxide_types::pcb::BoardInsightSettings::default(),
     };
 
     // 1. Process Board stream if available (outline, layers, nets)
@@ -400,6 +405,7 @@ fn parse_components(records: &[AltiumRecord], board: &mut PcbBoard) {
                 graphics: Vec::new(),
                 properties: Vec::new(),
                 bodies: Vec::new(),
+                cavity: None,
             });
         }
     }

@@ -47,25 +47,7 @@ fn sample_pcb_with_pads() -> PcbBoard {
                     name: "VCC_3V3".to_string(),
                 }),
                 roundrect_ratio: 0.0,
-            },
-            Pad {
-                uuid: Uuid::new_v4(),
-                number: "2".to_string(),
-                pad_type: PadType::Smd,
-                shape: PadShape::Rect,
-                uuid: Uuid::new_v4(),
-                number: "1".to_string(),
-                pad_type: PadType::Smd,
-                shape: PadShape::Rect,
-                position: Point::new(0.0, 0.0),
-                size: Point::new(1.0, 1.0),
-                drill: None,
-                layers: vec!["F.Cu".to_string()],
-                net: Some(PadNet {
-                    number: 1,
-                    name: "VCC_3V3".to_string(),
-                }),
-                roundrect_ratio: 0.0,
+                testpoint: Default::default(),
             },
             Pad {
                 uuid: Uuid::new_v4(),
@@ -81,11 +63,12 @@ fn sample_pcb_with_pads() -> PcbBoard {
                     name: "VCC_3V3".to_string(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: Default::default(),
             },
         ],
         graphics: Vec::new(),
         bodies: Vec::new(),
-                testpoint: Default::default(),
+        cavity: None,
     });
     board
 }

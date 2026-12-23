@@ -570,6 +570,7 @@ impl Oxide {
                     .collect(),
                     graphics: Vec::new(),
                     bodies: Vec::new(),
+                    cavity: None,
                 };
                 self.apply_pcb_command(oxide_engine::PcbCommand::PlaceFootprint { footprint: fp });
                 self.interaction_state.current_tool = Tool::Select;

@@ -134,10 +134,11 @@ fn test_co_layout_write_path_is_rule_validated_and_deterministic() {
                 name: "VCC".to_string(),
             }),
             roundrect_ratio: 0.0,
+            testpoint: Default::default(),
         }],
         graphics: Vec::new(),
         bodies: Vec::new(),
-            testpoint: Default::default(),
+        cavity: None,
     });
 
     // (a) Rule check: every diff item carries a validation string, and

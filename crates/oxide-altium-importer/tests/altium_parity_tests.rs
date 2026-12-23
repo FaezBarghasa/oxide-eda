@@ -51,6 +51,11 @@ fn test_conversion_verification_engine() {
         texts: Vec::new(),
         flex_substacks: Vec::new(),
         flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: Default::default(),
     };
 
     let report = verify_pcb_board(&board, 0, 0).expect("verify");
@@ -84,6 +89,7 @@ fn test_altium_pcb_pad_and_custom_shape_parsing() {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         }],
         segments: Vec::new(),
         vias: Vec::new(),
@@ -92,6 +98,11 @@ fn test_altium_pcb_pad_and_custom_shape_parsing() {
         texts: Vec::new(),
         flex_substacks: Vec::new(),
         flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: Default::default(),
     };
 
     // Pad 1: RoundRect SMD pad with 25% corner radius

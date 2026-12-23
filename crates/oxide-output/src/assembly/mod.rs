@@ -136,6 +136,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
 
         let exporter = PickAndPlaceExporter::new(PickAndPlaceOptions::default());

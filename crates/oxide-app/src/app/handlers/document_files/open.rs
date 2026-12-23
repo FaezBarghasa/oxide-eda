@@ -197,10 +197,57 @@ impl Oxide {
             "schdoc" | "pcbdoc" | "schlib" | "pcblib" | "intlib" | "prjpcb" => {
                 self.open_altium_file(path)?
             }
+            // P2 — legacy lineage importers (PADS `.asc`, PCAD `.pcb`,
+            // CADSTAR `.csa`, EAGLE XML `.brd`) via
+            // `oxide-legacy-import`; binary `.brd` (Allegro) returns
+            // the importer's honest-unsupported error in Messages.
+            "asc" | "pcb" | "csa" | "cad" | "brd" => self.open_legacy_file(path)?,
             _ => anyhow::bail!("unsupported file type: .{ext}"),
         };
 
         Ok(task)
+    }
+
+    /// P2 — import a legacy-lineage board file (PADS/PCAD/CADSTAR/
+    /// EAGLE-XML) through `oxide-legacy-import` and open it as a PCB
+    /// tab. Binary formats surface the importer's honest-unsupported
+    /// reason as an error notice instead of a fake parse.
+    fn open_legacy_file(&mut self, path: PathBuf) -> Result<iced::Task<Message>> {
+        if self.activate_or_skip_duplicate_open(&path) {
+            return Ok(iced::Task::none());
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let Some(kind) = oxide_legacy_import::LegacyKind::from_extension(&ext) else {
+            anyhow::bail!("unsupported legacy file type: .{ext}");
+        };
+        let title = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().to_string())
+            .unwrap_or_else(|| "Legacy Board".to_string());
+        let read_path = path.clone();
+        self.document_state.pending_opens.insert(path.clone());
+        Ok(iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    let bytes = std::fs::read(&read_path)
+                        .map_err(|e| format!("read {}: {e}", read_path.display()))?;
+                    kind.import(&bytes).map_err(|e| e.to_string())
+                })
+                .await
+                .unwrap_or_else(|e| Err(format!("spawn_blocking: {e}")))
+            },
+            move |result| {
+                Message::File(FileMsg::PcbOpenFinished {
+                    path: path.clone(),
+                    title: title.clone(),
+                    result: result.map(Box::new),
+                })
+            },
+        ))
     }
 
     fn open_project_file(&mut self, path: PathBuf) -> Result<iced::Task<Message>> {

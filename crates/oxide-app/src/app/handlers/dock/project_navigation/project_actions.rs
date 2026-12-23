@@ -24,6 +24,66 @@ impl Oxide {
         });
     }
 
+    /// P2 — Project Packager (was the disabled "(v4.2)" stub):
+    /// collect the project's design files (schematic root, PCB,
+    /// libraries, sheets) into a `<name>.pack/` folder beside the
+    /// project with a `manifest.txt`, the release bundle AD's
+    /// Packager produces.
+    pub(crate) fn pack_project(&mut self, tree_path: Vec<usize>) {
+        let Some(&project_idx) = tree_path.first() else {
+            return;
+        };
+        let Some(project) = self.document_state.projects.get(project_idx) else {
+            return;
+        };
+        let dir = std::path::PathBuf::from(&project.data.dir);
+        let name = project.data.name.clone();
+        let pack_dir = dir.join(format!("{name}.pack"));
+        if let Err(e) = std::fs::create_dir_all(&pack_dir) {
+            crate::diagnostics::log_error("Project Packager: create pack dir", &e.into());
+            return;
+        }
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        if let Some(s) = &project.data.schematic_root {
+            files.push(dir.join(s));
+        }
+        if let Some(p) = &project.data.pcb_file {
+            files.push(dir.join(p));
+        }
+        for sheet in &project.data.sheets {
+            files.push(dir.join(&sheet.filename));
+        }
+        for lib in &project.data.libraries {
+            files.push(if lib.path.is_absolute() {
+                lib.path.clone()
+            } else {
+                dir.join(&lib.path)
+            });
+        }
+        let mut packed = 0usize;
+        let mut manifest = format!("Oxide Project Packager — {name}\n");
+        for f in &files {
+            if f.is_file() {
+                let dest = pack_dir.join(f.file_name().unwrap_or_default());
+                match std::fs::copy(f, &dest) {
+                    Ok(_) => {
+                        packed += 1;
+                        manifest.push_str(&format!("{}\n", f.display()));
+                    }
+                    Err(e) => {
+                        manifest.push_str(&format!("FAILED {}: {e}\n", f.display()));
+                    }
+                }
+            }
+        }
+        let manifest_path = pack_dir.join("manifest.txt");
+        drop(std::fs::write(&manifest_path, manifest));
+        crate::diagnostics::log_info(format!(
+            "Project Packager: packed {packed} file(s) into {}",
+            pack_dir.display()
+        ));
+    }
+
     /// Validate Project — promote the project to active, ensure its
     /// root schematic is open, then dispatch the existing ERC dialog.
     /// `tree_path[0]` is the owning project; we open the schematic

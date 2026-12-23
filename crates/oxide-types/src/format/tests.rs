@@ -60,6 +60,11 @@ fn empty_board() -> PcbBoard {
         texts: vec![],
         flex_substacks: Vec::new(),
         flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: Default::default(),
     }
 }
 
@@ -297,6 +302,7 @@ fn show_serialised_pcb_for_inspection() {
         graphics: vec![],
         properties: vec![],
         bodies: Vec::new(),
+        cavity: None,
     });
     let snx = SnxPcb::new(board);
     let _ = snx.write_string().expect("serialise");
@@ -452,6 +458,7 @@ fn snxpcb_round_trip_with_data() {
         graphics: Vec::new(),
         properties: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     };
     board.footprints.push(footprint);
 

@@ -51,6 +51,7 @@ fn test_d11_teardrop_generation_drc_and_cam_export() {
         graphics: Vec::new(),
         properties: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     };
     board.footprints.push(fp);
 
@@ -63,9 +64,8 @@ fn test_d11_teardrop_generation_drc_and_cam_export() {
         layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
         net: 1,
         via_type: ViaType::Through,
-        back_drill_depth_um: None,
-        via_type: ViaType::Through,
         via_span: None,
+        back_drill_depth_um: None,
     });
 
     // 3. Add connecting Track segment from Pad (10.0, 10.0) to Via (20.0, 10.0)

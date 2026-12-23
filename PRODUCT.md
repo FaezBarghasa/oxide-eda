@@ -26,7 +26,7 @@ Decisions audits should stop re-flagging. Full rationale:
 | Touch controls | **Wontfix** — desktop-first app |
 | Installation / licensing manager | **Wontfix** — single binary; `installer/` covers packaging |
 | Zuken CR-5000 / Xpedition xDX import | **Honest-unsupported** — no public spec in tree; legacy-import returns the reason, never a fake parse |
-| EAGLE `.brd` import | **Follow-up** — no sample in tree (only Allegro `.brd`s); format is documented, importer is a S5+ task |
-| Project Packager | **Stub kept** — disabled "(v4.2)" context-menu row until release-workflow demand is proven |
+| EAGLE `.brd` import | **Implemented (2026-12-24)** — `oxide-legacy-import` EAGLE-XML subset parser (elements → footprints, signal wires → segments); binary Allegro `.brd` stays honest-unsupported |
+| Project Packager | **Implemented (2026-12-24)** — project-root context menu bundles design files into `<name>.pack/` + manifest (was the disabled "(v4.2)" stub) |
 | Rooms · barcodes · layout replication · printed electronics · multi-channel rooms · item-manager depth · design refactoring · custom command editor | **P2 follow-ups** (plan §S5) — gaps, not absences; each names its slice in the PCB panel empty states or `features.md` |
 

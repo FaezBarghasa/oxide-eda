@@ -230,9 +230,11 @@ mod tests {
                     name: "GND".to_string(),
                 }),
                 roundrect_ratio: 0.0,
+                testpoint: Default::default(),
             }],
             graphics: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         });
         let mesh = crate::pcb3d::build_board_mesh(&board, &Default::default());
         let glb = write_glb(&mesh).unwrap();

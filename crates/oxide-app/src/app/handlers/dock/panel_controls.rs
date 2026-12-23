@@ -1695,6 +1695,7 @@ impl Oxide {
                                 .collect(),
                             graphics: Vec::new(),
                             bodies: Vec::new(),
+                            cavity: None,
                         };
                         self.apply_pcb_command(oxide_engine::PcbCommand::PlaceFootprint {
                             footprint: pcb_fp,

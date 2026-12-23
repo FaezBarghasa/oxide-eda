@@ -604,8 +604,6 @@ mod tests {
             layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
             net: 1,
             via_type: oxide_types::pcb::ViaType::Through,
-            back_drill_depth_um: None,
-            via_type: oxide_types::pcb::ViaType::Through,
             via_span: None,
             back_drill_depth_um: None,
         });

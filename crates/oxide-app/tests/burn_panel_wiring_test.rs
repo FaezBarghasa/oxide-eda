@@ -33,6 +33,7 @@ fn smd_pad(net: u32) -> Pad {
             name: format!("NET{net}"),
         }),
         roundrect_ratio: 0.0,
+        testpoint: Default::default(),
     }
 }
 
@@ -77,6 +78,7 @@ fn board_with_known_nets() -> PcbBoard {
         pads: vec![smd_pad(1), smd_pad(2), smd_pad(3)],
         graphics: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     });
     // Rails and returns carry many pins; the diff pair carries matched
     //-length runs — the geometry each class implies on a real board.
@@ -95,6 +97,7 @@ fn board_with_known_nets() -> PcbBoard {
                 pads: vec![smd_pad(net as u32), smd_pad(net as u32)],
                 graphics: Vec::new(),
                 bodies: Vec::new(),
+                cavity: None,
             });
         }
     }

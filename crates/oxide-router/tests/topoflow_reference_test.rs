@@ -101,7 +101,6 @@ fn reference_board() -> Board {
             diameter_mm: PAD_D_MM,
             layer_mask: 0xFFFF_FFFF,
             swap_bank: None,
-            testpoint: Default::default(),
         });
         let p2 = pads.len();
         pads.push(Pad {
@@ -113,7 +112,6 @@ fn reference_board() -> Board {
             diameter_mm: PAD_D_MM,
             layer_mask: 0xFFFF_FFFF,
             swap_bank: None,
-            testpoint: Default::default(),
         });
         nets.push(Net {
             id: net_id,

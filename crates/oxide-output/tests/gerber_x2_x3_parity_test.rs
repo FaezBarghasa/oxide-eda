@@ -55,6 +55,7 @@ fn build_manufacturing_test_board() -> PcbBoard {
         graphics: Vec::new(),
         locked: false,
         bodies: Vec::new(),
+        cavity: None,
     };
 
     for i in 1..=4 {

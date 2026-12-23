@@ -283,6 +283,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         let mut r1_b = r1_a.clone();
         r1_b.value = "20k".to_string();
@@ -305,6 +306,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         board_a.footprints.push(c1_a);
 
@@ -322,6 +324,7 @@ mod tests {
             graphics: Vec::new(),
             properties: Vec::new(),
             bodies: Vec::new(),
+            cavity: None,
         };
         board_b.footprints.push(u2_b);
 

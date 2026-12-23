@@ -219,6 +219,17 @@ fn view_selected_footprint_properties<'a>(
         action_btn(&tp_label, PanelMsg::CycleFootprintTestpoint(uuid)),
     ]);
 
+    // P1 #5 — embedded-component cavity (AD `embedded-components.md`).
+    let cavity_label = match &fp.cavity {
+        Some(c) => format!("Cavity {:.1}×{:.1}×{:.1}mm", c.size.x, c.size.y, c.depth_mm),
+        None => "No cavity".to_string(),
+    };
+    col = col.push(row![
+        text("Embedded").size(11).color(muted),
+        Space::new().width(Length::Fill),
+        action_btn(&cavity_label, PanelMsg::ToggleFootprintCavity(uuid)),
+    ]);
+
     // Pad table — # / Type / Shape / Size / Drill / Net.
     col = col.push(section_title("Pads", &ctx.tokens));
     let header = |label: &str| -> Element<'_, PanelMsg> {

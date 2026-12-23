@@ -69,6 +69,7 @@ fn fp(reference: &str, value: &str, footprint: &str) -> Footprint {
         graphics: Vec::new(),
         properties: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     }
 }
 

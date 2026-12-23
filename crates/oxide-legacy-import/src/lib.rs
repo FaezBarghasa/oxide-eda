@@ -38,6 +38,9 @@ pub enum LegacyKind {
     Cadstar,
     Cr5000,
     Xpedition,
+    /// EAGLE XML board (`.brd` with EAGLE's XML serialization —
+    /// binary Allegro `.brd` returns honest-unsupported instead).
+    Eagle,
 }
 
 impl LegacyKind {
@@ -49,6 +52,7 @@ impl LegacyKind {
             "csa" | "cad" => Some(Self::Cadstar),
             "cr5" | "5000" => Some(Self::Cr5000),
             "xdx" | "xped" | "mgn" => Some(Self::Xpedition),
+            "brd" => Some(Self::Eagle),
             _ => None,
         }
     }
@@ -76,6 +80,10 @@ impl LegacyKind {
                 format: "Xpedition/xDX",
                 reason: "binary database format; no public spec available in-tree — use Altium migration bridge",
             }),
+            Self::Eagle => {
+                let text = utf8(bytes)?;
+                import_eagle_xml(text)
+            }
         }
     }
 }
@@ -101,6 +109,7 @@ fn footprint(reference: &str, value: &str, footprint_id: &str, position: Point) 
         graphics: Vec::new(),
         properties: Vec::new(),
         bodies: Vec::new(),
+        cavity: None,
     }
 }
 
@@ -215,6 +224,107 @@ pub fn import_cadstar_archive(text: &str) -> Result<PcbBoard, LegacyError> {
             board
                 .footprints
                 .push(footprint(t[1], t[2], t[3], Point { x, y }));
+        }
+    }
+    Ok(board)
+}
+
+// ─── EAGLE XML (.brd subset) ───────────────────────────────────────────
+//
+// EAGLE writes boards as XML: `<board><elements><element name package
+// value x y rot/>…` and `<signals><signal name><wire x1 y1 x2 y2
+// width layer/>…`. This subset parser lifts elements → footprints
+// and wires → segments, allocating net numbers per signal name.
+// Binary Allegro `.brd` files (same extension) return
+// honest-unsupported — never a fake parse.
+
+/// Read one `key="value"` attribute from a tag fragment.
+fn xml_attr<'a>(tag: &'a str, key: &str) -> Option<&'a str> {
+    let pat = format!("{key}=\"");
+    let start = tag.find(&pat)? + pat.len();
+    let rest = &tag[start..];
+    let end = rest.find('"')?;
+    Some(&rest[..end])
+}
+
+fn xml_f64(tag: &str, key: &str) -> f64 {
+    xml_attr(tag, key)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.0)
+}
+
+/// Import an EAGLE XML board (subset: elements + signal wires).
+pub fn import_eagle_xml(text: &str) -> Result<PcbBoard, LegacyError> {
+    if !text.contains("<eagle") && !text.contains("<board") {
+        return Err(LegacyError::UnsupportedFormat {
+            format: "EAGLE .brd (binary)",
+            reason: "not EAGLE XML — binary .brd files (e.g. Allegro) have no public spec in tree; export EAGLE XML or use the Altium/KiCad bridge",
+        });
+    }
+    let mut board = PcbBoard::default();
+    board.generator = "Oxide EAGLE Importer".to_string();
+    let mut net_numbers: std::collections::HashMap<String, u32> = Default::default();
+
+    // Elements → footprints.
+    for chunk in text.split("<element ").skip(1) {
+        let tag = chunk.split('>').next().unwrap_or("");
+        let name = xml_attr(tag, "name").unwrap_or("");
+        if name.is_empty() {
+            continue;
+        }
+        let mut fp = footprint(
+            name,
+            xml_attr(tag, "value").unwrap_or(""),
+            xml_attr(tag, "package").unwrap_or(""),
+            Point {
+                x: xml_f64(tag, "x"),
+                y: xml_f64(tag, "y"),
+            },
+        );
+        fp.rotation = xml_f64(tag, "rot");
+        board.footprints.push(fp);
+    }
+
+    // Signals' wires → segments (net allocated per signal name).
+    let mut current_net: Option<u32> = None;
+    for chunk in text.split('<').skip(1) {
+        if chunk.starts_with("signal ") {
+            let name = xml_attr(chunk, "name").unwrap_or("").to_string();
+            let n = if let Some(&existing) = net_numbers.get(&name) {
+                existing
+            } else {
+                let n = board.nets.len() as u32 + 1;
+                board.nets.push(oxide_types::pcb::NetDef {
+                    number: n,
+                    name: name.clone(),
+                });
+                net_numbers.insert(name, n);
+                n
+            };
+            current_net = Some(n);
+        } else if chunk.starts_with("/signal") {
+            current_net = None;
+        } else if let Some(net) = current_net
+            && chunk.starts_with("wire ")
+        {
+            board.segments.push(oxide_types::pcb::Segment {
+                uuid: Uuid::new_v4(),
+                start: Point {
+                    x: xml_f64(chunk, "x1"),
+                    y: xml_f64(chunk, "y1"),
+                },
+                end: Point {
+                    x: xml_f64(chunk, "x2"),
+                    y: xml_f64(chunk, "y2"),
+                },
+                width: xml_f64(chunk, "width").max(0.15),
+                layer: match xml_attr(chunk, "layer").unwrap_or("1") {
+                    "1" => "TopCopper".to_string(),
+                    "16" => "BottomCopper".to_string(),
+                    _ => "TopCopper".to_string(),
+                },
+                net,
+            });
         }
     }
     Ok(board)

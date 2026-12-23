@@ -186,7 +186,14 @@ impl Oxide {
                 v.push(DropdownEntry::Separator);
                 v.push(dd_disabled(None, "Variants...", Some("v1.1")));
                 v.push(DropdownEntry::Separator);
-                v.push(dd_disabled(None, "Project Packager...", Some("v4.2")));
+                v.push(dd_msg(
+                    None,
+                    "Project Packager...",
+                    "",
+                    Message::ContextMenu(ContextMenuMsg::ProjectTreeAction(A::PackProject(
+                        path.clone(),
+                    ))),
+                ));
                 v.push(dd_disabled(None, "Project Releaser...", Some("v5.2")));
                 v.push(DropdownEntry::Separator);
                 v.push(dd_disabled(None, "Share...", Some("v3.4")));

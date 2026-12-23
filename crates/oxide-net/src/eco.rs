@@ -287,6 +287,7 @@ impl EcoEngine {
                         graphics: Vec::new(),
                         properties: Vec::new(),
                         bodies: Vec::new(),
+                        cavity: None,
                     });
                 }
                 EcoAction::RemoveFootprint { uuid, .. } => {

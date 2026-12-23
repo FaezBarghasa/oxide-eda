@@ -378,6 +378,7 @@ pub(in crate::format) fn row_to_footprint(
         graphics: extras.graphics,
         properties: extras.properties,
         bodies: Vec::new(),
+        cavity: None,
     }
 }
 

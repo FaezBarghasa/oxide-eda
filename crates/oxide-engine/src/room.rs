@@ -337,6 +337,7 @@ mod tests {
             graphics: vec![],
             properties: vec![],
             bodies: Vec::new(),
+            cavity: None,
         };
         let fp_c1_ch1 = Footprint {
             uuid: Uuid::new_v4(),
@@ -351,6 +352,7 @@ mod tests {
             graphics: vec![],
             properties: vec![],
             bodies: Vec::new(),
+            cavity: None,
         };
         let fp_r1_ch2 = Footprint {
             uuid: Uuid::new_v4(),
@@ -365,6 +367,7 @@ mod tests {
             graphics: vec![],
             properties: vec![],
             bodies: Vec::new(),
+            cavity: None,
         };
         let fp_c1_ch2 = Footprint {
             uuid: Uuid::new_v4(),
@@ -379,6 +382,7 @@ mod tests {
             graphics: vec![],
             properties: vec![],
             bodies: Vec::new(),
+            cavity: None,
         };
 
         board.footprints = vec![fp_r1_ch1, fp_c1_ch1, fp_r1_ch2, fp_c1_ch2];
