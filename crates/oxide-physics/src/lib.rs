@@ -3,6 +3,7 @@ pub mod backdrill;
 pub mod bem_solver;
 pub mod clearance_3d;
 pub mod collision;
+pub mod delay_tuning;
 pub mod dual_quat;
 pub mod hdi;
 pub mod impedance;

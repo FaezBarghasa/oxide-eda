@@ -1,3 +1,5 @@
+pub mod variant_bom;
+
 use std::collections::{BTreeMap, HashMap};
 
 use oxide_types::designator::compare_references;

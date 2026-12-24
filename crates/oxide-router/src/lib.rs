@@ -20,6 +20,7 @@ pub mod topoflow;
 pub mod topology;
 pub mod tuning;
 pub mod workflow;
+pub mod xsignal_topology;
 
 pub use copper_pour::{
     CopperPourEngine, CopperZoneConfig, TeardropGenerator, ThermalReliefStyle, ThermalSpoke,
