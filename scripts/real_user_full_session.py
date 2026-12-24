@@ -376,7 +376,7 @@ def main():
 
         # Native footprint editor (.snxfpt) + its 3D mode chord
         proc, wid, wx, wy = launch(
-            f"{ROOT}/assets/stock-library/footprints/SOIC-8.snxfpt",
+            f"{ROOT}/assets/stock-library/footprints/SOIC-8.oxfpt",
             settle=10.0, patterns=("SOIC-8", "Oxide"))
         shot("footprint-editor")
         key(wid, "3", settle=1.5)

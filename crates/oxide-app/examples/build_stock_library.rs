@@ -41,11 +41,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut summary: Vec<String> = Vec::new();
 
     let cases: [StockFootprint; 5] = [
-        ("SOIC-8.snxfpt", build_soic8),
-        ("QFN-16.snxfpt", build_qfn16),
-        ("R0805.snxfpt", build_r0805),
-        ("MountingHole-3.2mm.snxfpt", build_mounting_hole_3p2),
-        ("Fiducial-1mm.snxfpt", build_fiducial_1mm),
+        ("SOIC-8.oxfpt", build_soic8),
+        ("QFN-16.oxfpt", build_qfn16),
+        ("R0805.oxfpt", build_r0805),
+        ("MountingHole-3.2mm.oxfpt", build_mounting_hole_3p2),
+        ("Fiducial-1mm.oxfpt", build_fiducial_1mm),
     ];
 
     for (filename, builder) in cases {

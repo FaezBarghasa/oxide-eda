@@ -325,7 +325,7 @@ mod tests {
     /// by accident inside a refactor.
     #[test]
     fn catalog_labels_match_the_active_bar_literals() {
-        const DROPDOWN_SRC: &str = include_str!("../../active_bar/dropdown.rs");
+        const DROPDOWN_SRC: &str = include_str!("../../active_bar/dropdown/mod.rs");
 
         let rows = scan_dropdown_rows(DROPDOWN_SRC);
 

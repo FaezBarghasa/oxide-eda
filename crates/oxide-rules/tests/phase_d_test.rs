@@ -278,14 +278,14 @@ fn dru_condition_eval_stays_under_1ms_per_rule() {
 }
 
 /// B12 judge (niche capabilities): the shipped
-/// `assets/rules.default.toml` carries the wire-bonding domain, and the
+/// `assets/default.oxrul` carries the wire-bonding domain, and the
 /// DRC validates bonds against it — a fixture exercises the capability
 /// end-to-end, so the rule is proven, not just declared.
 #[test]
 fn shipped_default_rules_validate_wire_bonds() {
-    const SHIPPED_RULES: &str = include_str!("../../../assets/rules.default.toml");
+    const SHIPPED_RULES: &str = include_str!("../../../assets/default.oxrul");
     let cm = ConstraintManager::from_toml_str(SHIPPED_RULES)
-        .expect("assets/rules.default.toml must parse as a RuleSet");
+        .expect("assets/default.oxrul must parse as a RuleSet");
 
     // The wire-bonding domain ships: a global spherical window resolves.
     let global = cm
