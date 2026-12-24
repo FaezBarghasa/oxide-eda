@@ -1,5 +1,5 @@
 //! Tools ▸ Altium Command Explorer modal — searchable browser over all 3,017
-//! Altium Designer `.rcs` UI catalog entries (1,190 unique commands across 39 modules).
+//! Command-alias catalog entries (1,190 unique commands across 39 modules).
 
 use iced::widget::{Space, button, column, container, row, scrollable, text, text_input};
 use iced::{Background, Border, Element, Length};

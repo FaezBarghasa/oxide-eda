@@ -126,13 +126,13 @@ const SVG_TREE_MODEL: &[u8] = include_bytes!("../assets/tree-icons/model.svg");
 // Oxide native `.snx***` file family (SVG). Shared with the
 // installer's file-association artwork; update both paths together
 // if the asset layout changes.
-const SVG_SNX_PROJECT: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxprj.svg");
-const SVG_SNX_SCHEMATIC: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxsch.svg");
-const SVG_SNX_PCB: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxpcb.svg");
-const SVG_SNX_FOOTPRINT: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxfpt.svg");
-const SVG_SNX_SIMULATION: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxsim.svg");
-const SVG_SNX_LIBRARY: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxlib.svg");
-const SVG_SNX_SYMBOL: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/snxsym.svg");
+const SVG_SNX_PROJECT: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxprj.svg");
+const SVG_SNX_SCHEMATIC: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxsch.svg");
+const SVG_SNX_PCB: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxpcb.svg");
+const SVG_SNX_FOOTPRINT: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxfpt.svg");
+const SVG_SNX_SIMULATION: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxsim.svg");
+const SVG_SNX_LIBRARY: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxlib.svg");
+const SVG_SNX_SYMBOL: &[u8] = include_bytes!("../../oxide-app/assets/icons/files/oxsym.svg");
 
 impl TreeIcon {
     /// Return the cached SVG handle for this icon. Each variant

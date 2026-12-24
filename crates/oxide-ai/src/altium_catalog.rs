@@ -1,4 +1,4 @@
-//! Shared Altium Designer `.rcs` UI catalog index (3,017 entries / 1,202 unique commands across 34 `.rcs` files).
+//! Shared command-alias catalog index (3,017 entries / 1,202 unique commands across 34 modules).
 //!
 //! Exposes fast search, namespace statistics, and command inspection for both
 //! the MCP/UTCP server (`oxide-ai`) and the rich CLI (`oxide-cli`).

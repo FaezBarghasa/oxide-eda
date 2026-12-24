@@ -12,6 +12,7 @@ pub mod expand;
 pub mod ledger;
 pub mod migration;
 pub mod model;
+pub mod ox_formats;
 pub mod parser;
 
 pub use canonical::{canonicalize, compute_merkle_digests, deterministic_uuid_v5, emit_aeda};
