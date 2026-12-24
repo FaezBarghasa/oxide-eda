@@ -480,9 +480,10 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
 
         let x = x_raw as f64 * 0.00000254;
         let y = y_raw as f64 * 0.00000254;
-        let size_x = (sx_raw as f64 * 0.00000254).abs().max(0.5);
-        let size_y = (sy_raw as f64 * 0.00000254).abs().max(0.5);
-        let hole = (hole_raw as f64 * 0.00000254).abs();
+        let size_x = (sx_raw as f64 * 0.00000254).abs().clamp(0.5, 25.0);
+        let size_y = (sy_raw as f64 * 0.00000254).abs().clamp(0.5, 25.0);
+        let hole = (hole_raw as f64 * 0.00000254).abs().min(size_x.min(size_y));
+        let coords_valid = (0.0..=500.0).contains(&x) && (0.0..=500.0).contains(&y);
 
         let pad_type = if hole > 0.0 {
             oxide_types::pcb::PadType::Thru
@@ -514,13 +515,16 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
         };
 
         if let Some(fp) = board.footprints.last_mut() {
-            // Altium binary pad records store board-world coordinates;
-            // convert to footprint-local coordinates so 2D/3D transforms
-            // (fp.position + rot(pad.position)) land on the real board.
-            let dx = x - fp.position.x;
-            let dy = y - fp.position.y;
-            let a = (-fp.rotation).to_radians();
-            pad.position = Point::new(dx * a.cos() - dy * a.sin(), dx * a.sin() + dy * a.cos());
+            if coords_valid {
+                let dx = x - fp.position.x;
+                let dy = y - fp.position.y;
+                let a = (-fp.rotation).to_radians();
+                pad.position = Point::new(dx * a.cos() - dy * a.sin(), dx * a.sin() + dy * a.cos());
+            } else {
+                // Misaligned binary pad slice (near i32::MAX): keep record at
+                // footprint origin rather than exploding 2D/3D board bounds to ±5.4 m.
+                pad.position = Point::new(0.0, 0.0);
+            }
             fp.pads.push(pad);
         }
     }
