@@ -855,7 +855,7 @@ impl Oxide {
         let enabled = board.board_insight.enabled;
         drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
         self.interaction_state.pcb_panel_mode = 14;
-        drop(self.show_panel(crate::panels::PanelKind::Pcb);
+        drop(self.show_panel(crate::panels::PanelKind::Pcb));
         crate::diagnostics::log_info(format!(
             "Board Insight {} (clearance {:.2} mm, density threshold {:.0}%).",
             if enabled { "enabled" } else { "disabled" },
@@ -901,7 +901,7 @@ impl Oxide {
                 if ipc { "compliant" } else { "NON-COMPLIANT" }
             ));
         }
-        drop(self.show_panel(crate::panels::PanelKind::LayerStack);
+        drop(self.show_panel(crate::panels::PanelKind::LayerStack));
     }
 
     /// P2 — insert a barcode graphic + machine-readable text at the
@@ -1052,7 +1052,7 @@ impl Oxide {
             width_mm * 1000.0,
             si.z_diff_ohm
         ));
-        drop(self.show_panel(crate::panels::PanelKind::Telecom);
+        drop(self.show_panel(crate::panels::PanelKind::Telecom));
     }
 
     /// P1 #6 — IBIS models surface: mounted libraries carry harvested
@@ -1063,7 +1063,7 @@ impl Oxide {
             "IBIS Models: harvested IBIS payloads bind per-component in the Library panel \
              (sim/model column); mount a library with IBIS models to populate them.",
         );
-        drop(self.show_panel(crate::panels::PanelKind::Library);
+        drop(self.show_panel(crate::panels::PanelKind::Library));
     }
 
     /// P2 — design refactoring: rename the selected segment's/via's

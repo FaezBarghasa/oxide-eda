@@ -9,6 +9,7 @@ mod catalog;
 mod command;
 mod editor;
 mod profile;
+pub mod switcher_input;
 
 pub use binding::{
     KeyBindingSource, KeyParseError, KeyStroke, KeyToken, Modifiers, ShortcutBinding,
