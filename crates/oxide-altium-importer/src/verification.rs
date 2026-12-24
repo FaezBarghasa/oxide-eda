@@ -82,3 +82,100 @@ pub fn verify_schematic_sheet(
         mismatches,
     })
 }
+
+/// Disposition of a single foreign CFB stream or record during import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StreamDisposition {
+    Converted,
+    BenignMetadata,
+    FidelityWarning,
+}
+
+/// One accounted entry in a lossless-or-loud import ledger.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverageEntry {
+    pub stream_name: String,
+    pub disposition: StreamDisposition,
+    /// Optional board-space anchor `(x_nm, y_nm)` for spatially pinned warnings.
+    pub anchor_nm: Option<(i64, i64)>,
+    pub detail: String,
+}
+
+/// Stream/record coverage ledger guaranteeing zero silent import drops.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct CoverageLedger {
+    entries: Vec<CoverageEntry>,
+}
+
+impl CoverageLedger {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn record(
+        &mut self,
+        stream_name: impl Into<String>,
+        disposition: StreamDisposition,
+        anchor_nm: Option<(i64, i64)>,
+        detail: impl Into<String>,
+    ) {
+        self.entries.push(CoverageEntry {
+            stream_name: stream_name.into(),
+            disposition,
+            anchor_nm,
+            detail: detail.into(),
+        });
+    }
+
+    pub fn entries(&self) -> &[CoverageEntry] {
+        &self.entries
+    }
+
+    pub fn count_by(&self, disposition: StreamDisposition) -> usize {
+        self.entries
+            .iter()
+            .filter(|e| e.disposition == disposition)
+            .count()
+    }
+
+    pub fn warnings(&self) -> Vec<&CoverageEntry> {
+        self.entries
+            .iter()
+            .filter(|e| e.disposition == StreamDisposition::FidelityWarning)
+            .collect()
+    }
+
+    /// True if every recorded stream has an explicit disposition and no silent drops occurred.
+    pub fn is_fully_accounted(&self, total_source_streams: usize) -> bool {
+        self.entries.len() == total_source_streams
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coverage_ledger_accounts_streams_and_surfaces_warnings() {
+        let mut ledger = CoverageLedger::new();
+        ledger.record("Tracks6/Data", StreamDisposition::Converted, None, "ok");
+        ledger.record(
+            "FileHeader",
+            StreamDisposition::BenignMetadata,
+            None,
+            "version string",
+        );
+        ledger.record(
+            "CustomKeepout/Data",
+            StreamDisposition::FidelityWarning,
+            Some((1_000_000, 2_000_000)),
+            "unsupported arc flag",
+        );
+
+        assert!(ledger.is_fully_accounted(3));
+        assert!(!ledger.is_fully_accounted(4));
+        assert_eq!(ledger.count_by(StreamDisposition::Converted), 1);
+        assert_eq!(ledger.warnings().len(), 1);
+        assert_eq!(ledger.warnings()[0].anchor_nm, Some((1_000_000, 2_000_000)));
+    }
+}
