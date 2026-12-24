@@ -176,9 +176,13 @@ CLAUDE.md
 /graphify-out
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
-# Generated benchmarks & crash dumps
+# Generated benchmarks, crash dumps & ephemeral UI captures
 benchmark_results.json
 hs_err_pid*.log
+.context/fresh/
+.context/verify/
+.context/real-user-shots/
+.context/parity-shots/
 # Quarantined external reference material
 /refernces/
 /reference/
