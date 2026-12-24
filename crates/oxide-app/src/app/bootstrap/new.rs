@@ -542,7 +542,10 @@ impl Oxide {
         // Altium drop-in parity D1: accept file path from command line arguments
         // e.g. `oxide project.snxprj` or `oxide board.snxpcb`
         for arg in std::env::args().skip(1) {
-            if !arg.starts_with('-') {
+            if arg == "--view-3d" {
+                app.interaction_state.pcb_canvas.start_in_3d.set(true);
+                app.interaction_state.pcb_canvas.view_mode_3d_mirror.set(true);
+            } else if !arg.starts_with('-') {
                 let raw_path = std::path::PathBuf::from(arg);
                 if raw_path.exists() {
                     let path = std::fs::canonicalize(&raw_path).unwrap_or(raw_path);

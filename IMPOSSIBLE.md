@@ -6,17 +6,14 @@ Every uncrossed physical, algorithmic, or environment wall is logged here verbat
 
 ## Active Logged Walls
 
-### W-01: Focusless Xvfb Window Manager Drops `xdotool key` Events
+### W-01: Focusless Xvfb Window Manager Drops `xdotool key` Events — **RESOLVED (`--view-3d`)**
 - **Observed:** `2026-12-24` during headless 3D verification capture (`task-874`).
-- **Symptom:** `XGetInputFocus returned the focused window of 1. This is likely a bug in the X server.` — `xdotool key --window <wid> 3` does not trigger keyboard mode switching on bare Xvfb `:99` without a window manager.
-- **Status:** Open (Environment).
-- **Mitigation:** Run Xvfb with a lightweight WM (e.g., `openbox`) or add a direct CLI flag (`oxide --view 3d <file>`) for deterministic headless 3D regression captures.
+- **Resolution:** Added `--view-3d` CLI flag (`app/bootstrap/new.rs` + `PcbCanvas::start_in_3d`) so headless captures open directly in 3D without relying on WM keyboard focus. Visually verified in `.context/verify/pcb_3d_real_final.png` (full FR4 3D slab, IC packages, and pad centered).
 
-### W-02: `LcdKey2V1.PcbDoc` Opens at `25%` Zoom After Pad Transform Fix
+### W-02: `LcdKey2V1.PcbDoc` Opens at `25%` Zoom — **RESOLVED**
 - **Observed:** `2026-12-24` in `.context/verify/pcb_3d_real.png`.
-- **Symptom:** Converting `parse_binary_pad_parts` world coordinates to footprint-local centered the board horizontally (`X:90.17 Y:-97.64` vs. prior `X:323.81 Y:696.00`), but the board still sits near the bottom edge at `25%` zoom.
-- **Root Cause:** Likely an outlier coordinate near `(0, 0)` in `board.outline` / zones / segments imported from `LcdKey2V1.PcbDoc` stretching the fit bounding box.
-- **Status:** Open (Data/Importer).
+- **Root Cause:** Misaligned `i32` binary pad slices (`part[22..30]`) in `parse_binary_pad_parts` produced `pads_world` bounds of `(-5237.31, -5439.84)` to `(5346.78, 5329.09)` mm (±5.4 m).
+- **Resolution:** Validated binary pad coordinates to `(0.0..=500.0)` mm in `crates/oxide-altium-importer/src/pcb_importer.rs`, converted to footprint-local coordinates, and added regression test in `real_corpus_test.rs`. Visually verified in `.context/verify/pcb_2d_verified.png` (`150%` zoom, board cleanly framed).
 
 ### W-03: `reference/kicad-source-mirror/demos/pic_programmer/pic_programmer.kicad_pcb` Fixture Pad Offsets
 - **Observed:** `2026-12-24` inspecting local quarantined reference demo file.
