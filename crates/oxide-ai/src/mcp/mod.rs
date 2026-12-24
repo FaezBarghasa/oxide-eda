@@ -215,7 +215,6 @@ pub fn write_schematic_file(path: &Path, sheet: &SchematicSheet) -> Result<(), S
 /// Oxide MCP Handler dispatching agent requests to core document engines.
 pub struct McpServer;
 
-
 mod tools_checks;
 mod tools_export;
 mod tools_mutate;
@@ -456,7 +455,6 @@ impl McpServer {
             _ => Err((-32601, format!("Unknown MCP tool: {tool_name}"))),
         }
     }
-
 }
 
 #[cfg(test)]

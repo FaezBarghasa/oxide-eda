@@ -318,6 +318,5 @@ fn log_unmapped(command: &AppCommandId) {
     }
 }
 
-
 #[cfg(test)]
 mod tests;

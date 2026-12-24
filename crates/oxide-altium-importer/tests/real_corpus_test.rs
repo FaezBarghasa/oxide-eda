@@ -68,16 +68,33 @@ fn test_corpus_import_lcd_key_pcbdoc() {
             );
             let mm = |pts: &[(f64, f64)]| {
                 let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-                for &(x, y) in pts { x0 = x0.min(x); y0 = y0.min(y); x1 = x1.max(x); y1 = y1.max(y); }
+                for &(x, y) in pts {
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x);
+                    y1 = y1.max(y);
+                }
                 (x0, y0, x1, y1)
             };
-            let pads: Vec<_> = board.footprints.iter().flat_map(|f| {
-                let a = f.rotation.to_radians();
-                f.pads.iter().map(move |p| (f.position.x + p.position.x * a.cos() - p.position.y * a.sin(), f.position.y + p.position.x * a.sin() + p.position.y * a.cos()))
-            }).collect();
+            let pads: Vec<_> = board
+                .footprints
+                .iter()
+                .flat_map(|f| {
+                    let a = f.rotation.to_radians();
+                    f.pads.iter().map(move |p| {
+                        (
+                            f.position.x + p.position.x * a.cos() - p.position.y * a.sin(),
+                            f.position.y + p.position.x * a.sin() + p.position.y * a.cos(),
+                        )
+                    })
+                })
+                .collect();
             let pads_bounds = mm(&pads);
             assert!(
-                pads_bounds.0 >= -50.0 && pads_bounds.1 >= -50.0 && pads_bounds.2 <= 500.0 && pads_bounds.3 <= 500.0,
+                pads_bounds.0 >= -50.0
+                    && pads_bounds.1 >= -50.0
+                    && pads_bounds.2 <= 500.0
+                    && pads_bounds.3 <= 500.0,
                 "pad world bounds exploded: {pads_bounds:?}"
             );
             assert!(

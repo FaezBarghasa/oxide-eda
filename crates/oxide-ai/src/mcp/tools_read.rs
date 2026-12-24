@@ -1,11 +1,13 @@
-
 use oxide_net::build_netlist;
 use serde_json::{Value, json};
 
 use super::{McpContext, McpServer};
 
 impl McpServer {
-    pub(super) fn tool_read_schematic(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_read_schematic(
+        args: &Value,
+        ctx: &McpContext,
+    ) -> Result<Value, (i32, String)> {
         let Some(sheet) = &ctx.schematic else {
             return Ok(json!({
                 "status": "ok",
@@ -172,7 +174,10 @@ impl McpServer {
         Ok(payload)
     }
 
-    pub(super) fn tool_query_design(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_query_design(
+        args: &Value,
+        ctx: &McpContext,
+    ) -> Result<Value, (i32, String)> {
         let query = args
             .get("nl_query")
             .and_then(|v| v.as_str())
@@ -301,7 +306,10 @@ impl McpServer {
     /// into a single verdict — a review swarm calls this first, then
     /// fans out to the per-check tools (`run_erc`, `run_drc`,
     /// `mid_drc`, `fix_violation`) for the details.
-    pub(super) fn tool_design_review(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_design_review(
+        args: &Value,
+        ctx: &McpContext,
+    ) -> Result<Value, (i32, String)> {
         let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
 
         // ERC verdict — needs a schematic.

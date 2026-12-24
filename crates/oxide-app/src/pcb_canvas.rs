@@ -226,8 +226,15 @@ impl PcbCanvas {
             measure_mirror: std::cell::RefCell::new((Vec::new(), Vec::new(), None)),
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
             routing_net: std::cell::Cell::new(0),
-            view_mode_3d_mirror: std::cell::Cell::new(false), start_in_3d: std::cell::Cell::new(false),
-            camera_3d_state_mirror: std::cell::RefCell::new((std::f32::consts::FRAC_PI_4, 0.615, 1.0, 0.0, 0.0)),
+            view_mode_3d_mirror: std::cell::Cell::new(false),
+            start_in_3d: std::cell::Cell::new(false),
+            camera_3d_state_mirror: std::cell::RefCell::new((
+                std::f32::consts::FRAC_PI_4,
+                0.615,
+                1.0,
+                0.0,
+                0.0,
+            )),
             mesh_cache: std::cell::RefCell::new(None),
             active_layer_mirror: std::cell::RefCell::new(None),
             pending_active_layer: std::cell::RefCell::new(None),
@@ -1000,7 +1007,8 @@ impl canvas::Program<Message> for PcbCanvas {
                     && let iced::keyboard::Key::Character(c) = key
                 {
                     if c.as_str() == "2" {
-                        self.start_in_3d.set(false); state.view_mode_3d = false;
+                        self.start_in_3d.set(false);
+                        state.view_mode_3d = false;
                         return Some(
                             canvas::Action::publish(Message::CanvasEvent(CanvasEvent::CursorMoved))
                                 .and_capture(),
@@ -1479,11 +1487,15 @@ impl canvas::Program<Message> for PcbCanvas {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
-        if let Some(target) = self.pending_fit.take() { self.camera.borrow_mut().fit_rect(target, bounds); }
+        if let Some(target) = self.pending_fit.take() {
+            self.camera.borrow_mut().fit_rect(target, bounds);
+        }
         let camera = self.camera.borrow();
 
         // Interactive 3D Board Viewport (Altium/KiCad '3' Hotkey Mode)
-        let in_3d = state.view_mode_3d || self.start_in_3d.get(); self.view_mode_3d_mirror.set(in_3d); if in_3d {
+        let in_3d = state.view_mode_3d || self.start_in_3d.get();
+        self.view_mode_3d_mirror.set(in_3d);
+        if in_3d {
             // Mirror the orbit camera for the app view's wgpu 3D viewport
             // shader (H2H-PLAN B1) — same mirror pattern as
             // `view_mode_3d_mirror` (the canvas `view()`/`draw` writes,

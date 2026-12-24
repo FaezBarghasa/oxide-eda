@@ -310,8 +310,14 @@ mod tests {
             classify_right_drag(2.0, 2.0, false),
             RightClickAction::ContextMenuOrCancel
         );
-        assert_eq!(classify_right_drag(10.0, 0.0, false), RightClickAction::Pan2D);
-        assert_eq!(classify_right_drag(0.0, 10.0, true), RightClickAction::Orbit3D);
+        assert_eq!(
+            classify_right_drag(10.0, 0.0, false),
+            RightClickAction::Pan2D
+        );
+        assert_eq!(
+            classify_right_drag(0.0, 10.0, true),
+            RightClickAction::Orbit3D
+        );
         assert_eq!(classify_wheel(true, true), WheelAction::CyclePcbLayer);
         assert_eq!(classify_wheel(true, false), WheelAction::ZoomCursorCentered);
         assert_eq!(box_select_mode(10.0, 50.0), BoxSelectMode::InsideOnly);
@@ -322,7 +328,10 @@ mod tests {
     fn chord_engine_pcb_and_sch() {
         let mut pcb = ChordEngine::new(ChordEditor::Pcb);
         assert!(matches!(pcb.push_key('p'), ChordResult::Pending { .. }));
-        assert_eq!(pcb.push_key('t'), ChordResult::Matched("pcb.route_interactive"));
+        assert_eq!(
+            pcb.push_key('t'),
+            ChordResult::Matched("pcb.route_interactive")
+        );
         assert!(matches!(pcb.push_key('t'), ChordResult::Pending { .. }));
         assert!(matches!(pcb.push_key('g'), ChordResult::Pending { .. }));
         assert_eq!(

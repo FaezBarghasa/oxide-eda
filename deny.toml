@@ -19,15 +19,12 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "ISC",
-    "Unicode-DFS-2016",
     "Unicode-3.0",
     "Zlib",
-    "OFL-1.1",          # Open Font License — used by some embedded font crates
     "CC0-1.0",          # public-domain dedications
     "MPL-2.0",          # weak-copyleft, file-level — acceptable for libraries
     "BSL-1.0",          # Boost — Apache-compatible
     "0BSD",             # zero-clause BSD
-    "WTFPL",
     "Unlicense",
     "NCSA",             # University of Illinois/NCSA — BSD-3-equivalent, OSI-approved, Apache-compatible (libfuzzer-sys transitive)
     "CDLA-Permissive-2.0", # Community Data License Agreement — Linux Foundation, OSI-style permissive (webpki-roots transitive via reqwest/sqlx)

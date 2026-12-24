@@ -7,7 +7,9 @@
 pub enum PropertiesMode {
     #[default]
     Document,
-    Object { selected_count: usize },
+    Object {
+        selected_count: usize,
+    },
     TabPause,
 }
 
@@ -143,22 +145,58 @@ pub struct ShortcutHint {
 pub fn contextual_hints(tool_id: &str) -> &'static [ShortcutHint] {
     match tool_id {
         "pcb.route_interactive" => &[
-            ShortcutHint { key: "Shift+R", label: "Cycle push/walkaround mode" },
-            ShortcutHint { key: "Shift+Space", label: "Cycle corner style" },
-            ShortcutHint { key: "*", label: "Switch layer + drop via" },
-            ShortcutHint { key: "Tab", label: "Pause & edit track properties" },
-            ShortcutHint { key: "Backspace", label: "Unwind last vertex" },
+            ShortcutHint {
+                key: "Shift+R",
+                label: "Cycle push/walkaround mode",
+            },
+            ShortcutHint {
+                key: "Shift+Space",
+                label: "Cycle corner style",
+            },
+            ShortcutHint {
+                key: "*",
+                label: "Switch layer + drop via",
+            },
+            ShortcutHint {
+                key: "Tab",
+                label: "Pause & edit track properties",
+            },
+            ShortcutHint {
+                key: "Backspace",
+                label: "Unwind last vertex",
+            },
         ],
         "sch.place_wire" => &[
-            ShortcutHint { key: "Space", label: "Flip orthogonal bend" },
-            ShortcutHint { key: "Tab", label: "Pause & edit wire properties" },
-            ShortcutHint { key: "Backspace", label: "Unwind last segment" },
-            ShortcutHint { key: "Esc", label: "Finish wire" },
+            ShortcutHint {
+                key: "Space",
+                label: "Flip orthogonal bend",
+            },
+            ShortcutHint {
+                key: "Tab",
+                label: "Pause & edit wire properties",
+            },
+            ShortcutHint {
+                key: "Backspace",
+                label: "Unwind last segment",
+            },
+            ShortcutHint {
+                key: "Esc",
+                label: "Finish wire",
+            },
         ],
         _ => &[
-            ShortcutHint { key: "Ctrl+K", label: "Command palette" },
-            ShortcutHint { key: "L", label: "View configuration" },
-            ShortcutHint { key: "F11", label: "Properties panel" },
+            ShortcutHint {
+                key: "Ctrl+K",
+                label: "Command palette",
+            },
+            ShortcutHint {
+                key: "L",
+                label: "View configuration",
+            },
+            ShortcutHint {
+                key: "F11",
+                label: "Properties panel",
+            },
         ],
     }
 }

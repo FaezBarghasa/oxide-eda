@@ -122,6 +122,9 @@ mod tests {
         let d = diff_variants(&base, &v_base, &v_pro);
         assert!(d.added.is_empty());
         assert_eq!(d.removed, vec!["R2"]);
-        assert_eq!(d.value_changed, vec![("R1".into(), "10k".into(), "4.7k".into())]);
+        assert_eq!(
+            d.value_changed,
+            vec![("R1".into(), "10k".into(), "4.7k".into())]
+        );
     }
 }

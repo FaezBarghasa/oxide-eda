@@ -90,7 +90,12 @@ mod tests {
     #[test]
     fn route_modes_and_corners_cycle() {
         assert_eq!(
-            RouteConflictMode::Push.cycle().cycle().cycle().cycle().cycle(),
+            RouteConflictMode::Push
+                .cycle()
+                .cycle()
+                .cycle()
+                .cycle()
+                .cycle(),
             RouteConflictMode::Push
         );
         assert_eq!(

@@ -1,6 +1,6 @@
+use oxide_rules::ConstraintManager;
 use std::path::Path;
 use std::sync::Arc;
-use oxide_rules::ConstraintManager;
 
 use oxide_altium_importer::{AltiumImportResult, import_altium_file};
 use oxide_net::{EcoEngine, build_netlist, prune_wire_redundancies};
@@ -13,7 +13,10 @@ use uuid::Uuid;
 use super::{McpContext, McpServer, write_board_file, write_schematic_file};
 
 impl McpServer {
-    pub(super) fn tool_place_component(args: &Value, ctx: &mut McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_place_component(
+        args: &Value,
+        ctx: &mut McpContext,
+    ) -> Result<Value, (i32, String)> {
         let refdes = args
             .get("reference")
             .and_then(|v| v.as_str())
@@ -90,7 +93,10 @@ impl McpServer {
         }))
     }
 
-    pub(super) fn tool_route_net(args: &Value, ctx: &mut McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_route_net(
+        args: &Value,
+        ctx: &mut McpContext,
+    ) -> Result<Value, (i32, String)> {
         let net_name = args
             .get("net_name")
             .and_then(|v| v.as_str())
@@ -144,7 +150,10 @@ impl McpServer {
         }))
     }
 
-    pub(super) fn tool_fix_violation(args: &Value, ctx: &mut McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_fix_violation(
+        args: &Value,
+        ctx: &mut McpContext,
+    ) -> Result<Value, (i32, String)> {
         let violation_id = args
             .get("violation_id")
             .and_then(|v| v.as_str())
@@ -246,7 +255,10 @@ impl McpServer {
         }))
     }
 
-    pub(super) fn tool_import_altium(args: &Value, ctx: &mut McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_import_altium(
+        args: &Value,
+        ctx: &mut McpContext,
+    ) -> Result<Value, (i32, String)> {
         let input_path = args
             .get("input_path")
             .and_then(|v| v.as_str())
@@ -337,7 +349,10 @@ impl McpServer {
         }
     }
 
-    pub(super) fn tool_save_design(args: &Value, ctx: &mut McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_save_design(
+        args: &Value,
+        ctx: &mut McpContext,
+    ) -> Result<Value, (i32, String)> {
         let board_out = args
             .get("board_out")
             .and_then(|v| v.as_str())

@@ -1,4 +1,3 @@
-
 use oxide_physics::ImpedanceCalculator;
 use serde_json::{Value, json};
 
@@ -237,7 +236,10 @@ impl McpServer {
         }))
     }
 
-    pub(super) fn tool_list_violations(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_list_violations(
+        args: &Value,
+        ctx: &McpContext,
+    ) -> Result<Value, (i32, String)> {
         let category = args
             .get("category")
             .and_then(|v| v.as_str())
@@ -357,5 +359,4 @@ impl McpServer {
             }
         }))
     }
-
 }

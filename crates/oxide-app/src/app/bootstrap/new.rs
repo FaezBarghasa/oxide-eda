@@ -544,7 +544,10 @@ impl Oxide {
         for arg in std::env::args().skip(1) {
             if arg == "--view-3d" {
                 app.interaction_state.pcb_canvas.start_in_3d.set(true);
-                app.interaction_state.pcb_canvas.view_mode_3d_mirror.set(true);
+                app.interaction_state
+                    .pcb_canvas
+                    .view_mode_3d_mirror
+                    .set(true);
             } else if !arg.starts_with('-') {
                 let raw_path = std::path::PathBuf::from(arg);
                 if raw_path.exists() {

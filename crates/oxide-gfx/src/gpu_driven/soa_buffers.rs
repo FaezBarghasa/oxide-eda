@@ -59,11 +59,7 @@ impl GpuSoaBuffers {
     }
 
     /// Sparse upload of ONLY mutated `32 B` slots — zero full-buffer re-upload on drag.
-    pub fn write_dirty_slots(
-        &mut self,
-        queue: &wgpu::Queue,
-        dirty_slots: &[(u32, GpuPrim32)],
-    ) {
+    pub fn write_dirty_slots(&mut self, queue: &wgpu::Queue, dirty_slots: &[(u32, GpuPrim32)]) {
         let stride = core::mem::size_of::<GpuPrim32>() as u64;
         for &(slot, prim) in dirty_slots {
             let idx = slot as usize;

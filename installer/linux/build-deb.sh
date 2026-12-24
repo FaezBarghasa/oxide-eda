@@ -47,71 +47,99 @@ cp "$SCRIPT_DIR/oxide-512.png" "$PKG_DIR/usr/share/icons/hicolor/512x512/apps/ox
 # below.
 REPO_ROOT_FOR_ICONS="$(cd "$SCRIPT_DIR/../.." && pwd)"
 FILE_ICON_DIR="$REPO_ROOT_FOR_ICONS/crates/oxide-app/assets/icons/files"
-for ext in snxprj snxsch snxpcb snxfpt snxsim snxlib snxsym snxpkg snxmat snxcfg snxmod; do
+for ext in oxprj oxsch oxpcb oxlib oxsym oxfpt oxdoc oxnet oxrul oxgbr oxsim oxthm oxcam oxtst oxbom; do
   src="$FILE_ICON_DIR/$ext.svg"
   if [[ -f "$src" ]]; then
-    cp "$src" "$PKG_DIR/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.alpcaner.oxide.$ext.svg"
+    cp "$src" "$PKG_DIR/usr/share/icons/hicolor/scalable/mimetypes/application-vnd.oxide-eda.$ext.svg"
   fi
 done
 
-# freedesktop.org MIME XML — one glob per Oxide extension.
+# freedesktop.org MIME XML — canonical .ox* extensions.
 cat > "$PKG_DIR/usr/share/mime/packages/oxide.xml" <<MIME_EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/vnd.alpcaner.oxide.snxprj">
+  <mime-type type="application/vnd.oxide-eda.oxprj">
     <comment>Oxide Project</comment>
+    <glob pattern="*.oxprj"/>
     <glob pattern="*.snxprj"/>
-    <icon name="application-vnd.alpcaner.oxide.snxprj"/>
+    <icon name="application-vnd.oxide-eda.oxprj"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxsch">
+  <mime-type type="application/vnd.oxide-eda.oxsch">
     <comment>Oxide Schematic</comment>
+    <glob pattern="*.oxsch"/>
     <glob pattern="*.snxsch"/>
-    <icon name="application-vnd.alpcaner.oxide.snxsch"/>
+    <icon name="application-vnd.oxide-eda.oxsch"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxpcb">
+  <mime-type type="application/vnd.oxide-eda.oxpcb">
     <comment>Oxide PCB</comment>
+    <glob pattern="*.oxpcb"/>
     <glob pattern="*.snxpcb"/>
-    <icon name="application-vnd.alpcaner.oxide.snxpcb"/>
+    <icon name="application-vnd.oxide-eda.oxpcb"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxfpt">
-    <comment>Oxide Footprint</comment>
-    <glob pattern="*.snxfpt"/>
-    <icon name="application-vnd.alpcaner.oxide.snxfpt"/>
-  </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxsim">
-    <comment>Oxide Simulation</comment>
-    <glob pattern="*.snxsim"/>
-    <icon name="application-vnd.alpcaner.oxide.snxsim"/>
-  </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxlib">
+  <mime-type type="application/vnd.oxide-eda.oxlib">
     <comment>Oxide Library</comment>
+    <glob pattern="*.oxlib"/>
     <glob pattern="*.snxlib"/>
-    <icon name="application-vnd.alpcaner.oxide.snxlib"/>
+    <icon name="application-vnd.oxide-eda.oxlib"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxsym">
+  <mime-type type="application/vnd.oxide-eda.oxsym">
     <comment>Oxide Symbol</comment>
+    <glob pattern="*.oxsym"/>
     <glob pattern="*.snxsym"/>
-    <icon name="application-vnd.alpcaner.oxide.snxsym"/>
+    <icon name="application-vnd.oxide-eda.oxsym"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxpkg">
-    <comment>Oxide Package</comment>
-    <glob pattern="*.snxpkg"/>
-    <icon name="application-vnd.alpcaner.oxide.snxpkg"/>
+  <mime-type type="application/vnd.oxide-eda.oxfpt">
+    <comment>Oxide Footprint</comment>
+    <glob pattern="*.oxfpt"/>
+    <glob pattern="*.snxfpt"/>
+    <icon name="application-vnd.oxide-eda.oxfpt"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxmat">
-    <comment>Oxide PCB Material</comment>
-    <glob pattern="*.snxmat"/>
-    <icon name="application-vnd.alpcaner.oxide.snxmat"/>
+  <mime-type type="application/vnd.oxide-eda.oxdoc">
+    <comment>Oxide Component Documentation</comment>
+    <glob pattern="*.oxdoc"/>
+    <icon name="application-vnd.oxide-eda.oxdoc"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxcfg">
-    <comment>Oxide Config</comment>
+  <mime-type type="application/vnd.oxide-eda.oxnet">
+    <comment>Oxide Netlist</comment>
+    <glob pattern="*.oxnet"/>
+    <icon name="application-vnd.oxide-eda.oxnet"/>
+  </mime-type>
+  <mime-type type="application/vnd.oxide-eda.oxrul">
+    <comment>Oxide Design Rules</comment>
+    <glob pattern="*.oxrul"/>
     <glob pattern="*.snxcfg"/>
-    <icon name="application-vnd.alpcaner.oxide.snxcfg"/>
+    <icon name="application-vnd.oxide-eda.oxrul"/>
   </mime-type>
-  <mime-type type="application/vnd.alpcaner.oxide.snxmod">
-    <comment>Oxide SPICE Model</comment>
-    <glob pattern="*.snxmod"/>
-    <icon name="application-vnd.alpcaner.oxide.snxmod"/>
+  <mime-type type="application/vnd.oxide-eda.oxgbr">
+    <comment>Oxide Gerber Snapshot</comment>
+    <glob pattern="*.oxgbr"/>
+    <icon name="application-vnd.oxide-eda.oxgbr"/>
+  </mime-type>
+  <mime-type type="application/vnd.oxide-eda.oxsim">
+    <comment>Oxide Electrical Simulation</comment>
+    <glob pattern="*.oxsim"/>
+    <glob pattern="*.snxsim"/>
+    <icon name="application-vnd.oxide-eda.oxsim"/>
+  </mime-type>
+  <mime-type type="application/vnd.oxide-eda.oxthm">
+    <comment>Oxide Thermal Simulation</comment>
+    <glob pattern="*.oxthm"/>
+    <icon name="application-vnd.oxide-eda.oxthm"/>
+  </mime-type>
+  <mime-type type="application/vnd.oxide-eda.oxcam">
+    <comment>Oxide CAM / Output Job</comment>
+    <glob pattern="*.oxcam"/>
+    <icon name="application-vnd.oxide-eda.oxcam"/>
+  </mime-type>
+  <mime-type type="application/vnd.oxide-eda.oxtst">
+    <comment>Oxide Hardware Test</comment>
+    <glob pattern="*.oxtst"/>
+    <icon name="application-vnd.oxide-eda.oxtst"/>
+  </mime-type>
+  <mime-type type="application/vnd.oxide-eda.oxbom">
+    <comment>Oxide Bill of Materials</comment>
+    <glob pattern="*.oxbom"/>
+    <icon name="application-vnd.oxide-eda.oxbom"/>
   </mime-type>
 </mime-info>
 MIME_EOF
@@ -127,11 +155,11 @@ Priority: optional
 Architecture: $ARCH
 Depends: libc6, libgcc-s1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-6, libxcursor1, libxrandr2, libxi6, libxinerama1, libvulkan1
 Installed-Size: $INSTALLED_SIZE
-Maintainer: alpCaner <alpcaner92@gmail.com>
-Homepage: https://github.com/alplabai/oxide
+Maintainer: Faez Barghasa <https://github.com/FaezBarghasa/oxide-eda>
+Homepage: https://github.com/FaezBarghasa/oxide-eda
 Description: AI-first EDA editor
  Oxide is an electronics design automation editor with an
- Altium-inspired interaction layer and native `.snx***` file
+ Altium-inspired interaction layer and native \`.ox*\` file
  formats.
 CONTROL_EOF
 

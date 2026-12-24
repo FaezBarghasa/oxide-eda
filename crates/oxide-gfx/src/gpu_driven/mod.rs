@@ -8,6 +8,6 @@ pub mod indirect;
 pub mod pick;
 pub mod soa_buffers;
 
-pub use indirect::{CullUniform, DrawIndirectArgs, CULL_WGSL};
-pub use pick::{PickQuery, PICK_WGSL};
+pub use indirect::{CULL_WGSL, CullUniform, DrawIndirectArgs};
+pub use pick::{PICK_WGSL, PickQuery};
 pub use soa_buffers::{GpuPrim32, GpuSoaBuffers, PRIMS_BYTES_PER_200K};

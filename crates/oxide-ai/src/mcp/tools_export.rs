@@ -9,8 +9,8 @@ use oxide_output::{
 use oxide_types::atomic_io::atomic_write;
 use serde_json::{Value, json};
 
-use crate::altium_catalog::AltiumCatalog;
 use super::{McpContext, McpServer};
+use crate::altium_catalog::AltiumCatalog;
 
 impl McpServer {
     pub(super) fn tool_variant_bom(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
@@ -123,7 +123,10 @@ impl McpServer {
     }
 
     /// KiCad `.kicad_dru` parser surface (H2H-PLAN D1).
-    pub(super) fn tool_export_sim_deck(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_export_sim_deck(
+        args: &Value,
+        ctx: &McpContext,
+    ) -> Result<Value, (i32, String)> {
         let sheet = ctx
             .schematic
             .as_ref()
@@ -248,7 +251,10 @@ impl McpServer {
         }))
     }
 
-    pub(super) fn tool_export_netlist(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {
+    pub(super) fn tool_export_netlist(
+        args: &Value,
+        ctx: &McpContext,
+    ) -> Result<Value, (i32, String)> {
         let Some(sheet) = &ctx.schematic else {
             return Err((-32000, "No active schematic sheet loaded".to_string()));
         };
@@ -416,5 +422,4 @@ impl McpServer {
             "definitions": definitions
         }))
     }
-
 }

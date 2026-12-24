@@ -140,7 +140,10 @@ impl SubPcbLink {
             .ok_or_else(|| "missing closing }".to_string())?;
         let cols: Vec<&str> = body.split('|').collect();
         if cols.len() != 10 {
-            return Err(format!("expected 10 pipe-delimited fields, got {}", cols.len()));
+            return Err(format!(
+                "expected 10 pipe-delimited fields, got {}",
+                cols.len()
+            ));
         }
         let x_nm = cols[2]
             .parse::<i64>()
@@ -179,7 +182,10 @@ impl SubPcbLink {
 }
 
 /// Detect cycles in a hierarchical `.oxpcb` dependency graph (`parent -> children`).
-pub fn detect_subpcb_cycle(root: &str, edges: &HashMap<String, Vec<String>>) -> Option<Vec<String>> {
+pub fn detect_subpcb_cycle(
+    root: &str,
+    edges: &HashMap<String, Vec<String>>,
+) -> Option<Vec<String>> {
     let mut visiting = HashSet::new();
     let mut visited = HashSet::new();
     let mut stack = Vec::new();
@@ -246,8 +252,14 @@ mod tests {
         for ext in OxExtension::ALL {
             assert_eq!(OxExtension::from_ext(ext.ext()), Some(ext));
         }
-        assert_eq!(OxExtension::from_legacy_ext(".snxfpt"), Some(OxExtension::OxFpt));
-        assert_eq!(OxExtension::from_legacy_ext("snxpcb"), Some(OxExtension::OxPcb));
+        assert_eq!(
+            OxExtension::from_legacy_ext(".snxfpt"),
+            Some(OxExtension::OxFpt)
+        );
+        assert_eq!(
+            OxExtension::from_legacy_ext("snxpcb"),
+            Some(OxExtension::OxPcb)
+        );
     }
 
     #[test]
@@ -262,13 +274,18 @@ mod tests {
             side: "Top".into(),
             stride: "dx=250".into(),
             net_prefix: "CH[0..15]_".into(),
-            layer_map: vec![("F.Cu".into(), "F.Cu".into()), ("B.Cu".into(), "B.Cu".into())],
+            layer_map: vec![
+                ("F.Cu".into(), "F.Cu".into()),
+                ("B.Cu".into(), "B.Cu".into()),
+            ],
             hash: "deadbeef".into(),
         };
         let encoded = link.format_line();
         let decoded = SubPcbLink::parse_line(&encoded).expect("parse ok");
         assert_eq!(decoded, link);
-        assert!(validate_layer_map(&["F.Cu", "B.Cu"], &["F.Cu", "In1.Cu", "B.Cu"], &decoded).is_ok());
+        assert!(
+            validate_layer_map(&["F.Cu", "B.Cu"], &["F.Cu", "In1.Cu", "B.Cu"], &decoded).is_ok()
+        );
         assert!(validate_layer_map(&["In1.Cu"], &["F.Cu", "B.Cu"], &decoded).is_err());
     }
 
