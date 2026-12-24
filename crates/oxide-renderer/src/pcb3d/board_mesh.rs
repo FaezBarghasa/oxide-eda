@@ -696,10 +696,21 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     };
     let ct = options.copper_thickness_mm.max(0.001) / 2.0;
 
-    // 1. Substrate slab: the board outline when present, else the
-    //    bounding box of every placed entity (never empty geometry gets
-    //    a slab — an empty board renders as empty).
-    let outline: Option<Vec<[f32; 2]>> = if board.outline.len() >= 3 {
+    // 1. Substrate slab: the board outline when present and non-degenerate,
+    //    else the bounding box of every placed entity (never empty geometry
+    //    gets a slab — an empty board renders as empty).
+    let outline_area = if board.outline.len() >= 3 {
+        let mut sum = 0.0f64;
+        for i in 0..board.outline.len() {
+            let a = board.outline[i];
+            let b = board.outline[(i + 1) % board.outline.len()];
+            sum += a.x * b.y - b.x * a.y;
+        }
+        (sum * 0.5).abs()
+    } else {
+        0.0
+    };
+    let outline: Option<Vec<[f32; 2]>> = if outline_area > 1.0 {
         Some(
             board
                 .outline

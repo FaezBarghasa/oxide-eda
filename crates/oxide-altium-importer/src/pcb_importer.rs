@@ -499,7 +499,7 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
             None
         };
 
-        let pad = oxide_types::pcb::Pad {
+        let mut pad = oxide_types::pcb::Pad {
             uuid: Uuid::now_v7(),
             number: format!("{}", idx),
             pad_type,
@@ -514,6 +514,13 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
         };
 
         if let Some(fp) = board.footprints.last_mut() {
+            // Altium binary pad records store board-world coordinates;
+            // convert to footprint-local coordinates so 2D/3D transforms
+            // (fp.position + rot(pad.position)) land on the real board.
+            let dx = x - fp.position.x;
+            let dy = y - fp.position.y;
+            let a = (-fp.rotation).to_radians();
+            pad.position = Point::new(dx * a.cos() - dy * a.sin(), dx * a.sin() + dy * a.cos());
             fp.pads.push(pad);
         }
     }

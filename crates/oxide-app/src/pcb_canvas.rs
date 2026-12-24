@@ -914,10 +914,6 @@ impl canvas::Program<Message> for PcbCanvas {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<canvas::Action<Message>> {
-        if let Some(target) = self.pending_fit.take() {
-            state.pending_fit = Some(target);
-        }
-
         if let Some(target) = state.pending_fit.take() {
             self.camera.borrow_mut().fit_rect(target, bounds);
             return Some(canvas::Action::publish(Message::CanvasEvent(
@@ -1482,6 +1478,7 @@ impl canvas::Program<Message> for PcbCanvas {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
+        if let Some(target) = self.pending_fit.take() { self.camera.borrow_mut().fit_rect(target, bounds); }
         let camera = self.camera.borrow();
 
         // Interactive 3D Board Viewport (Altium/KiCad '3' Hotkey Mode)
