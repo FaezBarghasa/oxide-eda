@@ -60,13 +60,20 @@ def probe(path):
     return len(colors)
 
 
-def shot(name, allow_unchanged=False):
+def shot(name, allow_unchanged=False, region=None):
     SHOT_NUM[0] += 1
     out = f"{OUT}/{SHOT_NUM[0]:02d}-{name}.png"
+    if region is not None:
+        rx, ry, rw, rh = region
+        video_size = f"{rw}x{rh}"
+        grab_in = f":99+{rx},{ry}"
+    else:
+        video_size = "1400x900"
+        grab_in = ":99+0,0"
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab",
-         "-video_size", "1920x1400", "-framerate", "30",
-         "-i", ":99", "-frames:v", "1", out],
+         "-video_size", video_size, "-framerate", "30",
+         "-i", grab_in, "-frames:v", "1", out],
         check=True, env=ENV)
     n = probe(out)
     digest = hashlib.sha256(Path(out).read_bytes()).hexdigest()

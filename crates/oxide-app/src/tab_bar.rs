@@ -60,12 +60,17 @@ pub fn view<'a>(
         // sees dirty state without it competing with tab close-X.
         let label = if tab.title.contains('.') {
             tab.title.clone()
+        } else if let Some(ext) = std::path::Path::new(&tab.path)
+            .extension()
+            .and_then(|e| e.to_str())
+        {
+            format!("{}.{}", tab.title, ext)
         } else {
             let ext = match &tab.kind {
-                crate::app::TabKind::Schematic => ".snxsch",
-                crate::app::TabKind::Pcb => ".snxpcb",
-                crate::app::TabKind::SymbolEditor(_) => ".snxsym",
-                crate::app::TabKind::FootprintEditor(_) => ".snxfpt",
+                crate::app::TabKind::Schematic => ".oxsch",
+                crate::app::TabKind::Pcb => ".oxpcb",
+                crate::app::TabKind::SymbolEditor(_) => ".oxsym",
+                crate::app::TabKind::FootprintEditor(_) => ".oxfpt",
                 _ => "",
             };
             format!("{}{}", tab.title, ext)

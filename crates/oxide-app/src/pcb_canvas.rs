@@ -226,7 +226,7 @@ impl PcbCanvas {
             live_preview_cache: std::cell::RefCell::new((Vec::new(), Vec::new())),
             routing_net: std::cell::Cell::new(0),
             view_mode_3d_mirror: std::cell::Cell::new(false),
-            camera_3d_state_mirror: std::cell::RefCell::new((0.0, 0.0, 0.0, 0.0, 0.0)),
+            camera_3d_state_mirror: std::cell::RefCell::new((std::f32::consts::FRAC_PI_4, 0.615, 1.0, 0.0, 0.0)),
             mesh_cache: std::cell::RefCell::new(None),
             active_layer_mirror: std::cell::RefCell::new(None),
             pending_active_layer: std::cell::RefCell::new(None),
@@ -1545,7 +1545,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     .with_color(Color::from_rgba(0.0, 0.85, 1.0, 0.8)),
             );
             frame3d.fill_text(canvas::Text {
-                content: "3D VIEWPORT MODE (Altium / KiCad Parity)".to_string(),
+                content: "3D Layout View".to_string(),
                 position: iced::Point::new(badge_pos.x + 12.0, badge_pos.y + 10.0),
                 color: Color::from_rgb(0.0, 0.9, 1.0),
                 size: 13.0.into(),

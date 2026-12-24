@@ -172,7 +172,7 @@ fn test_3d_viewport_mounts_mesh_shader_and_badge() {
 
     let mut ui = simulator(app.view(win_id(&app)));
     assert!(
-        ui.find("3D VIEWPORT MODE (Altium / KiCad Parity)").is_ok(),
+        ui.find("3D Layout View").is_ok(),
         "3D mode must mount the badge overlay above the mesh shader"
     );
     assert!(

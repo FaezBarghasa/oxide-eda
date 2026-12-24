@@ -667,8 +667,15 @@ impl Oxide {
                 //   3. the badge above — so the hotkey/orbit hints are never
                 //      covered by the mesh.
                 let generation = pcb_canvas.scene_generation();
-                let (mirror_yaw, pitch, zoom, pan_x, pan_y) =
+                let (raw_yaw, raw_pitch, raw_zoom, pan_x, pan_y) =
                     *pcb_canvas.camera_3d_state_mirror.borrow();
+                let mirror_yaw = if raw_yaw == 0.0 && raw_pitch == 0.0 && raw_zoom <= 0.0 {
+                    std::f32::consts::FRAC_PI_4
+                } else {
+                    raw_yaw
+                };
+                let pitch = if raw_pitch <= 0.0 { 0.615 } else { raw_pitch };
+                let zoom = if raw_zoom <= 0.0 { 1.0 } else { raw_zoom };
                 // Fly-through (H2H-PLAN B6): the animated yaw source
                 // replaces the orbit-drag yaw while the ticker runs.
                 let yaw = if self.ui_state.flythrough {
@@ -705,7 +712,7 @@ impl Oxide {
                 .height(Length::Fill);
                 let badge_card = container(
                     column![
-                        iced::widget::text("3D VIEWPORT MODE (Altium / KiCad Parity)")
+                        iced::widget::text("3D Layout View")
                             .size(13)
                             .color(iced::Color::from_rgb(0.0, 0.9, 1.0)),
                         iced::widget::text("Hotkeys: '2' for 2D Layout Mode | '3' for 3D Viewport")

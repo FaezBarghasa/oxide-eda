@@ -183,7 +183,8 @@ pub fn view_pcb_layer_strip<'a>(
         } else if lower.contains("bottom") || lower == "b.cu" {
             styles::dna::PCB_BOT_CU
         } else {
-            Color::from_rgb8(0xD2, 0x99, 0x22)
+            let [r, g, b, _] = oxide_types::layer::layer_color_rgba(name, None);
+            Color::from_rgb(r, g, b)
         }
     };
 

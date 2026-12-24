@@ -134,7 +134,9 @@ impl Log for OxideLogger {
         }
 
         let rendered = format!("{}", record.args());
-        if rendered.starts_with("Suboptimal present of frame") {
+        if rendered.starts_with("Suboptimal present of frame")
+            || rendered.contains("get_physical_device_surface_present_modes")
+        {
             return;
         }
         let (code, message) = summarize_record(record.target(), &rendered);

@@ -186,17 +186,41 @@ pub fn layer_color_rgba(layer_name: &str, layer_index: Option<u8>) -> [f32; 4] {
     if lower == "edge.cuts" || lower == "boardoutline" || lower == "outline" {
         return [1.0, 0.85, 0.10, 1.0]; // Edge Cuts Gold
     }
-    if lower.contains("courtyard") {
+    if lower == "margin" {
+        return [0.95, 0.30, 0.85, 0.90]; // Board margin magenta
+    }
+    if lower.contains("courtyard") || lower.contains("crtyd") {
         return [0.70, 0.70, 0.70, 0.90]; // Courtyard grey
+    }
+    if lower == "f.paste" || lower == "toppaste" || lower == "top paste" {
+        return [0.55, 0.65, 0.75, 0.85]; // Top Paste steel blue
+    }
+    if lower == "b.paste" || lower == "bottompaste" || lower == "bottom paste" {
+        return [0.40, 0.55, 0.65, 0.85]; // Bottom Paste slate
+    }
+    if lower == "f.adhes" || lower == "b.adhes" {
+        return [0.85, 0.35, 0.55, 0.85]; // Adhesive rose
+    }
+    if lower == "f.fab" || lower == "b.fab" {
+        return [0.60, 0.60, 0.70, 0.85]; // Fabrication cool grey
+    }
+    if lower == "dwgs.user" {
+        return [0.75, 0.75, 0.75, 0.90]; // User drawings
+    }
+    if lower == "cmts.user" {
+        return [0.35, 0.65, 0.95, 0.90]; // User comments sky blue
+    }
+    if lower == "eco1.user" {
+        return [0.30, 0.80, 0.45, 0.90]; // ECO 1 green
+    }
+    if lower == "eco2.user" {
+        return [0.95, 0.75, 0.30, 0.90]; // ECO 2 gold
     }
 
     // Inner copper layers (In1, In2, Mid Layer 1, etc.) or fallback via index
     let idx = layer_index.unwrap_or_else(|| {
-        if let Some(pos) = lower.find("in") {
-            let digits: String = lower[pos + 2..]
-                .chars()
-                .take_while(|c| c.is_ascii_digit())
-                .collect();
+        if let Some(rest) = lower.strip_prefix("in") {
+            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
             digits.parse::<u8>().unwrap_or(1)
         } else if let Some(pos) = lower.find("mid") {
             let digits: String = lower[pos + 3..]
@@ -204,6 +228,9 @@ pub fn layer_color_rgba(layer_name: &str, layer_index: Option<u8>) -> [f32; 4] {
                 .filter(|c| c.is_ascii_digit())
                 .collect();
             digits.parse::<u8>().unwrap_or(1)
+        } else if let Some(rest) = lower.strip_prefix("user.") {
+            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<u8>().unwrap_or(1).saturating_add(3)
         } else {
             1
         }
