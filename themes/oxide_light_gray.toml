@@ -1,0 +1,35 @@
+# Oxide Light Gray — Clean-room Switcher theme tokens (Phase 1 / S1.4)
+name = "Oxide Light Gray"
+variant = "light"
+
+[chrome]
+bg = "#F0F0F0"
+panel = "#F7F7F7"
+border = "#CFCFCF"
+text = "#1F1F1F"
+text_muted = "#5A5A5A"
+focus = "#2563EB"
+accent = "#1D4ED8"
+
+[canvas]
+pcb_bg = "#1E1E1E"
+pcb_surface = "#262626"
+sch_bg = "#FCFBF7"
+grid_major = "#D9D6CE"
+grid_minor = "#ECE9E1"
+selection_inside = "#2563EB"
+selection_touching = "#2E7D32"
+
+[pcb_layers]
+top_copper = "#E53935"
+bottom_copper = "#1E88E5"
+inner_1 = "#FB8C00"
+inner_2 = "#8E24AA"
+inner_3 = "#00897B"
+inner_4 = "#D81B60"
+top_overlay = "#FDD835"
+bottom_overlay = "#00ACC1"
+multi_layer = "#BDBDBD"
+keepout = "#E040FB"
+mechanical_1 = "#FF4081"
+ratsnest = "#64B5F6"

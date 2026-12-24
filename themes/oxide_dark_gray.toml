@@ -1,0 +1,35 @@
+# Oxide Dark Gray — Clean-room Switcher theme tokens (Phase 1 / S1.4)
+name = "Oxide Dark Gray"
+variant = "dark"
+
+[chrome]
+bg = "#2B2B2B"
+panel = "#333333"
+border = "#454545"
+text = "#E8E8E8"
+text_muted = "#A0A0A0"
+focus = "#3A7BD5"
+accent = "#4E8FE8"
+
+[canvas]
+pcb_bg = "#000000"
+pcb_surface = "#1E1E1E"
+sch_bg = "#1E1E1E"
+grid_major = "#333333"
+grid_minor = "#242424"
+selection_inside = "#3A7BD5"
+selection_touching = "#43A047"
+
+[pcb_layers]
+top_copper = "#E53935"
+bottom_copper = "#1E88E5"
+inner_1 = "#FB8C00"
+inner_2 = "#8E24AA"
+inner_3 = "#00897B"
+inner_4 = "#D81B60"
+top_overlay = "#FDD835"
+bottom_overlay = "#80DEEA"
+multi_layer = "#BDBDBD"
+keepout = "#E040FB"
+mechanical_1 = "#FF4081"
+ratsnest = "#90CAF9"

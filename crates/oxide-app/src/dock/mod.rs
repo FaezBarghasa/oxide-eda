@@ -5,6 +5,7 @@
 
 mod placement;
 mod state;
+pub mod switcher_shell;
 mod types;
 mod view;
 
