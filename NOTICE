@@ -1,0 +1,10 @@
+Oxide EDA
+Copyright 2026 Faez Barghasa / Contributors
+
+This project is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Upstream Attribution:
+This repository derives in part from Signex / Oxide (https://github.com/alplabai/signex),
+Copyright 2026 Alp Lab AI, licensed under the Apache License, Version 2.0.
+
+See docs/LICENSING.md for the Issue #62 Apache-2.0 / GPL-3.0 separation boundary.

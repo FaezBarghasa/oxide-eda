@@ -11,6 +11,7 @@ Projects-panel recent-files one-click reopen.
 Every shot is probed for unique-colour count (black-frame detector).
 Shots → .context/real-user-shots/ · composites → .context/parity-composites/
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -40,6 +41,8 @@ ENV.pop("XDG_SESSION_TYPE", None)
 
 SHOT_NUM = [0]
 RESULTS = []
+LAST_SHOT_HASH = [None]
+DUPLICATE_SHOTS = []
 
 
 def run(cmd, **kw):
@@ -57,7 +60,7 @@ def probe(path):
     return len(colors)
 
 
-def shot(name):
+def shot(name, allow_unchanged=False):
     SHOT_NUM[0] += 1
     out = f"{OUT}/{SHOT_NUM[0]:02d}-{name}.png"
     subprocess.run(
@@ -66,9 +69,14 @@ def shot(name):
          "-i", ":99", "-frames:v", "1", out],
         check=True, env=ENV)
     n = probe(out)
+    digest = hashlib.sha256(Path(out).read_bytes()).hexdigest()
     RESULTS.append((SHOT_NUM[0], name, n))
     flag = "  <-- BLACK FRAME?" if n < 40 else ""
-    print(f"  shot {out}  (uniq colours: {n}){flag}")
+    if LAST_SHOT_HASH[0] == digest and not allow_unchanged:
+        DUPLICATE_SHOTS.append((SHOT_NUM[0], name, digest[:12]))
+        flag += f"  <-- FAIL: IDENTICAL FRAME ({digest[:12]})"
+    LAST_SHOT_HASH[0] = digest
+    print(f"  shot {out}  (uniq colours: {n}, sha256: {digest[:12]}){flag}")
     return out
 
 

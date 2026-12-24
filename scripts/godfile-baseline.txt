@@ -1,3 +1,15 @@
 # God-file baseline — production src/ .rs files currently over the 1000-line cap.
 # Format: <production_lines> <path>. Managed by scripts/check_file_size.sh.
 # The list only ever gets SHORTER: shrink a file under the cap, then drop its row.
+2835 crates/oxide-app/src/pcb_canvas.rs
+2195 crates/oxide-app/src/app/handlers/dock/panel_controls.rs
+2143 crates/oxide-app/src/keymap/altium_coverage_test.rs
+1431 crates/oxide-rules/src/manager.rs
+1358 crates/oxide-cli/src/main.rs
+1266 crates/oxide-app/src/app/handlers/menu/route.rs
+1235 crates/oxide-app/src/app/handlers/canvas/clicked.rs
+1192 crates/oxide-app/src/app/dispatch/ui.rs
+1168 crates/oxide-app/src/panels/messages.rs
+1104 crates/oxide-app/src/menu_bar/view.rs
+1099 crates/oxide-app/src/app/view/chrome.rs
+1072 crates/oxide-app/src/fonts/mod.rs
