@@ -9,6 +9,7 @@ mod camera;
 mod draw;
 pub mod grid;
 mod input;
+pub mod switcher_surfaces;
 
 use iced::event::Event;
 use iced::mouse;
