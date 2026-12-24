@@ -236,8 +236,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 });
             }
 
-            // RECORD=14: Child Sheet / Hierarchical Sheet Symbol
-            14 => {
+            // RECORD=15: Hierarchical Sheet Symbol (Child Sheet)
+            15 => {
                 let sheet_name = rec.get("SHEETNAME").unwrap_or("").to_string();
                 let file_name = rec.get("FILENAME").unwrap_or("").to_string();
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
@@ -259,6 +259,34 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     pins: Vec::new(),
                     instances: Vec::new(),
                 });
+            }
+
+            // RECORD=14: Rectangle (only treat as ChildSheet if it explicitly carries SHEETNAME/FILENAME;
+            // owned rectangles belong to component bodies, not purple hierarchical sheet symbols).
+            14 => {
+                if rec.get("SHEETNAME").is_some() || rec.get("FILENAME").is_some() {
+                    let sheet_name = rec.get("SHEETNAME").unwrap_or("").to_string();
+                    let file_name = rec.get("FILENAME").unwrap_or("").to_string();
+                    let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                    let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let xs = rec.get_sch_coord_mm("XSIZE").unwrap_or(50.0);
+                    let ys = rec.get_sch_coord_mm("YSIZE").unwrap_or(30.0);
+
+                    sheet.child_sheets.push(ChildSheet {
+                        uuid: Uuid::now_v7(),
+                        name: sheet_name,
+                        filename: file_name,
+                        position: Point::new(x, y),
+                        size: (xs, ys),
+                        stroke_width: 0.0,
+                        fill: oxide_types::schematic::FillType::None,
+                        stroke_color: None,
+                        fill_color: None,
+                        fields_autoplaced: false,
+                        pins: Vec::new(),
+                        instances: Vec::new(),
+                    });
+                }
             }
 
             _ => {}

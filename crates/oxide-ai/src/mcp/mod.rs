@@ -4,26 +4,15 @@
 //! manufacturing CAM export, physics calculations, and the 3,017-entry Altium UI
 //! catalog over standard JSON-RPC 2.0 / MCP for automated agent and CLI interaction.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
-use oxide_altium_importer::{AltiumImportResult, import_altium_file};
-use oxide_net::{EcoEngine, build_netlist, prune_wire_redundancies};
-use oxide_output::{
-    ExcellonExporter, GerberExporter, GerberOptions, PickAndPlaceExporter, PickAndPlaceOptions,
-    export_ipc2581, export_odbpp_package,
-};
-use oxide_physics::ImpedanceCalculator;
-use oxide_router::{SpatialIndex, TeardropGenerator, TopologicalAutorouter};
 use oxide_rules::ConstraintManager;
 use oxide_types::atomic_io::atomic_write;
 use oxide_types::format::{SnxPcb, SnxSchematic};
-use oxide_types::pcb::{Footprint, PcbBoard, Point};
+use oxide_types::pcb::PcbBoard;
 use oxide_types::schematic::SchematicSheet;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::altium_catalog::AltiumCatalog;
 

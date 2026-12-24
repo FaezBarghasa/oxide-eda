@@ -1,21 +1,8 @@
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 
-use oxide_altium_importer::{AltiumImportResult, import_altium_file};
-use oxide_net::{EcoEngine, build_netlist, prune_wire_redundancies};
-use oxide_output::{
-    ExcellonExporter, GerberExporter, GerberOptions, PickAndPlaceExporter, PickAndPlaceOptions,
-    export_ipc2581, export_odbpp_package,
-};
-use oxide_physics::ImpedanceCalculator;
-use oxide_router::{SpatialIndex, TeardropGenerator, TopologicalAutorouter};
-use oxide_types::atomic_io::atomic_write;
-use oxide_types::pcb::{Footprint, PcbBoard, Point};
+use oxide_net::build_netlist;
 use serde_json::{Value, json};
-use uuid::Uuid;
 
-use crate::altium_catalog::AltiumCatalog;
-use super::{McpContext, McpServer, load_board_file, load_schematic_file, write_board_file, write_schematic_file};
+use super::{McpContext, McpServer};
 
 impl McpServer {
     pub(super) fn tool_read_schematic(args: &Value, ctx: &McpContext) -> Result<Value, (i32, String)> {

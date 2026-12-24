@@ -12,7 +12,7 @@ use crate::styles;
 
 const CARD_W: f32 = 360.0;
 const CARD_PAD_RIGHT: f32 = 24.0;
-const CARD_PAD_BOTTOM: f32 = 36.0;
+const CARD_PAD_TOP: f32 = 48.0;
 
 pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
     let text_primary = styles::ti(tokens.text);
@@ -69,9 +69,9 @@ pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
         .padding(
             iced::Padding::default()
                 .right(CARD_PAD_RIGHT)
-                .bottom(CARD_PAD_BOTTOM),
+                .top(CARD_PAD_TOP),
         )
         .align_x(iced::alignment::Horizontal::Right)
-        .align_y(iced::alignment::Vertical::Bottom)
+        .align_y(iced::alignment::Vertical::Top)
         .into()
 }
