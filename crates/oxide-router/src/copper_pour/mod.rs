@@ -3,6 +3,8 @@
 //! Handles prioritized copper zone clipping, thermal relief spoke calculations (ortho/diagonal),
 //! minimum area island removal, and automated curvilinear teardrop fillet generation on tracks/vias/pads.
 
+pub mod tiled_pour;
+
 use crate::geometry::Point2D;
 use crate::geometry::rtree::NetId;
 use crate::{LayerId, RouteSegment, SegmentType, ViaPlacement};

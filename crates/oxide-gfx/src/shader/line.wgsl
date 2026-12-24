@@ -106,8 +106,8 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: LineInstance) -> VertexOut {
 
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
-    let edge_soft = camera.mm_per_px * 0.4;
     let d = sdf_segment(input.world_pos, input.p0, input.p1);
+    let edge_soft = max(fwidth(d) * 0.75, camera.mm_per_px * 0.25);
     var alpha = 1.0 - smoothstep(input.half_width - edge_soft, input.half_width + edge_soft, d);
 
     if ((input.style & STYLE_DASHED) != 0u) {

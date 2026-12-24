@@ -1,11 +1,14 @@
 //! Pure 2D/3D PCB geometry, clearance queries, and LookAhead routing solver (zero iced dependency).
 
 pub mod dirty_tile_drc;
+pub mod flat_bvh;
 pub mod gloss;
+pub mod incremental_drc;
 pub mod off_board;
 pub mod pctf;
 pub mod ratsnest;
 pub mod rtree;
+pub mod soa_arena;
 pub mod unigraph;
 
 use oxide_types::routing_hud::{LookAheadSegment, compute_lookahead_45};

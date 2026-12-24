@@ -359,6 +359,4 @@ impl McpServer {
             },
         ]
     }
-
-    /// Stateless convenience wrapper preserving the original `handle_request` signature.
 }
