@@ -280,13 +280,13 @@ impl SoaArena {
         };
         self.ensure_slot(idx);
         let (p, o) = (idx / PAGE_CAP, idx % PAGE_CAP);
-        let gen = self.generations[p].get(o).wrapping_add(1);
-        self.generations[p].set(o, gen);
+        let generation = self.generations[p].get(o).wrapping_add(1);
+        self.generations[p].set(o, generation);
         self.write_raw(idx, prim);
         self.dirty_slots.push(idx as u32);
         PrimHandle {
             index: idx as u32,
-            generation: gen,
+            generation,
         }
     }
 
