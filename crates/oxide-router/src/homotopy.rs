@@ -33,10 +33,7 @@ pub struct HomotopyPath {
 impl HomotopyPath {
     /// Total Euclidean centerline length in millimeters.
     pub fn length_mm(&self) -> f64 {
-        self.vertices
-            .windows(2)
-            .map(|w| w[0].dist_mm(w[1]))
-            .sum()
+        self.vertices.windows(2).map(|w| w[0].dist_mm(w[1])).sum()
     }
 
     /// Count acute interior bends (`< 90°`, acid traps) using exact `i128` dot product.

@@ -8,13 +8,16 @@ use oxide_rules::ConstraintManager;
 use oxide_types::pcb::{PcbBoard, ViaType};
 
 pub mod aeda_guides;
+pub mod bus_fanout;
 pub mod copper_pour;
 pub mod diff_pair;
+pub mod finishing;
 pub mod geometry;
 pub mod gloss;
 pub mod homotopy;
 pub mod interactive;
 pub mod optimization;
+pub mod placement;
 pub mod push_shove;
 pub mod topoflow;
 pub mod topology;

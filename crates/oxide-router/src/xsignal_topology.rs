@@ -51,8 +51,12 @@ pub fn extract_xsignal(
 
     let mut adj: BTreeMap<u32, Vec<(u32, &str)>> = BTreeMap::new();
     for p in passives {
-        adj.entry(p.net_a).or_default().push((p.net_b, p.refdes.as_str()));
-        adj.entry(p.net_b).or_default().push((p.net_a, p.refdes.as_str()));
+        adj.entry(p.net_a)
+            .or_default()
+            .push((p.net_b, p.refdes.as_str()));
+        adj.entry(p.net_b)
+            .or_default()
+            .push((p.net_a, p.refdes.as_str()));
     }
 
     let mut queue: VecDeque<(u32, Vec<u32>, Vec<String>)> = VecDeque::new();
@@ -101,8 +105,16 @@ mod tests {
     #[test]
     fn extracts_ac_coupled_xsignal_flight_time() {
         let spans = vec![
-            NetSpan { net_id: 1, length_mm: 10.0, er_eff: 4.0 },
-            NetSpan { net_id: 2, length_mm: 5.0, er_eff: 4.0 },
+            NetSpan {
+                net_id: 1,
+                length_mm: 10.0,
+                er_eff: 4.0,
+            },
+            NetSpan {
+                net_id: 2,
+                length_mm: 5.0,
+                er_eff: 4.0,
+            },
         ];
         let passives = vec![SeriesPassive {
             refdes: "C10".into(),

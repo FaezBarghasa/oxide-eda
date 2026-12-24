@@ -75,8 +75,14 @@ impl TiledPourCache {
         max_y_nm: i64,
         halo_nm: i64,
     ) -> usize {
-        let c0 = TileCoord::from_nm(min_x_nm.saturating_sub(halo_nm), min_y_nm.saturating_sub(halo_nm));
-        let c1 = TileCoord::from_nm(max_x_nm.saturating_add(halo_nm), max_y_nm.saturating_add(halo_nm));
+        let c0 = TileCoord::from_nm(
+            min_x_nm.saturating_sub(halo_nm),
+            min_y_nm.saturating_sub(halo_nm),
+        );
+        let c1 = TileCoord::from_nm(
+            max_x_nm.saturating_add(halo_nm),
+            max_y_nm.saturating_add(halo_nm),
+        );
         let mut marked = 0usize;
         for ty in c0.ty..=c1.ty {
             for tx in c0.tx..=c1.tx {
@@ -98,7 +104,12 @@ impl TiledPourCache {
 
     /// Rebuild only dirty tiles. During live drag (`interactive = true`), tiles exceeding
     /// [`DEGENERATE_TILE_OBSTACLES`] drop to `PreviewOnly` so the frame loop never stalls.
-    pub fn rebuild_dirty<F>(&mut self, net_id: u32, interactive: bool, mut obstacle_counter: F) -> usize
+    pub fn rebuild_dirty<F>(
+        &mut self,
+        net_id: u32,
+        interactive: bool,
+        mut obstacle_counter: F,
+    ) -> usize
     where
         F: FnMut(u8, (i64, i64, i64, i64)) -> usize,
     {

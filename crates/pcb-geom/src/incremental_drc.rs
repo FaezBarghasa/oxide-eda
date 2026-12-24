@@ -210,7 +210,16 @@ mod tests {
     use crate::soa_arena::{ArenaDelta, FLAG_ALIVE};
     use proptest::prelude::*;
 
-    fn mk_prim(x0: i64, y0: i64, x1: i64, y1: i64, net: u32, class: u16, z0: i64, z1: i64) -> PrimNm {
+    fn mk_prim(
+        x0: i64,
+        y0: i64,
+        x1: i64,
+        y1: i64,
+        net: u32,
+        class: u16,
+        z0: i64,
+        z1: i64,
+    ) -> PrimNm {
         PrimNm {
             x0,
             y0,
