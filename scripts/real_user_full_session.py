@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = "/home/jrad/RustroverProjects/oxide-eda"
-OUT = f"{ROOT}/.context/real-user-shots"
+OUT = f"{ROOT}/.context/fresh"
 COMP = f"{ROOT}/.context/parity-composites"
 BIN = f"{ROOT}/target/debug/oxide"
 EXAMPLES = f"{ROOT}/examples/General_LCD(faez)"
