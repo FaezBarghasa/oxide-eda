@@ -88,7 +88,7 @@ edition = "2024"
 # refs, and this line in lockstep.
 rust-version = "1.97"
 license = "Apache-2.0"
-repository = "https://github.com/alplabai/signex"
+repository = "https://github.com/FaezBarghasa/oxide-eda"
 
 [workspace.dependencies]
 # UI framework

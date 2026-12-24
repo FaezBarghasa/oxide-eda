@@ -21,19 +21,14 @@
 //! ```ignore
 //! pub fn icon_logo(theme: ThemeId) -> svg::Handle {
 //!     match theme {
-//!         ThemeId::Alplab => {
-//!             // Shape override — cyan-baked SVG with different strokes.
-//!             svg::Handle::from_memory(
-//!                 include_bytes!("../assets/icons/alplab/logo.svg").as_slice(),
-//!             )
-//!         }
+//!         ThemeId::Oxide => canonical("logo.svg", theme),
 //!         _ => canonical("logo.svg", theme),
 //!     }
 //! }
 //! ```
 //!
-//! The reserved `assets/icons/alplab/` tree exists as a pre-tinted
-//! starting point for authoring such overrides.
+//! All SVGs load from the single canonical `assets/icons/` tree and are
+//! tinted at runtime to the active theme's accent.
 
 use iced::widget::svg;
 use oxide_types::theme::{ThemeId, theme_tokens};

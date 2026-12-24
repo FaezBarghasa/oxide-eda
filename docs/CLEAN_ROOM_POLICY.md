@@ -21,5 +21,5 @@
 Run prior to release / PR merge:
 ```bash
 git grep -n -E 'DXP://|\.chm\b' -- crates/ || echo "OK: no DXP:// or .chm refs in crates/"
-git ls-files | grep -E '(reference-docs\.zip|altium_ui_catalog\.json|^refernces/)' || echo "OK: no quarantined archives tracked"
+git ls-files | grep -E '(reference-docs\.zip|altium_ui_catalog\.json|^refernces/|^reference/|assets/icons/alplab/)' || echo "OK: no quarantined archives or duplicate brand icon trees tracked"
 ```

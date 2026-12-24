@@ -8,11 +8,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/alplabai/oxide/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
-  <a href="https://github.com/alplabai/oxide/releases/tag/v26.12.0"><img src="https://img.shields.io/badge/version-v26.12.0-green.svg" alt="Version"></a>
+  <a href="https://github.com/FaezBarghasa/oxide-eda/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
+  <a href="https://github.com/FaezBarghasa/oxide-eda/releases"><img src="https://img.shields.io/badge/version-v1.5.0-green.svg" alt="Version"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.97%2B-orange.svg" alt="Rust"></a>
-  <a href="https://github.com/alplabai/oxide/wiki"><img src="https://img.shields.io/badge/wiki-user%20guide-blueviolet.svg" alt="Wiki"></a>
-  <a href="https://github.com/alplabai/oxide/discussions"><img src="https://img.shields.io/badge/discussions-join-brightgreen.svg" alt="Discussions"></a>
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/docs-roadmap-blueviolet.svg" alt="Roadmap"></a>
 </p>
 
 <p align="center">
@@ -20,7 +19,7 @@
   <a href="#screenshots">Screenshots</a> &middot;
   <a href="#building">Building</a> &middot;
   <a href="#roadmap">Roadmap</a> &middot;
-  <a href="https://github.com/alplabai/oxide/wiki">Wiki</a> &middot;
+  <a href="#documentation">Docs</a> &middot;
   <a href="#contributing">Contributing</a> &middot;
   <a href="#license">License</a>
 </p>
@@ -174,8 +173,8 @@ formats one-way. Run it once against your project; open the resulting
 <summary><strong>More themes</strong></summary>
 
 <p align="center">
-  <img src="assets/screenshots/cappuchine-theme.png" alt="Catppuccin Mocha theme" width="400">
-  <img src="assets/screenshots/gtihubdark-theme.png" alt="GitHub Dark theme" width="400">
+  <img src="assets/screenshots/catppuccin-theme.png" alt="Catppuccin Mocha theme" width="400">
+  <img src="assets/screenshots/github-dark-theme.png" alt="GitHub Dark theme" width="400">
   <br>
   <img src="assets/screenshots/solarized-theme.png" alt="Solarized Light theme" width="400">
   <br>
@@ -250,10 +249,10 @@ installs it automatically; this is also the MSRV (we build and support exactly
 this toolchain) — and a GPU supporting Vulkan, Metal, or DX12.
 
 ```bash
-git clone https://github.com/alplabai/oxide.git
-cd oxide
+git clone https://github.com/FaezBarghasa/oxide-eda.git
+cd oxide-eda
 cargo run -p oxide-app          # Run
-cargo test --workspace           # Test
+cargo test --workspace          # Test
 cargo clippy --workspace -- -D warnings  # Lint
 ```
 
@@ -287,19 +286,17 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the detailed version plan, and [docs/
 
 ## Documentation
 
-The **[Oxide Wiki](https://github.com/alplabai/oxide/wiki)** is the user
-guide — installation, quick start, keyboard shortcuts, and feature-by-feature
-walkthroughs (ERC, annotation, multi-window editing, hierarchical sheets,
-net-color pen, the library subsystem, the symbol + footprint editors, themes,
-and more), plus an FAQ and roadmap.
+In-repo documentation lives under [`docs/`](docs/):
 
-Start with **[Quick Start](https://github.com/alplabai/oxide/wiki/Quick-Start)**
-to open your first Oxide project, or jump straight to
-**[Keyboard Shortcuts](https://github.com/alplabai/oxide/wiki/Keyboard-Shortcuts)**
-for the full reference. In-repo docs live under
-[`docs/`](docs/) — see [ROADMAP.md](docs/ROADMAP.md),
-[LICENSING.md](docs/LICENSING.md), and
-[REPOSITORY_AND_CODEBASE.md](docs/REPOSITORY_AND_CODEBASE.md).
+- [ROADMAP.md](docs/ROADMAP.md) — version plan and milestones
+- [PARITY_MATRIX.md](docs/PARITY_MATRIX.md) — 14-surface Altium switcher parity & exit KPIs
+- [PROVENANCE_AND_LICENSE.md](docs/PROVENANCE_AND_LICENSE.md) — Apache-2.0 provenance & dependency audit
+- [CLEAN_ROOM_POLICY.md](docs/CLEAN_ROOM_POLICY.md) — quarantined references & clean-room rules
+- [LICENSING.md](docs/LICENSING.md) — Apache-2.0 / GPL-3.0 separation boundary
+- [UI_TEST_AUDIT.md](docs/UI_TEST_AUDIT.md) — screenshot duplicate & visual review audit
+- [REPOSITORY_AND_CODEBASE.md](docs/REPOSITORY_AND_CODEBASE.md) — workspace architecture & conventions
+
+Historical planning drafts are archived under [`docs/archive/`](docs/archive/).
 
 ## Contributing
 
@@ -312,14 +309,13 @@ help build a better design tool.
 - Report bugs or rendering discrepancies
 - Add test fixtures from real projects
 - Implement a feature from the [roadmap](docs/ROADMAP.md)
-- Fix an [open issue](https://github.com/alplabai/oxide/issues)
 - Improve documentation
 
 **Quick start:**
 
 ```bash
-git clone https://github.com/alplabai/oxide.git
-cd oxide
+git clone https://github.com/FaezBarghasa/oxide-eda.git
+cd oxide-eda
 cargo build --workspace
 cargo run -p oxide-app
 ```
@@ -329,15 +325,9 @@ workflow, crate map, code style, and good first issues.
 
 ## License
 
-Oxide Community Edition is licensed under the [Apache License 2.0](LICENSE).
-The main repository contains no GPL-derived code; Apache consumers (anyone
-embedding or linking against Oxide) get a clean Apache codebase with no GPL
-aggregation in their build closure.
+Oxide EDA is licensed under the [Apache License 2.0](LICENSE).
+See [`NOTICE`](NOTICE) for upstream attribution (`alplabai/signex`, Apache-2.0)
+and [`docs/LICENSING.md`](docs/LICENSING.md) for the Apache-2.0 / GPL-3.0
+separation boundary governing KiCad import tooling.
 
-KiCad migration is provided via the optional [oxide-kicad-import](https://github.com/alplabai/oxide-kicad-import)
-companion tool, which is **GPL-3.0-or-later** because it implements KiCad's
-file format with structure derived from KiCad's GPL-3.0 source. The two
-projects are distributed independently. See [docs/LICENSING.md](docs/LICENSING.md)
-for the full rationale and the audit trail behind the two-repo split.
-
-Copyright 2026 [Alp Lab AI](https://github.com/alplabai)
+Copyright 2026 Faez Barghasa / Contributors

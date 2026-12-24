@@ -159,6 +159,7 @@ status.txt
 .cache/
 .direnv/
 .dotnet/
+.evolver/
 .gradle/
 .mypy_cache/
 .nox/
@@ -174,6 +175,12 @@ CLAUDE.md
 /graphify-out
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+# Generated benchmarks & crash dumps
+benchmark_results.json
+hs_err_pid*.log
+# Quarantined external reference material
 /refernces/
+/reference/
+reference-docs.zip
+altium_ui_catalog.json
 examples/
-/reference

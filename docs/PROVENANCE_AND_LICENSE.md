@@ -12,7 +12,7 @@
 | Root `LICENSE` | Unresolved `FSL-1.1-ALv2` | **Apache-2.0** (`LICENSE`, `Cargo.toml:90`, `afc1fab64`, `0c38b7033`) | ✅ Clear |
 | Upstream attribution | Missing | Added `NOTICE` attributing `alplabai/signex` (Alp Lab AI, Apache-2.0) | ✅ Done |
 | KiCad GPL separation | Unknown | Documented in `docs/LICENSING.md` (Issue #62 split → external `oxide-kicad-import`, GPL-3.0-or-later) | ✅ Documented |
-| `Cargo.toml:91` `repository` | Points to `alplabai/signex` | Still `https://github.com/alplabai/signex` | ⚠️ Open PM decision |
+| `Cargo.toml:91` `repository` | Points to `alplabai/signex` | Updated to `https://github.com/FaezBarghasa/oxide-eda` (upstream retained in `NOTICE`) | ✅ Done |
 | `crates/oxide-sexpr-importer` | Unknown | Header declares clean-room S-expr grammar (`lib.rs:1-4`); no GPL dependency | ⚠️ Retain clean-room review trail |
 | `cargo deny check licenses` | Assumed green | **FAILED** — `surrealdb v3.3.5` and subcrates (`surrealdb-catalog`, `surrealdb-cnf`, `surrealdb-collections`, `surrealdb-common`, via `oxide-library-server`) lack SPDX `license` fields in manifests | ❌ **Action Required** |
 
@@ -35,15 +35,18 @@
   2. Replace `surrealdb` in `oxide-library-server` with an Apache-2.0/MIT embedded store (e.g., `redb` / `sqlite` via `rusqlite`).
 - All non-`surrealdb` warnings in `cargo deny` were unmatched allowlist entries (`OFL-1.1`, `Unicode-DFS-2016`, `WTFPL`).
 
-### C. Asset Provenance
-- `assets/icons/` and `assets/icons/alplab/` do **not** exist in this checkout.
+### C. Asset Provenance & Naming Hygiene
+- Unused duplicate icon tree `crates/oxide-app/assets/icons/alplab/` (90+ SVGs) was **deleted**; all SVGs now load solely from the canonical `crates/oxide-app/assets/icons/` tree.
+- Misspelled theme screenshots renamed: `cappuchine-theme.png` → `catppuccin-theme.png`, `gtihubdark-theme.png` → `github-dark-theme.png`.
 - Duplicate `assets/screenshots/oxide_main_ide.png` (byte-identical to `hero.png`, SHA-256 `55cbbc24...`) was deleted in Phase 0.
-- `.oxide/anatomy_index.json` (`5.1 MiB`) was untracked (`git rm --cached`) and added to `.gitignore`.
+- `.oxide/anatomy_index.json` (`5.1 MiB`), `.evolver/`, `benchmark_results.json`, `hs_err_pid23192.log`, `build-activity.log`, and stray tool JSON/session dirs removed and/or gitignored.
+- Stale root-level planning docs moved to `docs/archive/`.
 
 ---
 
 ## 3. Exit Criteria Status
 - [x] `LICENSE`, `Cargo.toml`, `git log`, and `docs/LICENSING.md` audited.
 - [x] `NOTICE` created with upstream Apache-2.0 attribution.
+- [x] `Cargo.toml:91` `repository` URL updated to `https://github.com/FaezBarghasa/oxide-eda`.
+- [x] Unused `crates/oxide-app/assets/icons/alplab/` removed and typoed screenshot filenames fixed.
 - [ ] **Open:** Decide remediation for `surrealdb v3.3.5` in `oxide-library-server` (`cargo deny check licenses` currently exits non-zero).
-- [ ] **Open:** Decide whether to update `Cargo.toml:91` `repository` URL to fork.

@@ -449,14 +449,13 @@ const OXIDE_DARK_V2_CANVAS: CanvasColors = CanvasColors {
     cursor: c(0x00, 0xD2, 0xFF),
 };
 
-// ===== Alp Lab =====
+// ===== Cyan Accent Theme (ALPLAB_TOKENS) =====
 //
-// Clone of the Oxide chrome tokens with the accent swapped to the Alp
-// Lab brand cyan. The icon tree in `assets/icons/alplab/` pre-tints the
-// SVG fills to this same cyan; keeping the accent aligned so dropdown
-// chevrons, focus rings and button highlights read as one palette.
-// Canvas colours reuse OXIDE_CANVAS for now — the schematic sheet
-// keeps the Altium-style cream background regardless of chrome theme.
+// Clone of the Oxide chrome tokens with the accent swapped to cyan.
+// Icons are loaded from the canonical `assets/icons/` tree and tinted
+// dynamically to this accent so dropdown chevrons, focus rings, and
+// button highlights read as one palette.
+// Canvas colours reuse OXIDE_CANVAS.
 
 const ALPLAB_TOKENS: ThemeTokens = ThemeTokens {
     bg: c(0x2D, 0x2D, 0x30),

@@ -242,14 +242,14 @@ library_id = "0192a8c0-0000-7000-8000-000000000001"
 
 [mode]
 kind = "database"
-url = "https://lib.alplab.example/api"
-auth = "@oxide-keychain:alplab-libserver"
+url = "https://lib.oxide.example/api"
+auth = "@oxide-keychain:oxide-libserver"
 "#;
         let m = Manifest::parse(text).unwrap();
         match m.mode {
             LibraryMode::Database { url, auth } => {
-                assert_eq!(url, "https://lib.alplab.example/api");
-                assert_eq!(auth, "@oxide-keychain:alplab-libserver");
+                assert_eq!(url, "https://lib.oxide.example/api");
+                assert_eq!(auth, "@oxide-keychain:oxide-libserver");
             }
             _ => panic!("expected database mode"),
         }
