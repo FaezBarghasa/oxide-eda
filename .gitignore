@@ -183,6 +183,7 @@ hs_err_pid*.log
 .context/verify/
 .context/real-user-shots/
 .context/parity-shots/
+.context/ui-test-screenshots/
 # Quarantined external reference material
 /refernces/
 /reference/

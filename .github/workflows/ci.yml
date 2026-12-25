@@ -269,3 +269,21 @@ jobs:
       # otherwise it only annotates and the hole stays open.
       - name: Lint-lockstep gate
         run: bash scripts/check_lint_lockstep.sh
+
+  clean-room-policy:
+    name: clean-room policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Scan for prohibited vendor references and legacy snx icons
+        run: |
+          if grep -rnE 'DXP://|\.chm|\.rcs\b' crates/; then
+            echo "FAIL: prohibited vendor reference found in crates/"
+            exit 1
+          fi
+          if find crates/oxide-app/assets/icons/files -name 'snx*.svg' | grep -q .; then
+            echo "FAIL: legacy snx*.svg icon found in crates/oxide-app/assets/icons/files/"
+            exit 1
+          fi
+          echo "OK: clean-room policy check passed"
