@@ -1,4 +1,4 @@
-use super::super::super::super::*;
+use crate::app::*;
 
 impl Oxide {
     /// S4.7 — build the P18 logical-system manifest from every loaded

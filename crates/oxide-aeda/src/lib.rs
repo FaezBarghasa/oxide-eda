@@ -1,7 +1,8 @@
 //! `oxide-aeda` — AEDA v2.0 (`#!aeda/2`) canonical neuro-symbolic EDA codec.
 //!
-//! Unifies Oxide-EDA's file formats under `.ox*` (`.oxprj`, `.oxsch`, `.oxpcb`,
-//! `.oxblk`, `.oxsym`, `.oxfp`, `.oxlib`, `.oxbom`, `.oxrule`, `.oxdraft`, `.oxwv`)
+//! Unifies Oxide-EDA's 15 canonical file formats under `.ox*` (`.oxprj`,
+//! `.oxsch`, `.oxpcb`, `.oxlib`, `.oxsym`, `.oxfpt`, `.oxdoc`, `.oxnet`,
+//! `.oxrul`, `.oxgbr`, `.oxsim`, `.oxthm`, `.oxcam`, `.oxtst`, `.oxbom`)
 //! and `.aeda` single-file bundles, with zero-copy SIMD `memchr` parsing,
 //! `u=100um` BPE-aligned integer coordinates, `@H` Merkle digests, atomic
 //! keyed-delta patching, and `.jsonl` provenance ledgers.
@@ -41,4 +42,55 @@ pub fn write_aeda_atomic(path: &std::path::Path, doc: &AedaDocument) -> Result<(
     let text = emit_aeda(&canonical);
     oxide_types::atomic_io::atomic_write(path, text.as_bytes())?;
     Ok(())
+}
+
+/// Speed Save (`P3.5`): skip disk I/O when the document's canonical `@H`
+/// Merkle root matches `last_root`; otherwise atomically persist and return
+/// the new root hash.
+pub fn write_aeda_if_dirty(
+    path: &std::path::Path,
+    doc: &AedaDocument,
+    last_root: Option<&str>,
+) -> Result<Option<String>, AedaError> {
+    let mut canonical = doc.clone();
+    canonicalize(&mut canonical);
+    let root = canonical.merkle.root.clone();
+    if last_root == Some(root.as_str()) {
+        return Ok(None);
+    }
+    let text = emit_aeda(&canonical);
+    oxide_types::atomic_io::atomic_write(path, text.as_bytes())?;
+    Ok(Some(root))
+}
+
+#[cfg(test)]
+mod speed_save_tests {
+    use super::*;
+
+    #[test]
+    fn speed_save_skips_unchanged_root_and_writes_on_change() {
+        let dir =
+            std::env::temp_dir().join(format!("oxide_aeda_speed_save_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("test.oxpcb");
+
+        let mut doc = AedaDocument::default();
+        let root1 = write_aeda_if_dirty(&path, &doc, None)
+            .expect("initial write")
+            .expect("should write when last_root is None");
+        assert!(path.exists());
+
+        // Same document -> skipped.
+        let skipped = write_aeda_if_dirty(&path, &doc, Some(&root1)).expect("skip check");
+        assert!(skipped.is_none());
+
+        // Mutate document -> new root written atomically.
+        doc.header.name = "speed_save_v2".to_string();
+        let root2 = write_aeda_if_dirty(&path, &doc, Some(&root1))
+            .expect("dirty write")
+            .expect("should write on changed root");
+        assert_ne!(root1, root2);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

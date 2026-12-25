@@ -2,7 +2,7 @@
 # Format: <production_lines> <path>. Managed by scripts/check_file_size.sh.
 # The list only ever gets SHORTER: shrink a file under the cap, then drop its row.
 2835 crates/oxide-app/src/pcb_canvas.rs
-2195 crates/oxide-app/src/app/handlers/dock/panel_controls.rs
+2019 crates/oxide-app/src/app/handlers/dock/panel_controls/mod.rs
 2143 crates/oxide-app/src/keymap/altium_coverage_test.rs
 1431 crates/oxide-rules/src/manager.rs
 1358 crates/oxide-cli/src/main.rs
