@@ -250,7 +250,8 @@ fn parse_board_regions(data: &[u8], board: &mut PcbBoard) {
         if cursor + 4 > data.len() {
             break;
         }
-        let count = u32::from_le_bytes(data[cursor..cursor + 4].try_into().unwrap()) as usize;
+        let count =
+            u32::from_le_bytes(data[cursor..cursor + 4].try_into().unwrap_or_default()) as usize;
         cursor += 4;
 
         let mut pts = Vec::new();
@@ -258,10 +259,11 @@ fn parse_board_regions(data: &[u8], board: &mut PcbBoard) {
             if cursor + 16 > data.len() {
                 break;
             }
-            let x = f64::from_le_bytes(data[cursor..cursor + 8].try_into().unwrap())
+            let x = f64::from_le_bytes(data[cursor..cursor + 8].try_into().unwrap_or_default())
                 * ALTIVIUM_INTERNAL_UNIT_MM;
-            let y = f64::from_le_bytes(data[cursor + 8..cursor + 16].try_into().unwrap())
-                * ALTIVIUM_INTERNAL_UNIT_MM;
+            let y =
+                f64::from_le_bytes(data[cursor + 8..cursor + 16].try_into().unwrap_or_default())
+                    * ALTIVIUM_INTERNAL_UNIT_MM;
             pts.push(Point::new(x, y));
             cursor += 16;
         }

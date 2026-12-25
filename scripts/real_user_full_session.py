@@ -520,6 +520,11 @@ def main():
     for n, name, colors in RESULTS:
         print(f"  {n:02d} {name}: {colors}")
     print("drive done →", OUT)
+    if DUPLICATE_SHOTS:
+        print(f"FAIL: {len(DUPLICATE_SHOTS)} identical-frame collisions detected:")
+        for n, name, digest in DUPLICATE_SHOTS:
+            print(f"  {n:02d} {name} ({digest})")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

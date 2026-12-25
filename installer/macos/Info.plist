@@ -7,7 +7,7 @@
     <key>CFBundleExecutable</key>
     <string>oxide</string>
     <key>CFBundleIdentifier</key>
-    <string>com.alpcaner.oxide</string>
+    <string>org.oxide-eda.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -37,9 +37,9 @@
             <key>CFBundleTypeName</key>
             <string>Oxide Project</string>
             <key>CFBundleTypeExtensions</key>
-            <array><string>snxprj</string></array>
+            <array><string>oxprj</string><string>snxprj</string></array>
             <key>CFBundleTypeIconFile</key>
-            <string>snxprj.icns</string>
+            <string>oxprj.icns</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>LSHandlerRank</key>
@@ -51,9 +51,9 @@
             <key>CFBundleTypeName</key>
             <string>Oxide Schematic</string>
             <key>CFBundleTypeExtensions</key>
-            <array><string>snxsch</string></array>
+            <array><string>oxsch</string><string>snxsch</string></array>
             <key>CFBundleTypeIconFile</key>
-            <string>snxsch.icns</string>
+            <string>oxsch.icns</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>LSHandlerRank</key>
@@ -65,9 +65,9 @@
             <key>CFBundleTypeName</key>
             <string>Oxide PCB</string>
             <key>CFBundleTypeExtensions</key>
-            <array><string>snxpcb</string></array>
+            <array><string>oxpcb</string><string>snxpcb</string></array>
             <key>CFBundleTypeIconFile</key>
-            <string>snxpcb.icns</string>
+            <string>oxpcb.icns</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>LSHandlerRank</key>
