@@ -1,6 +1,5 @@
 use super::*;
-
-use super::*;
+use uuid::Uuid;
 
 #[test]
 fn test_list_tools() {
