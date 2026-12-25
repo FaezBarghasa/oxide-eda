@@ -34,7 +34,7 @@ pub struct SelectedPcbItem {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum PcbCommand {
     ReplaceBoard {
-        board: PcbBoard,
+        board: Box<PcbBoard>,
     },
     PlaceFootprint {
         footprint: Footprint,
@@ -492,8 +492,10 @@ impl PcbEngine {
     fn apply_command(&mut self, command: PcbCommand) -> Result<Option<PcbCommand>, EngineError> {
         match command {
             PcbCommand::ReplaceBoard { board } => {
-                let old_board = std::mem::replace(&mut self.board, board);
-                Ok(Some(PcbCommand::ReplaceBoard { board: old_board }))
+                let old_board = std::mem::replace(&mut self.board, *board);
+                Ok(Some(PcbCommand::ReplaceBoard {
+                    board: Box::new(old_board),
+                }))
             }
             PcbCommand::PlaceFootprint { footprint } => {
                 let uuid = footprint.uuid;

@@ -501,7 +501,7 @@ impl Oxide {
                             clearance: 0.2,
                             min_thickness: 0.2,
                         });
-                        self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board });
+                        self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) });
                         crate::diagnostics::log_info("Placed copper polygon zone on F.Cu");
                     }
                     self.interaction_state.current_tool = Tool::Select;

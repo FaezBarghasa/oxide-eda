@@ -1809,7 +1809,7 @@ impl Oxide {
                         let mut new_board = pcb_engine.board().clone();
                         oxide_net::eco::EcoEngine::apply_eco(&mut new_board, &eco);
                         self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard {
-                            board: new_board,
+                            board: Box::new(new_board),
                         });
                     }
                     self.document_state.panel_ctx.pin_swap_state.status =

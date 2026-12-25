@@ -78,7 +78,7 @@ impl Oxide {
                         "Topological autorouting complete: {count} routes established."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -180,7 +180,7 @@ impl Oxide {
                         "BGA escape fanout complete: {fanouts_added} DRC-checked escape vias generated."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -197,7 +197,7 @@ impl Oxide {
                         "Applied {added} teardrop fillets across board."
                     ));
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
                     }
                     self.sync_pcb_canvas_from_visible_board();
                     self.interaction_state.pcb_canvas.clear_content_cache();
@@ -209,7 +209,7 @@ impl Oxide {
                     board.segments.clear();
                     board.vias.clear();
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
                         crate::diagnostics::log_info("Unrouted all board tracks and vias.");
                     }
                 }
@@ -225,7 +225,7 @@ impl Oxide {
                     board.segments.retain(|s| s.net != net_to_unroute);
                     board.vias.retain(|v| v.net != net_to_unroute);
                     if let Some(engine) = self.active_pcb_engine_mut() {
-                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+                        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
                         crate::diagnostics::log_info(format!("Unrouted net {net_to_unroute}."));
                     }
                 }
@@ -443,7 +443,7 @@ impl Oxide {
         }
         if committed > 0 {
             drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard {
-                board: committed_board,
+                board: Box::new(committed_board),
             }));
             crate::diagnostics::log_info(format!(
                 "Back-drill: committed {committed} via back-drill depth(s) onto the board."
@@ -640,7 +640,7 @@ impl Oxide {
             });
         }
         let added = board.graphics.len() - before;
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         self.interaction_state.pcb_canvas.clear_content_cache();
         crate::diagnostics::log_info(format!(
             "Panelize preview: drew {added} V-score line(s) on the board (2×2 step-and-repeat)."
@@ -702,7 +702,7 @@ impl Oxide {
             ],
             locked: false,
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         self.interaction_state.pcb_canvas.clear_content_cache();
         crate::diagnostics::log_info(format!(
             "Created room {name} ({} footprints).",
@@ -759,7 +759,7 @@ impl Oxide {
             nets: nets.clone(),
             description: format!("{} net(s)", nets.len()),
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         crate::diagnostics::log_info(format!(
             "Created xSignal {name} with {} net(s).",
             nets.len()
@@ -784,7 +784,7 @@ impl Oxide {
             name: name.clone(),
             members: members.clone(),
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         crate::diagnostics::log_info(format!(
             "Created union {name} with {} member(s).",
             members.len()
@@ -837,7 +837,7 @@ impl Oxide {
             clearance: 0.25,
             min_thickness: 0.15,
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         self.interaction_state.pcb_canvas.clear_content_cache();
         crate::diagnostics::log_info(
             "Created split plane (outline inset 5 mm) — see PCB panel ▸ SplitPlane.",
@@ -853,7 +853,7 @@ impl Oxide {
         let mut board = engine.board().clone();
         board.board_insight.enabled = !board.board_insight.enabled;
         let enabled = board.board_insight.enabled;
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         self.interaction_state.pcb_panel_mode = 14;
         drop(self.show_panel(crate::panels::PanelKind::Pcb));
         crate::diagnostics::log_info(format!(
@@ -947,7 +947,7 @@ impl Oxide {
             font_size: 1.5,
             rotation: 0.0,
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         self.interaction_state.pcb_canvas.clear_content_cache();
         crate::diagnostics::log_info(format!("Inserted barcode for {label}."));
         self.refresh_panel_ctx();
@@ -966,7 +966,7 @@ impl Oxide {
             name: name.clone(),
             layer_type: "printed_electronics".to_string(),
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         crate::diagnostics::log_info(format!("Added printed-electronics layer {name}."));
         self.refresh_panel_ctx();
     }
@@ -1004,7 +1004,7 @@ impl Oxide {
                 shape: format!("{:?}", via.via_type),
                 layers: via.layers.clone(),
             });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         crate::diagnostics::log_info(format!(
             "Saved via template {name} (Ø{:.2} / drill {:.2}).",
             via.diameter, via.drill
@@ -1141,7 +1141,7 @@ impl Oxide {
                 touched += 1;
             }
         }
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         crate::diagnostics::log_info(format!(
             "Refactor Net: {old_name} → {new_name} across {touched} object(s)."
         ));
@@ -1206,7 +1206,7 @@ impl Oxide {
                 .collect(),
             locked: room.locked,
         });
-        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board }));
+        drop(engine.execute(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) }));
         self.interaction_state.pcb_canvas.clear_content_cache();
         crate::diagnostics::log_info(format!(
             "Replicate Room: room '{}' copied ({} footprint(s) at +{dx:.0}/+{dy:.0} mm) as room {n}.",
@@ -1258,7 +1258,7 @@ impl Oxide {
         }
         let valid_zones = poured_zones.len();
         board.zones = poured_zones;
-        self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board });
+        self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard { board: Box::new(board) });
         crate::diagnostics::log_info(format!(
             "Repoured {valid_zones} copper polygon zone(s); pruned {removed_islands} dead island(s)."
         ));
