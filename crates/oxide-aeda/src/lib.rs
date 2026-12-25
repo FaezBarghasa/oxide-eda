@@ -54,7 +54,7 @@ pub fn write_aeda_if_dirty(
 ) -> Result<Option<String>, AedaError> {
     let mut canonical = doc.clone();
     canonicalize(&mut canonical);
-    let root = canonical.merkle.root.clone();
+    let root = compute_merkle_digests(&canonical).root;
     if last_root == Some(root.as_str()) {
         return Ok(None);
     }
@@ -85,7 +85,7 @@ mod speed_save_tests {
         assert!(skipped.is_none());
 
         // Mutate document -> new root written atomically.
-        doc.header.name = "speed_save_v2".to_string();
+        doc.board.name = "speed_save_v2".to_string();
         let root2 = write_aeda_if_dirty(&path, &doc, Some(&root1))
             .expect("dirty write")
             .expect("should write on changed root");
