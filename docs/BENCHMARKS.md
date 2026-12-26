@@ -3,16 +3,40 @@
 > **Status:** Phase 6 of `docs/SKILLS_IMPLEMENTATION.md`.
 > **Rule:** No target without a measured baseline. Every number
 > below was run on 2026-12-20.
+> **Re-measured 2026-12-26** (Phase 1 task 4, post-`oxide-kernel`,
+> trunk `405da9b` + Phase-1 fixes): the headline trio is refreshed
+> below; the stale pre-kernel numbers (0.122 s startup, 3.5 ms DRC,
+> 10 ms import) are retired from README/review text.
 
-## Baseline Table
+## Re-measured headline numbers (2026-12-26)
+
+`scripts/measure_all_benchmarks.py`, release profile, Xvfb :99:
+
+| Benchmark | Oxide | KiCad 10 | Note |
+|---|---|---|---|
+| GUI startup (window visible) | **0.027 s** | 0.100 s | 3.7× faster |
+| GUI startup RSS | **50.1 MB** | 101.1 MB | 2× smaller |
+| Altium `.PcbDoc` import | **0.018 s** | 1.150 s | 64× faster; honesty gate passes: 112 footprints, 119 tracks, **4 vias, 4 zones** (non-zero — the "0 vias, 0 zones" era is over) |
+| Altium `.SchDoc` import | **0.016 s** | n/a (no CLI importer) | |
+| DRC T1 (2-layer) | **0.004 s / 9.5 MB** | 1.704 s / 1671 MB | 427× faster, 176× smaller |
+| DRC T2 (4-layer) | **0.006 s / 9.7 MB** | 3.000 s / 1755 MB | |
+| DRC T3 (6-layer) | **0.021 s / 10.0 MB** | 2.350 s / 1709 MB | |
+| DRC imported-Altium board | **0.010 s / 10.2 MB** | 2.425 s / 1706 MB | |
+| CAM export T1 | **0.020 s / 10.2 MB** | — | |
+| CAM export imported-Altium | **0.043 s / 10.8 MB** | 0.489 s / 261 MB | |
+
+Full machine-readable results: `benchmark_results.json` (workspace
+root, gitignored — regenerate with the script above).
+
+## Baseline Table (2026-12-20 run, retained for drift comparison)
 
 | Benchmark | Command | Baseline (measured) | Delusional target | Theoretical ceiling |
 |---|---|---|---|---|
 | `is_power_of_two` | `cargo bench -p oxide-skills` | **197 ps** | < 1 ns (already) | 1 cycle (~300 ps @ 3 GHz) — at the wall |
 | `3d_frame_orbit` | `cargo bench -p oxide-gfx -- 3d_frame_orbit` | **p50 129 µs** | p99 < 16 ms (60 fps) | GPU submit latency (~50 µs) — 2.6× headroom |
-| Altium import | `benchmark_results.json` | **0.015 s** (112 footprints) | < 0.01 s | I/O bound — near wall |
-| KiCad import | `benchmark_results.json` | **1.0 s** | < 0.1 s | 10× — real headroom exists |
-| GUI startup | `benchmark_results.json` | 0.0 s (both) | — | Not measurable at this scale |
+| Altium import | `benchmark_results.json` | **0.018 s** (112 footprints, 2026-12-26) | < 0.01 s | I/O bound — near wall |
+| KiCad import | `benchmark_results.json` | **1.150 s** (2026-12-26) | < 0.1 s | 10× — real headroom exists |
+| GUI startup | `benchmark_results.json` | **0.027 s** Oxide vs 0.100 s KiCad (2026-12-26) | < 100 ms cold | measurable at this scale |
 
 ## Delusional Targets (locked to invariants)
 

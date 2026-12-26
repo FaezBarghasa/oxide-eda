@@ -5,11 +5,11 @@
   "gui_test_files": 43,
   "workspace_crates": 41,
   "benchmarks": {
-    "_comment": "Re-measured in Phase 1 task 4; update docs/BENCHMARKS.md in the same commit.",
-    "startup_s": null,
-    "drc_ms": null,
-    "import_s": null,
-    "import_vias": null,
-    "import_zones": null
+    "_comment": "Re-measured 2026-12-26 (Phase 1 task 4, post-oxide-kernel) via scripts/measure_all_benchmarks.py; see docs/BENCHMARKS.md. Update there in the same commit.",
+    "startup_s": 0.027,
+    "drc_ms": 4.0,
+    "import_s": 0.018,
+    "import_vias": 4,
+    "import_zones": 4
   }
 }
