@@ -333,6 +333,15 @@ pub enum UiMsg {
     ConvertToCutout,
     /// `Ctrl+PageUp` — set magnification to 400% at the cursor.
     ZoomPercent(f64),
+    /// Phase 2 — Altium `PCB:Zoom » Fit Selected Objects`: fit the
+    /// camera to the current selection's bounding box with a 2 mm
+    /// margin — the Find Similar dialog's Zoom Matching contract,
+    /// promoted to a command.
+    ZoomToSelection,
+    /// Phase 2 — Altium `PCB:Zoom » Refresh/Redraw` (End): invalidate
+    /// every render cache on both canvases so the next frame repaints
+    /// all visible layers from scratch.
+    Redraw,
     /// `Ctrl+End` — move the cursor/view to the document's relative
     /// origin (0, 0).
     GoRelativeOrigin,

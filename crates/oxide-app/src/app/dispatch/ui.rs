@@ -303,6 +303,14 @@ impl Oxide {
                 self.set_zoom_percent(percent);
                 self.finish_update()
             }
+            UiMsg::ZoomToSelection => {
+                self.zoom_to_selection();
+                self.finish_update()
+            }
+            UiMsg::Redraw => {
+                self.redraw_all_canvases();
+                self.finish_update()
+            }
             UiMsg::GoRelativeOrigin => {
                 self.goto_relative_origin();
                 self.finish_update()
@@ -780,6 +788,187 @@ impl Oxide {
         drop(cam);
         self.interaction_state.pcb_canvas.clear_content_cache();
         self.interaction_state.pcb_canvas.clear_bg_cache();
+    }
+
+    /// Phase 2 — Altium `PCB:Zoom » Fit Selected Objects`: fit the
+    /// camera to the current selection's bounding box. Same contract
+    /// as the Find Similar dialog's Zoom Matching: a 2 mm margin so
+    /// the selection never sits on the viewport edge. The PCB selection
+    /// is read from the engine, the schematic selection from the
+    /// active canvas; the fit itself lands in `pending_fit` and the
+    /// canvas program applies it through `Camera::fit_rect` on the
+    /// next frame (the same hop `FitAll` takes).
+    pub fn zoom_to_selection(&mut self) {
+        // 2 mm margin — the Find Similar Zoom Matching value.
+        const MARGIN: f64 = 2.0;
+
+        if self.has_active_pcb() {
+            let Some(engine) = self.active_pcb_engine() else {
+                return;
+            };
+            let board = engine.board();
+            let mut bbox: Option<(f64, f64, f64, f64)> = None;
+            for item in engine.selected_items() {
+                match item.kind {
+                    oxide_engine::SelectedPcbKind::Footprint => {
+                        if let Some(footprint) =
+                            board.footprints.iter().find(|f| f.uuid == item.uuid)
+                        {
+                            accumulate_bbox(footprint.position.x, footprint.position.y, &mut bbox);
+                        }
+                    }
+                    oxide_engine::SelectedPcbKind::Pad => {
+                        if let Some(footprint) = board
+                            .footprints
+                            .iter()
+                            .find(|f| f.pads.iter().any(|p| p.uuid == item.uuid))
+                            && let Some(pad) = footprint.pads.iter().find(|p| p.uuid == item.uuid)
+                        {
+                            // Pad positions are footprint-relative.
+                            accumulate_bbox(
+                                footprint.position.x + pad.position.x,
+                                footprint.position.y + pad.position.y,
+                                &mut bbox,
+                            );
+                        }
+                    }
+                    oxide_engine::SelectedPcbKind::Segment => {
+                        if let Some(segment) = board.segments.iter().find(|s| s.uuid == item.uuid) {
+                            accumulate_bbox(segment.start.x, segment.start.y, &mut bbox);
+                            accumulate_bbox(segment.end.x, segment.end.y, &mut bbox);
+                        }
+                    }
+                    oxide_engine::SelectedPcbKind::Via => {
+                        if let Some(via) = board.vias.iter().find(|v| v.uuid == item.uuid) {
+                            accumulate_bbox(via.position.x, via.position.y, &mut bbox);
+                        }
+                    }
+                    oxide_engine::SelectedPcbKind::Zone => {
+                        if let Some(zone) = board.zones.iter().find(|z| z.uuid == item.uuid) {
+                            for point in &zone.outline {
+                                accumulate_bbox(point.x, point.y, &mut bbox);
+                            }
+                        }
+                    }
+                    oxide_engine::SelectedPcbKind::Graphic => {}
+                }
+            }
+            if let Some(rect) = margin_rect(bbox, MARGIN) {
+                self.interaction_state
+                    .pcb_canvas
+                    .pending_fit
+                    .set(Some(rect));
+                self.interaction_state.pcb_canvas.clear_content_cache();
+            }
+            return;
+        }
+
+        if self.has_active_schematic() {
+            let canvas = self.interaction_state.active_canvas_mut();
+            let mut bbox: Option<(f64, f64, f64, f64)> = None;
+            if let Some(snapshot) = canvas.active_snapshot() {
+                for item in &canvas.selected {
+                    use oxide_types::schematic::SelectedKind;
+                    match item.kind {
+                        SelectedKind::Symbol => {
+                            if let Some(sym) = snapshot.symbols.iter().find(|s| s.uuid == item.uuid)
+                            {
+                                accumulate_bbox(sym.position.x, sym.position.y, &mut bbox);
+                            }
+                        }
+                        SelectedKind::Wire => {
+                            if let Some(wire) = snapshot.wires.iter().find(|w| w.uuid == item.uuid)
+                            {
+                                accumulate_bbox(wire.start.x, wire.start.y, &mut bbox);
+                                accumulate_bbox(wire.end.x, wire.end.y, &mut bbox);
+                            }
+                        }
+                        SelectedKind::Bus => {
+                            if let Some(bus) = snapshot.buses.iter().find(|b| b.uuid == item.uuid) {
+                                accumulate_bbox(bus.start.x, bus.start.y, &mut bbox);
+                                accumulate_bbox(bus.end.x, bus.end.y, &mut bbox);
+                            }
+                        }
+                        SelectedKind::Junction => {
+                            if let Some(junction) =
+                                snapshot.junctions.iter().find(|j| j.uuid == item.uuid)
+                            {
+                                accumulate_bbox(
+                                    junction.position.x,
+                                    junction.position.y,
+                                    &mut bbox,
+                                );
+                            }
+                        }
+                        SelectedKind::Label => {
+                            if let Some(label) =
+                                snapshot.labels.iter().find(|l| l.uuid == item.uuid)
+                            {
+                                accumulate_bbox(label.position.x, label.position.y, &mut bbox);
+                            }
+                        }
+                        SelectedKind::NoConnect => {
+                            if let Some(no_connect) =
+                                snapshot.no_connects.iter().find(|n| n.uuid == item.uuid)
+                            {
+                                accumulate_bbox(
+                                    no_connect.position.x,
+                                    no_connect.position.y,
+                                    &mut bbox,
+                                );
+                            }
+                        }
+                        SelectedKind::TextNote => {
+                            if let Some(note) =
+                                snapshot.text_notes.iter().find(|t| t.uuid == item.uuid)
+                            {
+                                accumulate_bbox(note.position.x, note.position.y, &mut bbox);
+                            }
+                        }
+                        SelectedKind::ChildSheet => {
+                            if let Some(child) =
+                                snapshot.child_sheets.iter().find(|c| c.uuid == item.uuid)
+                            {
+                                accumulate_bbox(child.position.x, child.position.y, &mut bbox);
+                            }
+                        }
+                        SelectedKind::BusEntry => {
+                            if let Some(entry) =
+                                snapshot.bus_entries.iter().find(|e| e.uuid == item.uuid)
+                            {
+                                accumulate_bbox(entry.position.x, entry.position.y, &mut bbox);
+                            }
+                        }
+                        // Field-level selections have no independent
+                        // position of their own — the parent item carries
+                        // the geometry.
+                        SelectedKind::SheetPin
+                        | SelectedKind::SymbolRefField
+                        | SelectedKind::SymbolValField
+                        | SelectedKind::Drawing => {}
+                    }
+                }
+            }
+            if let Some(rect) = margin_rect(bbox, MARGIN) {
+                canvas.pending_fit.set(Some(rect));
+                canvas.clear_overlay_cache();
+            }
+        }
+    }
+
+    /// Phase 2 — Altium `PCB:Zoom » Refresh/Redraw` (End): invalidate
+    /// every render cache on both canvases — background grid, content,
+    /// overlays — so the next frame repaints all visible layers from
+    /// scratch. The same cache-invalidation contract every geometry
+    /// mutation reaches through `clear_content_cache`; Altium surfaces
+    /// it as a command so a stale frame can always be forced away.
+    pub fn redraw_all_canvases(&mut self) {
+        let canvas = self.interaction_state.active_canvas_mut();
+        canvas.clear_bg_cache();
+        canvas.clear_content_cache();
+        canvas.clear_overlay_cache();
+        self.interaction_state.pcb_canvas.clear_bg_cache();
+        self.interaction_state.pcb_canvas.clear_content_cache();
     }
 
     /// `Ctrl+End` — move the view to the document's relative origin
@@ -1427,4 +1616,30 @@ fn axis_targets(
         }
     }
     Some(targets)
+}
+
+/// Grow a selection bounding box to include one world point (Phase 2
+/// `zoom_to_selection`). `None` seeds the box at the point itself.
+fn accumulate_bbox(x: f64, y: f64, bbox: &mut Option<(f64, f64, f64, f64)>) {
+    *bbox = Some(match *bbox {
+        Some((min_x, min_y, max_x, max_y)) => {
+            (min_x.min(x), min_y.min(y), max_x.max(x), max_y.max(y))
+        }
+        None => (x, y, x, y),
+    });
+}
+
+/// Turn a world bounding box into the `pending_fit` rectangle: the box
+/// grown by `margin` on every side, with a 1 mm minimum extent so a
+/// single-point selection still yields a usable fit target. Same
+/// construction as the Find Similar dialog's Zoom Matching path.
+fn margin_rect(bbox: Option<(f64, f64, f64, f64)>, margin: f64) -> Option<iced::Rectangle> {
+    let (min_x, min_y, max_x, max_y) = bbox?;
+    Some(iced::Rectangle::new(
+        iced::Point::new((min_x - margin) as f32, (min_y - margin) as f32),
+        iced::Size::new(
+            ((max_x - min_x) + margin * 2.0).max(1.0) as f32,
+            ((max_y - min_y) + margin * 2.0).max(1.0) as f32,
+        ),
+    ))
 }

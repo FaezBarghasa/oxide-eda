@@ -16,7 +16,7 @@ use super::super::*;
 /// Commands without a live dispatch arm return `None`, and
 /// [`log_unmapped`] says so — naming the id and which of the two
 /// failure modes it hit — so an invocation can no longer vanish without
-/// a trace. 56 catalog ids are in that state, every one of them bound to
+/// a trace. 52 catalog ids are in that state, every one of them bound to
 /// a trigger in a shipped profile; the set is pinned by
 /// `tests::UNMAPPED_CATALOG_IDS` and may only shrink.
 ///
@@ -137,6 +137,10 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         "placement_properties" => Message::Tool(ToolMessage::PrePlacementTab),
         "print" => Message::PrintPreview(PrintPreviewMsg::Requested),
         "redo" => Message::Edit(EditMsg::Redo),
+        // Phase 2 — Altium `PCB:Zoom » Refresh/Redraw` (End). The arm
+        // invalidates every render cache on both canvases, so the next
+        // frame repaints all visible layers from scratch.
+        "refresh_view" => Message::Ui(UiMsg::Redraw),
         // `ExportBom`, NOT `GenerateBom`. The latter is the stub behind
         // the greyed-out "Generate BOM" menu row — it logs "Generate BOM
         // is v0.8 scope" and returns `Task::none()`. `ExportBom` reaches
@@ -276,6 +280,16 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         // footprint and commits fanout segments + vias.
         "place_fanout_via" => Message::Menu(MenuMessage::RouteFanoutBga),
         "undo" => Message::Edit(EditMsg::Undo),
+        // ── Phase 2 — Altium `PCB:Zoom` family ──────────────────────
+        // `Zoom In`/`Zoom Out` (PgUp/PgDn) ride the View-menu handler,
+        // which arms the active canvas through `Camera::zoom_at` — the
+        // cursor-centred zoom contract holds on both paths.
+        "zoom_in_at_cursor" => Message::Menu(MenuMessage::ZoomIn),
+        "zoom_out_at_cursor" => Message::Menu(MenuMessage::ZoomOut),
+        // `Fit Selected` — fit the camera to the selection's bounding
+        // box (the Find Similar dialog's Zoom Matching contract,
+        // promoted to a command).
+        "zoom_to_selection_area" => Message::Ui(UiMsg::ZoomToSelection),
         // BRIDGE_ARMS_END — `tests::match_block` scans for command-id
         // literals up to this marker and no further. Everything below is
         // fallthrough machinery whose own string literals must not be
@@ -300,7 +314,7 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
 /// The two failure modes want different words because they need
 /// different fixes:
 /// - a real catalog id with no arm — the binding is advertised in the
-///   Keyboard Shortcuts pane and does nothing. 56 ids are in this state;
+///   Keyboard Shortcuts pane and does nothing. 52 ids are in this state;
 ///   see `tests::UNMAPPED_CATALOG_IDS`.
 /// - an id that is in no catalog at all — almost always a typo in a
 ///   user-edited keymap TOML, which `keymap::profile` accepts without

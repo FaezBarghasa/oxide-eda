@@ -116,7 +116,7 @@ fn every_bridged_command_id_resolves_in_the_catalog() {
     /// arm, or deleting an arm, fails `unmapped_command_ids_only_shrink`.
     /// Wiring one up means deleting its line here, in the same commit.
     ///
-    /// The 56 are a mix, and the distinction decides the fix:
+    /// The 52 are a mix, and the distinction decides the fix:
     /// - **unimplemented** — the catalog entry and the binding are the only
     ///   occurrences in the tree (`measure_distance`, `break_wire`,
     ///   `place_global_label`, `place_hierarchical_label`,
@@ -164,15 +164,14 @@ fn every_bridged_command_id_resolves_in_the_catalog() {
         "place_power_symbol",
         "place_probe",
         "previous_document_tab", "previous_grid",
-        "previous_sheet", "refresh_view", "repeat_last_item",
+        "previous_sheet", "repeat_last_item",
         "reset_local_coordinates", "rubber_stamp_copy", "select_expand_connection",
         "select_node_or_connection_item", "select_overlapped",
         "sheet_navigation_back", "sheet_navigation_forward",
         "switch_segment_posture", "toggle_floating_panels",
         "toggle_properties_panel", "toggle_schematic_filter_panel",
         "toggle_schematic_list_panel", "toggle_search_panel",
-        "undo_last_segment", "unselect_all", "zoom_in_at_cursor", "zoom_out_at_cursor",
-        "zoom_to_selection_area",
+        "undo_last_segment", "unselect_all",
     ];
 
 /// Coverage ratchet: the set of catalog ids with no dispatch arm may
@@ -307,6 +306,26 @@ fn the_newly_wired_ids_reach_their_named_messages() {
     assert!(matches!(
         resolve("toggle_cross_select_mode"),
         Message::Selection(crate::app::selection_request::SelectionRequest::ToggleCrossSelectMode)
+    ));
+    // Phase 2 — the Altium `PCB:Zoom` family. Zoom In/Out ride the
+    // View-menu handler (the one that arms `Camera::zoom_at`, keeping
+    // the cursor-centred contract); Fit Selected and Refresh get their
+    // own UiMsg arms.
+    assert!(matches!(
+        resolve("zoom_in_at_cursor"),
+        Message::Menu(MenuMessage::ZoomIn)
+    ));
+    assert!(matches!(
+        resolve("zoom_out_at_cursor"),
+        Message::Menu(MenuMessage::ZoomOut)
+    ));
+    assert!(matches!(
+        resolve("zoom_to_selection_area"),
+        Message::Ui(UiMsg::ZoomToSelection)
+    ));
+    assert!(matches!(
+        resolve("refresh_view"),
+        Message::Ui(UiMsg::Redraw)
     ));
 }
 

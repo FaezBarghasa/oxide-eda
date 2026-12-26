@@ -2,7 +2,7 @@
   "_comment": "Phase 1 ratchet baseline (2026-12-26, trunk 405da9b + fmt fix). Counts may only GROW; a decrease fails scripts/ratchet_check.sh. Update deliberately, in the same commit that raises them.",
   "commands_golden": 242,
   "panels_all_panels": 38,
-  "gui_test_files": 44,
+  "gui_test_files": 45,
   "workspace_crates": 41,
   "benchmarks": {
     "_comment": "Re-measured 2026-12-26 (Phase 1 task 4, post-oxide-kernel) via scripts/measure_all_benchmarks.py; see docs/BENCHMARKS.md. Update there in the same commit.",
