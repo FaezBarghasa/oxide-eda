@@ -816,6 +816,12 @@ baseline is wronger than assumed.
 Context: 242 golden vs 1,202 Altium unique; PCB family thinnest (37).
 `.rcs` catalog parsed in `reference/altium_linux/`; pics categories
 `pcb/` (1,410) and `analyzing-pcb/` (256) are the behavioural target.
+
+> **Progress (2026-12-26):** task 1 done (`altium_targets.json`
+> committed with the align slice) · task 2 done (`align_components`
+> bridge arm + app-level Align… dialog, commit `9e4689b`, 5 tests) ·
+> task 3 (Zoom family) in flight via sub-agent.
+
 1. Catalog audit — export top-10 families to
    `crates/oxide-app/tests/golden/altium_targets.json`; verify count
    against `BEHAVIOR_SPEC.md` (U2).
