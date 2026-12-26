@@ -1,0 +1,15 @@
+{
+  "_comment": "Phase 1 ratchet baseline (2026-12-26, trunk 405da9b + fmt fix). Counts may only GROW; a decrease fails scripts/ratchet_check.sh. Update deliberately, in the same commit that raises them.",
+  "commands_golden": 242,
+  "panels_all_panels": 38,
+  "gui_test_files": 43,
+  "workspace_crates": 41,
+  "benchmarks": {
+    "_comment": "Re-measured in Phase 1 task 4; update docs/BENCHMARKS.md in the same commit.",
+    "startup_s": null,
+    "drc_ms": null,
+    "import_s": null,
+    "import_vias": null,
+    "import_zones": null
+  }
+}
