@@ -309,7 +309,10 @@ fn body_bbox(fp: &Footprint) -> (f64, f64, f64, f64) {
     (x0 + mx, y0 + mx, x1 - mx, y1 - mx)
 }
 
-fn pad_color(pad: &oxide_library::Pad) -> Color {
+/// Per-layer pad colour — the single mapping both the CPU iso stub
+/// and the wgpu mesh builder (`footprint_mesh.rs`, ADR-0009) bake
+/// into geometry colours.
+pub fn pad_color(pad: &oxide_library::Pad) -> Color {
     // Pick a colour from the pad's primary layer name. Falls back to
     // a generic copper colour for unknown layers.
     let name = pad.layers.first().map(|l| l.as_str()).unwrap_or("F.Cu");

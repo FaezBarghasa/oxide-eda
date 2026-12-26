@@ -164,8 +164,10 @@ fn push_box(
 ///
 /// Footprint bodies (component packages) need this: their rotation is
 /// arbitrary, and an axis-aligned body would visibly disagree with the
-/// footprint it packages.
-fn push_rotated_box(
+/// footprint it packages. Reused verbatim by the footprint-local mesh
+/// builder (`oxide-app` `footprint_mesh.rs`, ADR-0009) for rotated
+/// pads too.
+pub fn push_rotated_box(
     mesh: &mut MeshData,
     centre: [f32; 2],
     z_span: (f32, f32),
@@ -232,8 +234,9 @@ fn push_rotated_box(
 /// sculta/crates/sculta-core/src/primitives.rs`), adapted to the
 /// board's per-face normal convention: side quads carry the radial
 /// normal, caps the axial one. `side_color` shades the strip,
-/// `top_color` the caps.
-fn push_body_cylinder(
+/// `top_color` the caps. Reused verbatim by the footprint-local mesh
+/// builder (`oxide-app` `footprint_mesh.rs`, ADR-0009).
+pub fn push_body_cylinder(
     mesh: &mut MeshData,
     centre: [f32; 2],
     z_span: (f32, f32),
@@ -298,8 +301,9 @@ fn push_body_cylinder(
 /// rings (`phi = -π/2 + π·iv/v_segs`), cut to the upper hemisphere and
 /// stretched to the body's real height; per-face normals come from the
 /// quad's own winding (a sphere normal would shade a stretched cap
-/// wrong).
-fn push_body_dome(
+/// wrong). Reused verbatim by the footprint-local mesh builder
+/// (`oxide-app` `footprint_mesh.rs`, ADR-0009).
+pub fn push_body_dome(
     mesh: &mut MeshData,
     centre: [f32; 2],
     z_base: f32,
@@ -544,8 +548,18 @@ fn signed_area(contour: &[[f32; 2]]) -> f64 {
 }
 
 /// Extrude a closed 2D contour between `z0..z1`: ear-clip top/bottom
-/// faces plus side walls along every contour edge.
-fn push_slab(mesh: &mut MeshData, contour: &[[f32; 2]], z0: f64, z1: f64, color: [f32; 4]) {
+/// faces plus side walls along every contour edge. The top cap takes
+/// `top_color`; the bottom cap and side walls take `side_color` — the
+/// two-tone convention of [`push_rotated_box`]. Single-colour callers
+/// (substrate, floor) pass the same colour twice.
+pub fn push_slab(
+    mesh: &mut MeshData,
+    contour: &[[f32; 2]],
+    z0: f64,
+    z1: f64,
+    top_color: [f32; 4],
+    side_color: [f32; 4],
+) {
     if contour.len() < 3 {
         return;
     }
@@ -568,7 +582,7 @@ fn push_slab(mesh: &mut MeshData, contour: &[[f32; 2]], z0: f64, z1: f64, color:
     for [a, b, c] in &tris {
         for (pt, zz) in [(contour[*a], z1), (contour[*b], z1), (contour[*c], z1)] {
             mesh.vertices
-                .push(v([pt[0], pt[1], zz as f32], [0.0, 0.0, 1.0], color));
+                .push(v([pt[0], pt[1], zz as f32], [0.0, 0.0, 1.0], top_color));
         }
     }
     for t in 0..tris.len() as u32 {
@@ -583,7 +597,7 @@ fn push_slab(mesh: &mut MeshData, contour: &[[f32; 2]], z0: f64, z1: f64, color:
     for [a, b, c] in &tris {
         for (pt, zz) in [(contour[*a], z0), (contour[*c], z0), (contour[*b], z0)] {
             mesh.vertices
-                .push(v([pt[0], pt[1], zz as f32], [0.0, 0.0, -1.0], color));
+                .push(v([pt[0], pt[1], zz as f32], [0.0, 0.0, -1.0], side_color));
         }
     }
     for t in 0..tris.len() as u32 {
@@ -615,7 +629,7 @@ fn push_slab(mesh: &mut MeshData, contour: &[[f32; 2]], z0: f64, z1: f64, color:
                 [p0[0], p0[1], z1 as f32],
             ],
             normal,
-            color,
+            side_color,
         );
     }
 }
@@ -736,6 +750,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             -t / 2.0,
             t / 2.0,
             options.substrate_color,
+            options.substrate_color,
         );
     }
 
@@ -760,7 +775,14 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             [cx + half, cy + half],
             [cx - half, cy + half],
         ];
-        push_slab(&mut mesh, &contour, z_top - 0.05, z_top, floor_color);
+        push_slab(
+            &mut mesh,
+            &contour,
+            z_top - 0.05,
+            z_top,
+            floor_color,
+            floor_color,
+        );
     }
 
     // 2. Copper pads per layer.
