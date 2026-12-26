@@ -242,6 +242,33 @@ impl Oxide {
                 self.handle_selection_nudge(dir);
                 self.finish_update()
             }
+            UiMsg::OpenAlignDialog => {
+                // Phase 2 — the `align_components` bridge arm lands
+                // here. Re-opening while open resets the chip picks,
+                // matching every other modal's idempotent-open rule.
+                self.ui_state.align_dialog = Some(Default::default());
+                self.finish_update()
+            }
+            UiMsg::AlignSetHorizontal(op) => {
+                if let Some(dialog) = self.ui_state.align_dialog.as_mut() {
+                    dialog.horizontal = op;
+                }
+                self.finish_update()
+            }
+            UiMsg::AlignSetVertical(op) => {
+                if let Some(dialog) = self.ui_state.align_dialog.as_mut() {
+                    dialog.vertical = op;
+                }
+                self.finish_update()
+            }
+            UiMsg::AlignConfirm => {
+                self.handle_align_dialog_confirm();
+                self.finish_update()
+            }
+            UiMsg::AlignCancel => {
+                self.ui_state.align_dialog = None;
+                self.finish_update()
+            }
             UiMsg::ToggleNegativeView => {
                 self.ui_state.negative_view = !self.ui_state.negative_view;
                 self.sync_canvas_display_flags();
@@ -437,6 +464,160 @@ impl Oxide {
                 }));
                 self.refresh_panel_ctx();
             }
+        }
+    }
+
+    /// Align dialog Confirm (Phase 2 — Altium `PCB:AlignComponents`).
+    ///
+    /// Applies the chosen horizontal AND vertical ops to the selection
+    /// under a SINGLE undo snapshot: the PCB path goes through one
+    /// `PcbCommand::ReplaceBoard` (its inverse restores the old board
+    /// as one history entry), the schematic path through one
+    /// `execute_batch` of `MoveSelection` commands. Mirrors the
+    /// footprint editor's align-modal contract — both axes, one undo
+    /// step — at the app level.
+    pub fn handle_align_dialog_confirm(&mut self) {
+        let Some(dialog) = self.ui_state.align_dialog.take() else {
+            return;
+        };
+        if dialog.horizontal.is_none() && dialog.vertical.is_none() {
+            return;
+        }
+
+        if self.has_active_pcb() {
+            self.align_pcb_selection(&dialog);
+            return;
+        }
+        self.align_schematic_selection(&dialog);
+    }
+
+    /// PCB path: anchors are the selected footprints' / vias' /
+    /// segments' positions; every move folds into one ReplaceBoard.
+    fn align_pcb_selection(&mut self, dialog: &AlignDialogState) {
+        let Some(engine) = self.active_pcb_engine() else {
+            return;
+        };
+        let mut board = engine.board().clone();
+        let selected = engine.selected_items().to_vec();
+
+        // Anchor = (uuid, current x, current y) for every selected
+        // primitive we can move.
+        let mut anchors: Vec<(uuid::Uuid, f64, f64)> = Vec::new();
+        for item in &selected {
+            let pos = match item.kind {
+                oxide_engine::SelectedPcbKind::Footprint => board
+                    .footprints
+                    .iter()
+                    .find(|f| f.uuid == item.uuid)
+                    .map(|f| (f.position.x, f.position.y)),
+                oxide_engine::SelectedPcbKind::Via => board
+                    .vias
+                    .iter()
+                    .find(|v| v.uuid == item.uuid)
+                    .map(|v| (v.position.x, v.position.y)),
+                oxide_engine::SelectedPcbKind::Segment => board
+                    .segments
+                    .iter()
+                    .find(|s| s.uuid == item.uuid)
+                    .map(|s| ((s.start.x + s.end.x) / 2.0, (s.start.y + s.end.y) / 2.0)),
+                _ => None,
+            };
+            if let Some((x, y)) = pos {
+                anchors.push((item.uuid, x, y));
+            }
+        }
+        if anchors.is_empty() {
+            return;
+        }
+
+        let h_targets = axis_targets(
+            &anchors.iter().map(|(u, x, _)| (*u, *x)).collect::<Vec<_>>(),
+            dialog.horizontal,
+        );
+        let v_targets = axis_targets(
+            &anchors.iter().map(|(u, _, y)| (*u, *y)).collect::<Vec<_>>(),
+            dialog.vertical,
+        );
+
+        let mut moved = false;
+        for (uuid, x, y) in &anchors {
+            let tx = h_targets.as_ref().and_then(|m| m.get(uuid).copied());
+            let ty = v_targets.as_ref().and_then(|m| m.get(uuid).copied());
+            let dx = tx.map_or(0.0, |t| t - x);
+            let dy = ty.map_or(0.0, |t| t - y);
+            if dx.abs() < 1e-9 && dy.abs() < 1e-9 {
+                continue;
+            }
+            moved = true;
+            if let Some(fp) = board.footprints.iter_mut().find(|f| f.uuid == *uuid) {
+                fp.position.x += dx;
+                fp.position.y += dy;
+                for pad in &mut fp.pads {
+                    pad.position.x += dx;
+                    pad.position.y += dy;
+                }
+            } else if let Some(via) = board.vias.iter_mut().find(|v| v.uuid == *uuid) {
+                via.position.x += dx;
+                via.position.y += dy;
+            } else if let Some(seg) = board.segments.iter_mut().find(|s| s.uuid == *uuid) {
+                seg.start.x += dx;
+                seg.start.y += dy;
+                seg.end.x += dx;
+                seg.end.y += dy;
+            }
+        }
+        if moved {
+            self.apply_pcb_command(oxide_engine::PcbCommand::ReplaceBoard {
+                board: Box::new(board),
+            });
+            self.interaction_state.pcb_canvas.clear_content_cache();
+            self.refresh_panel_ctx();
+        }
+    }
+
+    /// Schematic path: one `execute_batch` = one undo entry.
+    fn align_schematic_selection(&mut self, dialog: &AlignDialogState) {
+        let Some(engine) = self.document_state.active_engine() else {
+            return;
+        };
+        let selected = self.interaction_state.active_canvas().selected.clone();
+        let anchors = engine.selection_anchors(&selected);
+        if anchors.is_empty() {
+            return;
+        }
+        let h_targets = axis_targets(
+            &anchors.iter().map(|a| (a.uuid, a.x)).collect::<Vec<_>>(),
+            dialog.horizontal,
+        );
+        let v_targets = axis_targets(
+            &anchors.iter().map(|a| (a.uuid, a.y)).collect::<Vec<_>>(),
+            dialog.vertical,
+        );
+
+        let mut commands = Vec::new();
+        for anchor in &anchors {
+            let tx = h_targets
+                .as_ref()
+                .and_then(|m| m.get(&anchor.uuid).copied());
+            let ty = v_targets
+                .as_ref()
+                .and_then(|m| m.get(&anchor.uuid).copied());
+            let dx = tx.map_or(0.0, |t| t - anchor.x);
+            let dy = ty.map_or(0.0, |t| t - anchor.y);
+            if dx.abs() < 1e-9 && dy.abs() < 1e-9 {
+                continue;
+            }
+            commands.push(oxide_engine::Command::MoveSelection {
+                items: vec![oxide_types::schematic::SelectedItem::new(
+                    anchor.uuid,
+                    anchor.kind,
+                )],
+                dx,
+                dy,
+            });
+        }
+        if !commands.is_empty() {
+            self.apply_engine_commands(commands, true, false);
         }
     }
 
@@ -1189,4 +1370,61 @@ impl Oxide {
         self.interaction_state.pcb_canvas.clear_content_cache();
         self.interaction_state.pcb_canvas.clear_bg_cache();
     }
+}
+
+/// Resolve one axis op into a uuid → target-coordinate map.
+///
+/// Shared arithmetic for both align paths (PCB + schematic), mirroring
+/// the per-axis maths of `Oxide::align_selected`: extremes for
+/// Left/Right/Top/Bottom, the mean for the centring ops, and equal
+/// gaps between the fixed extremes for the Distribute ops (which need
+/// ≥3 anchors — with fewer, distribute degrades to no move, the same
+/// guard `align_selected` applies).
+fn axis_targets(
+    pairs: &[(uuid::Uuid, f64)],
+    op: Option<AlignAxisOp>,
+) -> Option<std::collections::HashMap<uuid::Uuid, f64>> {
+    let op = op?;
+    if pairs.is_empty() {
+        return None;
+    }
+    let coords: Vec<f64> = pairs.iter().map(|(_, c)| *c).collect();
+    let min = coords.iter().cloned().fold(f64::INFINITY, f64::min);
+    let max = coords.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let mean = coords.iter().sum::<f64>() / coords.len() as f64;
+
+    let mut targets = std::collections::HashMap::new();
+    match op {
+        AlignAxisOp::Left | AlignAxisOp::Top => {
+            for (uuid, _) in pairs {
+                targets.insert(*uuid, min);
+            }
+        }
+        AlignAxisOp::Right | AlignAxisOp::Bottom => {
+            for (uuid, _) in pairs {
+                targets.insert(*uuid, max);
+            }
+        }
+        AlignAxisOp::CenterH | AlignAxisOp::CenterV => {
+            for (uuid, _) in pairs {
+                targets.insert(*uuid, mean);
+            }
+        }
+        AlignAxisOp::DistributeH | AlignAxisOp::DistributeV => {
+            if pairs.len() < 3 {
+                return None;
+            }
+            // Keep the extreme anchors fixed; space the in-between
+            // anchors at equal centre-to-centre gaps (Altium
+            // "Distribute Horizontally/Vertically").
+            let mut sorted: Vec<usize> = (0..pairs.len()).collect();
+            sorted.sort_by(|&a, &b| coords[a].total_cmp(&coords[b]));
+            let n = sorted.len();
+            let step = (max - min) / (n - 1) as f64;
+            for (index, &idx) in sorted.iter().enumerate() {
+                targets.insert(pairs[idx].0, min + step * index as f64);
+            }
+        }
+    }
+    Some(targets)
 }

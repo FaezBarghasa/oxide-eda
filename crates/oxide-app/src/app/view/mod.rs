@@ -399,6 +399,7 @@ impl Oxide {
             || ui.keyboard_shortcuts_open
             || ui.alt_menu_open.is_some()
             || ui.passive_calculator_open
+            || ui.align_dialog.is_some()
             || ui.altium_catalog_modal.open
             || ui.first_run_tour_open
             || ui.rename_dialog.is_some()

@@ -10,7 +10,7 @@ const BRIDGE_SRC: &str = include_str!("mod.rs");
 /// The `core_to_message` match block alone, cut out of `src`.
 ///
 /// Load-bearing: `BRIDGE_SRC` is the WHOLE file, tests included, and
-/// this module now holds `UNMAPPED_CATALOG_IDS` — 59 string literals
+/// this module now holds `UNMAPPED_CATALOG_IDS` — 56 string literals
 /// on lines that start with `"`. Scanning the whole file would read
 /// every one of them as a bridge arm and quietly invert the ratchet.
 fn match_block(src: &str) -> &str {
@@ -116,7 +116,7 @@ fn every_bridged_command_id_resolves_in_the_catalog() {
     /// arm, or deleting an arm, fails `unmapped_command_ids_only_shrink`.
     /// Wiring one up means deleting its line here, in the same commit.
     ///
-    /// The 64 are a mix, and the distinction decides the fix:
+    /// The 56 are a mix, and the distinction decides the fix:
     /// - **unimplemented** — the catalog entry and the binding are the only
     ///   occurrences in the tree (`measure_distance`, `break_wire`,
     ///   `place_global_label`, `place_hierarchical_label`,
@@ -144,7 +144,6 @@ fn every_bridged_command_id_resolves_in_the_catalog() {
     /// `docs/audit/command-registry-action-surface-2026-07-25.md` §5.
     #[rustfmt::skip]
     const UNMAPPED_CATALOG_IDS: &[&str] = &[
-        "align_components",
         "autoplace_fields",
         "close_active_document", "copy_attributes_or_add_vertex", "cycle_fast_grid",
         "cycle_snap_grid_backward", "cycle_wiring_mode", "drag_keep_connections",

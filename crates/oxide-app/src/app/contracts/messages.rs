@@ -299,6 +299,19 @@ pub enum UiMsg {
     /// Arrow-key nudge: move the selection one snap-grid step in a
     /// direction (AD `Up/Down/Left/RightArrow`).
     Nudge(crate::app::NudgeDirection),
+    /// Phase 2 — Altium `PCB:AlignComponents`: open the app-level
+    /// Align… dialog. The bridge arm for the `align_components` catalog
+    /// id routes here; the Tools/Edit menu entry can too.
+    OpenAlignDialog,
+    /// Align dialog: pick the horizontal op (`None` chip deselects).
+    AlignSetHorizontal(Option<crate::app::AlignAxisOp>),
+    /// Align dialog: pick the vertical op (`None` chip deselects).
+    AlignSetVertical(Option<crate::app::AlignAxisOp>),
+    /// Align dialog: apply both chosen axes under a SINGLE undo
+    /// snapshot and close.
+    AlignConfirm,
+    /// Align dialog: close without applying (✕ / Cancel / Esc).
+    AlignCancel,
     /// `N` — toggle the negative (inverted) canvas view.
     ToggleNegativeView,
     /// `Shift+T` — toggle translucent display mode.

@@ -16,7 +16,7 @@ use super::super::*;
 /// Commands without a live dispatch arm return `None`, and
 /// [`log_unmapped`] says so — naming the id and which of the two
 /// failure modes it hit — so an invocation can no longer vanish without
-/// a trace. 59 catalog ids are in that state, every one of them bound to
+/// a trace. 56 catalog ids are in that state, every one of them bound to
 /// a trigger in a shipped profile; the set is pinned by
 /// `tests::UNMAPPED_CATALOG_IDS` and may only shrink.
 ///
@@ -234,6 +234,11 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         "gloss_routes" => Message::Ui(UiMsg::GlossRoutes),
         "paste_onto_layer" => Message::Ui(UiMsg::PasteOntoLayer),
         "toggle_merge_parallel" => Message::Ui(UiMsg::ToggleMergeParallel),
+        // Phase 2 — Altium `PCB:AlignComponents` ("Align…"). The
+        // app-level dialog: pick one horizontal + one vertical op,
+        // Confirm applies both under a single undo snapshot (the
+        // footprint editor's modal contract, honoured app-wide).
+        "align_components" => Message::Ui(UiMsg::OpenAlignDialog),
         "cycle_conflict_resolution" => Message::Ui(UiMsg::CycleConflictResolution),
         // `Shift+W` cycles the routing Width chip — the same cycle the
         // Active Bar's chip button drives (Phase 4.2).
@@ -295,7 +300,7 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
 /// The two failure modes want different words because they need
 /// different fixes:
 /// - a real catalog id with no arm — the binding is advertised in the
-///   Keyboard Shortcuts pane and does nothing. 64 ids are in this state;
+///   Keyboard Shortcuts pane and does nothing. 56 ids are in this state;
 ///   see `tests::UNMAPPED_CATALOG_IDS`.
 /// - an id that is in no catalog at all — almost always a typo in a
 ///   user-edited keymap TOML, which `keymap::profile` accepts without

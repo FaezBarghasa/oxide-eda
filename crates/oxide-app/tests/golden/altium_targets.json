@@ -1,0 +1,116 @@
+{
+  "_comment": "Phase 2 target export (2026-12-26): top Altium families from the .rcs catalog. ids = catalog command ids to map into CommandRegistry. Do not hand-edit counts \u2014 regenerate with the snippet in docs/MULTI_YEAR_PLAN_2027_2029.md Phase 2 task 1.",
+  "catalog_total_entries": 3017,
+  "top_families": [
+    {
+      "family": "PCB",
+      "entries": 896
+    },
+    {
+      "family": "Sch",
+      "entries": 524
+    },
+    {
+      "family": "WorkspaceManager",
+      "entries": 486
+    },
+    {
+      "family": "CAMTASTIC",
+      "entries": 256
+    },
+    {
+      "family": "Client",
+      "entries": 220
+    },
+    {
+      "family": "TextEdit",
+      "entries": 104
+    },
+    {
+      "family": "VersionControl",
+      "entries": 100
+    },
+    {
+      "family": "SystemDesigner",
+      "entries": 53
+    },
+    {
+      "family": "PLSCH",
+      "entries": 44
+    },
+    {
+      "family": "MultiBoardAssembly",
+      "entries": 39
+    },
+    {
+      "family": "UnifiedComponent",
+      "entries": 31
+    },
+    {
+      "family": "PCB3D",
+      "entries": 26
+    }
+  ],
+  "pcb_command_prefixes_top": [
+    {
+      "prefix": "AlignComponents",
+      "n": 58
+    },
+    {
+      "prefix": "Zoom",
+      "n": 41
+    },
+    {
+      "prefix": "Select",
+      "n": 40
+    },
+    {
+      "prefix": "RunQuery",
+      "n": 34
+    },
+    {
+      "prefix": "SnapGridXY",
+      "n": 28
+    },
+    {
+      "prefix": "MoveObject",
+      "n": 26
+    },
+    {
+      "prefix": "Autoroute",
+      "n": 25
+    },
+    {
+      "prefix": "Jump",
+      "n": 22
+    },
+    {
+      "prefix": "PlaceDimension",
+      "n": 20
+    },
+    {
+      "prefix": "ResetCamera",
+      "n": 19
+    },
+    {
+      "prefix": "ChangeObject",
+      "n": 18
+    },
+    {
+      "prefix": "PlaceRoom",
+      "n": 18
+    },
+    {
+      "prefix": "SnappingOptions",
+      "n": 17
+    },
+    {
+      "prefix": "MoveCursor",
+      "n": 16
+    },
+    {
+      "prefix": "SetCamera",
+      "n": 14
+    }
+  ]
+}

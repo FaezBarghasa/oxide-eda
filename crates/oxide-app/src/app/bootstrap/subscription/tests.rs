@@ -714,6 +714,7 @@ fn every_ladder_field_claims_escape() {
         enable_vc_open,
         library_create_options_open,
         passive_calculator_open,
+        align_dialog_open,
         annotate_reset_confirm_open,
         app_quit_confirm_open,
         project_close_confirm_open,
@@ -757,6 +758,7 @@ fn every_ladder_field_claims_escape() {
         ("passive_calculator_open", |o| {
             o.passive_calculator_open = true
         }),
+        ("align_dialog_open", |o| o.align_dialog_open = true),
         ("annotate_reset_confirm_open", |o| {
             o.annotate_reset_confirm_open = true
         }),

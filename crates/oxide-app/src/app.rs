@@ -13,7 +13,7 @@ use crate::toolbar::ToolMessage;
 
 mod actions;
 mod bootstrap;
-pub(crate) mod command;
+pub mod command;
 pub mod command_palette;
 pub mod contracts;
 mod dir_listing;
@@ -48,8 +48,8 @@ pub use documents::{
     TabKind, Tool,
 };
 pub use state::{
-    DocumentState, InteractionState, KeymapRecorderState, LoadedProject, ModalId, Oxide, ProjectId,
-    UiState, WindowKind,
+    AlignAxisOp, AlignDialogState, DocumentState, InteractionState, KeymapRecorderState,
+    LoadedProject, ModalId, Oxide, ProjectId, UiState, WindowKind,
 };
 
 // Re-exported so modal dialogs outside `state` can reference the type.

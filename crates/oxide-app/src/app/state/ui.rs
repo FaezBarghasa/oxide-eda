@@ -9,8 +9,8 @@ use oxide_types::routing_hud::HudColorScheme;
 use oxide_types::theme::ThemeId;
 
 use super::{
-    AnnotateOrder, KeymapRecorderState, ModalId, MoveSelectionState, NetColorCustomState,
-    ReorderPicker, WindowKind,
+    AlignDialogState, AnnotateOrder, KeymapRecorderState, ModalId, MoveSelectionState,
+    NetColorCustomState, ReorderPicker, WindowKind,
 };
 
 pub struct UiState {
@@ -429,6 +429,11 @@ pub struct UiState {
     pub tab_dragging: Option<(usize, f32, f32)>,
     /// Move-Selection dialog state (Altium's numeric ΔX / ΔY move).
     pub move_selection: MoveSelectionState,
+    /// App-level Align… dialog state (Altium `PCB:AlignComponents`).
+    /// `Some` while the dialog is open. Phase 2 command-surface slice:
+    /// the catalog id `align_components` had a binding and no bridge
+    /// arm — this is the arm's state.
+    pub align_dialog: Option<AlignDialogState>,
     /// F5 Net Color palette state — open flag and transient edit buffer.
     pub net_color_palette_open: bool,
     /// Parameter Manager dialog state.

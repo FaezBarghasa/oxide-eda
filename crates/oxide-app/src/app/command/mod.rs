@@ -8,7 +8,7 @@ pub(crate) mod active_bar;
 mod args;
 pub(crate) mod bridge;
 
-pub(crate) use args::CommandArgs;
+pub use args::CommandArgs;
 use bridge::core_to_message;
 
 use iced::Task;
@@ -35,7 +35,7 @@ impl Oxide {
     /// catalog id with no live arm in `core_to_message` yet. Ids come
     /// from user-editable TOML keymap profiles today and a CLI later —
     /// both are untrusted input, not a programmer error.
-    pub(crate) fn dispatch_command(
+    pub fn dispatch_command(
         &mut self,
         command: &crate::keymap::AppCommandId,
         _args: CommandArgs,

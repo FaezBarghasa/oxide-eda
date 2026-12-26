@@ -290,6 +290,7 @@ impl Oxide {
                 altium_catalog_modal: crate::altium_catalog_modal::AltiumCatalogModalState::default(
                 ),
                 move_selection: crate::app::state::MoveSelectionState::default(),
+                align_dialog: None,
                 net_color_palette_open: false,
                 parameter_manager_open: false,
                 reorder_picker: None,

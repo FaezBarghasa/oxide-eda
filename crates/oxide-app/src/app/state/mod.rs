@@ -140,6 +140,43 @@ pub struct MoveSelectionState {
     pub dy: String,
 }
 
+/// One axis choice inside the app-level Align… dialog (Altium
+/// `PCB:AlignComponents`). Mirrors the footprint editor's `AlignOp`
+/// contract at the app level: at most one horizontal op and at most
+/// one vertical op, applied together under a SINGLE undo snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlignAxisOp {
+    /// Pull every selected item to the minimum X (leftmost anchor).
+    Left,
+    /// Pull every selected item to the mean X of the selection.
+    CenterH,
+    /// Pull every selected item to the maximum X (rightmost anchor).
+    Right,
+    /// Keep the extreme-X items; space the in-between items at equal
+    /// centre-to-centre gaps.
+    DistributeH,
+    /// Pull every selected item to the minimum Y (topmost anchor).
+    Top,
+    /// Pull every selected item to the mean Y of the selection.
+    CenterV,
+    /// Pull every selected item to the maximum Y (bottommost anchor).
+    Bottom,
+    /// Keep the extreme-Y items; space the in-between items at equal
+    /// gaps.
+    DistributeV,
+}
+
+/// Transient state for the app-level Align… dialog. `Some` while the
+/// dialog is open; `None` closes it. The chip rows write into the two
+/// options; Confirm applies both axes and closes in one step.
+#[derive(Debug, Clone, Default)]
+pub struct AlignDialogState {
+    /// Chosen horizontal op, if any.
+    pub horizontal: Option<AlignAxisOp>,
+    /// Chosen vertical op, if any.
+    pub vertical: Option<AlignAxisOp>,
+}
+
 /// A user-visible error card: a short heading plus the detail line.
 ///
 /// One card serves every operation that has to stop and tell the user

@@ -9,11 +9,11 @@
 
 /// An ordered bag of string arguments for a dispatched command.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct CommandArgs(Vec<String>);
+pub struct CommandArgs(Vec<String>);
 
 impl CommandArgs {
     /// No arguments — what every current catalog command dispatches with.
-    pub(crate) fn none() -> Self {
+    pub fn none() -> Self {
         Self(Vec::new())
     }
 }

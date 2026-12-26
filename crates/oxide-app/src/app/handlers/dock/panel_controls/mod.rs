@@ -2,8 +2,8 @@ mod helpers;
 
 use iced::Task;
 
-pub(super) use helpers::parse_spice_number;
 use crate::app::*;
+pub(super) use helpers::parse_spice_number;
 
 impl Oxide {
     /// Push the effective paper dimensions from PanelContext into the canvas so
@@ -2015,5 +2015,4 @@ impl Oxide {
 
         Some(follow)
     }
-
 }

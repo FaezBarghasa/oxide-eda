@@ -77,6 +77,10 @@ pub(crate) enum OverlayId {
     FindReplace,
     KeyboardShortcuts,
     PassiveCalculator,
+    /// Phase 2 — the app-level Align… dialog (Altium
+    /// `PCB:AlignComponents`). Open state lives in
+    /// `UiState::align_dialog`; this id owns its Esc rung + paint slot.
+    AlignDialog,
     AltiumCatalog,
     FirstRunTour,
     RenameDialog,
@@ -127,7 +131,7 @@ const PRE_BLOCKING: usize = 5;
 /// behaviour change to both the paint stack and the Esc precedence, and
 /// `paint_order_is_exhaustive_and_unique` keeps it honest about covering
 /// every [`OverlayId`] exactly once.
-pub(crate) const PAINT_ORDER: [OverlayId; 54] = [
+pub(crate) const PAINT_ORDER: [OverlayId; 55] = [
     OverlayId::ErrorNotice,
     OverlayId::NetlistIncompletePrompt,
     OverlayId::PrintPreview,
@@ -156,6 +160,7 @@ pub(crate) const PAINT_ORDER: [OverlayId; 54] = [
     OverlayId::FindReplace,
     OverlayId::KeyboardShortcuts,
     OverlayId::PassiveCalculator,
+    OverlayId::AlignDialog,
     OverlayId::AltiumCatalog,
     OverlayId::FirstRunTour,
     OverlayId::RenameDialog,
@@ -259,6 +264,7 @@ pub(crate) fn swallows_scroll(id: OverlayId) -> bool {
         | OverlayId::FindReplace
         | OverlayId::KeyboardShortcuts
         | OverlayId::PassiveCalculator
+        | OverlayId::AlignDialog
         | OverlayId::AltiumCatalog
         | OverlayId::FirstRunTour
         | OverlayId::RenameDialog
@@ -344,6 +350,7 @@ impl Oxide {
             OverlayId::FindReplace => layers.extend(self.find_replace_overlay()),
             OverlayId::KeyboardShortcuts => layers.extend(self.keyboard_shortcuts_overlay()),
             OverlayId::PassiveCalculator => layers.extend(self.passive_calculator_overlay()),
+            OverlayId::AlignDialog => layers.extend(self.align_dialog_overlay()),
             OverlayId::AltiumCatalog => layers.extend(self.altium_catalog_overlay()),
             OverlayId::FirstRunTour => layers.extend(self.first_run_tour_overlay()),
             OverlayId::RenameDialog => layers.extend(self.rename_dialog_overlay()),

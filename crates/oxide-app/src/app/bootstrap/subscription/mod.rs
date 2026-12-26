@@ -40,6 +40,9 @@ struct OpenOverlays {
     enable_vc_open: bool,
     library_create_options_open: bool,
     passive_calculator_open: bool,
+    /// Phase 2 — the app-level Align… dialog is open
+    /// (`UiState::align_dialog.is_some()`).
+    align_dialog_open: bool,
     // #514 — the rest of the Esc ladder. Each closes exactly one gap that
     // used to fall through to the `Tool::Select` reset behind the modal.
     annotate_reset_confirm_open: bool,
@@ -240,6 +243,9 @@ impl OpenOverlays {
             OverlayId::PassiveCalculator => self
                 .passive_calculator_open
                 .then(|| Message::Overlay(OverlayMsg::ClosePassiveCalculator)),
+            OverlayId::AlignDialog => self
+                .align_dialog_open
+                .then(|| Message::Ui(UiMsg::AlignCancel)),
             OverlayId::AltiumCatalog => None,
             OverlayId::FirstRunTour => self
                 .first_run_tour_open
@@ -475,6 +481,7 @@ impl Oxide {
             enable_vc_open: self.ui_state.enable_version_control.is_some(),
             library_create_options_open: self.library.create_options.is_some(),
             passive_calculator_open: self.ui_state.passive_calculator_open,
+            align_dialog_open: self.ui_state.align_dialog.is_some(),
             annotate_reset_confirm_open: self.ui_state.annotate_reset_confirm
                 && !modal_detached(crate::app::state::ModalId::AnnotateResetConfirm),
             app_quit_confirm_open: self.ui_state.app_quit_confirm.is_some(),

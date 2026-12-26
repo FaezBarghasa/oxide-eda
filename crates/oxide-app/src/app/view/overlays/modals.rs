@@ -110,6 +110,16 @@ impl Oxide {
         ))
     }
 
+    /// Align… dialog modal (Phase 2 — Altium `PCB:AlignComponents`).
+    pub(in crate::app::view) fn align_dialog_overlay(&self) -> Option<Element<'_, Message>> {
+        let dialog = self.ui_state.align_dialog.as_ref()?;
+        Some(crate::align_dialog_modal::view(
+            &self.document_state.panel_ctx.tokens,
+            self.ui_state.theme_id,
+            dialog,
+        ))
+    }
+
     /// Tools > Altium Command Explorer modal.
     pub(in crate::app::view) fn altium_catalog_overlay(&self) -> Option<Element<'_, Message>> {
         let ui = &self.ui_state;
