@@ -180,6 +180,24 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+  ratchet:
+    name: ratchet · golden counts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+
+      # Phase 1 gate (docs/MULTI_YEAR_PLAN_2027_2029.md): golden counts
+      # (commands, panels, GUI test files, workspace crates) may only grow.
+      # Counts-only mode — the check/clippy/fmt/test jobs above own those
+      # gates; this job owns the ratchet baseline itself.
+      - name: Ratchet baseline check
+        run: bash scripts/ratchet_check.sh --counts-only
+
+      - name: God-file ratchet
+        run: bash scripts/check_file_size.sh
+
   deny:
     name: deny · licenses + deps
     runs-on: ubuntu-latest

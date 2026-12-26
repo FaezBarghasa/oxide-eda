@@ -113,7 +113,10 @@ impl MessagesCursor {
         (self.total > 0).then_some(self.index)
     }
 
-    pub fn next(&mut self) -> Option<usize> {
+    /// Advances the cursor, wrapping to 0. Named `next_index` rather
+    /// than `next` to avoid confusion with `Iterator::next`
+    /// (`clippy::should_implement_trait`).
+    pub fn next_index(&mut self) -> Option<usize> {
         if self.total == 0 {
             return None;
         }
@@ -121,7 +124,7 @@ impl MessagesCursor {
         Some(self.index)
     }
 
-    pub fn prev(&mut self) -> Option<usize> {
+    pub fn prev_index(&mut self) -> Option<usize> {
         if self.total == 0 {
             return None;
         }
@@ -224,9 +227,9 @@ mod tests {
     #[test]
     fn messages_cursor_wraps_and_hints_differ_by_tool() {
         let mut c = MessagesCursor::new(3);
-        assert_eq!(c.prev(), Some(2));
-        assert_eq!(c.next(), Some(0));
-        assert_eq!(c.next(), Some(1));
+        assert_eq!(c.prev_index(), Some(2));
+        assert_eq!(c.next_index(), Some(0));
+        assert_eq!(c.next_index(), Some(1));
         assert_eq!(GitBadge::Modified.symbol(), "M");
         assert_ne!(
             contextual_hints("pcb.route_interactive"),

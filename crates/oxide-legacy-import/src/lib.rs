@@ -261,8 +261,10 @@ pub fn import_eagle_xml(text: &str) -> Result<PcbBoard, LegacyError> {
             reason: "not EAGLE XML — binary .brd files (e.g. Allegro) have no public spec in tree; export EAGLE XML or use the Altium/KiCad bridge",
         });
     }
-    let mut board = PcbBoard::default();
-    board.generator = "Oxide EAGLE Importer".to_string();
+    let mut board = PcbBoard {
+        generator: "Oxide EAGLE Importer".to_string(),
+        ..Default::default()
+    };
     let mut net_numbers: std::collections::HashMap<String, u32> = Default::default();
 
     // Elements → footprints.

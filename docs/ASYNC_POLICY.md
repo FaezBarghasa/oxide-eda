@@ -10,7 +10,7 @@
 
 | Site | Kind | Classification |
 |---|---|---|
-| `crates/oxide-library-server/src/lib.rs:72` | `tokio::spawn` | **I/O-bound** — background lock-sweep interval loop. Correct: event-loop task, no CPU work. |
+| `crates/oxide-library-server/src/lib.rs:74` | `tokio::spawn` | **I/O-bound** — background lock-sweep interval loop. Correct: event-loop task, no CPU work. |
 | `crates/oxide-app/src/app/dispatch/library/settings.rs:45,141` | `spawn_blocking` | CPU-bound (settings parse) — correct. |
 | `crates/oxide-app/src/app/handlers/dock/panel_controls.rs:988` | `spawn_blocking` | CPU-bound (netlist solve) — correct. |
 | `crates/oxide-app/src/app/handlers/document_files/git.rs:105` | `spawn_blocking` | CPU-bound (git read) — correct. |

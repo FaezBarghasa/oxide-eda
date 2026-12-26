@@ -124,7 +124,8 @@ def main():
            "messages-panel": 8.1, "preferences": 16.1}
     for shot_name, ref_name, label in PAIRS:
         sp = Path(OUT) / shot_name
-        rp = PICS / ref_name
+        _m = list(PICS.rglob(ref_name))
+        rp = _m[0] if _m else PICS / ref_name
         if not sp.exists() or not rp.exists():
             lines.append(f"| {label} | — | — | missing | |")
             continue

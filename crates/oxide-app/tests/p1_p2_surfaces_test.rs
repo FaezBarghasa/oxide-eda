@@ -28,35 +28,6 @@ fn open_board(board: PcbBoard) -> Oxide {
 }
 
 fn synthetic_board() -> PcbBoard {
-    let mut board = PcbBoard::default();
-    board.outline = vec![
-        Point::new(0.0, 0.0),
-        Point::new(100.0, 0.0),
-        Point::new(100.0, 80.0),
-        Point::new(0.0, 80.0),
-    ];
-    board.layers = vec![
-        oxide_types::pcb::LayerDef {
-            id: 0,
-            name: "TopCopper".to_string(),
-            layer_type: "signal".to_string(),
-        },
-        oxide_types::pcb::LayerDef {
-            id: 1,
-            name: "BottomCopper".to_string(),
-            layer_type: "signal".to_string(),
-        },
-    ];
-    board.nets = vec![
-        NetDef {
-            number: 1,
-            name: "DDR_DQ0".to_string(),
-        },
-        NetDef {
-            number: 2,
-            name: "GND".to_string(),
-        },
-    ];
     let mk_pad = |n: &str, x: f64, net: u32, name: &str| Pad {
         uuid: uuid::Uuid::new_v4(),
         number: n.to_string(),
@@ -73,68 +44,98 @@ fn synthetic_board() -> PcbBoard {
         roundrect_ratio: 0.0,
         testpoint: Default::default(),
     };
-    board.footprints = vec![
-        Footprint {
+    PcbBoard {
+        outline: vec![
+            Point::new(0.0, 0.0),
+            Point::new(100.0, 0.0),
+            Point::new(100.0, 80.0),
+            Point::new(0.0, 80.0),
+        ],
+        layers: vec![
+            oxide_types::pcb::LayerDef {
+                id: 0,
+                name: "TopCopper".to_string(),
+                layer_type: "signal".to_string(),
+            },
+            oxide_types::pcb::LayerDef {
+                id: 1,
+                name: "BottomCopper".to_string(),
+                layer_type: "signal".to_string(),
+            },
+        ],
+        nets: vec![
+            NetDef {
+                number: 1,
+                name: "DDR_DQ0".to_string(),
+            },
+            NetDef {
+                number: 2,
+                name: "GND".to_string(),
+            },
+        ],
+        footprints: vec![
+            Footprint {
+                uuid: uuid::Uuid::new_v4(),
+                reference: "U1".to_string(),
+                value: "MCU".to_string(),
+                footprint_id: "SOIC-8".to_string(),
+                position: Point::new(20.0, 20.0),
+                rotation: 0.0,
+                layer: "TopCopper".to_string(),
+                locked: false,
+                pads: vec![mk_pad("1", -2.0, 1, "DDR_DQ0"), mk_pad("2", 2.0, 2, "GND")],
+                graphics: Vec::new(),
+                properties: Vec::new(),
+                bodies: Vec::new(),
+                cavity: None,
+            },
+            Footprint {
+                uuid: uuid::Uuid::new_v4(),
+                reference: "U2".to_string(),
+                value: "MEM".to_string(),
+                footprint_id: "SOIC-8".to_string(),
+                position: Point::new(60.0, 20.0),
+                rotation: 0.0,
+                layer: "TopCopper".to_string(),
+                locked: false,
+                pads: vec![mk_pad("1", -2.0, 1, "DDR_DQ0")],
+                graphics: Vec::new(),
+                properties: Vec::new(),
+                bodies: Vec::new(),
+                cavity: None,
+            },
+        ],
+        segments: vec![
+            Segment {
+                uuid: uuid::Uuid::new_v4(),
+                start: Point::new(20.0, 20.0),
+                end: Point::new(60.0, 20.0),
+                width: 0.15,
+                layer: "TopCopper".to_string(),
+                net: 1,
+            },
+            Segment {
+                uuid: uuid::Uuid::new_v4(),
+                start: Point::new(60.0, 20.0),
+                end: Point::new(80.0, 40.0),
+                width: 0.15,
+                layer: "TopCopper".to_string(),
+                net: 1,
+            },
+        ],
+        vias: vec![Via {
             uuid: uuid::Uuid::new_v4(),
-            reference: "U1".to_string(),
-            value: "MCU".to_string(),
-            footprint_id: "SOIC-8".to_string(),
-            position: Point::new(20.0, 20.0),
-            rotation: 0.0,
-            layer: "TopCopper".to_string(),
-            locked: false,
-            pads: vec![mk_pad("1", -2.0, 1, "DDR_DQ0"), mk_pad("2", 2.0, 2, "GND")],
-            graphics: Vec::new(),
-            properties: Vec::new(),
-            bodies: Vec::new(),
-            cavity: None,
-        },
-        Footprint {
-            uuid: uuid::Uuid::new_v4(),
-            reference: "U2".to_string(),
-            value: "MEM".to_string(),
-            footprint_id: "SOIC-8".to_string(),
-            position: Point::new(60.0, 20.0),
-            rotation: 0.0,
-            layer: "TopCopper".to_string(),
-            locked: false,
-            pads: vec![mk_pad("1", -2.0, 1, "DDR_DQ0")],
-            graphics: Vec::new(),
-            properties: Vec::new(),
-            bodies: Vec::new(),
-            cavity: None,
-        },
-    ];
-    board.segments = vec![
-        Segment {
-            uuid: uuid::Uuid::new_v4(),
-            start: Point::new(20.0, 20.0),
-            end: Point::new(60.0, 20.0),
-            width: 0.15,
-            layer: "TopCopper".to_string(),
+            position: Point::new(40.0, 20.0),
+            diameter: 0.6,
+            drill: 0.3,
+            layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
             net: 1,
-        },
-        Segment {
-            uuid: uuid::Uuid::new_v4(),
-            start: Point::new(60.0, 20.0),
-            end: Point::new(80.0, 40.0),
-            width: 0.15,
-            layer: "TopCopper".to_string(),
-            net: 1,
-        },
-    ];
-    board.vias = vec![Via {
-        uuid: uuid::Uuid::new_v4(),
-        position: Point::new(40.0, 20.0),
-        diameter: 0.6,
-        drill: 0.3,
-        layers: vec!["TopCopper".to_string(), "BottomCopper".to_string()],
-        net: 1,
-        via_type: ViaType::Through,
-        via_span: None,
-        back_drill_depth_um: None,
-    }];
-    board
+            via_type: ViaType::Through,
+            via_span: None,
+            back_drill_depth_um: None,
+        }],
+        ..Default::default()
+    }
 }
 
 fn board_of(app: &Oxide) -> PcbBoard {

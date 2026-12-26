@@ -210,6 +210,9 @@ mod tests {
     use crate::soa_arena::{ArenaDelta, FLAG_ALIVE};
     use proptest::prelude::*;
 
+    // Test-fixture helper: 8 named coordinates keep call sites readable;
+    // the arg count is deliberate, not a data-model smell.
+    #[allow(clippy::too_many_arguments)]
     fn mk_prim(
         x0: i64,
         y0: i64,

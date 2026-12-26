@@ -2810,7 +2810,14 @@ impl canvas::Program<Message> for PcbCanvas {
                 // with a semi-transparent background pass so overlapping
                 // objects read through each other, AD-style.
                 if self.translucent {
-                    frame.fill_rectangle(iced::Point::ORIGIN, bounds.size(), Color { a: 0.45, ..self.theme_bg });
+                    frame.fill_rectangle(
+                        iced::Point::ORIGIN,
+                        bounds.size(),
+                        Color {
+                            a: 0.45,
+                            ..self.theme_bg
+                        },
+                    );
                 }
             }
         });
@@ -2824,9 +2831,13 @@ impl canvas::Program<Message> for PcbCanvas {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
-        if state.panning { mouse::Interaction::Grabbing }
-        else if cursor.is_over(bounds) { mouse::Interaction::Crosshair }
-        else { mouse::Interaction::default() }
+        if state.panning {
+            mouse::Interaction::Grabbing
+        } else if cursor.is_over(bounds) {
+            mouse::Interaction::Crosshair
+        } else {
+            mouse::Interaction::default()
+        }
     }
 }
 
