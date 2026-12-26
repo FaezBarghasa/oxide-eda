@@ -278,6 +278,16 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
                 MenuMessage::FindSimilarObjects,
                 ctx.has_selection,
             ),
+            // Phase 2 — Altium `PCB:AlignComponents`. No chord in
+            // either shipped profile (Altium gives it none either);
+            // menu/palette-reachable, selection-gated like the
+            // catalog's `Enablement::RequiresSelection`.
+            leaf_if(
+                &cmd_label("align_components", "Align..."),
+                shortcut_for(&ctx, "align_components", ""),
+                MenuMessage::OpenAlignDialog,
+                ctx.has_selection,
+            ),
         ]),
     );
 
@@ -974,6 +984,12 @@ pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<Menu
                 "find_similar_objects",
                 "Shift+F",
                 MenuMessage::FindSimilarObjects,
+            ),
+            row(
+                "Align...",
+                "align_components",
+                "",
+                MenuMessage::OpenAlignDialog,
             ),
         ],
         "View" => vec![

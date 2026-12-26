@@ -127,6 +127,11 @@ pub enum MenuMessage {
     /// property checklist). Opens the `FindSimilarDialog` seeded from
     /// the pivot selection; the dialog itself owns the matching.
     FindSimilarObjects,
+    /// Phase 2 — Edit ▸ Align… (Altium `PCB:AlignComponents`). Opens
+    /// the app-level Align dialog; same arm the `align_components`
+    /// bridge command resolves to. Altium gives it no chord — it is
+    /// menu/palette-reachable, so the menu row carries no shortcut.
+    OpenAlignDialog,
     // View
     ZoomIn,
     ZoomOut,

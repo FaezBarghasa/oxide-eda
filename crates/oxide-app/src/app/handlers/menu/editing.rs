@@ -24,6 +24,7 @@ impl Oxide {
             MenuMessage::FindSimilarObjects => Some(self.update(Message::Selection(
                 selection_request::SelectionRequest::FindSimilar,
             ))),
+            MenuMessage::OpenAlignDialog => Some(self.update(Message::Ui(UiMsg::OpenAlignDialog))),
             MenuMessage::Annotate => Some(self.update(Message::Annotate(AnnotateMsg::OpenDialog))),
             MenuMessage::AnnotateReset => {
                 Some(self.update(Message::Annotate(AnnotateMsg::OpenResetConfirm)))

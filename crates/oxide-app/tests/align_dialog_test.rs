@@ -233,3 +233,39 @@ fn detached_modal_id_is_reserved() {
     // the existing detached-modal set is untouched by the slice.
     let _ = ModalId::MoveSelection;
 }
+
+#[test]
+fn edit_menu_carries_the_align_row_without_a_shortcut_hint() {
+    // Altium gives `PCB:AlignComponents` no chord — the row must
+    // exist in the Alt+letter overlay's Edit root with NO shortcut
+    // hint (mirrors the phase6 find-similar test's shape).
+    let ctx = oxide_app::menu_bar::MenuContext::default();
+    let entries = oxide_app::menu_bar::alt_menu_entries("Edit", &ctx);
+    let row = entries.iter().find_map(|entry| match entry {
+        oxide_widgets::active_bar_dropdown::DropdownEntry::Item(item)
+            if item.label == "Align..." =>
+        {
+            Some(item)
+        }
+        _ => None,
+    });
+    let item = row.expect("Edit ▸ Align... must exist");
+    assert!(
+        item.shortcut.as_deref().is_none_or(|s| s.is_empty()),
+        "the row carries no shortcut hint (Altium gives Align… none), got {:?}",
+        item.shortcut
+    );
+}
+
+#[test]
+fn menu_message_opens_the_dialog() {
+    // The menu row dispatches the same arm the bridge command does.
+    let mut app = app_with_board();
+    drop(app.update(Message::Menu(
+        oxide_app::menu_bar::MenuMessage::OpenAlignDialog,
+    )));
+    assert!(
+        app.ui_state.align_dialog.is_some(),
+        "Edit ▸ Align... must open the dialog through the menu path"
+    );
+}
