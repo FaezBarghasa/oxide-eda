@@ -819,8 +819,12 @@ Context: 242 golden vs 1,202 Altium unique; PCB family thinnest (37).
 
 > **Progress (2026-12-26):** task 1 done (`altium_targets.json`
 > committed with the align slice) · task 2 done (`align_components`
-> bridge arm + app-level Align… dialog, commit `9e4689b`, 5 tests) ·
-> task 3 (Zoom family) in flight via sub-agent.
+> bridge arm + app-level Align… dialog, commit `9e4689b`, 7 tests incl.
+> menu-reachability strokes `69238e926`) · task 3 (Zoom family) in
+> flight via sub-agent · task 4 (Select family) next: Altium has 22
+> unique ops; Oxide already covers All/Inside Area/Overlapped-via-
+> ActiveBar/SelectionMemory/Filter — `select_overlapped` (Shift+Tab) is
+> the known UNMAPPED gap to close first.
 
 1. Catalog audit — export top-10 families to
    `crates/oxide-app/tests/golden/altium_targets.json`; verify count
@@ -850,6 +854,12 @@ Context: 242 golden vs 1,202 Altium unique; PCB family thinnest (37).
 Context: main-canvas 3D shipped (`mesh_3d_viewport_test.rs`,
 `MeshPipeline`); footprint pane is a CPU stub (`preview3d.rs:8`).
 STEP attachments already content-hashed (`step_attach.rs`).
+
+> **Progress (2026-12-26):** task 1 spike done — decision **REUSE**
+> (`MeshPipeline`, no second wgpu version), recorded in
+> `docs/architecture/adr-0009-footprint-3d-preview.md` (commit
+> `0008459e5`). Tasks 2–8 remain.
+
 1. **Spike U1 (≤1 wk)** — try `oxide_gfx::pipeline::mesh::MeshPipeline`
    on footprint-local meshes; record reuse-vs-separate in
    `docs/architecture/ADR-3d-footprint.md`. No second wgpu version.
@@ -871,10 +881,20 @@ headless PNG in CI. **Rollback:** revert pane commit; stub returns.
 wgpu version — re-plan as a wgpu-major upgrade phase.
 
 ## Phase 4 — Reference-pics fidelity harness *(2027-Q2/Q3)* Depends: 1 · Atoms: A2 A4 A5
-Context: 6,708 webp + 6,708 OCR `.md`, 20 categories (`pcb` 1,410,
-`components-libraries` 725, `schematic` 691, `connected-workspace` 447,
+Context: 6,708 webp + 6,708 OCR `.md`, 20 categories (`pcb` 1,417,
+`components-libraries` 725, `schematic` 691, `connected-workspace` 448,
 `circuit-simulation` 385, …). Unconsumed today; `H2H-REVIEW` F3/F5 named
 the missing panels by hand-count.
+
+> **Progress (2026-12-26):** tasks 1–3 done — indexer + OCR spot-check
+> (`0498391e2`) and the top-40 frequency table by stem family
+> (`1f7179ed0`, `top_stems` in the JSON). OCR agreement 50/50 = 1.0
+> (≥80%, so OCR is spec-grade). The corpus is git-UNTRACKED (quarantined
+> per CLEAN_ROOM_POLICY), so the JSON in `docs/audit/` is the
+> machine-readable index; task 8's README stays unwritten while the
+> corpus is quarantined. Top kinds: panel 547, dialog 411, harness 217,
+> draftsman 197. Tasks 4–7 remain.
+
 1. Indexer — `tools/pics_corpus.py` → `docs/audit/pics_corpus.json`
    (category, edition, panel/dialog kind, OCR confidence signals).
 2. OCR spot-check — 50 random sidecars vs webp (U3); publish the
