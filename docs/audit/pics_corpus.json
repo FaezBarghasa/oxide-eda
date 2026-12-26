@@ -1,0 +1,106 @@
+{
+  "generated": "2026-12-26T10:01:36+00:00",
+  "total_images": 6708,
+  "per_category": {
+    "pcb": 1417,
+    "components-libraries": 725,
+    "schematic": 691,
+    "connected-workspace": 448,
+    "circuit-simulation": 385,
+    "design-environment": 349,
+    "preparing-for-manufacture": 318,
+    "sch-pcb": 275,
+    "analyzing-pcb": 256,
+    "tutorial": 256,
+    "harness-design": 233,
+    "draftsman": 200,
+    "design-tools-interfacing": 199,
+    "installation-management": 199,
+    "interactive-process-workflows": 157,
+    "marketing": 144,
+    "multi-board-design": 133,
+    "activebom": 121,
+    "scripting": 107,
+    "preferences": 95
+  },
+  "ocr_agreement": {
+    "sampled": 50,
+    "with_transcription": 50,
+    "rate": 1.0
+  },
+  "top_kinds": [
+    [
+      "other",
+      648
+    ],
+    [
+      "panel",
+      547
+    ],
+    [
+      "dialog",
+      411
+    ],
+    [
+      "harness",
+      217
+    ],
+    [
+      "draftsman",
+      197
+    ],
+    [
+      "pcb",
+      161
+    ],
+    [
+      "SGC",
+      156
+    ],
+    [
+      "preferences",
+      119
+    ],
+    [
+      "schematic",
+      113
+    ],
+    [
+      "button",
+      92
+    ],
+    [
+      "PDNanalyzer",
+      88
+    ],
+    [
+      "multiboard",
+      86
+    ],
+    [
+      "constraint-manager",
+      85
+    ],
+    [
+      "Simulation",
+      75
+    ],
+    [
+      "activebom",
+      64
+    ]
+  ],
+  "per_edition": {
+    "unknown": 3866,
+    "AD23": 521,
+    "AD24": 478,
+    "AD25": 407,
+    "AD22": 311,
+    "AD26": 287,
+    "AD18": 283,
+    "AD21": 248,
+    "AD19": 165,
+    "AD20": 137,
+    "AD17": 5
+  }
+}
