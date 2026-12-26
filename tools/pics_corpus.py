@@ -60,6 +60,23 @@ KIND_MAP = {
 SAMPLE_SIZE = 50
 SEED = 42
 TOP_N = 15
+TOP_STEMS_N = 40
+
+# Trailing edition/version tokens stripped before stem grouping, so
+# `ActiveBOM_AD23_8` and `ActiveBOM_AD24_2` count as one family.
+TRAILING_TAG_RE = re.compile(
+    r"(?:[_\-](?:AD\d+|\d+|v\d+|v\d+\.\d+))+$", re.IGNORECASE
+)
+
+
+def stem_family(stem: str) -> str:
+    """The panel/dialog family name: stem minus edition/version suffix.
+
+    `ActiveBOM_AD23_8` → `ActiveBOM`; `Pnl_Properties_2` → `Pnl_Properties`.
+    """
+    stem = unquote(stem)
+    stem = TRAILING_TAG_RE.sub("", stem)
+    return stem.strip("_- ") or stem
 
 
 def edition_of(stem: str) -> str:
@@ -133,6 +150,9 @@ def main() -> None:
     per_category = Counter(cat for cat, _ in entries)
     editions = Counter(edition_of(media.stem) for _, media in entries)
     kinds = Counter(kind_of(media.stem) for _, media in entries)
+    # Phase 4 task 3 — frequency table by NAME (the H2H-REVIEW F5
+    # hand-count, made machine-readable): top-40 panel/dialog families.
+    stems = Counter(stem_family(media.stem) for _, media in entries)
 
     random.seed(SEED)
     sample = random.sample(entries, min(SAMPLE_SIZE, len(entries)))
@@ -148,6 +168,7 @@ def main() -> None:
         "per_category": dict(per_category.most_common()),
         "ocr_agreement": ocr,
         "top_kinds": [[k, c] for k, c in kinds.most_common(TOP_N)],
+        "top_stems": [[s, c] for s, c in stems.most_common(TOP_STEMS_N)],
         "per_edition": dict(editions.most_common()),
     }
     AUDIT_JSON.write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
