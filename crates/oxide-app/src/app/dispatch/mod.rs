@@ -240,6 +240,10 @@ impl Oxide {
                     Task::none()
                 }
             }
+            Message::ZonesRepoured(outcome) => {
+                self.handle_zones_repoured(*outcome);
+                Task::none()
+            }
             Message::Noop => Task::none(),
         }
     }

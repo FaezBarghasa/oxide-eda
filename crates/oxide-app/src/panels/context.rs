@@ -277,4 +277,6 @@ pub struct PanelContext {
     /// S4.8 — testpoint candidates (Connect/Thru pads) from the active
     /// board, for the Testpoint Manager panel.
     pub testpoints: Vec<super::testpoint_manager::TestpointEntry>,
+    pub(crate) pour_verdicts: Vec<crate::app::handlers::zones::PourVerdict>,
+    pub(crate) copper_balance: Vec<crate::app::handlers::zones::LayerBalance>,
 }

@@ -810,6 +810,10 @@ impl Oxide {
                 // `mark_all_zones_dirty_and_repour` itself).
                 oxide_engine::PcbCommand::DeleteZone { .. }
                 | oxide_engine::PcbCommand::ReplaceBoard { .. } => {}
+                oxide_engine::PcbCommand::PlaceFootprint { .. }
+                | oxide_engine::PcbCommand::MoveSelection { .. } => {
+                    mark_all = true;
+                }
             }
             (zone_copies, edits, point_marks, mark_all, new_zone)
         };
@@ -988,7 +992,7 @@ impl Oxide {
             if let Some(engine) = self.active_pcb_engine_mut() {
                 let mut board = engine.board().clone();
                 for applied in &outcome.applied {
-                    if let Some(pos) = board.zones.position(|z| z.uuid == applied.original_uuid) {
+                    if let Some(pos) = board.zones.iter().position(|z| z.uuid == applied.original_uuid) {
                         if applied.zones.is_empty() {
                             // Every island pruned — the zone is gone.
                             board.zones.remove(pos);
@@ -1017,8 +1021,8 @@ impl Oxide {
         }
 
         // Verdicts + balance to the Messages panel (tasks 4 + 6).
-        self.document_state.panel_ctx.pour_verdicts = outcome.verdicts;
-        self.document_state.panel_ctx.copper_balance = outcome.balance;
+        self.document_state.panel_ctx.pour_verdicts = outcome.verdicts.clone();
+        self.document_state.panel_ctx.copper_balance = outcome.balance.clone();
         if !outcome.balance.is_empty() {
             let report = outcome
                 .balance

@@ -19,7 +19,7 @@ pub mod contracts;
 mod dir_listing;
 pub(crate) mod dispatch;
 mod documents;
-mod handlers;
+pub(crate) mod handlers;
 mod helpers;
 mod load_gateway;
 mod mutation_gateway;

@@ -609,6 +609,8 @@ impl Oxide {
             undo_list: self.compute_undo_list(),
             multiboard_system: self.document_state.multiboard_system.clone(),
             testpoints: self.compute_testpoints(),
+            pour_verdicts: Vec::new(),
+            copper_balance: Vec::new(),
         };
         self.document_state.panel_ctx.project_tree =
             crate::panels::build_project_tree(&self.document_state.panel_ctx);

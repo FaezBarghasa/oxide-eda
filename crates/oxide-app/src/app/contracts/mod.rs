@@ -206,6 +206,7 @@ pub enum Message {
         window: iced::window::Id,
         event: iced::keyboard::Event,
     },
+    ZonesRepoured(Box<crate::app::handlers::zones::RepourOutcome>),
     Noop,
 }
 
