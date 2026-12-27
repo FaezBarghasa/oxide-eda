@@ -16,7 +16,7 @@ use super::super::*;
 /// Commands without a live dispatch arm return `None`, and
 /// [`log_unmapped`] says so — naming the id and which of the two
 /// failure modes it hit — so an invocation can no longer vanish without
-/// a trace. 52 catalog ids are in that state, every one of them bound to
+/// a trace. 51 catalog ids are in that state, every one of them bound to
 /// a trigger in a shipped profile; the set is pinned by
 /// `tests::UNMAPPED_CATALOG_IDS` and may only shrink.
 ///
@@ -163,6 +163,12 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         "save_document" => Message::File(FileMsg::Save),
         "save_document_as" => Message::Menu(MenuMessage::SaveAs),
         "select_all" => Message::Selection(selection_request::SelectionRequest::SelectAll),
+        // Phase 2 — Altium `PCB:SelectNext » Select overlapped`
+        // (Shift+Tab): cycle the overlap stack at the last click's
+        // world position. See the SelectionRequest variant's docs.
+        "select_overlapped" => {
+            Message::Selection(selection_request::SelectionRequest::SelectOverlapped)
+        }
         // J4 — Altium Shift+F Find Similar Objects over the active sheet.
         "find_similar_objects" => {
             Message::Selection(selection_request::SelectionRequest::FindSimilar)

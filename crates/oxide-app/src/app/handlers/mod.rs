@@ -11,3 +11,4 @@ pub mod library_place;
 pub mod menu;
 pub mod preferences;
 pub mod selection_workflow;
+pub mod zones;

@@ -98,6 +98,11 @@ pub struct PcbCanvas {
     /// S1 — mirror of `UiState::translucent` for the draw path.
     pub translucent: bool,
     pub pending_fit: std::cell::Cell<Option<Rectangle>>,
+    /// World position of the most recent canvas click — the anchor
+    /// `select_overlapped` (Shift+Tab) cycles the overlap stack from
+    /// (the footprint editor's `last_click_world_mm` contract). Set on
+    /// the PCB selection click path; `None` until the first click.
+    pub last_click_world: std::cell::Cell<Option<(f64, f64)>>,
     pub grid_visible: bool,
     /// Effective (live) PCB GPU-render flag. When true, `draw` skips the CPU
     /// content tessellation (a `shader` stacked above draws it on the GPU) and
@@ -199,6 +204,7 @@ impl PcbCanvas {
             scene_generation: std::cell::Cell::new(0),
             camera: std::cell::RefCell::new(Camera::default()),
             pending_fit: std::cell::Cell::new(None),
+            last_click_world: std::cell::Cell::new(None),
             grid_visible: true,
             gpu_render: false,
             negative_view: false,

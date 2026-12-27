@@ -40,6 +40,7 @@ members = [
     "crates/oxide-gerber-import",
     "crates/oxide-legacy-import",
     "crates/oxide-topoflow",
+    "crates/oxide-kicad-import",
     "crates/oxide-kernel",
     "xtask",
 ]
@@ -188,6 +189,7 @@ oxide-rf = { path = "crates/oxide-rf" }
 oxide-mcu = { path = "crates/oxide-mcu" }
 oxide-proto = { path = "crates/oxide-proto" }
 oxide-cosim = { path = "crates/oxide-cosim" }
+pcb-geom = { path = "crates/pcb-geom" }
 
 # Library subsystem (v0.9 plan, restored at v0.11)
 chrono = { version = "0.4", features = ["serde"] }

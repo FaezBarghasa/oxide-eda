@@ -51,6 +51,9 @@ oxide-bake = { workspace = true }
 oxide-physics = { workspace = true }
 oxide-rules = { workspace = true }
 oxide-router = { workspace = true }
+# Phase 5 — the tile-map dirty-zone tracker (re-pour-on-edit) lives with
+# the other pure geometry in pcb-geom.
+pcb-geom = { workspace = true }
 oxide-ai = { workspace = true }
 oxide-ml = { workspace = true }
 oxide-sim = { workspace = true }

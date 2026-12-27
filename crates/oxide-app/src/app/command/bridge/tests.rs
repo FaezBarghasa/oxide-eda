@@ -116,7 +116,7 @@ fn every_bridged_command_id_resolves_in_the_catalog() {
     /// arm, or deleting an arm, fails `unmapped_command_ids_only_shrink`.
     /// Wiring one up means deleting its line here, in the same commit.
     ///
-    /// The 52 are a mix, and the distinction decides the fix:
+    /// The 51 are a mix, and the distinction decides the fix:
     /// - **unimplemented** — the catalog entry and the binding are the only
     ///   occurrences in the tree (`measure_distance`, `break_wire`,
     ///   `place_global_label`, `place_hierarchical_label`,
@@ -166,7 +166,7 @@ fn every_bridged_command_id_resolves_in_the_catalog() {
         "previous_document_tab", "previous_grid",
         "previous_sheet", "repeat_last_item",
         "reset_local_coordinates", "rubber_stamp_copy", "select_expand_connection",
-        "select_node_or_connection_item", "select_overlapped",
+        "select_node_or_connection_item",
         "sheet_navigation_back", "sheet_navigation_forward",
         "switch_segment_posture", "toggle_floating_panels",
         "toggle_properties_panel", "toggle_schematic_filter_panel",

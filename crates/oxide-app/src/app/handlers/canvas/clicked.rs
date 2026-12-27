@@ -579,6 +579,14 @@ impl Oxide {
                 return Task::none();
             }
 
+            // Record the cycle anchor for `select_overlapped`
+            // (Shift+Tab) — the footprint editor's
+            // `last_click_world_mm` contract, PCB-canvas style. Set
+            // before the engine borrow so both can coexist.
+            self.interaction_state
+                .pcb_canvas
+                .last_click_world
+                .set(Some((world_x, world_y)));
             if let Some(pcb_engine) = self.active_pcb_engine_mut() {
                 if let Some(hit) = pcb_engine.hit_test(world_x, world_y) {
                     pcb_engine.set_selection(vec![hit]);

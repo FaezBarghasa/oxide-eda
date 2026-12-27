@@ -281,6 +281,36 @@ impl Oxide {
                     );
                 }
             }
+            selection_request::SelectionRequest::SelectOverlapped => {
+                // Altium `PCB:SelectNext » Select overlapped`
+                // (Shift+Tab). Cycle the primary selection through
+                // the stack of items under the LAST CLICK's world
+                // position — the footprint editor's
+                // `last_click_world_mm` contract. No anchor, or an
+                // empty stack, is a silent no-op.
+                let Some((wx, wy)) =
+                    self.interaction_state.pcb_canvas.last_click_world.get()
+                else {
+                    return Task::none();
+                };
+                let Some(engine) = self.active_pcb_engine_mut() else {
+                    return Task::none();
+                };
+                let stack = engine.hit_test_all(wx, wy);
+                if stack.is_empty() {
+                    return Task::none();
+                }
+                let current = engine.selected_items().first().map(|i| i.uuid);
+                let next = match current.and_then(|u| stack.iter().position(|i| i.uuid == u)) {
+                    Some(pos) => stack[(pos + 1) % stack.len()].clone(),
+                    // Nothing selected (or the selection is outside
+                    // the stack): start at the topmost item.
+                    None => stack[0].clone(),
+                };
+                engine.set_selection(vec![next]);
+                self.interaction_state.pcb_canvas.clear_content_cache();
+                self.mirror_cross_selection_from_pcb();
+            }
             selection_request::SelectionRequest::HighlightNetUnderCursor => {
                 self.apply_net_highlight(false);
             }

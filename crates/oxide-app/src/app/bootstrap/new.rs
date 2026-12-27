@@ -144,6 +144,14 @@ impl Oxide {
         // the first open.
         let keymap_editor = crate::keymap::KeymapEditorModel::new(keymap_profiles.clone());
 
+        // Phase 5 task 2 — the BOUNDED re-pour job channel. Copper-edit
+        // sites `try_send` re-pour jobs here; `finish_update` drains
+        // them into `Task::perform` + `spawn_blocking` pours. The cap
+        // coalesces edit bursts; the dirty-zone set stays the source of
+        // truth, so a dropped job is re-queued, never lost.
+        let (repour_tx, repour_rx) =
+            tokio::sync::mpsc::channel(crate::app::handlers::zones::REPOUR_QUEUE_CAP);
+
         let mut app = Self {
             ui_state: UiState {
                 // Persisted user-toggleable state (UX §1.5). Reads
@@ -424,6 +432,13 @@ impl Oxide {
                     harness_state: crate::panels::harness::HarnessPanelState::default(),
                     repl_state: crate::panels::repl::ReplPanelState::default(),
                     drc_violations: Vec::new(),
+                    // Phase 5 task 4 — island/sliver verdict markers
+                    // (Messages panel, click-to-zoom). Populated by the
+                    // debounced re-pour completion.
+                    pour_verdicts: Vec::new(),
+                    // Phase 5 task 6 — per-layer copper-balance report.
+                    // Recomputed after every re-pour.
+                    copper_balance: Vec::new(),
                     variant_state: crate::panels::variants::VariantManagerState::default(),
                     footprint_wizard_state:
                         crate::panels::footprint_wizard::FootprintWizardState::default(),
@@ -452,6 +467,11 @@ impl Oxide {
                 pending_git_commits: Vec::new(),
                 inflight_git_commits: std::collections::HashSet::new(),
                 pending_opens: std::collections::HashSet::new(),
+                // Phase 5 — dirty-zone tracking + debounced re-pour.
+                zone_tracker: pcb_geom::dirty_zones::ZoneDirtyTracker::new(),
+                repour_tx,
+                repour_rx,
+                repour_in_flight: 0,
             },
             interaction_state: InteractionState {
                 current_tool: Tool::Select,

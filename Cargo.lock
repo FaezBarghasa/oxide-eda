@@ -8997,6 +8997,7 @@ dependencies = [
  "oxide-sketch",
  "oxide-types",
  "oxide-widgets",
+ "pcb-geom",
  "rfd 0.17.2",
  "serde",
  "serde_json",
@@ -9202,6 +9203,19 @@ dependencies = [
 [[package]]
 name = "oxide-kernel"
 version = "0.1.0"
+
+[[package]]
+name = "oxide-kicad-import"
+version = "1.5.0"
+dependencies = [
+ "anyhow",
+ "oxide-aeda",
+ "oxide-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "uuid",
+]
 
 [[package]]
 name = "oxide-legacy-import"

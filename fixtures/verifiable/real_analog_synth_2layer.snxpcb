@@ -1,5 +1,5 @@
 format = "snxpcb/1"
-pcb_id = "547053ca-695a-40f4-a54a-4fdd3018f473"
+pcb_id = "d20a3468-86f1-446b-8d87-6194874af1d7"
 version = 1
 generator = "Oxide EDA Verifiable Test Suite"
 thickness = 1.6
@@ -38,104 +38,104 @@ name = "VCF_OUT"
 [footprints]
 content = """
 uuid                                  ref  library                               pos_x     pos_y     rotation  layer      value
-156dc2b0-1531-4686-b4e2-de6a7a526108  U1   Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  40000000  40000000  0         TopCopper  TL074_Quad_OpAmp
-ba30f0c1-3b22-450b-8a6c-b21623485abd  U2   Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  80000000  40000000  0         TopCopper  TL074_Quad_OpAmp
-2ddd7893-aabf-4e56-b4ea-05af467e8b67  R1   Resistor_SMD:R_0805_2012Metric        25000000  40000000  0         TopCopper  100k
-f065e340-d0e0-4fc4-8514-41b5f272febb  R2   Resistor_SMD:R_0805_2012Metric        25000000  48000000  0         TopCopper  10k
-3850e218-4dd9-4c12-bc95-c61ff79138d2  C1   Resistor_SMD:R_0805_2012Metric        60000000  40000000  0         TopCopper  10nF
-6b811ac6-fc8c-4eac-88fc-7d2d41a5c3e4  C2   Resistor_SMD:R_0805_2012Metric        60000000  50000000  0         TopCopper  47uF
+95ef165e-7f15-4c4d-bade-831e86283e75  U1   Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  40000000  40000000  0         TopCopper  TL074_Quad_OpAmp
+f9e3fff1-61df-41db-941e-5805751570b5  U2   Package_SO:SOIC-14_3.9x8.7mm_P1.27mm  80000000  40000000  0         TopCopper  TL074_Quad_OpAmp
+92e7c79e-3c6b-453a-a4fb-b3edc618d7d7  R1   Resistor_SMD:R_0805_2012Metric        25000000  40000000  0         TopCopper  100k
+5ee5dff5-401c-4871-acfe-8b6aadba0331  R2   Resistor_SMD:R_0805_2012Metric        25000000  48000000  0         TopCopper  10k
+c22c1778-98d3-4183-918f-074b6eaa2fac  C1   Resistor_SMD:R_0805_2012Metric        60000000  40000000  0         TopCopper  10nF
+122b17c7-4a91-4d23-a950-7abf0ba5f8c7  C2   Resistor_SMD:R_0805_2012Metric        60000000  50000000  0         TopCopper  47uF
 """
 
 [pads]
 content = """
 uuid                                  footprint_ref  pin  pos_x     pos_y     size_x   size_y   pad_type  shape      layers     drill  net_number  net_name  roundrect_ratio
-b17ab4a9-9aec-4534-9b85-f2da34abb23c  U1             1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
-c906df59-4c24-404a-a0c0-476985eaf492  U1             14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
-c8a32104-6bf4-46a8-b60a-e33fcf630ac0  U1             2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
-a8681b30-38be-4468-a394-11990614178e  U1             13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
-6e07547a-2231-4424-b8fc-4bb408d0df48  U1             3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
-c80af401-df81-4467-a159-a0571664c978  U1             12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
-0478c91b-2f0a-4d19-b406-5e184945fb49  U1             4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
-96e9557c-5d53-4da8-ae6e-e1f4ff5215ac  U1             11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
-9e60e6e5-8e9d-40ab-a19a-2f4e07a742ad  U1             5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
-35f345ae-58ed-4439-b900-f49d7b0dbd65  U1             10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
-2650e0b7-aef2-4765-89c8-aaed2575026d  U1             6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
-a9e64760-8702-46cb-b3e8-cc84abef7880  U1             9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
-5e1e5a7f-994a-400a-bb3e-dd4f3ba5aea3  U1             7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
-0d00f0bb-5209-4845-8063-e98af2636175  U1             8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
-fb11528c-389e-4a23-b153-6bbaa9a0f5de  U2             1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
-c25085b4-1d71-47a1-81f7-98e57b40314f  U2             14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
-940eb3cf-ed6b-41c9-9b1e-b3e5d44a37a1  U2             2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
-c0683909-9d53-4b96-a4ab-d7599f954a45  U2             13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
-6697ce1f-d9ca-433c-9150-0f2e22f561f0  U2             3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
-a0ed16a7-05a4-43bd-935e-b640ce73ceb0  U2             12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
-3407c9fd-ec74-4028-86d9-5a8ce8b13ee3  U2             4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
-f483ffce-91df-4031-a31c-01d05ef728a6  U2             11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
-40879572-1530-435f-8f5b-4ea9c0239bee  U2             5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
-b07d61e4-459c-45fb-8d42-78d02f52085b  U2             10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
-133aa0a7-e9a4-4a13-be6d-652e8d80e139  U2             6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
-3a7e8cdd-7956-4803-94ea-2cec8dddb65b  U2             9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
-52830ee7-b93a-4ac9-a43a-d324e34e2070  U2             7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
-a00161dd-bb2d-453a-b1ad-78ca2eacbe30  U2             8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
-511fcc70-9b75-42ed-814b-8678fa314404  R1             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
-70e1704d-54cf-466a-90a0-0cb632f92187  R1             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      4           VCO_OUT   0.25
-4555b630-2d01-4db7-ac80-8afda0a33d46  R2             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      2           +12V      0.25
-6a983975-9406-4e52-bff9-62efd4dfcf16  R2             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      5           VCF_IN    0.25
-4293be34-5129-4f00-8ade-7e2bf97d0b36  C1             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      4           VCO_OUT   0.25
-33f21fc2-a618-4c28-9fa0-01061967b583  C1             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      5           VCF_IN    0.25
-12aa5bcd-9930-467e-ae7b-38edfbc3575b  C2             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      2           +12V      0.25
-adc0e39a-dbd1-4b44-835f-a3f39dc90521  C2             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
+2102a15a-b45a-43b6-92cd-fa3bf568e5fa  U1             1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
+280aa186-fb9f-4930-8aa7-00a470038034  U1             14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
+7793d30c-c8e2-4b02-8057-e59df0db27ed  U1             2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
+65fe62fd-f43c-4cba-a470-6e2091a372e3  U1             13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
+1be744fa-a76e-431d-80cb-0fa5bbb309eb  U1             3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
+f7d415a2-5e59-459e-b0dc-5d97652df5c0  U1             12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
+d7cf53e6-716e-4104-9456-05d7ee452493  U1             4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
+8b8cf475-46be-4704-951e-db00e49b092b  U1             11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
+a65b6494-7a49-406f-81a8-f5412bfad244  U1             5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
+4e8b61cc-1b4b-42aa-999c-e7892aabc6e3  U1             10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
+07f53950-4c8b-42ec-b52a-5aa418b60afc  U1             6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
+b3a669ba-cb14-4fcb-b463-6d2b74bd2d70  U1             9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
+9c378e5d-a838-443e-b81a-08b7dc89506b  U1             7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
+0c180931-e078-414c-8298-0b14e3d1f510  U1             8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
+6d8de826-a9bd-454d-aed2-c1dafd79980a  U2             1    -2700000  -3810000  1500000  600000   smd       roundrect  TopCopper  0      1           SIG_1     0.25
+03700fd8-4e33-4757-a786-c540545196dd  U2             14   2700000   -3810000  1500000  600000   smd       roundrect  TopCopper  0      14          SIG_14    0.25
+666028d6-bf7e-4378-9f42-2757fcc91d33  U2             2    -2700000  -2540000  1500000  600000   smd       roundrect  TopCopper  0      2           SIG_2     0.25
+95f6e48d-a797-41c2-8ed3-a6959657af17  U2             13   2700000   -2540000  1500000  600000   smd       roundrect  TopCopper  0      13          SIG_13    0.25
+8aed707f-1a08-4737-8f5e-631809b7ad89  U2             3    -2700000  -1270000  1500000  600000   smd       roundrect  TopCopper  0      3           SIG_3     0.25
+cf740418-8135-4f4b-8e63-e51621a795a5  U2             12   2700000   -1270000  1500000  600000   smd       roundrect  TopCopper  0      12          SIG_12    0.25
+902eb7eb-52c2-4425-8a98-10c5e20957dc  U2             4    -2700000  0         1500000  600000   smd       roundrect  TopCopper  0      4           SIG_4     0.25
+d8decc65-bd6b-46d3-aca6-4814156630c4  U2             11   2700000   0         1500000  600000   smd       roundrect  TopCopper  0      11          SIG_11    0.25
+6a32d1ee-3714-41c0-a657-71fc6dd4a9fc  U2             5    -2700000  1270000   1500000  600000   smd       roundrect  TopCopper  0      5           SIG_5     0.25
+e32a612c-e890-4e41-bbea-75789d8ec00a  U2             10   2700000   1270000   1500000  600000   smd       roundrect  TopCopper  0      10          SIG_10    0.25
+8bba9145-8f1c-4994-b398-7eeb7ba89502  U2             6    -2700000  2540000   1500000  600000   smd       roundrect  TopCopper  0      6           SIG_6     0.25
+3ac25727-206f-4e85-bd52-2ea66372a83a  U2             9    2700000   2540000   1500000  600000   smd       roundrect  TopCopper  0      9           SIG_9     0.25
+35673abc-f14f-4181-8d70-570c495bc941  U2             7    -2700000  3810000   1500000  600000   smd       roundrect  TopCopper  0      7           SIG_7     0.25
+8f6ca7ef-c297-4166-936c-30e159d9144c  U2             8    2700000   3810000   1500000  600000   smd       roundrect  TopCopper  0      8           SIG_8     0.25
+6dcdb6bb-3f8d-41c8-b24d-431cb035b78c  R1             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
+d914f560-3250-4958-b700-0afa658a809f  R1             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      4           VCO_OUT   0.25
+58777ea3-0518-4a71-824f-7d4957371cc0  R2             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      2           +12V      0.25
+6bc88b71-1356-42f8-bcf8-759d28cc9dda  R2             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      5           VCF_IN    0.25
+598a6afd-0cc4-4656-86ad-155bb3dd038c  C1             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      4           VCO_OUT   0.25
+39224431-6eb4-4060-8ed5-111b2baa348d  C1             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      5           VCF_IN    0.25
+f9336cbe-958a-4cea-a732-2c6527a2592a  C2             1    -950000   0         1000000  1300000  smd       rect       TopCopper  0      2           +12V      0.25
+12a83233-9bd5-4433-ab21-22d933a1232f  C2             2    950000    0         1000000  1300000  smd       rect       TopCopper  0      1           GND       0.25
 """
 
 [tracks]
 content = """
 uuid                                  net  layer         width   start_x   start_y   end_x      end_y
-7757ed35-d000-4e05-9d18-043893343ba1  4    TopCopper     350000  26000000  40000000  35000000   40000000
-6ab9dd80-afe5-45b5-b863-8f430a68c0ed  4    TopCopper     350000  45000000  40000000  59000000   40000000
-240b4ad2-d720-45ce-83f5-2d93b18c997c  5    TopCopper     350000  61000000  40000000  75000000   40000000
-17136fca-358c-4dd6-900c-0b85d710dbf5  1    BottomCopper  500000  10000000  20000000  110000000  20000000
-5053102d-0b68-4175-8e08-eaf612b90a6e  2    BottomCopper  500000  10000000  25000000  110000000  25000000
+b93bf8bd-339a-48b6-8f0b-31f0edf07a80  4    TopCopper     350000  26000000  40000000  35000000   40000000
+be0bfde5-3260-4a5b-b362-1b0928abcde0  4    TopCopper     350000  45000000  40000000  59000000   40000000
+cc6c7704-d3ba-45c4-aaa4-09bc877a8fb6  5    TopCopper     350000  61000000  40000000  75000000   40000000
+1aab4be8-b818-42f4-a8d4-9cf9cbf87b19  1    BottomCopper  500000  10000000  20000000  110000000  20000000
+16c5fdfb-a106-484c-9627-d5773e75fdb1  2    BottomCopper  500000  10000000  25000000  110000000  25000000
 """
 
 [vias]
 content = """
 uuid                                  net  pos_x     pos_y     drill   diameter  layers                  via_type
-e7b5392a-c732-4550-8d5f-06e4b1160188  1    24000000  20000000  400000  800000    TopCopper,BottomCopper  through
-95e5123c-e3b5-441f-90c4-3a7bb5bb6ccf  2    24000000  25000000  400000  800000    TopCopper,BottomCopper  through
+9d588936-1dca-465f-90ea-a0cce5ca0c2a  1    24000000  20000000  400000  800000    TopCopper,BottomCopper  through
+08aebfc6-2b21-4a38-9dd1-49db2eee97c4  2    24000000  25000000  400000  800000    TopCopper,BottomCopper  through
 """
 
-[extras.footprints.156dc2b0-1531-4686-b4e2-de6a7a526108]
+[extras.footprints.122b17c7-4a91-4d23-a950-7abf0ba5f8c7]
+footprint_id = "Resistor_SMD:R_0805_2012Metric"
+locked = false
+graphics = []
+properties = []
+
+[extras.footprints.5ee5dff5-401c-4871-acfe-8b6aadba0331]
+footprint_id = "Resistor_SMD:R_0805_2012Metric"
+locked = false
+graphics = []
+properties = []
+
+[extras.footprints.92e7c79e-3c6b-453a-a4fb-b3edc618d7d7]
+footprint_id = "Resistor_SMD:R_0805_2012Metric"
+locked = false
+graphics = []
+properties = []
+
+[extras.footprints.95ef165e-7f15-4c4d-bade-831e86283e75]
 footprint_id = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.2ddd7893-aabf-4e56-b4ea-05af467e8b67]
+[extras.footprints.c22c1778-98d3-4183-918f-074b6eaa2fac]
 footprint_id = "Resistor_SMD:R_0805_2012Metric"
 locked = false
 graphics = []
 properties = []
 
-[extras.footprints.3850e218-4dd9-4c12-bc95-c61ff79138d2]
-footprint_id = "Resistor_SMD:R_0805_2012Metric"
-locked = false
-graphics = []
-properties = []
-
-[extras.footprints.6b811ac6-fc8c-4eac-88fc-7d2d41a5c3e4]
-footprint_id = "Resistor_SMD:R_0805_2012Metric"
-locked = false
-graphics = []
-properties = []
-
-[extras.footprints.ba30f0c1-3b22-450b-8a6c-b21623485abd]
+[extras.footprints.f9e3fff1-61df-41db-941e-5805751570b5]
 footprint_id = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
-locked = false
-graphics = []
-properties = []
-
-[extras.footprints.f065e340-d0e0-4fc4-8514-41b5f272febb]
-footprint_id = "Resistor_SMD:R_0805_2012Metric"
 locked = false
 graphics = []
 properties = []

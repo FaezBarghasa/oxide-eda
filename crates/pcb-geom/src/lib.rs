@@ -2,6 +2,7 @@
 
 pub mod constraint_matrix;
 pub mod dirty_tile_drc;
+pub mod dirty_zones;
 pub mod flat_bvh;
 pub mod gloss;
 pub mod incremental_drc;

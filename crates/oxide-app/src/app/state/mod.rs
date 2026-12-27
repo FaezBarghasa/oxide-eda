@@ -489,6 +489,22 @@ pub struct DocumentState {
     /// spawned; cleared in both the `Ok` and `Err` arms of
     /// `FileMsg::SchematicOpenFinished` / `FileMsg::PcbOpenFinished`.
     pub pending_opens: std::collections::HashSet<PathBuf>,
+    /// Phase 5 task 1 — tile-map dirty-zone tracker. Committed copper
+    /// edits mark the zones they overlap dirty here (the
+    /// `dirty_tile_drc` spatial-hash pattern); the debounced re-pour
+    /// drains the dirty set. Rebuilt from the live zone set on every
+    /// edit so the tile map always mirrors current outlines.
+    pub zone_tracker: pcb_geom::dirty_zones::ZoneDirtyTracker,
+    /// Phase 5 task 2 — BOUNDED re-pour job channel. Copper-edit sites
+    /// `try_send` jobs here; `finish_update` drains them into
+    /// `Task::perform` + `spawn_blocking` pours. Bounded cap ⇒ a burst
+    /// of edits coalesces; a dropped job stays dirty for re-queue.
+    pub repour_tx: tokio::sync::mpsc::Sender<super::handlers::zones::PendingRepour>,
+    pub repour_rx: tokio::sync::mpsc::Receiver<super::handlers::zones::PendingRepour>,
+    /// Phase 5 task 2 — number of re-pour jobs queued or in flight.
+    /// `> 0` ⇒ `queue_repour` is a no-op (edits accumulate in the
+    /// dirty set; the completion re-queues): that gate IS the debounce.
+    pub repour_in_flight: u32,
 }
 
 /// v0.23 — One queued commit for the async git pipeline. Stays

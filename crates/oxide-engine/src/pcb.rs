@@ -187,8 +187,24 @@ impl PcbEngine {
     }
 
     /// Fast geometric hit-test for PCB primitives at the given world coordinates (in mm).
+    ///
+    /// The topmost item under the point — priority order: vias, then
+    /// footprint pads (first matching pad), footprint origins,
+    /// segments, zones. Equivalent to `hit_test_all(x, y).next()`.
     pub fn hit_test(&self, x: f64, y: f64) -> Option<SelectedPcbItem> {
-        // 1. Hit test Vias (topmost point primitives)
+        self.hit_test_all(x, y).into_iter().next()
+    }
+
+    /// EVERY item under (x, y) in hit-priority order — the overlap
+    /// stack `select_overlapped` (Shift+Tab) cycles through. Same
+    /// priority order as [`Self::hit_test`]: vias, footprint pads
+    /// (the first matching pad per footprint — a pad hit outranks
+    /// that footprint's origin proximity), footprint origins,
+    /// segments, zones.
+    pub fn hit_test_all(&self, x: f64, y: f64) -> Vec<SelectedPcbItem> {
+        let mut out: Vec<SelectedPcbItem> = Vec::new();
+
+        // 1. Vias (topmost point primitives)
         for via in &self.board.vias {
             let diam = if via.diameter > 0.0 {
                 via.diameter
@@ -199,7 +215,7 @@ impl PcbEngine {
             let dx = x - via.position.x;
             let dy = y - via.position.y;
             if dx * dx + dy * dy <= radius * radius {
-                return Some(SelectedPcbItem {
+                out.push(SelectedPcbItem {
                     uuid: via.uuid,
                     kind: SelectedPcbKind::Via,
                     name: Some(format!("Net {}", via.net)),
@@ -207,9 +223,12 @@ impl PcbEngine {
             }
         }
 
-        // 2. Hit test Footprints & their Pads
+        // 2. Footprints & their Pads
         for fp in &self.board.footprints {
-            // Check pads
+            // Check pads — the first matching pad represents the
+            // footprint (hit_test's early-return semantics), and a
+            // pad hit outranks the origin-proximity fallback.
+            let mut pad_hit: Option<SelectedPcbItem> = None;
             for pad in &fp.pads {
                 let (w, h) = if pad.size.x > 0.0 && pad.size.y > 0.0 {
                     (pad.size.x, pad.size.y)
@@ -219,19 +238,24 @@ impl PcbEngine {
                 let dx = (x - pad.position.x).abs();
                 let dy = (y - pad.position.y).abs();
                 if dx <= w / 2.0 + 0.2 && dy <= h / 2.0 + 0.2 {
-                    return Some(SelectedPcbItem {
+                    pad_hit = Some(SelectedPcbItem {
                         uuid: fp.uuid,
                         kind: SelectedPcbKind::Footprint,
                         name: Some(format!("{}:{}", fp.reference, pad.number)),
                     });
+                    break;
                 }
+            }
+            if let Some(item) = pad_hit {
+                out.push(item);
+                continue;
             }
 
             // Check footprint origin/body proximity
             let dx = x - fp.position.x;
             let dy = y - fp.position.y;
             if dx * dx + dy * dy <= 2.5 * 2.5 {
-                return Some(SelectedPcbItem {
+                out.push(SelectedPcbItem {
                     uuid: fp.uuid,
                     kind: SelectedPcbKind::Footprint,
                     name: Some(fp.reference.clone()),
@@ -239,13 +263,13 @@ impl PcbEngine {
             }
         }
 
-        // 3. Hit test Segments (tracks)
+        // 3. Segments (tracks)
         for seg in &self.board.segments {
             let half_width = (seg.width / 2.0).max(0.2);
             let dist_sq =
                 point_to_segment_dist_sq(x, y, seg.start.x, seg.start.y, seg.end.x, seg.end.y);
             if dist_sq <= half_width * half_width {
-                return Some(SelectedPcbItem {
+                out.push(SelectedPcbItem {
                     uuid: seg.uuid,
                     kind: SelectedPcbKind::Segment,
                     name: Some(format!("Net {}", seg.net)),
@@ -253,10 +277,10 @@ impl PcbEngine {
             }
         }
 
-        // 4. Hit test Zones
+        // 4. Zones
         for zone in &self.board.zones {
             if point_in_polygon(x, y, &zone.outline) {
-                return Some(SelectedPcbItem {
+                out.push(SelectedPcbItem {
                     uuid: zone.uuid,
                     kind: SelectedPcbKind::Zone,
                     name: if zone.net_name.is_empty() {
@@ -268,7 +292,7 @@ impl PcbEngine {
             }
         }
 
-        None
+        out
     }
 
     pub fn path(&self) -> Option<&std::path::Path> {
