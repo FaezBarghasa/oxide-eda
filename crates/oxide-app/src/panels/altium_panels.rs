@@ -906,7 +906,7 @@ pub fn view_wiki_panel<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
 
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text("Tools ▸ Altium Command Explorer browses all 3,017 .rcs catalog entries across 34 modules.")
+        text("Tools ▸ Altium Command Explorer browses all 3,017 compatibility catalog entries across 34 modules.")
             .size(10)
             .color(muted),
     );

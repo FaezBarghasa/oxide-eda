@@ -285,7 +285,7 @@ enum Commands {
     Mcp(McpArgs),
     /// Rich Universal Tool Call Protocol (UTCP) manifest, tool caller, validator, and batch pipeline
     Utcp(UtcpArgs),
-    /// Search, inspect, and audit the 3,017-entry Altium Designer .rcs UI catalog
+    /// Search, inspect, and audit the 3,017-entry command compatibility catalog
     #[command(alias = "altium")]
     AltiumCatalog(AltiumCatalogArgs),
     /// Headless 3D board render to PNG (KiCad `pcb render` parity subset)

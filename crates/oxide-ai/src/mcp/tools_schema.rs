@@ -310,7 +310,7 @@ impl McpServer {
             },
             McpToolInfo {
                 name: "altium_catalog_search".to_string(),
-                description: "Search the 3,017-entry Altium Designer .rcs UI catalog by keyword, namespace, or file".to_string(),
+                description: "Search the 3,017-entry command compatibility catalog by keyword, namespace, or module".to_string(),
                 category: "altium".to_string(),
                 input_schema: json!({
                     "type": "object",
@@ -324,7 +324,7 @@ impl McpServer {
             },
             McpToolInfo {
                 name: "altium_command_describe".to_string(),
-                description: "Inspect full metadata, shortcuts, params, and .rcs provenance for an Altium Designer command".to_string(),
+                description: "Inspect full metadata, shortcuts, params, and provenance for a compatibility catalog command".to_string(),
                 category: "altium".to_string(),
                 input_schema: json!({
                     "type": "object",

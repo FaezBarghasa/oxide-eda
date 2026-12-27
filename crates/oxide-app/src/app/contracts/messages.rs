@@ -168,7 +168,7 @@ pub enum OverlayMsg {
     AltiumCatalogQuery(String),
     /// Filter by Altium command namespace inside the Altium Command Explorer modal.
     AltiumCatalogNamespace(String),
-    /// Dispatch a named Altium `.rcs` command through `CommandRegistry`.
+    /// Dispatch a named compatibility catalog command through `CommandRegistry`.
     DispatchAltiumCommand(String),
     /// Dismiss the first-run tour card and persist the flag so it
     /// never reappears. Fired by the card's ✕ button, by Esc, and by
