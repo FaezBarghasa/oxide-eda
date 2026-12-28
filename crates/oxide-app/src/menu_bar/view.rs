@@ -1,7 +1,6 @@
 //! Menu-bar view builder. Split from `menu_bar.rs` as pure code motion.
 
 use super::*;
-use oxide_widgets::active_bar_dropdown::DropdownEntry;
 
 // ─── View: Menu Bar ──────────────────────────────────────────
 

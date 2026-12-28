@@ -126,16 +126,24 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         parse_components(&records, &mut board);
     }
 
-    // 4b. Process Pads stream if separate
+    // 4b. Process Pads stream if separate (PCB6 binary Pads6 starts with 0x02; check before ASCII pipe parser!)
     if let Ok(pads_data) = cfb.get_stream("Pads").or_else(|_| cfb.get_stream("Pads6")) {
-        if let Ok(records) = parse_record_stream(&pads_data)
+        if pads_data.first() == Some(&0x02) {
+            parse_binary_pads6(&pads_data, &mut board);
+        } else if let Ok(records) = parse_record_stream(&pads_data)
             && !records.is_empty()
         {
             parse_pads(&records, &mut board);
-        }
-        if pads_data.windows(3).any(|w| w == b"|&|") {
+        } else if pads_data.windows(3).any(|w| w == b"|&|") {
             parse_binary_pad_parts(&pads_data, &mut board);
         }
+    }
+
+    // 4c. Process Texts6 stream (binary silkscreen/annotation strings)
+    if let Ok(texts_data) = cfb.get_stream("Texts6")
+        && texts_data.first() == Some(&0x05)
+    {
+        parse_binary_texts6(&texts_data, &mut board);
     }
 
     // 5. Process Polygons / Polygons6 stream
@@ -214,7 +222,7 @@ fn parse_board_metadata(
 }
 
 /// Altium internal coordinate unit: 1e-7 inch, expressed in mm.
-const ALTIVIUM_INTERNAL_UNIT_MM: f64 = 2.54e-6;
+const ALTIUM_INTERNAL_UNIT_MM: f64 = 2.54e-6;
 
 /// Parse the `BoardRegions` stream: binary records carrying board cutout,
 /// keepout, and layer-stack regions.
@@ -260,10 +268,10 @@ fn parse_board_regions(data: &[u8], board: &mut PcbBoard) {
                 break;
             }
             let x = f64::from_le_bytes(data[cursor..cursor + 8].try_into().unwrap_or_default())
-                * ALTIVIUM_INTERNAL_UNIT_MM;
+                * ALTIUM_INTERNAL_UNIT_MM;
             let y =
                 f64::from_le_bytes(data[cursor + 8..cursor + 16].try_into().unwrap_or_default())
-                    * ALTIVIUM_INTERNAL_UNIT_MM;
+                    * ALTIUM_INTERNAL_UNIT_MM;
             pts.push(Point::new(x, y));
             cursor += 16;
         }
@@ -463,6 +471,189 @@ fn parse_binary_tracks(data: &[u8], board: &mut PcbBoard) {
             width,
             layer: layer_name,
             net,
+        });
+    }
+}
+
+/// Clean-room PCB6 binary `Pads6` decoder: record byte `0x02` followed by
+/// 6 length-prefixed sub-records (sub[0]=Pascal name, sub[4]=main binary payload).
+/// Attaches each pad directly to `board.footprints[comp_idx]` in component-local coords.
+fn parse_binary_pads6(data: &[u8], board: &mut PcbBoard) {
+    let mut off = 0usize;
+    while off < data.len() {
+        if data[off] != 0x02 {
+            break;
+        }
+        off += 1;
+        let mut subs: [&[u8]; 6] = [&[]; 6];
+        let mut ok = true;
+        for slot in &mut subs {
+            if off + 4 > data.len() {
+                ok = false;
+                break;
+            }
+            let sl = u32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]])
+                as usize;
+            off += 4;
+            if off + sl > data.len() {
+                ok = false;
+                break;
+            }
+            *slot = &data[off..off + sl];
+            off += sl;
+        }
+        if !ok {
+            break;
+        }
+        let main = subs[4];
+        if main.len() < 33 {
+            continue;
+        }
+        let layer_id = main[0];
+        let net_raw = u16::from_le_bytes([main[3], main[4]]);
+        let comp_idx = u16::from_le_bytes([main[7], main[8]]) as usize;
+        let x_raw = i32::from_le_bytes([main[13], main[14], main[15], main[16]]);
+        let y_raw = i32::from_le_bytes([main[17], main[18], main[19], main[20]]);
+        let sx_raw = i32::from_le_bytes([main[21], main[22], main[23], main[24]]);
+        let sy_raw = i32::from_le_bytes([main[25], main[26], main[27], main[28]]);
+        let hole_raw = if main.len() >= 49 {
+            i32::from_le_bytes([main[45], main[46], main[47], main[48]])
+        } else {
+            0
+        };
+        let x = x_raw as f64 * ALTIUM_INTERNAL_UNIT_MM;
+        let y = y_raw as f64 * ALTIUM_INTERNAL_UNIT_MM;
+        if !(-2000.0..=2000.0).contains(&x) || !(-2000.0..=2000.0).contains(&y) {
+            continue;
+        }
+        let size_x = (sx_raw as f64 * ALTIUM_INTERNAL_UNIT_MM)
+            .abs()
+            .clamp(0.05, 50.0);
+        let size_y = (sy_raw as f64 * ALTIUM_INTERNAL_UNIT_MM)
+            .abs()
+            .clamp(0.05, 50.0);
+        let hole = (hole_raw as f64 * ALTIUM_INTERNAL_UNIT_MM)
+            .abs()
+            .min(size_x.min(size_y));
+        let is_thru = layer_id == 74 || hole > 0.0;
+        let name = if let Some(&nlen) = subs[0].first() {
+            let end = (1 + nlen as usize).min(subs[0].len());
+            String::from_utf8_lossy(&subs[0][1..end]).to_string()
+        } else {
+            "1".to_string()
+        };
+        let layer_name = match layer_id {
+            1 => "Top Layer".to_string(),
+            32 => "Bottom Layer".to_string(),
+            74 => "Multi-Layer".to_string(),
+            2..=31 => format!("Mid Layer {}", layer_id - 1),
+            _ => format!("Layer_{layer_id}"),
+        };
+        let net = if net_raw == 0xFFFF {
+            None
+        } else {
+            Some(oxide_types::pcb::PadNet {
+                number: net_raw as u32,
+                name: board
+                    .nets
+                    .iter()
+                    .find(|n| n.number == net_raw as u32)
+                    .map(|n| n.name.clone())
+                    .unwrap_or_else(|| format!("NET_{net_raw}")),
+            })
+        };
+        let mut pad = oxide_types::pcb::Pad {
+            uuid: Uuid::now_v7(),
+            number: name,
+            pad_type: if is_thru {
+                oxide_types::pcb::PadType::Thru
+            } else {
+                oxide_types::pcb::PadType::Smd
+            },
+            shape: oxide_types::pcb::PadShape::Rect,
+            position: Point::new(x, y),
+            size: Point::new(size_x, size_y),
+            drill: if hole > 0.0 {
+                Some(oxide_types::pcb::DrillDef {
+                    diameter: hole,
+                    shape: "round".to_string(),
+                })
+            } else {
+                None
+            },
+            layers: vec![layer_name],
+            net,
+            roundrect_ratio: 0.0,
+            testpoint: Default::default(),
+        };
+        if let Some(fp) = board.footprints.get_mut(comp_idx) {
+            let dx = x - fp.position.x;
+            let dy = y - fp.position.y;
+            let a = (-fp.rotation).to_radians();
+            pad.position = Point::new(dx * a.cos() - dy * a.sin(), dx * a.sin() + dy * a.cos());
+            fp.pads.push(pad);
+        }
+    }
+}
+
+/// Clean-room PCB6 binary `Texts6` decoder: `0x05` + u32 main_len + main payload + u32 str_len + Pascal string.
+fn parse_binary_texts6(data: &[u8], board: &mut PcbBoard) {
+    let mut off = 0usize;
+    while off + 5 <= data.len() {
+        if data[off] != 0x05 {
+            break;
+        }
+        let main_len =
+            u32::from_le_bytes([data[off + 1], data[off + 2], data[off + 3], data[off + 4]])
+                as usize;
+        off += 5;
+        if off + main_len + 4 > data.len() {
+            break;
+        }
+        let main = &data[off..off + main_len];
+        off += main_len;
+        let sl =
+            u32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]]) as usize;
+        off += 4;
+        if off + sl > data.len() {
+            break;
+        }
+        let sdata = &data[off..off + sl];
+        off += sl;
+        if main.len() < 25 || sdata.is_empty() {
+            continue;
+        }
+        let layer_id = main[0];
+        let x = i32::from_le_bytes([main[13], main[14], main[15], main[16]]) as f64
+            * ALTIUM_INTERNAL_UNIT_MM;
+        let y = i32::from_le_bytes([main[17], main[18], main[19], main[20]]) as f64
+            * ALTIUM_INTERNAL_UNIT_MM;
+        let h = (i32::from_le_bytes([main[21], main[22], main[23], main[24]]) as f64
+            * ALTIUM_INTERNAL_UNIT_MM)
+            .abs()
+            .clamp(0.4, 20.0);
+        let tlen = (sdata[0] as usize).min(sdata.len().saturating_sub(1));
+        let text = String::from_utf8_lossy(&sdata[1..1 + tlen])
+            .replace("\r\n", "\n")
+            .trim()
+            .to_string();
+        if text.is_empty() || !(-2000.0..=2000.0).contains(&x) || !(-2000.0..=2000.0).contains(&y) {
+            continue;
+        }
+        let layer = match layer_id {
+            33 => "Top Overlay".to_string(),
+            34 => "Bottom Overlay".to_string(),
+            1 => "Top Layer".to_string(),
+            32 => "Bottom Layer".to_string(),
+            _ => format!("Layer_{layer_id}"),
+        };
+        board.texts.push(oxide_types::pcb::BoardText {
+            uuid: Uuid::now_v7(),
+            text,
+            position: Point::new(x, y),
+            layer,
+            font_size: h,
+            rotation: 0.0,
         });
     }
 }
@@ -728,14 +919,18 @@ fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
             let y_raw = i32::from_le_bytes([p[17], p[18], p[19], p[20]]);
             let diam_raw = i32::from_le_bytes([p[21], p[22], p[23], p[24]]);
             let hole_raw = i32::from_le_bytes([p[25], p[26], p[27], p[28]]);
-            const UNITS_PER_MM: f64 = 10_000.0 / 0.0254;
+            let net_raw = u16::from_le_bytes([p[3], p[4]]);
+            let net = if net_raw == 0xFFFF { 0 } else { net_raw as u32 };
             board.vias.push(Via {
                 uuid: Uuid::now_v7(),
-                position: Point::new(x_raw as f64 / UNITS_PER_MM, y_raw as f64 / UNITS_PER_MM),
-                diameter: (diam_raw as f64 / UNITS_PER_MM).max(0.4),
-                drill: (hole_raw as f64 / UNITS_PER_MM).max(0.2),
+                position: Point::new(
+                    x_raw as f64 * ALTIUM_INTERNAL_UNIT_MM,
+                    y_raw as f64 * ALTIUM_INTERNAL_UNIT_MM,
+                ),
+                diameter: (diam_raw as f64 * ALTIUM_INTERNAL_UNIT_MM).max(0.2),
+                drill: (hole_raw as f64 * ALTIUM_INTERNAL_UNIT_MM).max(0.1),
                 layers: vec!["Top Layer".to_string(), "Bottom Layer".to_string()],
-                net: 0,
+                net,
                 via_type: ViaType::Through,
                 via_span: None,
                 back_drill_depth_um: None,

@@ -28,9 +28,7 @@ impl Oxide {
             }
             Err(error) => {
                 crate::diagnostics::log_error("Failed to open document path", &error);
-                self.document_state
-                    .dock
-                    .focus_panel(crate::panels::PanelId::Messages);
+                let _ = self.show_panel(crate::panels::PanelKind::Messages);
                 self.refresh_panel_ctx();
                 iced::Task::none()
             }

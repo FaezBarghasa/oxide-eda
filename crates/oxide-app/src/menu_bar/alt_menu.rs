@@ -1,22 +1,7 @@
 //! Alt-key contextual dropdown entries extracted from `menu_bar/view.rs` (ADR-0001).
 
-use super::{MenuContext, MenuMessage};
-use oxide_widgets::dropdown::{DropdownEntry, DropdownItem};
-
-fn shortcut_for(ctx: &MenuContext, command: &str, fallback: &str) -> Option<String> {
-    if !command.is_empty() {
-        if let Some(s) = ctx.shortcuts.get(command) {
-            if !s.is_empty() {
-                return Some(s.clone());
-            }
-        }
-    }
-    if fallback.is_empty() {
-        None
-    } else {
-        Some(fallback.to_string())
-    }
-}
+use super::*;
+use oxide_widgets::active_bar_dropdown::DropdownEntry;
 
 /// Keyboard-accessible command rows for the root menu opened by
 /// Alt+letter (`alt_menu_root_for`). A curated subset of the mouse
