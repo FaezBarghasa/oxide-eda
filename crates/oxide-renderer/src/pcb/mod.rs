@@ -128,6 +128,11 @@ pub struct PcbSnapshot {
     pub drc_markers: Vec<DrcMarkerInput>,
     pub active_layer: Option<String>,
     pub single_layer_mode: bool,
+    /// P2: board outline polygon (world mm) copied from
+    /// `PcbBoard.outline`. Framing (`fit_to_board`) prioritises this
+    /// over content bounds so fab notes / stray primitives can't drag
+    /// the initial view off the physical board.
+    pub board_outline: Vec<[f32; 2]>,
     /// v0.16 (Phase 1.3 enabler) — the board's layer definitions, so
     /// consumers like the interactive 3D viewport can build a real
     /// stackup Z-map instead of guessing layer order from trace names.
@@ -302,6 +307,7 @@ impl PcbSnapshot {
             drc_markers: Vec::new(),
             active_layer: None,
             single_layer_mode: false,
+            board_outline: board.outline.iter().map(|p| point_to_xy(*p)).collect(),
         }
     }
 

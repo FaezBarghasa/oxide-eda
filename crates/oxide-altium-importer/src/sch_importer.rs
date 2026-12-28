@@ -195,11 +195,19 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 }
 
                 if points.len() < 2 {
+                    // Legacy fallback for records without X{i}/Y{i}
+                    // points (LOCATION.X/Y + CORNER.X/Y). Operate in
+                    // raw coords and flip once — the previous version
+                    // fell back to the already-flipped y1, double-
+                    // flipping the second endpoint.
                     let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                    let y1 = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let raw_y1 = rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                     let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1 + 10.0);
-                    let y2 = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
-                    points = vec![Point::new(x1, y1), Point::new(x2, y2)];
+                    let raw_y2 = rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y1);
+                    points = vec![
+                        Point::new(x1, sheet_h_mm - raw_y1),
+                        Point::new(x2, sheet_h_mm - raw_y2),
+                    ];
                 }
 
                 for w in points.windows(2) {

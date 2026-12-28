@@ -67,6 +67,34 @@ pub fn mid_drc_collisions(board: &oxide_types::pcb::PcbBoard) -> std::collection
 }
 
 pub(super) fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
+    // P2: a real board outline outranks every content-derived bound.
+    // Imported boards routinely carry fab-note text, title blocks and
+    // stray primitives far outside the routed area; framing on those
+    // shoves the physical PCB into a corner of the viewport. When the
+    // outline is present, frame exactly it (with an 8% margin so the
+    // 40 px `fit_rect` padding lands the board at ~80% of the canvas).
+    if snapshot.board_outline.len() >= 3 {
+        let mut min_x = f32::INFINITY;
+        let mut min_y = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        for &[x, y] in &snapshot.board_outline {
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x);
+            max_y = max_y.max(y);
+        }
+        let w = max_x - min_x;
+        let h = max_y - min_y;
+        if w > 0.0 && h > 0.0 {
+            let mx = w * 0.08;
+            let my = h * 0.08;
+            return Some(Rectangle::new(
+                iced::Point::new(min_x - mx, min_y - my),
+                iced::Size::new(w + mx * 2.0, h + my * 2.0),
+            ));
+        }
+    }
     let mut xs = Vec::new();
     let mut ys = Vec::new();
     let mut bounds: Option<(f32, f32, f32, f32)> = None;
@@ -346,5 +374,58 @@ pub(super) fn draw_scene(
             | SceneBucket::ErcMarkerCircles
             | SceneBucket::ErcMarkerPolygons => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod framing_tests {
+    use super::*;
+    use oxide_renderer::pcb::PcbSnapshot;
+    use oxide_types::pcb::PcbBoard;
+
+    /// P2: framing must follow the physical board outline, not
+    /// content bounds dragged sideways by far-flung fab geometry.
+    #[test]
+    fn outline_bounds_win_over_far_flung_content() {
+        let mut board = PcbBoard::default();
+        // 101.60 x 69.85 mm outline (FPGA3-class board).
+        board.outline = vec![
+            oxide_types::schematic::Point::new(0.0, 0.0),
+            oxide_types::schematic::Point::new(101.6, 0.0),
+            oxide_types::schematic::Point::new(101.6, 69.85),
+            oxide_types::schematic::Point::new(0.0, 69.85),
+        ];
+        let snapshot = PcbSnapshot::from_board(&board);
+        let bounds = renderer_snapshot_bounds(&snapshot).expect("outline bounds");
+        // 8% margin each side.
+        assert!((bounds.x - (-8.128)).abs() < 0.01, "x={}", bounds.x);
+        assert!((bounds.y - (-5.588)).abs() < 0.01, "y={}", bounds.y);
+        assert!((bounds.width - 117.856).abs() < 0.01, "w={}", bounds.width);
+        assert!((bounds.height - 81.026).abs() < 0.01, "h={}", bounds.height);
+    }
+
+    #[test]
+    fn empty_outline_falls_back_to_content_bounds() {
+        let mut board = PcbBoard::default();
+        board.segments.push(oxide_types::pcb::Segment {
+            uuid: uuid::Uuid::new_v4(),
+            start: oxide_types::schematic::Point::new(10.0, 10.0),
+            end: oxide_types::schematic::Point::new(20.0, 15.0),
+            width: 0.25,
+            layer: "F.Cu".to_string(),
+            net: 1,
+        });
+        let snapshot = PcbSnapshot::from_board(&board);
+        let bounds = renderer_snapshot_bounds(&snapshot).expect("content bounds");
+        assert!(
+            bounds.width > 9.0 && bounds.width < 11.0,
+            "w={}",
+            bounds.width
+        );
+        assert!(
+            bounds.height > 4.0 && bounds.height < 6.0,
+            "h={}",
+            bounds.height
+        );
     }
 }

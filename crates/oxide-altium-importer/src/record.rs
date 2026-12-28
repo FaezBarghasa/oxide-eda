@@ -78,7 +78,13 @@ impl AltiumRecord {
         let mut properties = HashMap::new();
         for item in s.split('|') {
             if let Some((k, v)) = item.split_once('=') {
-                properties.insert(k.trim().to_uppercase(), v.trim().to_string());
+                // Binary-stream records NUL-terminate their final
+                // value ("Y2=220\0"); without trimming, that field's
+                // numeric parse fails and e.g. every RECORD=27 wire
+                // lost its second point, falling back to an invented
+                // diagonal segment (LcdKey2V1 stray-wire defect, P2).
+                let v = v.trim().trim_matches('\0').trim();
+                properties.insert(k.trim().trim_matches('\0').to_uppercase(), v.to_string());
             }
         }
         Self { properties }
@@ -125,4 +131,19 @@ pub fn parse_record_stream(data: &[u8]) -> Result<Vec<AltiumRecord>, AltiumImpor
     }
 
     Ok(records)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// P2 regression: binary records NUL-terminate the final value;
+    /// numeric getters must not choke on it.
+    #[test]
+    fn nul_terminated_final_value_parses() {
+        let rec = AltiumRecord::from_pipe_str("|RECORD=27|X1=800|Y1=220|X2=730|Y2=220\0");
+        assert_eq!(rec.get_sch_coord_mm("X1"), Some(800.0 * 0.254));
+        assert_eq!(rec.get_sch_coord_mm("Y2"), Some(220.0 * 0.254));
+        assert_eq!(rec.get("Y2"), Some("220"));
+    }
 }

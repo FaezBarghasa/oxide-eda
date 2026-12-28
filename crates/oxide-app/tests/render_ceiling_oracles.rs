@@ -30,6 +30,36 @@ fn altium_a3_sheets_report_a3_paper_size() {
     }
 }
 
+/// P2 regression: binary SchDoc records NUL-terminate their final
+/// value, so the last point of every RECORD=27 wire failed to parse
+/// and a fabricated diagonal fallback wire appeared on the sheet.
+#[test]
+fn lcdkey2v1_import_has_no_diagonal_wires() {
+    let p = repo_path("examples/General_LCD(faez)/LcdKey2V1.SchDoc");
+    if !p.exists() {
+        eprintln!("skipping lcdkey2v1_import_has_no_diagonal_wires: corpus absent");
+        return;
+    }
+    let bytes = std::fs::read(&p).expect("read SchDoc");
+    let sheet = oxide_altium_importer::sch_importer::import_schdoc_bytes(&bytes).expect("import");
+    let diagonal: Vec<_> = sheet
+        .wires
+        .iter()
+        .filter(|w| w.start.x != w.end.x && w.start.y != w.end.y)
+        .collect();
+    assert!(
+        diagonal.is_empty(),
+        "expected only orthogonal wires, found {} diagonal: {:?}",
+        diagonal.len(),
+        diagonal.first()
+    );
+    assert!(
+        sheet.wires.len() >= 50,
+        "expected the real wire set, got {}",
+        sheet.wires.len()
+    );
+}
+
 #[test]
 fn fpga3_textured_slab_triangle_budget() {
     let pcb_path = repo_path("realworld-test/altium/fpga1394v3/FPGA3.PcbDoc");
