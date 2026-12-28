@@ -32,6 +32,31 @@ impl Oxide {
             return None;
         }
         let (sx, sy) = interaction.hover_screen_pos?;
+        if interaction.context_menu.is_some() || sy < 64.0 {
+            return None;
+        }
+        let (ww, _wh) = self.ui_state.window_size;
+        let left_edge = if self
+            .document_state
+            .dock
+            .is_collapsed(crate::dock::PanelPosition::Left)
+        {
+            0.0
+        } else {
+            self.ui_state.left_width
+        };
+        let right_edge = if self
+            .document_state
+            .dock
+            .is_collapsed(crate::dock::PanelPosition::Right)
+        {
+            ww
+        } else {
+            (ww - self.ui_state.right_width).max(left_edge)
+        };
+        if sx < left_edge || sx > right_edge {
+            return None;
+        }
         let active_path = self.document_state.active_path.as_ref()?;
         let engine = self.document_state.engines.get(active_path)?;
         let symbol = engine.document().symbols.iter().find(|s| s.uuid == uuid)?;

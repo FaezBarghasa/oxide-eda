@@ -1262,4 +1262,74 @@ mod tests {
         );
         assert!(x0 <= 0.0 && y0 <= 0.0, "outline anchors the low corner");
     }
+
+    #[test]
+    fn carrier_footprint_enclosing_two_parts_is_skipped() {
+        let mut board = two_layer_board();
+        board.footprints.push(Footprint {
+            uuid: uuid::Uuid::now_v7(),
+            reference: "U_CARRIER".into(),
+            layer: "Top Layer".into(),
+            position: Point { x: 25.0, y: 20.0 },
+            pads: vec![
+                Pad {
+                    position: Point { x: -15.0, y: -15.0 },
+                    size: Point { x: 1.5, y: 1.5 },
+                    ..Default::default()
+                },
+                Pad {
+                    position: Point { x: 15.0, y: 15.0 },
+                    size: Point { x: 1.5, y: 1.5 },
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        });
+        board.footprints.push(Footprint {
+            uuid: uuid::Uuid::now_v7(),
+            reference: "R1".into(),
+            layer: "Top Layer".into(),
+            position: Point { x: 20.0, y: 20.0 },
+            ..Default::default()
+        });
+        board.footprints.push(Footprint {
+            uuid: uuid::Uuid::now_v7(),
+            reference: "R2".into(),
+            layer: "Top Layer".into(),
+            position: Point { x: 30.0, y: 20.0 },
+            ..Default::default()
+        });
+        let with_bodies = build_board_mesh(
+            &board,
+            &BoardMeshOptions {
+                include_bodies: true,
+                ..Default::default()
+            },
+        );
+        let without_carrier = {
+            let mut b = board.clone();
+            b.footprints.retain(|fp| fp.reference != "U_CARRIER");
+            build_board_mesh(
+                &b,
+                &BoardMeshOptions {
+                    include_bodies: true,
+                    ..Default::default()
+                },
+            )
+        };
+        let carrier_box_verts = with_bodies
+            .vertices
+            .iter()
+            .filter(|v| v.position[2] > 0.9)
+            .count();
+        let inner_box_verts = without_carrier
+            .vertices
+            .iter()
+            .filter(|v| v.position[2] > 0.9)
+            .count();
+        assert_eq!(
+            carrier_box_verts, inner_box_verts,
+            "carrier enclosing >= 2 parts must not emit a fallback slab"
+        );
+    }
 }

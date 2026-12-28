@@ -1040,28 +1040,39 @@ pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<Menu
             row("Place Footprint / Pad", "", "", MenuMessage::PlacePcbPad),
             row("Polygon Pour", "", "", MenuMessage::PlacePcbPolygon),
         ],
-        "Design" => vec![
-            row(
-                "Layer Stack Manager",
-                "",
-                "",
-                MenuMessage::OpenLayerStackPanel,
-            ),
-            row(
-                "Rules...",
-                "open_rules_wizard",
-                "D R",
-                MenuMessage::OpenRulesPanel,
-            ),
-            row("Electrical Rules Check", "run_erc", "F8", MenuMessage::Erc),
-            row(
-                "Update PCB Document from Schematic (ECO)",
-                "",
-                "",
-                MenuMessage::UpdatePcbFromSchematic,
-            ),
-            row("Generate BOM", "", "", MenuMessage::ExportBom),
-        ],
+        "Design" => {
+            let mut items = Vec::new();
+            if ctx.has_pcb {
+                items.push(row(
+                    "Layer Stack Manager",
+                    "",
+                    "",
+                    MenuMessage::OpenLayerStackPanel,
+                ));
+                items.push(row(
+                    "Rules...",
+                    "open_rules_wizard",
+                    "D R",
+                    MenuMessage::OpenRulesPanel,
+                ));
+            }
+            if ctx.has_schematic {
+                items.push(row(
+                    "Electrical Rules Check",
+                    "run_erc",
+                    "F8",
+                    MenuMessage::Erc,
+                ));
+                items.push(row(
+                    "Update PCB Document from Schematic (ECO)",
+                    "",
+                    "",
+                    MenuMessage::UpdatePcbFromSchematic,
+                ));
+            }
+            items.push(row("Generate BOM", "", "", MenuMessage::ExportBom));
+            items
+        }
         "Tools" => vec![
             row(
                 "Design Rule Check (DRC)",

@@ -403,6 +403,36 @@ pub(super) fn emit_static_polygons(
     let rule_area_fill = with_alpha_mul(theme.color(ColorSlot::LassoFill), 0.32);
     let rule_area_stroke = theme.color(ColorSlot::LassoStroke);
 
+    // Z-order: Copper pours render UNDERNEATH pads and drill cutouts (Altium/KiCad parity).
+    for zone in &snapshot.zones {
+        let is_active = snapshot
+            .active_layer
+            .as_ref()
+            .map(|l| l.eq_ignore_ascii_case(&zone.layer_name))
+            .unwrap_or(true);
+
+        if snapshot.single_layer_mode && !is_active {
+            continue;
+        }
+
+        let mut z_fill =
+            oxide_types::layer::layer_color_rgba(&zone.layer_name, Some(zone.layer_rank as u8));
+        z_fill[3] = 0.35; // Semi-transparent plane fill
+
+        if let Some(active) = &snapshot.active_layer
+            && !active.eq_ignore_ascii_case(&zone.layer_name)
+        {
+            z_fill[3] *= 0.25;
+        }
+
+        scene.polygons.push(GpuPolygon {
+            vertices: zone.vertices.clone(),
+            fill_color: z_fill,
+            stroke_color: Some(zone_stroke),
+            stroke_width: 0.06,
+        });
+    }
+
     for pad in &snapshot.pads {
         let pad_layer = pad.layers.first().map(|s| s.as_str()).unwrap_or("F.Cu");
         let is_active = snapshot
@@ -458,35 +488,6 @@ pub(super) fn emit_static_polygons(
                 stroke_width: 0.02,
             });
         }
-    }
-
-    for zone in &snapshot.zones {
-        let is_active = snapshot
-            .active_layer
-            .as_ref()
-            .map(|l| l.eq_ignore_ascii_case(&zone.layer_name))
-            .unwrap_or(true);
-
-        if snapshot.single_layer_mode && !is_active {
-            continue;
-        }
-
-        let mut z_fill =
-            oxide_types::layer::layer_color_rgba(&zone.layer_name, Some(zone.layer_rank as u8));
-        z_fill[3] = 0.35; // Semi-transparent plane fill
-
-        if let Some(active) = &snapshot.active_layer
-            && !active.eq_ignore_ascii_case(&zone.layer_name)
-        {
-            z_fill[3] *= 0.25;
-        }
-
-        scene.polygons.push(GpuPolygon {
-            vertices: zone.vertices.clone(),
-            fill_color: z_fill,
-            stroke_color: Some(zone_stroke),
-            stroke_width: 0.06,
-        });
     }
 
     for rule_area in &snapshot.rule_areas {

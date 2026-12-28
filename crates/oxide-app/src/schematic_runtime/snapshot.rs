@@ -14,6 +14,7 @@ pub(super) fn build_renderer_snapshot(
     let mut arcs = Vec::new();
     let mut polygons = Vec::new();
     let mut labels = Vec::new();
+    let mut pin_texts = Vec::new();
     let mut reference_value_texts = Vec::new();
     let mut parameter_texts = Vec::new();
 
@@ -122,33 +123,309 @@ pub(super) fn build_renderer_snapshot(
     }
 
     for symbol in &snapshot.symbols {
-        let bbox = symbol_body_aabb(symbol);
-        let min = transform.world_to_screen((bbox.min_x, bbox.min_y));
-        let max = transform.world_to_screen((bbox.max_x, bbox.max_y));
-        let rect_min = iced::Point::new(min.x.min(max.x), min.y.min(max.y));
-        let size = iced::Size::new((max.x - min.x).abs(), (max.y - min.y).abs());
-        if !rect_visible(rect_min, size, bounds) {
+        let stroke_color = focus_color(to_iced(&colors.body), focus_set, symbol.uuid);
+        let fill_color = focus_color(to_iced(&colors.body_fill), focus_set, symbol.uuid);
+        let stroke_w = stroke_world_mm(
+            oxide_types::schematic::SCHEMATIC_RENDER_SYMBOL_BODY_STROKE_PX,
+            transform.scale,
+        );
+
+        // Power symbols: draw clean GND/supply glyph, hide internal `#PWR*` reference.
+        if symbol.is_power {
+            let pwr_color = focus_color(to_iced(&colors.power), focus_set, symbol.uuid);
+            let pwr_rgba = to_rgba(pwr_color);
+            let (sx, sy) = (symbol.position.x as f32, symbol.position.y as f32);
+            let is_gnd = symbol.value.to_ascii_uppercase().contains("GND")
+                || symbol.value.to_ascii_uppercase().contains("VSS")
+                || symbol.lib_id.to_ascii_uppercase().contains("GND");
+            if is_gnd {
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid),
+                    p0: [sx, sy],
+                    p1: [sx, sy + 1.27],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pwr_rgba),
+                });
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid).saturating_add(1),
+                    p0: [sx - 1.27, sy + 1.27],
+                    p1: [sx + 1.27, sy + 1.27],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pwr_rgba),
+                });
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid).saturating_add(2),
+                    p0: [sx - 0.76, sy + 1.9],
+                    p1: [sx + 0.76, sy + 1.9],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pwr_rgba),
+                });
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid).saturating_add(3),
+                    p0: [sx - 0.3, sy + 2.54],
+                    p1: [sx + 0.3, sy + 2.54],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pwr_rgba),
+                });
+            } else {
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid),
+                    p0: [sx, sy],
+                    p1: [sx, sy - 1.27],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pwr_rgba),
+                });
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid).saturating_add(1),
+                    p0: [sx - 1.27, sy - 1.27],
+                    p1: [sx + 1.27, sy - 1.27],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pwr_rgba),
+                });
+            }
+            if !symbol.value.is_empty() && !symbol.value.starts_with('#') {
+                reference_value_texts.push(TextInput {
+                    content: symbol.value.clone(),
+                    position: [sx, if is_gnd { sy + 3.2 } else { sy - 2.0 }],
+                    size_mm: 0.95,
+                    color: pwr_rgba,
+                    bold: false,
+                    italic: false,
+                    rotation_rad: 0.0,
+                    h_align: HAlign::Center,
+                    v_align: if is_gnd { VAlign::Top } else { VAlign::Bottom },
+                });
+            }
             continue;
         }
 
-        let stroke_color = focus_color(to_iced(&colors.body), focus_set, symbol.uuid);
-        let fill_color = focus_color(to_iced(&colors.body_fill), focus_set, symbol.uuid);
-        polygons.push(PolygonInput {
-            vertices: vec![
-                [bbox.min_x as f32, bbox.min_y as f32],
-                [bbox.max_x as f32, bbox.min_y as f32],
-                [bbox.max_x as f32, bbox.max_y as f32],
-                [bbox.min_x as f32, bbox.max_y as f32],
-            ],
-            fill_color: to_rgba(fill_color),
-            stroke_color: Some(to_rgba(stroke_color)),
-            stroke_width_mm: stroke_world_mm(
-                oxide_types::schematic::SCHEMATIC_RENDER_SYMBOL_BODY_STROKE_PX,
-                transform.scale,
-            ),
-        });
+        let lib_sym = snapshot.lib_symbols.get(&symbol.lib_id);
+        let has_lib_geom = lib_sym.is_some_and(|l| !l.graphics.is_empty() || !l.pins.is_empty());
 
-        if !symbol.reference.is_empty() {
+        if let Some(lib) = lib_sym
+            && has_lib_geom
+        {
+            use oxide_types::schematic::Graphic;
+            let body_rgba = to_rgba(stroke_color);
+            let fill_rgba = to_rgba(fill_color);
+            let pin_color = focus_color(to_iced(&colors.pin), focus_set, symbol.uuid);
+            let pin_rgba = to_rgba(pin_color);
+
+            for (gi, lg) in lib.graphics.iter().enumerate() {
+                if lg.unit != 0 && lg.unit != symbol.unit {
+                    continue;
+                }
+                match &lg.graphic {
+                    Graphic::Rectangle {
+                        start,
+                        end,
+                        width,
+                        fill,
+                    } => {
+                        let p0 = instance_transform(symbol, start);
+                        let p1 = instance_transform(symbol, &Point::new(end.x, start.y));
+                        let p2 = instance_transform(symbol, end);
+                        let p3 = instance_transform(symbol, &Point::new(start.x, end.y));
+                        let fc = if matches!(fill, FillType::None) {
+                            [0.0, 0.0, 0.0, 0.0]
+                        } else {
+                            fill_rgba
+                        };
+                        polygons.push(PolygonInput {
+                            vertices: vec![
+                                [p0.0 as f32, p0.1 as f32],
+                                [p1.0 as f32, p1.1 as f32],
+                                [p2.0 as f32, p2.1 as f32],
+                                [p3.0 as f32, p3.1 as f32],
+                            ],
+                            fill_color: fc,
+                            stroke_color: Some(body_rgba),
+                            stroke_width_mm: width.max(stroke_w as f64) as f32,
+                        });
+                    }
+                    Graphic::Polyline {
+                        points,
+                        width,
+                        fill,
+                    } => {
+                        if points.len() < 2 {
+                            continue;
+                        }
+                        let w = width.max(stroke_w as f64) as f32;
+                        let verts: Vec<[f32; 2]> = points
+                            .iter()
+                            .map(|p| {
+                                let tp = instance_transform(symbol, p);
+                                [tp.0 as f32, tp.1 as f32]
+                            })
+                            .collect();
+                        if matches!(fill, FillType::None) {
+                            for (pi, seg) in verts.windows(2).enumerate() {
+                                wires.push(WireInput {
+                                    id: renderer_id(symbol.uuid)
+                                        .saturating_add((gi * 64 + pi) as u64),
+                                    p0: seg[0],
+                                    p1: seg[1],
+                                    width_mm: w,
+                                    explicit_color: Some(body_rgba),
+                                });
+                            }
+                        } else {
+                            polygons.push(PolygonInput {
+                                vertices: verts,
+                                fill_color: fill_rgba,
+                                stroke_color: Some(body_rgba),
+                                stroke_width_mm: w,
+                            });
+                        }
+                    }
+                    Graphic::Circle {
+                        center,
+                        radius,
+                        width,
+                        fill,
+                    } => {
+                        let tc = instance_transform(symbol, center);
+                        let fc = if matches!(fill, FillType::None) {
+                            [0.0, 0.0, 0.0, 0.0]
+                        } else {
+                            fill_rgba
+                        };
+                        polygons.push(PolygonInput {
+                            vertices: circle_vertices([tc.0, tc.1], (*radius).max(0.05) as f32, 24),
+                            fill_color: fc,
+                            stroke_color: Some(body_rgba),
+                            stroke_width_mm: width.max(stroke_w as f64) as f32,
+                        });
+                    }
+                    Graphic::Arc {
+                        start,
+                        mid,
+                        end,
+                        width,
+                        ..
+                    } => {
+                        let s = instance_transform(symbol, start);
+                        let m = instance_transform(symbol, mid);
+                        let e = instance_transform(symbol, end);
+                        let w = width.max(stroke_w as f64) as f32;
+                        if let Some((cx, cy, r)) = circumcircle(
+                            Point::new(s.0, s.1),
+                            Point::new(m.0, m.1),
+                            Point::new(e.0, e.1),
+                        ) {
+                            let a0 = (s.1 - cy).atan2(s.0 - cx);
+                            let am = (m.1 - cy).atan2(m.0 - cx);
+                            let a1 = (e.1 - cy).atan2(e.0 - cx);
+                            let (sa, ea) = if arc_sweeps_through_mid(a0, am, a1) {
+                                (a0, a1)
+                            } else {
+                                (a1, a0)
+                            };
+                            arcs.push(ArcInput {
+                                center: [cx as f32, cy as f32],
+                                radius_mm: r as f32,
+                                start_angle_rad: sa as f32,
+                                end_angle_rad: ea as f32,
+                                width_mm: w,
+                                color: body_rgba,
+                            });
+                        } else {
+                            wires.push(WireInput {
+                                id: renderer_id(symbol.uuid).saturating_add((gi * 64) as u64),
+                                p0: [s.0 as f32, s.1 as f32],
+                                p1: [e.0 as f32, e.1 as f32],
+                                width_mm: w,
+                                explicit_color: Some(body_rgba),
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            for (pi, lp) in lib.pins.iter().enumerate() {
+                if lp.unit != 0 && lp.unit != symbol.unit {
+                    continue;
+                }
+                let p = &lp.pin;
+                if !p.visible {
+                    continue;
+                }
+                let a = p.rotation.to_radians();
+                let tip_local = p.position;
+                let end_local = Point::new(
+                    p.position.x + p.length * a.cos(),
+                    p.position.y + p.length * a.sin(),
+                );
+                let tip = instance_transform(symbol, &tip_local);
+                let end = instance_transform(symbol, &end_local);
+                wires.push(WireInput {
+                    id: renderer_id(symbol.uuid).saturating_add(10_000 + pi as u64),
+                    p0: [tip.0 as f32, tip.1 as f32],
+                    p1: [end.0 as f32, end.1 as f32],
+                    width_mm: stroke_w,
+                    explicit_color: Some(pin_rgba),
+                });
+                let mid_x = ((tip.0 + end.0) * 0.5) as f32;
+                let mid_y = ((tip.1 + end.1) * 0.5) as f32;
+                if lib.show_pin_numbers && p.number_visible && !p.number.is_empty() {
+                    pin_texts.push(TextInput {
+                        content: p.number.clone(),
+                        position: [mid_x, mid_y - 0.35],
+                        size_mm: 0.72,
+                        color: pin_rgba,
+                        bold: false,
+                        italic: false,
+                        rotation_rad: 0.0,
+                        h_align: HAlign::Center,
+                        v_align: VAlign::Bottom,
+                    });
+                }
+                if lib.show_pin_names && p.name_visible && !p.name.is_empty() && p.name != "~" {
+                    let dx = end.0 - tip.0;
+                    let dy = end.1 - tip.1;
+                    let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                    pin_texts.push(TextInput {
+                        content: p.name.clone(),
+                        position: [
+                            (end.0 + dx / len * 0.6) as f32,
+                            (end.1 + dy / len * 0.6) as f32,
+                        ],
+                        size_mm: 0.78,
+                        color: body_rgba,
+                        bold: false,
+                        italic: false,
+                        rotation_rad: 0.0,
+                        h_align: HAlign::Center,
+                        v_align: VAlign::Center,
+                    });
+                }
+            }
+        } else {
+            let bbox = symbol_body_aabb(symbol);
+            let min = transform.world_to_screen((bbox.min_x, bbox.min_y));
+            let max = transform.world_to_screen((bbox.max_x, bbox.max_y));
+            let rect_min = iced::Point::new(min.x.min(max.x), min.y.min(max.y));
+            let size = iced::Size::new((max.x - min.x).abs(), (max.y - min.y).abs());
+            if !rect_visible(rect_min, size, bounds) {
+                continue;
+            }
+            polygons.push(PolygonInput {
+                vertices: vec![
+                    [bbox.min_x as f32, bbox.min_y as f32],
+                    [bbox.max_x as f32, bbox.min_y as f32],
+                    [bbox.max_x as f32, bbox.max_y as f32],
+                    [bbox.min_x as f32, bbox.max_y as f32],
+                ],
+                fill_color: to_rgba(fill_color),
+                stroke_color: Some(to_rgba(stroke_color)),
+                stroke_width_mm: stroke_w,
+            });
+        }
+
+        let upright_rot = normalize_upright_rad(symbol.rotation.to_radians() as f32);
+        if !symbol.reference.is_empty() && !symbol.reference.starts_with('#') {
             reference_value_texts.push(TextInput {
                 content: symbol.reference.clone(),
                 position: [symbol.position.x as f32, (symbol.position.y - 3.5) as f32],
@@ -156,12 +433,12 @@ pub(super) fn build_renderer_snapshot(
                 color: to_rgba(stroke_color),
                 bold: false,
                 italic: false,
-                rotation_rad: symbol.rotation.to_radians() as f32,
+                rotation_rad: upright_rot,
                 h_align: HAlign::Center,
                 v_align: VAlign::Bottom,
             });
         }
-        if !symbol.value.is_empty() {
+        if !symbol.value.is_empty() && !symbol.value.starts_with('#') {
             reference_value_texts.push(TextInput {
                 content: symbol.value.clone(),
                 position: [symbol.position.x as f32, (symbol.position.y + 3.6) as f32],
@@ -169,7 +446,7 @@ pub(super) fn build_renderer_snapshot(
                 color: to_rgba(focus_color(to_iced(&colors.value), focus_set, symbol.uuid)),
                 bold: false,
                 italic: false,
-                rotation_rad: symbol.rotation.to_radians() as f32,
+                rotation_rad: upright_rot,
                 h_align: HAlign::Center,
                 v_align: VAlign::Top,
             });
@@ -439,7 +716,7 @@ pub(super) fn build_renderer_snapshot(
                 color: to_rgba(color),
                 bold: false,
                 italic: false,
-                rotation_rad: label.rotation.to_radians() as f32,
+                rotation_rad: normalize_upright_rad(label.rotation.to_radians() as f32),
                 h_align: HAlign::Center,
                 v_align: VAlign::Center,
             });
@@ -453,7 +730,7 @@ pub(super) fn build_renderer_snapshot(
                 color: to_rgba(color),
                 bold: false,
                 italic: false,
-                rotation_rad: label.rotation.to_radians() as f32,
+                rotation_rad: normalize_upright_rad(label.rotation.to_radians() as f32),
                 h_align: label.justify,
                 v_align: label.justify_v,
             });
@@ -481,17 +758,101 @@ pub(super) fn build_renderer_snapshot(
         });
     }
 
+    // Populated sheet title block summary box in bottom-right paper corner.
+    if !snapshot.title_block.is_empty() {
+        let (pw, ph) = match snapshot.paper_size.to_ascii_uppercase().as_str() {
+            "A3" => (420.0_f32, 297.0_f32),
+            "A2" => (594.0_f32, 420.0_f32),
+            "A1" => (841.0_f32, 594.0_f32),
+            _ => (297.0_f32, 210.0_f32),
+        };
+        let bw = 88.0_f32;
+        let bh = 22.0_f32;
+        let x0 = pw - 10.0 - bw;
+        let y0 = ph - 10.0 - bh;
+        let border_rgba = to_rgba(to_iced(&colors.body));
+        polygons.push(PolygonInput {
+            vertices: vec![[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]],
+            fill_color: to_rgba(to_iced(&colors.body_fill)),
+            stroke_color: Some(border_rgba),
+            stroke_width_mm: 0.25,
+        });
+        let title = snapshot
+            .title_block
+            .get("title")
+            .map(String::as_str)
+            .unwrap_or("");
+        let rev = snapshot
+            .title_block
+            .get("rev")
+            .map(String::as_str)
+            .unwrap_or("");
+        let date = snapshot
+            .title_block
+            .get("date")
+            .map(String::as_str)
+            .unwrap_or("");
+        let company = snapshot
+            .title_block
+            .get("company")
+            .map(String::as_str)
+            .unwrap_or("");
+        if !title.is_empty() {
+            parameter_texts.push(TextInput {
+                content: title.to_string(),
+                position: [x0 + 3.0, y0 + 5.0],
+                size_mm: 2.2,
+                color: border_rgba,
+                bold: true,
+                italic: false,
+                rotation_rad: 0.0,
+                h_align: HAlign::Left,
+                v_align: VAlign::Top,
+            });
+        }
+        let meta = [company, rev, date]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("  •  ");
+        if !meta.is_empty() {
+            parameter_texts.push(TextInput {
+                content: meta,
+                position: [x0 + 3.0, y0 + 13.5],
+                size_mm: 1.4,
+                color: to_rgba(to_iced(&colors.value)),
+                bold: false,
+                italic: false,
+                rotation_rad: 0.0,
+                h_align: HAlign::Left,
+                v_align: VAlign::Top,
+            });
+        }
+    }
+
     RendererSnapshot {
         wires,
         junctions,
         arcs,
         polygons,
         labels,
-        pin_texts: Vec::new(),
+        pin_texts,
         reference_value_texts,
         parameter_texts,
         overlays: OverlayInputs::default(),
         erc_markers: Vec::new(),
         wire_color_overrides: HashMap::new(),
     }
+}
+
+/// Normalize text angle to stay upright and human-readable (`[-π/2, π/2]`).
+#[inline]
+fn normalize_upright_rad(rad: f32) -> f32 {
+    let mut a = rad.rem_euclid(std::f32::consts::TAU);
+    if a > std::f32::consts::FRAC_PI_2 && a <= 3.0 * std::f32::consts::FRAC_PI_2 {
+        a -= std::f32::consts::PI;
+    } else if a > 3.0 * std::f32::consts::FRAC_PI_2 {
+        a -= std::f32::consts::TAU;
+    }
+    a
 }

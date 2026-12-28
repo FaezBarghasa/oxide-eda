@@ -1764,10 +1764,27 @@ impl canvas::Program<Message> for PcbCanvas {
                     frame3d.fill(&canvas::Path::circle(via_pt, drill_rad), drill_color);
                 }
 
-                // Run real-time 3D TriangleBvh + AABB clearance check across component packages
+                // Run real-time 3D TriangleBvh + AABB clearance check across component packages,
+                // skipping board-covering carrier/breakout bodies enclosing >= 2 other parts so
+                // inner components aren't falsely tinted red as colliding (C1).
+                let is_carrier_body = |b: &oxide_renderer::pcb::FootprintBodyInput| -> bool {
+                    let (bhw, bhh) = (b.size_mm[0] * 0.5, b.size_mm[1] * 0.5);
+                    snapshot
+                        .footprint_bodies
+                        .iter()
+                        .filter(|other| {
+                            other.reference != b.reference
+                                && other.is_bottom == b.is_bottom
+                                && (other.center[0] - b.center[0]).abs() < bhw
+                                && (other.center[1] - b.center[1]).abs() < bhh
+                        })
+                        .count()
+                        >= 2
+                };
                 let bodies_3d: Vec<oxide_physics::clearance_3d::Body3d> = snapshot
                     .footprint_bodies
                     .iter()
+                    .filter(|b| !is_carrier_body(b))
                     .enumerate()
                     .map(|(idx, b)| {
                         use oxide_physics::clearance_3d::{Aabb3d, Body3d, Triangle3d, Vec3};
