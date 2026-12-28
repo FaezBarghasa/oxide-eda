@@ -235,7 +235,12 @@ pub fn view_rules_modal<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
             border: Border {
                 color: border,
                 width: 1.0,
-                radius: 0.0.into(),
+                radius: iced::border::Radius {
+                    top_left: 0.0,
+                    top_right: 0.0,
+                    bottom_right: 0.0,
+                    bottom_left: 5.0,
+                },
             },
             ..Default::default()
         });

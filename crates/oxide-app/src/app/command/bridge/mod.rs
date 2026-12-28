@@ -122,15 +122,14 @@ pub(crate) fn resolve(command: &AppCommandId) -> Option<Message> {
         // Phase 2.3 — Altium `P V` Place Via: arms the canvas via tool
         // through the existing menu handler.
         "place_via" => Message::Menu(MenuMessage::PlacePcbVia),
-        // Phase 2.3 — Altium `D R` Design Rules & Constraints: opens the
-        // NetClasses panel, which hosts the rules wizard body.
-        "open_rules_wizard" => {
-            Message::Overlay(OverlayMsg::OpenPanel(crate::panels::PanelKind::NetClasses))
-        }
-        // Phase 2.3 — Altium `Ctrl+Alt+2` / `Ctrl+Alt+3` switch the PCB
-        // design space between 2D and 3D Layout Mode.
-        "view_layout_2d" => Message::Ui(UiMsg::SetFlythrough(false)),
-        "view_layout_3d" => Message::Ui(UiMsg::SetFlythrough(true)),
+        // Phase 2A — Altium `D R` Design Rules & Constraints: opens the
+        // wide centered 1040×680 Rules Matrix modal (`rules_modal.rs`).
+        "open_rules_wizard" => Message::Menu(MenuMessage::OpenRulesPanel),
+        // Phase 2A — Altium `Ctrl+Alt+2` / `Ctrl+Alt+3` switch the PCB
+        // design space explicitly between 2D and 3D Layout Mode (never
+        // flythrough auto-orbit).
+        "view_layout_2d" => Message::Ui(UiMsg::SetPcbViewMode3d(false)),
+        "view_layout_3d" => Message::Ui(UiMsg::SetPcbViewMode3d(true)),
         "place_wire" => Message::Tool(ToolMessage::SelectTool(Tool::Wire)),
         "place_wire_to_bus_entry" => Message::Tool(ToolMessage::SelectTool(Tool::BusEntry)),
         "placement_accept" => Message::LassoCommit,

@@ -1252,6 +1252,11 @@ impl ConstraintManager {
             ));
         }
 
+        violations.extend(crate::hole_clearance::check_hole_to_pad_clearances(
+            board,
+            crate::hole_clearance::DEFAULT_HOLE_CLEARANCE_MM,
+        ));
+
         violations
     }
 
@@ -1287,6 +1292,11 @@ impl ConstraintManager {
                 cv.item_b == "Enclosure_Ceiling",
             ));
         }
+
+        violations.extend(crate::hole_clearance::check_hole_to_pad_clearances(
+            board,
+            crate::hole_clearance::DEFAULT_HOLE_CLEARANCE_MM,
+        ));
 
         violations
     }

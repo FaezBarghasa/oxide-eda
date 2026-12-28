@@ -478,9 +478,13 @@ pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 row![
                     text("DRC Violations:").size(11).color(muted),
                     Space::new().width(Length::Fill),
-                    text(ctx.drc_violations.len().to_string())
-                        .size(11)
-                        .color(primary),
+                    text(if !ctx.drc_has_run {
+                        "—".to_string()
+                    } else {
+                        ctx.drc_violations.len().to_string()
+                    })
+                    .size(11)
+                    .color(primary),
                 ],
                 row![
                     text("Grid:").size(11).color(muted),

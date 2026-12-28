@@ -57,6 +57,15 @@ impl Oxide {
                     self.finish_update()
                 }
             }
+            UiMsg::SetPcbViewMode3d(enabled) => {
+                self.interaction_state.pcb_canvas.start_in_3d.set(enabled);
+                self.interaction_state
+                    .pcb_canvas
+                    .view_mode_3d_mirror
+                    .set(enabled);
+                self.interaction_state.pcb_canvas.clear_content_cache();
+                self.finish_update()
+            }
             UiMsg::SetCamera3dPreset(preset) => {
                 {
                     let mut cam = self

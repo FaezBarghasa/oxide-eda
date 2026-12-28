@@ -274,9 +274,26 @@ pub fn view_pcb_layer_strip<'a>(
         strip = strip.push(tab);
     }
 
-    container(strip)
-        .width(Length::Fill)
-        .padding([2, STATUS_BAR_HORIZONTAL_PADDING])
-        .style(styles::status_bar(tokens))
-        .into()
+    let panel_bg = styles::ti(tokens.panel_bg);
+    container(
+        iced::widget::scrollable(strip)
+            .direction(iced::widget::scrollable::Direction::Horizontal(
+                iced::widget::scrollable::Scrollbar::new()
+                    .width(2)
+                    .scroller_width(2),
+            ))
+            .width(Length::Fill),
+    )
+    .width(Length::Fill)
+    .padding([2, STATUS_BAR_HORIZONTAL_PADDING])
+    .style(move |_: &iced::Theme| container::Style {
+        background: Some(Background::Color(panel_bg)),
+        border: Border {
+            color: border_c,
+            width: 1.0,
+            radius: 0.0.into(),
+        },
+        ..Default::default()
+    })
+    .into()
 }

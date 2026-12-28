@@ -694,7 +694,7 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         menu_template(vec![
             leaf_if(
                 "Interactive Routing",
-                shortcut_for(&ctx, "place_wire", "Ctrl+W"),
+                Some("R".to_string()),
                 MenuMessage::RouteInteractive,
                 ctx.has_pcb,
             ),
@@ -845,17 +845,15 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     // convention Annotate/ERC/Save already use. The recorded
     // `menus_route.ice` scenario depends on the Route root existing
     // at boot.
-    let roots: Vec<Item<'static, MenuMessage, Theme, iced::Renderer>> = vec![
-        file_menu,
-        edit_menu,
-        view_menu,
-        place_menu,
-        route_menu,
-        design_menu,
-        tools_menu,
-        window_menu,
-        help_menu,
-    ];
+    let mut roots: Vec<Item<'static, MenuMessage, Theme, iced::Renderer>> =
+        vec![file_menu, edit_menu, view_menu, place_menu];
+    // Altium parity: hide the PCB-only `Route` menu when editing a schematic.
+    // Keep it present when a PCB tab is open or on the empty start screen
+    // (preserving `menus_route.ice` boot expectations).
+    if ctx.has_pcb || !ctx.has_schematic {
+        roots.push(route_menu);
+    }
+    roots.extend([design_menu, tools_menu, window_menu, help_menu]);
 
     let mb: MenuBar<'static, MenuMessage, Theme, iced::Renderer> = MenuBar::new(roots)
         .spacing(1.0)

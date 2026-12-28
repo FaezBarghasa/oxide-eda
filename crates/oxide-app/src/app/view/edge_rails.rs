@@ -99,7 +99,10 @@ impl Oxide {
             left_has_panels && !left_collapsed,
             true,
         );
-        let center = self.view_center(window_id);
+        let center = container(self.view_center(window_id))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .clip(true);
         let right_handle = self.view_resize_handle(
             DragTarget::RightPanel,
             right_has_panels && !right_collapsed,

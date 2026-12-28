@@ -321,11 +321,12 @@ pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     col = col.push(separator(&ctx.tokens));
     col = col.push(section_title("Net Class Suggestions", &ctx.tokens));
     if ctx.burn_net_proposals.is_empty() {
-        col = col.push(
-            text("Open a PCB tab to compute local criticality-class suggestions for each net (offline).")
-                .size(10)
-                .color(muted),
-        );
+        let msg = if ctx.has_pcb {
+            "No net criticality-class suggestions computed for this board."
+        } else {
+            "Open a PCB tab to compute local criticality-class suggestions for each net (offline)."
+        };
+        col = col.push(text(msg).size(10).color(muted));
     } else {
         for proposal in ctx.burn_net_proposals.iter().take(24) {
             col = col.push(prop_kv_row(

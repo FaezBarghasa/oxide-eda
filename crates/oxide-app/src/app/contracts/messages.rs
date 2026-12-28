@@ -228,6 +228,8 @@ pub enum UiMsg {
     /// space explicitly to 2D or 3D Layout Mode (idempotent, unlike
     /// [`UiMsg::ToggleFlythrough`]).
     SetFlythrough(bool),
+    /// Phase 2A — explicit PCB 2D/3D layout mode switch (`Ctrl+Alt+2`/`3`).
+    SetPcbViewMode3d(bool),
     /// Phase 4.4 — dismiss the Alt+letter menu overlay (its backdrop
     /// click routes here; Escape has its own rung in the Esc ladder).
     AltMenuClose,
