@@ -120,7 +120,11 @@ impl Oxide {
         // tooltip never covers Projects / Components / Library (D6).
         const OFFSET: f32 = 16.0;
         let (ww, wh) = self.ui_state.window_size;
-        let min_x = if self.document_state.dock.is_collapsed(crate::dock::PanelPosition::Left) {
+        let min_x = if self
+            .document_state
+            .dock
+            .is_collapsed(crate::dock::PanelPosition::Left)
+        {
             0.0
         } else {
             self.ui_state.left_width

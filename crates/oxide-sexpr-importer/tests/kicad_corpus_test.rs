@@ -93,3 +93,50 @@ fn parses_kicad_demo_complex_hierarchy() {
         sheet.symbols.len()
     );
 }
+
+#[test]
+fn parses_realworld_easyduino_esp32() {
+    let sch_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../realworld-test/kicad/easyduino/ESP32/Easyduino_ESP32.kicad_sch");
+    let pcb_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../realworld-test/kicad/easyduino/ESP32/Easyduino_ESP32.kicad_pcb");
+    let Ok(sch_src) = std::fs::read_to_string(&sch_path) else {
+        eprintln!("realworld-test absent at {} — skipping", sch_path.display());
+        return;
+    };
+    let sheet = oxide_sexpr_importer::parse_sexpr_schematic(&sch_src)
+        .expect("parse Easyduino_ESP32.kicad_sch");
+    let bom_parts = sheet.symbols.iter().filter(|s| !s.is_power).count();
+    let power_syms = sheet.symbols.iter().filter(|s| s.is_power).count();
+    assert!(bom_parts > 0, "ESP32 schematic must have real BOM parts");
+    assert!(
+        power_syms > 0,
+        "ESP32 schematic must classify power symbols separately"
+    );
+    assert!(
+        sheet.lib_symbols.values().any(|l| !l.graphics.is_empty()),
+        "lib_symbols must retain graphic primitives"
+    );
+    println!(
+        "[Realworld] Easyduino_ESP32.kicad_sch: {} BOM parts, {} power symbols, {} lib_symbols",
+        bom_parts,
+        power_syms,
+        sheet.lib_symbols.len()
+    );
+
+    if let Ok(pcb_src) = std::fs::read_to_string(&pcb_path) {
+        let board = parse_sexpr_pcb(&pcb_src).expect("parse Easyduino_ESP32.kicad_pcb");
+        assert!(
+            !board.footprints.is_empty(),
+            "ESP32 PCB must import footprints"
+        );
+        assert!(!board.segments.is_empty(), "ESP32 PCB must import segments");
+        println!(
+            "[Realworld] Easyduino_ESP32.kicad_pcb: {} footprints, {} segments, {} vias, {} texts",
+            board.footprints.len(),
+            board.segments.len(),
+            board.vias.len(),
+            board.texts.len()
+        );
+    }
+}

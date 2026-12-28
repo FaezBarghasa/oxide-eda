@@ -356,16 +356,12 @@ impl Oxide {
                 })
             }
             // D2: Direct Altium muscle-memory bindings for ERC (F8) and DRC (F9).
-            keyboard::Key::Named(keyboard::key::Named::F8) => {
-                Claim::Consume(Message::Dock(crate::dock::DockMessage::Panel(
-                    crate::panels::PanelMsg::RunErc,
-                )))
-            }
-            keyboard::Key::Named(keyboard::key::Named::F9) => {
-                Claim::Consume(Message::Dock(crate::dock::DockMessage::Panel(
-                    crate::panels::PanelMsg::RunDrc,
-                )))
-            }
+            keyboard::Key::Named(keyboard::key::Named::F8) => Claim::Consume(Message::Dock(
+                crate::dock::DockMessage::Panel(crate::panels::PanelMsg::RunErc),
+            )),
+            keyboard::Key::Named(keyboard::key::Named::F9) => Claim::Consume(Message::Dock(
+                crate::dock::DockMessage::Panel(crate::panels::PanelMsg::RunDrc),
+            )),
             _ => Claim::Pass,
         }
     }

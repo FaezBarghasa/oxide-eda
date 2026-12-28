@@ -4,8 +4,9 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use oxide_types::schematic::{
-    Bus, BusEntry, ChildSheet, HAlign, Junction, Label, LabelType, Point, SchematicSheet, Symbol,
-    VAlign, Wire,
+    Bus, BusEntry, ChildSheet, FillType, Graphic, HAlign, Junction, Label, LabelType, LibGraphic,
+    LibPin, LibSymbol, Pin, PinDirection, PinShapeStyle, Point, SchDrawing, SchematicSheet, Symbol,
+    TextNote, VAlign, Wire,
 };
 
 use crate::cfb::CfbContainer;
@@ -291,12 +292,333 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     instances: Vec::new(),
                 });
             }
-            // RECTANGLE without sheet markers → owned rectangle, not a ChildSheet.
-            14 => {}
+            // RECORD=2: Component Pin
+            2 => {
+                if let Some(owner_idx) = rec.get_i64("OWNERINDEX")
+                    && let Some(&sym_idx) = component_indices.get(&(owner_idx as usize))
+                    && let Some(sym) = sheet.symbols.get(sym_idx)
+                {
+                    let lib_id = sym.lib_id.clone();
+                    let wx = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                    let wy = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let local_pos = Point::new(wx - sym.position.x, wy - sym.position.y);
+                    let length = rec.get_sch_coord_mm("PINLENGTH").unwrap_or(2.54);
+                    let conglom = rec.get_i64("PINCONGLOMERATE").unwrap_or(0);
+                    let rotation = ((conglom & 0x03) as f64) * 90.0;
+                    let visible = (conglom & 0x04) == 0;
+                    let name_visible = (conglom & 0x08) != 0;
+                    let number_visible = (conglom & 0x10) != 0;
+                    let direction = match rec.get_i64("ELECTRICAL").unwrap_or(4) {
+                        0 => PinDirection::Input,
+                        1 => PinDirection::Bidirectional,
+                        2 => PinDirection::Output,
+                        3 => PinDirection::ThreeStatable,
+                        _ => PinDirection::Passive,
+                    };
+                    let pin = Pin {
+                        direction,
+                        shape_style: PinShapeStyle::Plain,
+                        position: local_pos,
+                        rotation,
+                        length,
+                        name: rec.get("NAME").unwrap_or("").to_string(),
+                        number: rec.get("DESIGNATOR").unwrap_or("").to_string(),
+                        visible,
+                        name_visible,
+                        number_visible,
+                    };
+                    ensure_lib_symbol(&mut sheet, &lib_id).pins.push(LibPin {
+                        unit: 1,
+                        body_style: 1,
+                        pin,
+                    });
+                }
+            }
+
+            // RECORD=6 (Polyline) & RECORD=7 (Polygon)
+            6 | 7 => {
+                let count = rec.get_i64("LOCATIONCOUNT").unwrap_or(0) as usize;
+                let mut pts = Vec::with_capacity(count);
+                for i in 1..=count {
+                    if let (Some(x), Some(y)) = (
+                        rec.get_sch_coord_mm(&format!("X{i}")),
+                        rec.get_sch_coord_mm(&format!("Y{i}")),
+                    ) {
+                        pts.push(Point::new(x, 210.0 - y));
+                    }
+                }
+                if record_type == 7 && pts.len() >= 3 && pts.first() != pts.last() {
+                    if let Some(first) = pts.first().copied() {
+                        pts.push(first);
+                    }
+                }
+                if pts.len() >= 2 {
+                    let fill = if record_type == 7 && rec.get_bool("ISSOLID") {
+                        FillType::Background
+                    } else {
+                        FillType::None
+                    };
+                    let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
+                    if let Some((lib_id, origin)) =
+                        owner_symbol_info(rec, &component_indices, &sheet)
+                    {
+                        let local_pts = pts
+                            .into_iter()
+                            .map(|p| Point::new(p.x - origin.x, p.y - origin.y))
+                            .collect();
+                        ensure_lib_symbol(&mut sheet, &lib_id)
+                            .graphics
+                            .push(LibGraphic {
+                                unit: 1,
+                                body_style: 1,
+                                graphic: Graphic::Polyline {
+                                    points: local_pts,
+                                    width,
+                                    fill,
+                                },
+                            });
+                    } else {
+                        sheet.drawings.push(SchDrawing::Polyline {
+                            uuid: Uuid::now_v7(),
+                            points: pts,
+                            width,
+                            fill,
+                            stroke_color: None,
+                        });
+                    }
+                }
+            }
+
+            // RECORD=8 (Ellipse/Circle) & RECORD=12 (Arc)
+            8 | 12 => {
+                let cx = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let cy = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let radius = rec.get_sch_coord_mm("RADIUS").unwrap_or(1.0).max(0.05);
+                let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
+                let fill = if rec.get_bool("ISSOLID") {
+                    FillType::Background
+                } else {
+                    FillType::None
+                };
+                if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
+                    let local_center = Point::new(cx - origin.x, cy - origin.y);
+                    let graphic = if record_type == 12 {
+                        let start_deg = rec.get_f64("STARTANGLE").unwrap_or(0.0);
+                        let end_deg = rec.get_f64("ENDANGLE").unwrap_or(180.0);
+                        let mid_deg = (start_deg + end_deg) * 0.5;
+                        let pt = |deg: f64| {
+                            let r = deg.to_radians();
+                            Point::new(
+                                local_center.x + radius * r.cos(),
+                                local_center.y - radius * r.sin(),
+                            )
+                        };
+                        Graphic::Arc {
+                            start: pt(start_deg),
+                            mid: pt(mid_deg),
+                            end: pt(end_deg),
+                            width,
+                            fill,
+                        }
+                    } else {
+                        Graphic::Circle {
+                            center: local_center,
+                            radius,
+                            width,
+                            fill,
+                        }
+                    };
+                    ensure_lib_symbol(&mut sheet, &lib_id)
+                        .graphics
+                        .push(LibGraphic {
+                            unit: 1,
+                            body_style: 1,
+                            graphic,
+                        });
+                } else if record_type == 12 {
+                    let start_deg = rec.get_f64("STARTANGLE").unwrap_or(0.0);
+                    let end_deg = rec.get_f64("ENDANGLE").unwrap_or(180.0);
+                    let mid_deg = (start_deg + end_deg) * 0.5;
+                    let pt = |deg: f64| {
+                        let r = deg.to_radians();
+                        Point::new(cx + radius * r.cos(), cy - radius * r.sin())
+                    };
+                    sheet.drawings.push(SchDrawing::Arc {
+                        uuid: Uuid::now_v7(),
+                        start: pt(start_deg),
+                        mid: pt(mid_deg),
+                        end: pt(end_deg),
+                        width,
+                        fill,
+                        stroke_color: None,
+                    });
+                } else {
+                    sheet.drawings.push(SchDrawing::Circle {
+                        uuid: Uuid::now_v7(),
+                        center: Point::new(cx, cy),
+                        radius,
+                        width,
+                        fill,
+                        stroke_color: None,
+                    });
+                }
+            }
+
+            // RECORD=13: Line
+            13 => {
+                let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y1 = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1);
+                let y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
+                let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
+                if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
+                    ensure_lib_symbol(&mut sheet, &lib_id)
+                        .graphics
+                        .push(LibGraphic {
+                            unit: 1,
+                            body_style: 1,
+                            graphic: Graphic::Polyline {
+                                points: vec![
+                                    Point::new(x1 - origin.x, y1 - origin.y),
+                                    Point::new(x2 - origin.x, y2 - origin.y),
+                                ],
+                                width,
+                                fill: FillType::None,
+                            },
+                        });
+                } else {
+                    sheet.drawings.push(SchDrawing::Line {
+                        uuid: Uuid::now_v7(),
+                        start: Point::new(x1, y1),
+                        end: Point::new(x2, y2),
+                        width,
+                        stroke_color: None,
+                    });
+                }
+            }
+
+            // RECORD=28: TextFrame
+            28 => {
+                if let Some(text) = rec.get("TEXT")
+                    && !text.is_empty()
+                {
+                    let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                    let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    sheet.text_notes.push(TextNote {
+                        uuid: Uuid::now_v7(),
+                        text: text.to_string(),
+                        position: Point::new(x, y),
+                        rotation: 0.0,
+                        font_size: 0.0,
+                        justify_h: HAlign::Left,
+                        justify_v: VAlign::Top,
+                    });
+                }
+            }
+
+            // RECORD=14: Rectangle without sheet markers → component body or sheet drawing.
+            14 => {
+                let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
+                let y1 = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1);
+                let y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
+                let fill = if rec.get_bool("ISSOLID") {
+                    FillType::Background
+                } else {
+                    FillType::None
+                };
+                let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
+                if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
+                    ensure_lib_symbol(&mut sheet, &lib_id)
+                        .graphics
+                        .push(LibGraphic {
+                            unit: 1,
+                            body_style: 1,
+                            graphic: Graphic::Rectangle {
+                                start: Point::new(x1 - origin.x, y1 - origin.y),
+                                end: Point::new(x2 - origin.x, y2 - origin.y),
+                                width,
+                                fill,
+                            },
+                        });
+                } else {
+                    sheet.drawings.push(SchDrawing::Rect {
+                        uuid: Uuid::now_v7(),
+                        start: Point::new(x1, y1),
+                        end: Point::new(x2, y2),
+                        width,
+                        fill,
+                        stroke_color: None,
+                    });
+                }
+            }
 
             _ => {}
         }
     }
 
+    expand_special_strings(&mut sheet);
     Ok(sheet)
+}
+
+fn owner_symbol_info(
+    rec: &AltiumRecord,
+    component_indices: &HashMap<usize, usize>,
+    sheet: &SchematicSheet,
+) -> Option<(String, Point)> {
+    let owner_idx = rec.get_i64("OWNERINDEX")?;
+    let &sym_idx = component_indices.get(&(owner_idx as usize))?;
+    let sym = sheet.symbols.get(sym_idx)?;
+    Some((sym.lib_id.clone(), sym.position))
+}
+
+fn ensure_lib_symbol<'a>(sheet: &'a mut SchematicSheet, lib_id: &str) -> &'a mut LibSymbol {
+    sheet
+        .lib_symbols
+        .entry(lib_id.to_string())
+        .or_insert_with(|| LibSymbol {
+            id: lib_id.to_string(),
+            reference: String::new(),
+            value: lib_id.to_string(),
+            footprint: String::new(),
+            datasheet: String::new(),
+            description: String::new(),
+            keywords: String::new(),
+            fp_filters: String::new(),
+            in_bom: true,
+            on_board: true,
+            in_pos_files: true,
+            duplicate_pin_numbers_are_jumpers: false,
+            graphics: Vec::new(),
+            pins: Vec::new(),
+            show_pin_numbers: true,
+            show_pin_names: true,
+            pin_name_offset: 0.0,
+        })
+}
+
+/// Expand Altium `=Key` special strings in sheet text notes and labels using `title_block`.
+fn expand_special_strings(sheet: &mut SchematicSheet) {
+    if sheet.title_block.is_empty() {
+        return;
+    }
+    let resolve = |s: &str| -> Option<String> {
+        let key = s.trim().strip_prefix('=')?.to_ascii_lowercase();
+        let val = sheet.title_block.get(&key).or_else(|| match key.as_str() {
+            "revision" => sheet.title_block.get("rev"),
+            "documentnumber" => sheet.title_block.get("doc_number"),
+            _ => None,
+        })?;
+        Some(val.clone())
+    };
+    for note in &mut sheet.text_notes {
+        if let Some(val) = resolve(&note.text) {
+            note.text = val;
+        }
+    }
+    for label in &mut sheet.labels {
+        if let Some(val) = resolve(&label.text) {
+            label.text = val;
+        }
+    }
 }

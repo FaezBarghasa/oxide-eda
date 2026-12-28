@@ -817,7 +817,11 @@ impl Oxide {
                             )
                             .padding([6, 14])
                             .style(move |_: &iced::Theme, status| {
-                                let bg = if matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed) {
+                                let bg = if matches!(
+                                    status,
+                                    iced::widget::button::Status::Hovered
+                                        | iced::widget::button::Status::Pressed
+                                ) {
                                     iced::Color::from_rgba(0.22, 0.45, 0.78, 0.95)
                                 } else {
                                     iced::Color::from_rgba(0.18, 0.36, 0.64, 0.90)
@@ -839,7 +843,11 @@ impl Oxide {
                             )
                             .padding([6, 14])
                             .style(move |_: &iced::Theme, status| {
-                                let bg = if matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed) {
+                                let bg = if matches!(
+                                    status,
+                                    iced::widget::button::Status::Hovered
+                                        | iced::widget::button::Status::Pressed
+                                ) {
                                     iced::Color::from_rgba(0.26, 0.28, 0.32, 1.0)
                                 } else {
                                     iced::Color::from_rgba(0.20, 0.21, 0.25, 1.0)
@@ -861,7 +869,11 @@ impl Oxide {
                             )
                             .padding([6, 14])
                             .style(move |_: &iced::Theme, status| {
-                                let bg = if matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed) {
+                                let bg = if matches!(
+                                    status,
+                                    iced::widget::button::Status::Hovered
+                                        | iced::widget::button::Status::Pressed
+                                ) {
                                     iced::Color::from_rgba(0.26, 0.28, 0.32, 1.0)
                                 } else {
                                     iced::Color::from_rgba(0.20, 0.21, 0.25, 1.0)

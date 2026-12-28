@@ -210,7 +210,10 @@ impl Oxide {
                     tasks.push(self.open_pcb_file(pcb_path)?);
                 }
                 if tasks.is_empty() {
-                    anyhow::bail!("no matching .kicad_sch or .kicad_pcb found next to {}", path.display());
+                    anyhow::bail!(
+                        "no matching .kicad_sch or .kicad_pcb found next to {}",
+                        path.display()
+                    );
                 }
                 iced::Task::batch(tasks)
             }

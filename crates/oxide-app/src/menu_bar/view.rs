@@ -788,14 +788,12 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
 
     let window_menu = Item::with_menu(
         root_btn("Window", mc),
-        menu_template(vec![
-            leaf(
-                "Close All Documents",
-                None,
-                MenuMessage::CloseAllDocuments,
-                mc,
-            ),
-        ]),
+        menu_template(vec![leaf(
+            "Close All Documents",
+            None,
+            MenuMessage::CloseAllDocuments,
+            mc,
+        )]),
     );
 
     let help_menu = Item::with_menu(
@@ -1078,14 +1076,12 @@ pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<Menu
                 MenuMessage::ToolsDocumentOptions,
             ),
         ],
-        "Window" => vec![
-            row(
-                "Close All Documents",
-                "",
-                "",
-                MenuMessage::CloseAllDocuments,
-            ),
-        ],
+        "Window" => vec![row(
+            "Close All Documents",
+            "",
+            "",
+            MenuMessage::CloseAllDocuments,
+        )],
         "Help" => vec![
             row(
                 "Keyboard Shortcuts",
