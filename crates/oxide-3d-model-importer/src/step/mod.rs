@@ -1,4 +1,7 @@
+pub mod materials;
+pub mod nurbs;
 pub mod p21;
+pub mod surfaces;
 
 use std::path::PathBuf;
 

@@ -5,6 +5,7 @@ use crate::vrml::parser::VrmlMesh;
 #[derive(Debug)]
 pub struct StepMeshResult {
     pub meshes: Vec<VrmlMesh>,
+    pub face_colors: Vec<Option<[f32; 4]>>,
     pub unsupported_entities: Vec<String>,
 }
 
@@ -82,8 +83,27 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
             "ADVANCED_FACE" => {
                 advanced_faces.insert(id, parse_refs(&entity.params));
             }
-            "CLOSED_SHELL" | "MANIFOLD_SOLID_BREP" | "PLANE" | "AXIS2_PLACEMENT_3D" => {
-                // Structural entities currently ignored in Phase A.
+            "CLOSED_SHELL"
+            | "MANIFOLD_SOLID_BREP"
+            | "PLANE"
+            | "CYLINDRICAL_SURFACE"
+            | "CONICAL_SURFACE"
+            | "SPHERICAL_SURFACE"
+            | "TOROIDAL_SURFACE"
+            | "B_SPLINE_CURVE_WITH_KNOTS"
+            | "B_SPLINE_SURFACE_WITH_KNOTS"
+            | "RATIONAL_B_SPLINE_CURVE"
+            | "RATIONAL_B_SPLINE_SURFACE"
+            | "CIRCLE"
+            | "ELLIPSE"
+            | "LINE"
+            | "DIRECTION"
+            | "VECTOR"
+            | "AXIS2_PLACEMENT_3D" => {
+                // Handled by `surfaces`, `nurbs`, and structural framing modules.
+            }
+            other if super::materials::is_style_entity(other) => {
+                // Resolved below by `materials::resolve_styles`.
             }
             other => {
                 // Keep an abbreviated list for diagnostics/warnings.
@@ -94,9 +114,15 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
         }
     }
 
+    let materials = super::materials::resolve_styles(
+        entities
+            .iter()
+            .map(|(&id, e)| (id, e.kind.as_str(), e.params.as_str())),
+    );
     let mut meshes = Vec::<VrmlMesh>::new();
+    let mut face_colors = Vec::<Option<[f32; 4]>>::new();
 
-    for bound_refs in advanced_faces.values() {
+    for (&face_id, bound_refs) in &advanced_faces {
         for bound_ref in bound_refs {
             let Some(loop_id) = face_bounds.get(bound_ref).copied() else {
                 continue;
@@ -120,6 +146,7 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
                 let mesh = triangulate_polygon(&loop_points);
                 if !mesh.indices.is_empty() {
                     meshes.push(mesh);
+                    face_colors.push(materials.color_for(face_id));
                 }
             }
         }
@@ -131,6 +158,7 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
 
     Ok(StepMeshResult {
         meshes,
+        face_colors,
         unsupported_entities,
     })
 }

@@ -119,6 +119,55 @@ pub fn point_passes_cut(x_mm: f32, y_mm: f32, cfg: &Stackup25dConfig) -> bool {
     true
 }
 
+impl Stackup25dConfig {
+    /// Pack active 2.5D cross-section cut planes into the GPU shader uniform.
+    pub fn to_gpu_uniform(&self) -> oxide_gfx::pipeline::pcb_slab::Stackup25dUniform {
+        oxide_gfx::pipeline::pcb_slab::Stackup25dUniform {
+            cut_planes: [
+                self.cut_x_mm.unwrap_or(0.0),
+                self.cut_y_mm.unwrap_or(0.0),
+                if self.cut_x_mm.is_some() { 1.0 } else { 0.0 },
+                if self.cut_y_mm.is_some() { 1.0 } else { 0.0 },
+            ],
+            params: [1.0, 0.0, 0.0, 0.0],
+        }
+    }
+}
+
+/// Build an exploded 2.5D stackup mesh containing one UV-mapped quad per visible
+/// copper or dielectric slice (ready for `PcbSlabPipeline` GPU draw with live
+/// `cut_x_mm`/`cut_y_mm` fragment discard).
+pub fn build_stackup_25d_slab_mesh(
+    board: &PcbBoard,
+    cfg: &Stackup25dConfig,
+) -> Option<super::surface_atlas::SlabMeshData> {
+    use oxide_gfx::pipeline::pcb_slab::SlabVertex;
+    let (x0, y0, x1, y1) = super::board_bounds(board)?;
+    let (x0, y0, x1, y1) = (x0 as f32, y0 as f32, x1 as f32, y1 as f32);
+    let slices = compute_stackup_slices(board, cfg);
+    let mut vertices = Vec::with_capacity(slices.len() * 4);
+    let mut indices = Vec::with_capacity(slices.len() * 6);
+    for slice in &slices {
+        if !slice.visible {
+            continue;
+        }
+        let z = slice.z_mm;
+        let nz = if slice.is_copper { 1.0 } else { 0.0 };
+        let base = vertices.len() as u32;
+        let pts = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
+        let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        for i in 0..4 {
+            vertices.push(SlabVertex {
+                position: pts[i],
+                normal: [0.0, 0.0, nz],
+                uv: uvs[i],
+            });
+        }
+        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+    Some(super::surface_atlas::SlabMeshData { vertices, indices })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,5 +215,22 @@ mod tests {
         assert!(point_passes_cut(10.0, 20.0, &cfg));
         assert!(!point_passes_cut(10.1, 20.0, &cfg));
         assert!(!point_passes_cut(10.0, 20.1, &cfg));
+
+        let u = cfg.to_gpu_uniform();
+        assert_eq!(u.cut_planes, [10.0, 20.0, 1.0, 1.0]);
+        assert_eq!(u.params[0], 1.0);
+
+        let mut board = sample_4layer();
+        board.outline = vec![
+            oxide_types::pcb::Point::new(0.0, 0.0),
+            oxide_types::pcb::Point::new(20.0, 0.0),
+            oxide_types::pcb::Point::new(20.0, 10.0),
+            oxide_types::pcb::Point::new(0.0, 10.0),
+        ];
+        let mut peel = cfg;
+        peel.hidden_layers = vec!["In1.Cu".to_string()];
+        let mesh = build_stackup_25d_slab_mesh(&board, &peel).expect("2.5D mesh");
+        // 4 copper + 3 dielectric - 1 peeled = 6 slices * 2 tris = 12 tris.
+        assert_eq!(mesh.indices.len() / 3, 12);
     }
 }

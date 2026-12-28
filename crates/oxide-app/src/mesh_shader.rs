@@ -28,7 +28,9 @@ use iced::widget::shader::{self, Viewport};
 use iced::{Rectangle, mouse};
 
 use oxide_gfx::camera::{CameraGpu, CameraUniform};
+use oxide_gfx::pipeline::instanced_mesh::InstancedMeshPipeline;
 use oxide_gfx::pipeline::mesh::{LightRig, MeshData, MeshPipeline};
+use oxide_gfx::pipeline::pcb_slab::{PcbSlabPipeline, Stackup25dUniform};
 use oxide_gfx::wgpu;
 
 use crate::app::Message;
@@ -87,6 +89,7 @@ pub struct MeshShaderProgram {
     generation: Option<u64>,
     camera: Camera3d,
     light: LightRig,
+    stackup_25d: Stackup25dUniform,
 }
 
 impl MeshShaderProgram {
@@ -101,7 +104,14 @@ impl MeshShaderProgram {
             generation,
             camera,
             light,
+            stackup_25d: Stackup25dUniform::default(),
         }
+    }
+
+    /// Attach live 2.5D stackup cut-plane & opacity state.
+    pub fn with_stackup_25d(mut self, stackup_25d: Stackup25dUniform) -> Self {
+        self.stackup_25d = stackup_25d;
+        self
     }
 }
 
@@ -120,6 +130,7 @@ impl shader::Program<crate::library::messages::LibraryMessage> for MeshShaderPro
             generation: self.generation,
             camera: self.camera.clone(),
             light: self.light.clone(),
+            stackup_25d: self.stackup_25d,
         }
     }
 }
@@ -139,6 +150,7 @@ impl shader::Program<Message> for MeshShaderProgram {
             generation: self.generation,
             camera: self.camera,
             light: self.light,
+            stackup_25d: self.stackup_25d,
         }
     }
 }
@@ -153,6 +165,7 @@ pub struct MeshPrimitive {
     pub generation: Option<u64>,
     pub camera: Camera3d,
     pub light: LightRig,
+    pub stackup_25d: Stackup25dUniform,
 }
 
 /// The pipeline slot for [`MeshPrimitive`]: camera + mesh pipelines,
@@ -162,6 +175,8 @@ pub struct MeshPrimitive {
 pub struct Mesh3dPipeline {
     camera: CameraGpu,
     mesh: MeshPipeline,
+    slab: PcbSlabPipeline,
+    instanced: InstancedMeshPipeline,
     /// `(width, height, texture)` — recreated when the surface resizes.
     depth: Option<(u32, u32, wgpu::Texture)>,
     /// Mesh generation resident in the vertex/index buffers (upload
@@ -175,15 +190,23 @@ impl shader::Pipeline for Mesh3dPipeline {
         // group 0 (same pattern as ScenePipeline::new).
         let camera = CameraGpu::new(device, CameraUniform::ortho([1.0, 1.0], [0.0, 0.0], 1.0));
         let mesh = MeshPipeline::new(device, format, camera.bind_group_layout());
+        let slab = PcbSlabPipeline::new(device, format, camera.bind_group_layout());
+        let instanced = InstancedMeshPipeline::new(device, format, camera.bind_group_layout());
         let mut pipeline = Self {
             camera,
             mesh,
+            slab,
+            instanced,
             depth: None,
             uploaded_generation: None,
         };
         // Seed the default light rig so a frame rendered before any
         // `set_light_rig` call still shades deterministically.
         pipeline.mesh.set_light_rig(queue, &LightRig::default());
+        pipeline
+            .slab
+            .update_uniforms(queue, &LightRig::default(), &Stackup25dUniform::default());
+        pipeline.instanced.update_light(queue, &LightRig::default());
         pipeline
     }
 }
@@ -217,6 +240,10 @@ impl shader::Primitive for MeshPrimitive {
         let eye = self.camera.eye();
         light.cam_pos = [eye[0], eye[1], eye[2], 0.0];
         pipeline.mesh.set_light_rig(queue, &light);
+        pipeline
+            .slab
+            .update_uniforms(queue, &light, &self.stackup_25d);
+        pipeline.instanced.update_light(queue, &light);
 
         // Skip re-uploading identical geometry (generation gate — same
         // contract as `ScenePrimitive::prepare`).
