@@ -185,8 +185,8 @@ fn altium_library_actually_mounts_in_library_set() {
         std::fs::read_to_string(repo_path("crates/oxide-app/src/app/dispatch/document.rs"))
             .expect("read dispatch/document.rs");
     assert!(
-        !dispatch_src.contains("Mounted Altium library")
-            || dispatch_src.contains("library_set.mount"),
-        "dispatch/document.rs logs 'Mounted Altium library' without calling library_set.mount"
+        dispatch_src.contains("library.set.remount(")
+            || dispatch_src.contains("library.set.mount("),
+        "dispatch/document.rs must mount imported Altium libraries into library.set"
     );
 }

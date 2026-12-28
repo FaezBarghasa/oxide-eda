@@ -144,13 +144,19 @@ impl Oxide {
             FileMsg::AltiumLibraryImported {
                 path,
                 title,
-                symbol_count,
-                footprint_count,
+                symbols,
+                footprints,
             } => {
                 self.document_state.pending_opens.remove(&path);
-                // Surface the imported read-only Altium library in the
-                // Library dock panel and Messages log rather than dropping
-                // it via `Message::Noop`.
+                let symbol_count = symbols.len();
+                let footprint_count = footprints.len();
+                let adapter = oxide_library::adapters::altium_readonly::AltiumReadOnlyAdapter::new(
+                    title.clone(),
+                    path,
+                    symbols,
+                    footprints,
+                );
+                let _ = self.library.set.remount(Box::new(adapter));
                 self.document_state
                     .dock
                     .show_panel(crate::panels::PanelKind::Library);

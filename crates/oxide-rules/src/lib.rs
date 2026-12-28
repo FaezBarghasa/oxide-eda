@@ -9,7 +9,6 @@
 
 pub mod domains;
 mod drc_3d;
-mod hole_clearance;
 pub mod dru;
 mod hole_clearance;
 pub mod incremental;

@@ -184,6 +184,34 @@ impl Oxide {
                     });
                     tasks.push(self.open_schematic_file(sch_path.clone())?);
                 }
+                // Discover sibling KiCad hierarchical subsheets (e.g. `References.kicad_sch`).
+                if let Ok(entries) = std::fs::read_dir(dir) {
+                    let mut extra: Vec<String> = entries
+                        .flatten()
+                        .filter_map(|e| {
+                            let p = e.path();
+                            let name = p.file_name()?.to_str()?.to_string();
+                            if p.is_file()
+                                && name.to_ascii_lowercase().ends_with(".kicad_sch")
+                                && !name.eq_ignore_ascii_case(&sch_name)
+                            {
+                                Some(name)
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
+                    extra.sort();
+                    for sub in extra {
+                        sheets.push(oxide_types::project::SheetEntry {
+                            name: sub.clone(),
+                            filename: sub,
+                            symbols_count: 0,
+                            wires_count: 0,
+                            labels_count: 0,
+                        });
+                    }
+                }
                 if pcb_path.exists() {
                     tasks.push(self.open_pcb_file(pcb_path.clone())?);
                 }
@@ -603,24 +631,24 @@ impl Oxide {
                     Message::File(FileMsg::AltiumLibraryImported {
                         path: path.clone(),
                         title: title.clone(),
-                        symbol_count: symbols.len(),
-                        footprint_count: 0,
+                        symbols,
+                        footprints: Vec::new(),
                     })
                 }
-                Ok(oxide_altium_importer::AltiumImportResult::FootprintLibrary(fps)) => {
+                Ok(oxide_altium_importer::AltiumImportResult::FootprintLibrary(footprints)) => {
                     Message::File(FileMsg::AltiumLibraryImported {
                         path: path.clone(),
                         title: title.clone(),
-                        symbol_count: 0,
-                        footprint_count: fps.len(),
+                        symbols: Vec::new(),
+                        footprints,
                     })
                 }
                 Ok(oxide_altium_importer::AltiumImportResult::IntegratedLibrary(intlib)) => {
                     Message::File(FileMsg::AltiumLibraryImported {
                         path: path.clone(),
                         title: title.clone(),
-                        symbol_count: intlib.symbols.len(),
-                        footprint_count: intlib.footprints.len(),
+                        symbols: intlib.symbols,
+                        footprints: intlib.footprints,
                     })
                 }
                 Err(err) => {

@@ -584,6 +584,12 @@ impl Oxide {
                     let path = std::fs::canonicalize(&raw_path).unwrap_or(raw_path);
                     let doc_task = app.handle_document_file_opened(Some(path));
                     boot_task = Task::batch([boot_task, doc_task]);
+                } else {
+                    let err = anyhow::anyhow!(
+                        "Cannot open '{}': file not found or broken symlink",
+                        raw_path.display()
+                    );
+                    crate::diagnostics::log_error("CLI open failed", &err);
                 }
             }
         }

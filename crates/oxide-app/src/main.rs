@@ -23,7 +23,7 @@ fn main() -> iced::Result {
             "oxide {} — AI-first electronics design automation\n\n\
              USAGE:\n    oxide [OPTIONS] [FILE...]\n\n\
              OPTIONS:\n    -V, --version    Print version and exit\n    -h, --help       Print help and exit\n\n\
-             SUPPORTED FILES:\n    .oxprj, .oxsch, .oxpcb, .snxprj, .kicad_pro, .kicad_sch, .kicad_pcb, .PrjPCB, .SchDoc, .PcbDoc",
+             SUPPORTED FILES:\n    .oxprj, .oxsch, .oxpcb, .oxlib, .snxprj, .kicad_pro, .kicad_sch, .kicad_pcb, .PrjPCB, .PrjPcb, .SchDoc, .PcbDoc, .SchLib, .PcbLib, .IntLib",
             env!("CARGO_PKG_VERSION")
         );
         return Ok(());

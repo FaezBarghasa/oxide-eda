@@ -36,6 +36,40 @@ pub fn import_pcblib_bytes(bytes: &[u8]) -> Result<Vec<Footprint>, AltiumImportE
         }
     }
 
+    // Fallback for Altium `.PcbLib` containers whose footprint records are
+    // embedded inside a compound `Library/Data` stream containing `|PATTERN=...`
+    // headers (e.g. `examples/Connectors.PcbLib`).
+    if footprints.is_empty() {
+        let mut seen = std::collections::HashSet::new();
+        let needle = b"|PATTERN=";
+        let mut start = 0usize;
+        while let Some(pos) = bytes[start..]
+            .windows(needle.len())
+            .position(|w| w == needle)
+        {
+            let abs = start + pos + needle.len();
+            let rest = &bytes[abs..];
+            let end = rest
+                .iter()
+                .position(|&b| b == b'|' || b == 0 || b == b'\r' || b == b'\n')
+                .unwrap_or(rest.len());
+            if end > 0 && end <= 128 {
+                let name = String::from_utf8_lossy(&rest[..end]).trim().to_string();
+                if !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|c| c.is_ascii_graphic() || c == ' ' || c == '_')
+                    && seen.insert(name.clone())
+                {
+                    let mut fp = Footprint::empty(name);
+                    fp.description = "Imported from Altium .PcbLib (read-only)".to_string();
+                    footprints.push(fp);
+                }
+            }
+            start = abs + end;
+        }
+    }
+
     Ok(footprints)
 }
 

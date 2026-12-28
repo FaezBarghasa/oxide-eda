@@ -23,4 +23,5 @@ pub use local_git::project as local_git_project;
 #[cfg(feature = "database")]
 pub mod database;
 
+pub mod altium_readonly;
 pub mod library_set;
