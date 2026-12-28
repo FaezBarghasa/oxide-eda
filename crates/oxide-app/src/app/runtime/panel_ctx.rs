@@ -417,8 +417,33 @@ impl Oxide {
 
         self.document_state.panel_ctx = crate::panels::PanelContext {
             projects: projects_panel,
+            pcb_view_layers: self
+                .active_pcb()
+                .map(|board| {
+                    board
+                        .layers
+                        .iter()
+                        .map(|l| {
+                            let hidden = self
+                                .interaction_state
+                                .pcb_canvas
+                                .hidden_layers
+                                .contains(&l.name);
+                            (l.name.clone(), l.layer_type.clone(), hidden)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             sym_count: active_schematic_snapshot
-                .map(|snapshot| snapshot.symbols.len())
+                .map(|snapshot| {
+                    snapshot
+                        .symbols
+                        .iter()
+                        .filter(|s| {
+                            !s.reference.starts_with('#') && !s.lib_id.starts_with("power:")
+                        })
+                        .count()
+                })
                 .or_else(|| active_pcb_snapshot.map(|snapshot| snapshot.footprints.len()))
                 .unwrap_or(0),
             wire_count: active_schematic_snapshot

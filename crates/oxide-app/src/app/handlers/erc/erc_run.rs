@@ -130,6 +130,10 @@ impl Oxide {
             by_path.insert(path.clone(), violations);
         }
 
+        if snapshots_by_path.is_empty() {
+            crate::diagnostics::log_info("No open schematic to run ERC on.");
+            return Task::none();
+        }
         let total: usize = by_path.values().map(|v| v.len()).sum();
         crate::diagnostics::log_info(format!(
             "ERC: {} total violations across {} sheet(s)",

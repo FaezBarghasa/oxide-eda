@@ -343,6 +343,7 @@ impl Oxide {
                     selected_via: None,
                     flex_substacks: Vec::new(),
                     flex_notes: Vec::new(),
+                    pcb_view_layers: Vec::new(),
                     paper_size: "A4".to_string(),
                     lib_symbol_count: 0,
                     lib_symbol_names: vec![],

@@ -278,13 +278,18 @@ pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         &ctx.net_class_profile,
         &ctx.tokens,
     ));
+    let drc_label = if ctx.drc_has_run {
+        ctx.drc_violations.len().to_string()
+    } else {
+        "—".to_string()
+    };
     col = col.push(prop_kv_row(
         "Active DRC Violations",
-        &ctx.drc_violations.len().to_string(),
+        &drc_label,
         &ctx.tokens,
     ));
     col = col.push(separator(&ctx.tokens));
-    col = col.push(section_title("oxide-rules Constraint Rules", &ctx.tokens));
+    col = col.push(section_title("Constraint Rules", &ctx.tokens));
     col = col.push(prop_kv_row(
         "Global Clearance",
         &format!("{:.2} mm ({} µm)", clr_um as f64 / 1000.0, clr_um),
@@ -305,28 +310,19 @@ pub fn view_net_classes<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
         &cm.rules.len().to_string(),
         &ctx.tokens,
     ));
-    col = col.push(prop_kv_row(
-        "DiffPair_90R / 100R",
-        "90 Ω (0.15mm/0.15mm) | 100 Ω (0.13mm/0.18mm)",
-        &ctx.tokens,
-    ));
 
     col = col.push(separator(&ctx.tokens));
     col = col.push(
-        text("Rules evaluate hierarchically: Net > NetClass > Room > Global via oxide-rules.")
+        text("Rules evaluate hierarchically: Net > NetClass > Room > Global.")
             .size(10)
             .color(muted),
     );
 
-    // Burn AI net-class proposals — the local-inference surface. The
-    // rows come from `oxide_ml::burn_nets::propose_net_classes`, synced
-    // into `PanelContext` on every update; a deterministically-trained
-    // Burn MLP (LCG init + full-batch Adam) classifies each net offline.
     col = col.push(separator(&ctx.tokens));
-    col = col.push(section_title("Burn AI Net-Class Proposals", &ctx.tokens));
+    col = col.push(section_title("Net Class Suggestions", &ctx.tokens));
     if ctx.burn_net_proposals.is_empty() {
         col = col.push(
-            text("Open a PCB tab and the Burn classifier proposes a criticality class for every net — locally, no cloud, no GPU.")
+            text("Open a PCB tab to compute local criticality-class suggestions for each net (offline).")
                 .size(10)
                 .color(muted),
         );

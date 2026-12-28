@@ -163,6 +163,71 @@ pub fn board_bounds(board: &PcbBoard) -> Option<(f64, f64, f64, f64)> {
     hit.then_some((min_x, min_y, max_x, max_y))
 }
 
+/// Real pad-derived 3D clearance AABB `(id, reference, min_xyz, max_xyz)` for DRC,
+/// skipping carrier/socket footprints enclosing >= 2 other footprints.
+pub fn drc_body_bounds_for_board(board: &PcbBoard) -> Vec<(String, String, [f64; 3], [f64; 3])> {
+    let half_t = (if board.thickness > 0.0 {
+        board.thickness
+    } else {
+        1.6
+    }) * 0.5;
+    board
+        .footprints
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, fp)| {
+            if fp.pads.is_empty() {
+                return None;
+            }
+            let a = fp.rotation.to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
+            let (mut mn_x, mut mx_x) = (f64::INFINITY, f64::NEG_INFINITY);
+            let (mut mn_y, mut mx_y) = (f64::INFINITY, f64::NEG_INFINITY);
+            for p in &fp.pads {
+                let wx = fp.position.x + p.position.x * cos_a - p.position.y * sin_a;
+                let wy = fp.position.y + p.position.x * sin_a + p.position.y * cos_a;
+                let hx = p.size.x.max(0.1) * 0.5;
+                let hy = p.size.y.max(0.1) * 0.5;
+                mn_x = mn_x.min(wx - hx);
+                mx_x = mx_x.max(wx + hx);
+                mn_y = mn_y.min(wy - hy);
+                mx_y = mx_y.max(wy + hy);
+            }
+            let enclosed = board
+                .footprints
+                .iter()
+                .filter(|other| {
+                    other.uuid != fp.uuid
+                        && other.position.x > mn_x
+                        && other.position.x < mx_x
+                        && other.position.y > mn_y
+                        && other.position.y < mx_y
+                })
+                .count();
+            if enclosed >= 2 {
+                return None;
+            }
+            let cx = (mn_x + mx_x) * 0.5;
+            let cy = (mn_y + mx_y) * 0.5;
+            let hw = ((mx_x - mn_x) * 0.36).max(0.25);
+            let hh = ((mx_y - mn_y) * 0.36).max(0.25);
+            let is_bot = fp.layer.to_ascii_lowercase().contains("bottom")
+                || fp.layer.eq_ignore_ascii_case("b.cu");
+            let (z0, z1) = if is_bot {
+                (-half_t - 1.0, -half_t - 0.035)
+            } else {
+                (half_t + 0.035, half_t + 1.0)
+            };
+            Some((
+                format!("fp_{idx}"),
+                fp.reference.clone(),
+                [cx - hw, cy - hh, z0],
+                [cx + hw, cy + hh, z1],
+            ))
+        })
+        .collect()
+}
+
 /// Build the board's triangle mesh. Returns an empty `MeshData` for a
 /// board with no outline and no placed geometry.
 pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshData {

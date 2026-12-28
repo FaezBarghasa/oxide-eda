@@ -37,6 +37,8 @@ pub struct PanelContext {
     pub flex_substacks: Vec<oxide_types::pcb::FlexSubstack>,
     /// Flex fabrication notes of the active board (H2H-PLAN B3).
     pub flex_notes: Vec<String>,
+    /// Live active-PCB layers for View Configuration (`L`): `(name, layer_type, is_hidden)`.
+    pub pcb_view_layers: Vec<(String, String, bool)>,
     pub paper_size: String,
     pub lib_symbol_count: usize,
     /// Library symbol names for Components panel.

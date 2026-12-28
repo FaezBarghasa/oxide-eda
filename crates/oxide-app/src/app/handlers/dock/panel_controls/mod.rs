@@ -638,36 +638,23 @@ impl Oxide {
                     let cm = oxide_rules::ConstraintManager::standard_default();
                     let mut violations = cm.run_drc(board);
 
-                    // Unified 3D MCAD Clearance Check via oxide_physics::clearance_3d
-                    let bodies: Vec<oxide_physics::clearance_3d::Body3d> = board
-                        .footprints
-                        .iter()
-                        .enumerate()
-                        .map(|(idx, fp)| {
-                            let is_bot = fp.layer.to_ascii_lowercase().contains("bottom")
-                                || fp.layer.eq_ignore_ascii_case("b.cu");
-                            let (z0, z1) = if is_bot { (-2.6, -1.6) } else { (0.04, 1.04) };
-                            oxide_physics::clearance_3d::Body3d {
-                                id: format!("fp_{idx}"),
-                                reference: fp.reference.clone(),
-                                aabb: oxide_physics::clearance_3d::Aabb3d {
-                                    min: oxide_physics::clearance_3d::Vec3::new(
-                                        fp.position.x - 1.2,
-                                        fp.position.y - 1.2,
-                                        z0,
-                                    ),
-                                    max: oxide_physics::clearance_3d::Vec3::new(
-                                        fp.position.x + 1.2,
-                                        fp.position.y + 1.2,
-                                        z1,
-                                    ),
-                                },
-                                height_mm: 1.0,
+                    // Real pad-derived 3D AABBs (skip carrier footprints enclosing >=2 other parts).
+                    use oxide_physics::clearance_3d::{Aabb3d, Body3d, Vec3};
+                    let bodies: Vec<Body3d> =
+                        oxide_renderer::pcb3d::drc_body_bounds_for_board(board)
+                            .into_iter()
+                            .map(|(id, reference, lo, hi)| Body3d {
+                                id,
+                                reference,
+                                height_mm: hi[2] - lo[2],
                                 mesh: None,
                                 bvh: None,
-                            }
-                        })
-                        .collect();
+                                aabb: Aabb3d {
+                                    min: Vec3::new(lo[0], lo[1], lo[2]),
+                                    max: Vec3::new(hi[0], hi[1], hi[2]),
+                                },
+                            })
+                            .collect();
                     for v3d in oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
                         &bodies,
                         0.25,
@@ -698,6 +685,7 @@ impl Oxide {
                         "Design Rule Check (2D + 3D) complete: {} violations detected.",
                         violation_count
                     ));
+                    follow = self.show_panel(crate::panels::PanelKind::Drc);
                 } else {
                     self.document_state.panel_ctx.drc_violations.clear();
                     crate::diagnostics::log_info("No active PCB layout document to run DRC on.");
