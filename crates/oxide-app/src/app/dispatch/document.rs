@@ -144,20 +144,18 @@ impl Oxide {
             FileMsg::AltiumLibraryImported {
                 path,
                 title,
-                symbols,
-                footprints,
+                symbol_count,
+                footprint_count,
             } => {
                 self.document_state.pending_opens.remove(&path);
-                let sym_count = symbols.len();
-                let fp_count = footprints.len();
-                // Surface the imported read-only Altium symbols/footprints in
-                // the Library dock panel and Messages log rather than dropping
-                // them via `Message::Noop`.
+                // Surface the imported read-only Altium library in the
+                // Library dock panel and Messages log rather than dropping
+                // it via `Message::Noop`.
                 self.document_state
                     .dock
                     .show_panel(crate::panels::PanelKind::Library);
                 crate::diagnostics::log_info(format!(
-                    "Mounted Altium library '{title}' (read-only): {sym_count} symbols, {fp_count} footprints"
+                    "Mounted Altium library '{title}' (read-only): {symbol_count} symbols, {footprint_count} footprints"
                 ));
                 self.finish_update()
             }

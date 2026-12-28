@@ -27,6 +27,10 @@ impl Oxide {
                 self.ui_state.keyboard_shortcuts_open = false;
                 Task::none()
             }
+            OverlayMsg::CloseRulesModal => {
+                self.ui_state.rules_modal_open = false;
+                Task::none()
+            }
             // Tools > Passive Network Calculator. Deliberately an in-app
             // modal and not an OS window: Oxide runs borderless
             // (`bootstrap/new.rs` - `decorations: false`), so a default

@@ -704,6 +704,7 @@ fn every_ladder_field_claims_escape() {
     let field_names = open_overlays_field_names![
         find_replace_open,
         kbd_shortcuts_open,
+        rules_modal_open: _,
         alt_menu_open,
         first_run_tour_open,
         prefs_open,

@@ -603,24 +603,24 @@ impl Oxide {
                     Message::File(FileMsg::AltiumLibraryImported {
                         path: path.clone(),
                         title: title.clone(),
-                        symbols,
-                        footprints: Vec::new(),
+                        symbol_count: symbols.len(),
+                        footprint_count: 0,
                     })
                 }
                 Ok(oxide_altium_importer::AltiumImportResult::FootprintLibrary(fps)) => {
                     Message::File(FileMsg::AltiumLibraryImported {
                         path: path.clone(),
                         title: title.clone(),
-                        symbols: Vec::new(),
-                        footprints: fps,
+                        symbol_count: 0,
+                        footprint_count: fps.len(),
                     })
                 }
                 Ok(oxide_altium_importer::AltiumImportResult::IntegratedLibrary(intlib)) => {
                     Message::File(FileMsg::AltiumLibraryImported {
                         path: path.clone(),
                         title: title.clone(),
-                        symbols: intlib.symbols,
-                        footprints: intlib.footprints,
+                        symbol_count: intlib.symbols.len(),
+                        footprint_count: intlib.footprints.len(),
                     })
                 }
                 Err(err) => {

@@ -451,8 +451,13 @@ pub(crate) fn bad_hier_sheet_pin(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
             }
         }
 
-        // Sheet references a child file but exposes no ports.
-        if !child.filename.is_empty() && child.pins.is_empty() {
+        // Sheet references a child file but exposes no ports. Skip empty
+        // KiCad subsheets that also carry no hierarchical labels/symbols.
+        let child_has_content = ctx
+            .children
+            .get(child.filename.as_str())
+            .is_some_and(|c| !c.symbols.is_empty() || !c.labels.is_empty());
+        if !child.filename.is_empty() && child.pins.is_empty() && child_has_content {
             out.push(
                 Diagnostic::new(
                     RuleKind::BadHierSheetPin,
@@ -563,12 +568,24 @@ pub(crate) fn missing_power_flag(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
             .insert(root);
     }
 
+    let mut power_port_counts: HashMap<&str, usize> = HashMap::new();
+    for sym in &ctx.symbols {
+        if sym.is_power && !sym.value.is_empty() {
+            *power_port_counts.entry(sym.value.as_str()).or_default() += 1;
+        }
+    }
+
     for symbol in &ctx.symbols {
         if !symbol.is_power {
             continue;
         }
         let name = symbol.value.as_str();
         if name.is_empty() {
+            continue;
+        }
+        // In KiCad/Altium schematics, multiple same-name power ports connect
+        // globally without needing a redundant same-net text label.
+        if power_port_counts.get(name).copied().unwrap_or(0) >= 2 {
             continue;
         }
         // Power-port symbols carry a single connection point at their

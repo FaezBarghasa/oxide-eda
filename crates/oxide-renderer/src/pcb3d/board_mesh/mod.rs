@@ -492,11 +492,11 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // Library body (B3) wins over the pad-derived fallback:
             // shape, height, and face colours all come from it.
             let body = fp.bodies.first();
-            // Skip synthetic fallback slabs for carrier/breakout/socket
-            // footprints whose pad bbox encloses >= 2 other footprints
-            // (e.g. ESP32-DevKitC headers), preventing board-covering red
-            // collision monoliths (C1).
-            if body.is_none() && !fp.pads.is_empty() {
+            // Skip carrier/breakout/socket footprints whose pad bbox
+            // encloses >= 2 other footprints (or a high-aspect bar enclosing
+            // >= 1), preventing board-covering red collision monoliths even
+            // when a library body is attached (Track 3).
+            if !fp.pads.is_empty() {
                 let a = fp.rotation.to_radians();
                 let (cos_a, sin_a) = (a.cos(), a.sin());
                 let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
@@ -509,6 +509,9 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     mx_x = mx_x.max(wx);
                     mx_y = mx_y.max(wy);
                 }
+                let bw = (mx_x - mn_x).max(0.01);
+                let bh = (mx_y - mn_y).max(0.01);
+                let aspect = bw.max(bh) / bw.min(bh);
                 let enclosed = board
                     .footprints
                     .iter()
@@ -520,7 +523,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                             && other.position.y < mx_y
                     })
                     .count();
-                if enclosed >= 2 {
+                if enclosed >= 2 || (aspect > 6.0 && enclosed >= 1) {
                     continue;
                 }
             }

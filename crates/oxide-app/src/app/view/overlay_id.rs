@@ -76,6 +76,7 @@ pub(crate) enum OverlayId {
     Preferences,
     FindReplace,
     KeyboardShortcuts,
+    RulesModal,
     PassiveCalculator,
     /// Phase 2 — the app-level Align… dialog (Altium
     /// `PCB:AlignComponents`). Open state lives in
@@ -131,7 +132,7 @@ const PRE_BLOCKING: usize = 5;
 /// behaviour change to both the paint stack and the Esc precedence, and
 /// `paint_order_is_exhaustive_and_unique` keeps it honest about covering
 /// every [`OverlayId`] exactly once.
-pub(crate) const PAINT_ORDER: [OverlayId; 55] = [
+pub(crate) const PAINT_ORDER: [OverlayId; 56] = [
     OverlayId::ErrorNotice,
     OverlayId::NetlistIncompletePrompt,
     OverlayId::PrintPreview,
@@ -159,6 +160,7 @@ pub(crate) const PAINT_ORDER: [OverlayId; 55] = [
     OverlayId::Preferences,
     OverlayId::FindReplace,
     OverlayId::KeyboardShortcuts,
+    OverlayId::RulesModal,
     OverlayId::PassiveCalculator,
     OverlayId::AlignDialog,
     OverlayId::AltiumCatalog,
@@ -263,6 +265,7 @@ pub(crate) fn swallows_scroll(id: OverlayId) -> bool {
         | OverlayId::Preferences
         | OverlayId::FindReplace
         | OverlayId::KeyboardShortcuts
+        | OverlayId::RulesModal
         | OverlayId::PassiveCalculator
         | OverlayId::AlignDialog
         | OverlayId::AltiumCatalog
@@ -349,6 +352,7 @@ impl Oxide {
             OverlayId::Preferences => layers.extend(self.preferences_overlay()),
             OverlayId::FindReplace => layers.extend(self.find_replace_overlay()),
             OverlayId::KeyboardShortcuts => layers.extend(self.keyboard_shortcuts_overlay()),
+            OverlayId::RulesModal => layers.extend(self.rules_modal_overlay()),
             OverlayId::PassiveCalculator => layers.extend(self.passive_calculator_overlay()),
             OverlayId::AlignDialog => layers.extend(self.align_dialog_overlay()),
             OverlayId::AltiumCatalog => layers.extend(self.altium_catalog_overlay()),

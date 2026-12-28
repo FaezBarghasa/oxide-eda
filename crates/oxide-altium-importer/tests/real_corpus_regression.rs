@@ -17,7 +17,12 @@ fn fpga3_pcbdoc_outline_vias_and_texts() {
         .expect("import FPGA3.PcbDoc");
 
     let (min_x, max_x, min_y, max_y) = board.outline.iter().fold(
-        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY),
+        (
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ),
         |(ax, bx, ay, by), p| (ax.min(p.x), bx.max(p.x), ay.min(p.y), by.max(p.y)),
     );
     let extent_w = max_x - min_x;
@@ -33,13 +38,25 @@ fn fpga3_pcbdoc_outline_vias_and_texts() {
         board.segments.len()
     );
 
-    assert!(board.vias.len() >= 1200, "expected >=1200 vias, got {}", board.vias.len());
-    assert!(board.outline.len() >= 4, "expected >=4 outline verts, got {}", board.outline.len());
+    assert!(
+        board.vias.len() >= 1200,
+        "expected >=1200 vias, got {}",
+        board.vias.len()
+    );
+    assert!(
+        board.outline.len() >= 4,
+        "expected >=4 outline verts, got {}",
+        board.outline.len()
+    );
     assert!(
         extent_w < 150.0 && extent_h < 150.0,
         "outline extent too large: {extent_w:.2}x{extent_h:.2} mm"
     );
-    assert!(board.texts.len() >= 900, "expected >=900 texts, got {}", board.texts.len());
+    assert!(
+        board.texts.len() >= 900,
+        "expected >=900 texts, got {}",
+        board.texts.len()
+    );
 }
 
 #[test]

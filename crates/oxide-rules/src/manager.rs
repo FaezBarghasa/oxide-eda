@@ -1227,21 +1227,49 @@ impl ConstraintManager {
         // 5. 3D Component & Enclosure Clearance Validations (Component 7)
         let mut bodies = Vec::new();
         for fp in &board.footprints {
+            let a = fp.rotation.to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
             let mut min_x = fp.position.x;
             let mut max_x = fp.position.x;
             let mut min_y = fp.position.y;
             let mut max_y = fp.position.y;
+            if !fp.pads.is_empty() {
+                min_x = f64::MAX;
+                max_x = f64::MIN;
+                min_y = f64::MAX;
+                max_y = f64::MIN;
+            }
             for pad in &fp.pads {
-                min_x = min_x.min(fp.position.x + pad.position.x - pad.size.x / 2.0);
-                max_x = max_x.max(fp.position.x + pad.position.x + pad.size.x / 2.0);
-                min_y = min_y.min(fp.position.y + pad.position.y - pad.size.y / 2.0);
-                max_y = max_y.max(fp.position.y + pad.position.y + pad.size.y / 2.0);
+                let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                let hx = (pad.size.x * cos_a.abs() + pad.size.y * sin_a.abs()) * 0.5;
+                let hy = (pad.size.x * sin_a.abs() + pad.size.y * cos_a.abs()) * 0.5;
+                min_x = min_x.min(wx - hx);
+                max_x = max_x.max(wx + hx);
+                min_y = min_y.min(wy - hy);
+                max_y = max_y.max(wy + hy);
             }
             if fp.pads.is_empty() {
                 min_x -= 1.0;
                 max_x += 1.0;
                 min_y -= 1.0;
                 max_y += 1.0;
+            } else {
+                // Skip carrier/socket footprints enclosing >= 2 other parts.
+                let enclosed = board
+                    .footprints
+                    .iter()
+                    .filter(|other| {
+                        other.uuid != fp.uuid
+                            && other.position.x > min_x
+                            && other.position.x < max_x
+                            && other.position.y > min_y
+                            && other.position.y < max_y
+                    })
+                    .count();
+                if enclosed >= 2 {
+                    continue;
+                }
             }
 
             let height_mm = fp
@@ -1278,7 +1306,7 @@ impl ConstraintManager {
 
         let comp_violations = oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
             &bodies,
-            0.5,
+            0.0,
             enclosure_max_h,
         );
 
@@ -1304,21 +1332,49 @@ impl ConstraintManager {
         // Include 3D Component & Enclosure Clearance Validations
         let mut bodies = Vec::new();
         for fp in &board.footprints {
+            let a = fp.rotation.to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
             let mut min_x = fp.position.x;
             let mut max_x = fp.position.x;
             let mut min_y = fp.position.y;
             let mut max_y = fp.position.y;
+            if !fp.pads.is_empty() {
+                min_x = f64::MAX;
+                max_x = f64::MIN;
+                min_y = f64::MAX;
+                max_y = f64::MIN;
+            }
             for pad in &fp.pads {
-                min_x = min_x.min(fp.position.x + pad.position.x - pad.size.x / 2.0);
-                max_x = max_x.max(fp.position.x + pad.position.x + pad.size.x / 2.0);
-                min_y = min_y.min(fp.position.y + pad.position.y - pad.size.y / 2.0);
-                max_y = max_y.max(fp.position.y + pad.position.y + pad.size.y / 2.0);
+                let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                let hx = (pad.size.x * cos_a.abs() + pad.size.y * sin_a.abs()) * 0.5;
+                let hy = (pad.size.x * sin_a.abs() + pad.size.y * cos_a.abs()) * 0.5;
+                min_x = min_x.min(wx - hx);
+                max_x = max_x.max(wx + hx);
+                min_y = min_y.min(wy - hy);
+                max_y = max_y.max(wy + hy);
             }
             if fp.pads.is_empty() {
                 min_x -= 1.0;
                 max_x += 1.0;
                 min_y -= 1.0;
                 max_y += 1.0;
+            } else {
+                // Skip carrier/socket footprints enclosing >= 2 other parts.
+                let enclosed = board
+                    .footprints
+                    .iter()
+                    .filter(|other| {
+                        other.uuid != fp.uuid
+                            && other.position.x > min_x
+                            && other.position.x < max_x
+                            && other.position.y > min_y
+                            && other.position.y < max_y
+                    })
+                    .count();
+                if enclosed >= 2 {
+                    continue;
+                }
             }
 
             let height_mm = fp
@@ -1355,7 +1411,7 @@ impl ConstraintManager {
 
         let comp_violations = oxide_physics::clearance_3d::ClearanceEngine3d::check_clearances(
             &bodies,
-            0.5,
+            0.0,
             enclosure_max_h,
         );
 

@@ -326,7 +326,7 @@ impl ErcContext {
             .collect();
 
         // --- Step 2: symbols with pre-computed pin connectivity -----------
-        let symbols: Vec<ErcSymbol> = snapshot
+        let mut symbols: Vec<ErcSymbol> = snapshot
             .symbols
             .iter()
             .filter_map(|sym| {
@@ -370,6 +370,28 @@ impl ErcContext {
                 })
             })
             .collect();
+
+        // Direct pin-to-pin (or pin-to-power-symbol) contact connects pins
+        // electrically even without an intervening wire segment.
+        let mut pin_coord_counts: HashMap<(i64, i64), usize> = HashMap::new();
+        for sym in &symbols {
+            for pin in &sym.pins {
+                *pin_coord_counts.entry(pt_key(&pin.world_pos)).or_default() += 1;
+            }
+        }
+        for sym in &mut symbols {
+            for pin in &mut sym.pins {
+                if !pin.connected
+                    && pin_coord_counts
+                        .get(&pt_key(&pin.world_pos))
+                        .copied()
+                        .unwrap_or(0)
+                        >= 2
+                {
+                    pin.connected = true;
+                }
+            }
+        }
 
         // --- Step 3: derive logical nets ----------------------------------
         let nets = summarize_nets(&wires, &labels, &junctions, &symbols);

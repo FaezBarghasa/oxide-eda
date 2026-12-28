@@ -22,6 +22,35 @@ pub(crate) fn net_no_driver(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
         if net.has_driver {
             continue;
         }
+        // Bidirectional pins (e.g. MCU GPIOs) can drive the net, and named
+        // global power rails (`GND`, `+3V3`, `VCC`, etc.) are sourced off-sheet
+        // or by regulators.
+        let has_bidi = net
+            .pin_types
+            .iter()
+            .any(|p| matches!(p, oxide_types::schematic::PinDirection::Bidirectional));
+        let is_power_rail = {
+            let n = net.name.trim();
+            n.starts_with('+')
+                || n.starts_with('-')
+                || matches!(
+                    n.to_ascii_uppercase().as_str(),
+                    "GND" | "AGND" | "DGND" | "PGND" | "VCC" | "VDD" | "VSS" | "VBUS" | "VBAT"
+                )
+        };
+        if has_bidi || is_power_rail {
+            continue;
+        }
+        // Passive-only nets (RC filters, decoupling caps) and KiCad
+        // `#PWR` power-symbol stubs (`power_in` + `power_in` with no separate
+        // `PWR_FLAG`) do not require a logic output driver.
+        let needs_driver = net
+            .pin_types
+            .iter()
+            .any(|p| matches!(p, oxide_types::schematic::PinDirection::Input));
+        if !needs_driver {
+            continue;
+        }
         let name = if net.name.is_empty() {
             "<unnamed>".to_string()
         } else {

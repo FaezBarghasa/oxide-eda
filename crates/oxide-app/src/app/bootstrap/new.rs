@@ -206,6 +206,7 @@ impl Oxide {
                 panel_list_open: false,
                 preferences_open: false,
                 keyboard_shortcuts_open: false,
+                rules_modal_open: false,
                 alt_menu_open: None,
                 find_similar: None,
                 first_run_tour_open: !crate::fonts::read_first_run_tour_dismissed(),

@@ -100,7 +100,9 @@ pub(crate) fn single_pin_signal_net(ctx: &ErcContext, out: &mut Vec<Diagnostic>)
 /// nothing to drive: every pin on the net is itself a driver or unclassified.
 pub(crate) fn net_no_sink(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
     for net in &ctx.nets {
-        if !net.has_driver {
+        // Single-pin driven nets (e.g. intentionally no-connected outputs)
+        // are not multi-pin driver/sink mismatches.
+        if !net.has_driver || net.pin_types.len() < 2 {
             continue;
         }
         let has_sink = net.pin_types.iter().any(|t| SINKING.contains(t));
@@ -163,6 +165,11 @@ pub(crate) fn duplicate_net_name(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
 /// grouping, and cross-probing.
 pub(crate) fn malformed_designator(ctx: &ErcContext, out: &mut Vec<Diagnostic>) {
     for sym in &ctx.symbols {
+        // KiCad power/flag pseudo-symbols (`#PWR01`, `#FLG01`) use a leading
+        // `#` by convention and are never placed as physical BOM designators.
+        if sym.is_power || sym.reference.starts_with('#') {
+            continue;
+        }
         let ok = well_formed_designator(&sym.reference);
         if !ok {
             out.push(Diagnostic::new(

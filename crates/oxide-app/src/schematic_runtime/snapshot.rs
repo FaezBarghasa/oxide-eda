@@ -697,6 +697,12 @@ pub(super) fn build_renderer_snapshot(
         }
 
         let color = focus_color(label_color(label, colors), focus_set, label.uuid);
+        let size_mm = label
+            .font_size
+            .max(oxide_types::schematic::SCHEMATIC_TEXT_MM) as f32;
+        let (clean_text, overbar_spans) = super::sheet_frame::parse_overbar_text(&label.text);
+        let rgba = to_rgba(color);
+        let pos_mm = [label.position.x as f32, label.position.y as f32];
         if matches!(
             label.label_type,
             LabelType::Global | LabelType::Hierarchical
@@ -707,13 +713,20 @@ pub(super) fn build_renderer_snapshot(
                 [0.0, 0.0, 0.0, 0.0],
                 transform,
             ));
+            super::sheet_frame::emit_overbar_strokes(
+                &clean_text,
+                &overbar_spans,
+                pos_mm,
+                size_mm,
+                HAlign::Center,
+                rgba,
+                &mut wires,
+            );
             labels.push(TextInput {
-                content: label.text.clone(),
-                position: [label.position.x as f32, label.position.y as f32],
-                size_mm: label
-                    .font_size
-                    .max(oxide_types::schematic::SCHEMATIC_TEXT_MM) as f32,
-                color: to_rgba(color),
+                content: clean_text,
+                position: pos_mm,
+                size_mm,
+                color: rgba,
                 bold: false,
                 italic: false,
                 rotation_rad: normalize_upright_rad(label.rotation.to_radians() as f32),
@@ -721,13 +734,20 @@ pub(super) fn build_renderer_snapshot(
                 v_align: VAlign::Center,
             });
         } else {
+            super::sheet_frame::emit_overbar_strokes(
+                &clean_text,
+                &overbar_spans,
+                pos_mm,
+                size_mm,
+                label.justify,
+                rgba,
+                &mut wires,
+            );
             labels.push(TextInput {
-                content: label.text.clone(),
-                position: [label.position.x as f32, label.position.y as f32],
-                size_mm: label
-                    .font_size
-                    .max(oxide_types::schematic::SCHEMATIC_TEXT_MM) as f32,
-                color: to_rgba(color),
+                content: clean_text,
+                position: pos_mm,
+                size_mm,
+                color: rgba,
                 bold: false,
                 italic: false,
                 rotation_rad: normalize_upright_rad(label.rotation.to_radians() as f32),
@@ -758,77 +778,17 @@ pub(super) fn build_renderer_snapshot(
         });
     }
 
-    // Populated sheet title block summary box in bottom-right paper corner.
-    if !snapshot.title_block.is_empty() {
-        let (pw, ph) = match snapshot.paper_size.to_ascii_uppercase().as_str() {
-            "A3" => (420.0_f32, 297.0_f32),
-            "A2" => (594.0_f32, 420.0_f32),
-            "A1" => (841.0_f32, 594.0_f32),
-            _ => (297.0_f32, 210.0_f32),
-        };
-        let bw = 88.0_f32;
-        let bh = 22.0_f32;
-        let x0 = pw - 10.0 - bw;
-        let y0 = ph - 10.0 - bh;
-        let border_rgba = to_rgba(to_iced(&colors.body));
-        polygons.push(PolygonInput {
-            vertices: vec![[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]],
-            fill_color: to_rgba(to_iced(&colors.body_fill)),
-            stroke_color: Some(border_rgba),
-            stroke_width_mm: 0.25,
-        });
-        let title = snapshot
-            .title_block
-            .get("title")
-            .map(String::as_str)
-            .unwrap_or("");
-        let rev = snapshot
-            .title_block
-            .get("rev")
-            .map(String::as_str)
-            .unwrap_or("");
-        let date = snapshot
-            .title_block
-            .get("date")
-            .map(String::as_str)
-            .unwrap_or("");
-        let company = snapshot
-            .title_block
-            .get("company")
-            .map(String::as_str)
-            .unwrap_or("");
-        if !title.is_empty() {
-            parameter_texts.push(TextInput {
-                content: title.to_string(),
-                position: [x0 + 3.0, y0 + 5.0],
-                size_mm: 2.2,
-                color: border_rgba,
-                bold: true,
-                italic: false,
-                rotation_rad: 0.0,
-                h_align: HAlign::Left,
-                v_align: VAlign::Top,
-            });
-        }
-        let meta = [company, rev, date]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("  •  ");
-        if !meta.is_empty() {
-            parameter_texts.push(TextInput {
-                content: meta,
-                position: [x0 + 3.0, y0 + 13.5],
-                size_mm: 1.4,
-                color: to_rgba(to_iced(&colors.value)),
-                bold: false,
-                italic: false,
-                rotation_rad: 0.0,
-                h_align: HAlign::Left,
-                v_align: VAlign::Top,
-            });
-        }
-    }
+    // Sheet frame, zone grid (1-6, A-D), and bottom-right title block.
+    super::sheet_frame::emit_sheet_frame(
+        &snapshot.paper_size,
+        &snapshot.title_block,
+        to_rgba(to_iced(&colors.body)),
+        to_rgba(to_iced(&colors.body_fill)),
+        to_rgba(to_iced(&colors.value)),
+        &mut wires,
+        &mut polygons,
+        &mut parameter_texts,
+    );
 
     RendererSnapshot {
         wires,

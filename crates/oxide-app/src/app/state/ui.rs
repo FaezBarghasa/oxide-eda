@@ -139,6 +139,8 @@ pub struct UiState {
     /// active keyboard-shortcut profile. Toggled from the Help menu
     /// and from F1.
     pub keyboard_shortcuts_open: bool,
+    /// Track 5 — wide centered Altium-style Rules Matrix modal (`D, R`).
+    pub rules_modal_open: bool,
     /// Phase 4.4 — the root menu opened by Alt+letter keyboard access
     /// (`Some("File")` after Alt+F). Altium's Windows-convention menu
     /// activation: the menu renders as a floating overlay under its

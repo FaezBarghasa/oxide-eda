@@ -23,6 +23,7 @@ pub mod hit_test;
 pub mod label;
 pub mod overlay;
 pub mod selection;
+mod sheet_frame;
 mod snapshot;
 pub mod text;
 

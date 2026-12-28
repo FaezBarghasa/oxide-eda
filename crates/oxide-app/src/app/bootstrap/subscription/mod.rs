@@ -27,6 +27,7 @@ use iced::Subscription;
 struct OpenOverlays {
     find_replace_open: bool,
     kbd_shortcuts_open: bool,
+    rules_modal_open: bool,
     /// Phase 4.4 — the Alt+letter menu overlay is open.
     alt_menu_open: bool,
     /// Phase 6.1 — the Find Similar Objects dialog is open.
@@ -240,6 +241,9 @@ impl OpenOverlays {
             OverlayId::KeyboardShortcuts => self
                 .kbd_shortcuts_open
                 .then(|| Message::Overlay(OverlayMsg::CloseKeyboardShortcuts)),
+            OverlayId::RulesModal => self
+                .rules_modal_open
+                .then(|| Message::Overlay(OverlayMsg::CloseRulesModal)),
             OverlayId::PassiveCalculator => self
                 .passive_calculator_open
                 .then(|| Message::Overlay(OverlayMsg::ClosePassiveCalculator)),
@@ -467,6 +471,7 @@ impl Oxide {
         OpenOverlays {
             find_replace_open: self.ui_state.find_replace.open,
             kbd_shortcuts_open: self.ui_state.keyboard_shortcuts_open,
+            rules_modal_open: self.ui_state.rules_modal_open,
             alt_menu_open: self.ui_state.alt_menu_open.is_some(),
             find_similar_open: self.ui_state.find_similar.is_some(),
             first_run_tour_open: self.ui_state.first_run_tour_open,

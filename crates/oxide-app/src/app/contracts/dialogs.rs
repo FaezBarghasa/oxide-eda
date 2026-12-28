@@ -280,8 +280,8 @@ pub enum FileMsg {
     AltiumLibraryImported {
         path: PathBuf,
         title: String,
-        symbols: Vec<oxide_types::schematic::LibSymbol>,
-        footprints: Vec<oxide_types::pcb::Footprint>,
+        symbol_count: usize,
+        footprint_count: usize,
     },
     Save,
     SaveAs(PathBuf),

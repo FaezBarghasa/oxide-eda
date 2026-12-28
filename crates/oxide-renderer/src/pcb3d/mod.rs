@@ -248,6 +248,7 @@ impl std::error::Error for RuntimeModelBridgeError {}
 mod board_mesh;
 mod glb;
 mod glb_writer;
+pub mod model_resolver;
 mod projection;
 
 pub use board_mesh::*;

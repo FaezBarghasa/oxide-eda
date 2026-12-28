@@ -80,6 +80,16 @@ impl Oxide {
         )
     }
 
+    /// Track 5 — wide centered Altium-style Rules Matrix modal (`D, R`).
+    pub(in crate::app::view) fn rules_modal_overlay(&self) -> Option<Element<'_, Message>> {
+        if !self.ui_state.rules_modal_open {
+            return None;
+        }
+        Some(iced::widget::opaque(
+            crate::panels::rules_modal::view_rules_modal(&self.document_state.panel_ctx.tokens),
+        ))
+    }
+
     /// Keyboard-shortcuts reference modal.
     pub(in crate::app::view) fn keyboard_shortcuts_overlay(&self) -> Option<Element<'_, Message>> {
         let ui = &self.ui_state;

@@ -154,6 +154,8 @@ pub enum OverlayMsg {
     /// Close the Help ▸ Keyboard Shortcuts modal — fired by the close
     /// chrome ✕ and by Esc dismiss handling.
     CloseKeyboardShortcuts,
+    /// Track 5 — dismiss the centered Altium-style Rules Matrix modal.
+    CloseRulesModal,
     /// Open the Tools > Passive Network Calculator modal — fired by the
     /// Tools menu entry. Re-invoking while it is already open is a no-op.
     OpenPassiveCalculator,
@@ -220,6 +222,8 @@ pub enum UiMsg {
     /// animation. On: the ticker advances `flythrough_yaw` every frame
     /// and re-arms itself; the 3D viewport reads the animated yaw.
     ToggleFlythrough,
+    /// Track 3 — corner ViewCube orientation preset (`Top`/`Bot`/`Iso`/`Flip`).
+    SetCamera3dPreset(crate::app::view::view_cube::Camera3dPreset),
     /// Phase 2.3 — Altium `Ctrl+Alt+2`/`Ctrl+Alt+3`: set the design
     /// space explicitly to 2D or 3D Layout Mode (idempotent, unlike
     /// [`UiMsg::ToggleFlythrough`]).

@@ -52,7 +52,7 @@ impl CfbContainer {
                 fat_sector_locs.push(sec);
             }
         }
-        let difat_entries_per_sector = (sector_size / 4).saturating_sub(1);
+        let difat_entries_per_sector = (sector_size / 4usize).saturating_sub(1);
         let mut difat_hops = 0usize;
         while difat_sector != ENDOFCHAIN
             && difat_sector != FREESECT

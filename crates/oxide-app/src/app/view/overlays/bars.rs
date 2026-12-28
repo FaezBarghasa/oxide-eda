@@ -229,7 +229,7 @@ impl Oxide {
 
     /// PCB Active Bar overlay — quick layout tools (Select, Route Track, Diff Pair, Via, Polygon, Text, Measure).
     pub(in crate::app::view) fn pcb_active_bar_overlay(&self) -> Option<Element<'_, Message>> {
-        if !self.has_active_pcb() {
+        if !self.has_active_pcb() || self.interaction_state.pcb_canvas.view_mode_3d_mirror.get() {
             return None;
         }
         let document = &self.document_state;

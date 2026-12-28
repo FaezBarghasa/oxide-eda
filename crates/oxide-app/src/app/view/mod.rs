@@ -16,6 +16,7 @@ mod modals;
 mod overlays;
 mod pdf_preview;
 mod print_preview;
+pub(crate) mod view_cube;
 
 use super::*;
 
@@ -371,6 +372,7 @@ impl Oxide {
             || ui.find_replace.open
             || ui.preferences_open
             || ui.keyboard_shortcuts_open
+            || ui.rules_modal_open
             || ui.alt_menu_open.is_some()
             || ui.passive_calculator_open
             || ui.align_dialog.is_some()
@@ -685,72 +687,7 @@ impl Oxide {
                 ))
                 .width(Length::Fill)
                 .height(Length::Fill);
-                let badge_card = container(
-                    column![
-                        iced::widget::text("3D Layout View")
-                            .size(13)
-                            .color(iced::Color::from_rgb(0.0, 0.9, 1.0)),
-                        iced::widget::text("Hotkeys: '2' for 2D Layout Mode | '3' for 3D Viewport")
-                            .size(11)
-                            .color(iced::Color::from_rgb(0.9, 0.9, 0.9)),
-                        iced::widget::text("Orbit: Drag with Middle/Right Mouse | Zoom: Mouse Wheel | Pan: Shift+Drag")
-                            .size(10)
-                            .color(iced::Color::from_rgba(0.7, 0.7, 0.7, 0.9)),
-                        // Fly-through (H2H-PLAN B6): auto-orbit the
-                        // board — the ticker advances the orbit yaw.
-                        iced::widget::button(
-                            iced::widget::text(if self.ui_state.flythrough {
-                                "Fly-through: ON — click to stop"
-                            } else {
-                                "Fly-through: OFF — click to auto-orbit the board"
-                            })
-                            .size(10)
-                            .color(iced::Color::from_rgb(0.0, 0.9, 1.0)),
-                        )
-                        .on_press(Message::Ui(UiMsg::ToggleFlythrough))
-                        .padding([4, 8])
-                        .style(
-                            |_: &iced::Theme, _status: iced::widget::button::Status| {
-                                iced::widget::button::Style {
-                                    background: Some(iced::Background::Color(
-                                        iced::Color::from_rgba(0.1, 0.13, 0.18, 0.9),
-                                    )),
-                                    border: iced::Border {
-                                        width: 1.0,
-                                        radius: 3.0.into(),
-                                        color: iced::Color::from_rgba(0.0, 0.85, 1.0, 0.6),
-                                    },
-                                    text_color: iced::Color::WHITE,
-                                    ..Default::default()
-                                }
-                            },
-                        ),
-                    ]
-                    .spacing(2),
-                )
-                .padding([8, 12])
-                .style(|_: &iced::Theme| iced::widget::container::Style {
-                    background: Some(iced::Background::Color(iced::Color::from_rgba(
-                        0.06, 0.08, 0.12, 0.94,
-                    ))),
-                    border: iced::Border {
-                        width: 1.0,
-                        radius: 4.0.into(),
-                        color: iced::Color::from_rgba(0.0, 0.85, 1.0, 0.8),
-                    },
-                    ..Default::default()
-                });
-                let badge = container(badge_card)
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .align_x(iced::Alignment::Start)
-                    .align_y(iced::Alignment::Start)
-                    .padding(iced::Padding {
-                        top: 20.0,
-                        right: 20.0,
-                        bottom: 0.0,
-                        left: 20.0,
-                    });
+                let badge = self.view_3d_view_cube(&self.document_state.panel_ctx.tokens);
                 let mesh_shader_el: Element<'_, Message> = mesh_shader.into();
                 stack![base, mesh_shader_el, badge].into()
             } else {

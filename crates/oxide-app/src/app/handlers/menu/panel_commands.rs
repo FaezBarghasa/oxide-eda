@@ -36,7 +36,10 @@ impl Oxide {
                 Some(self.show_panel(crate::panels::PanelKind::ViewConfig))
             }
             MenuMessage::OpenRulesPanel => {
-                Some(self.show_panel(crate::panels::PanelKind::NetClasses))
+                self.ui_state.rules_modal_open = true;
+                self.interaction_state.context_menu = None;
+                self.ui_state.panel_list_open = false;
+                Some(Task::none())
             }
             MenuMessage::OpenPreferences => {
                 Some(self.update(Message::Preferences(PreferencesMsg::Open)))

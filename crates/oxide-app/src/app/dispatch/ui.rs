@@ -57,6 +57,24 @@ impl Oxide {
                     self.finish_update()
                 }
             }
+            UiMsg::SetCamera3dPreset(preset) => {
+                {
+                    let mut cam = self
+                        .interaction_state
+                        .pcb_canvas
+                        .camera_3d_state_mirror
+                        .borrow_mut();
+                    let (yaw, pitch) =
+                        crate::app::view::view_cube::preset_angles(preset, cam.0, cam.1);
+                    cam.0 = yaw;
+                    cam.1 = pitch;
+                    if cam.2 <= 0.0 {
+                        cam.2 = 1.0;
+                    }
+                }
+                self.ui_state.flythrough = false;
+                self.finish_update()
+            }
             UiMsg::SetFlythrough(want) => {
                 // Phase 2.3 — Altium Ctrl+Alt+2/3: idempotent set. Only
                 // arms/re-arms the orbit ticker on an actual change.
