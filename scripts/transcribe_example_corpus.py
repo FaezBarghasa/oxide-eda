@@ -15,7 +15,7 @@ import argparse, hashlib, json, os, re, sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-CU = re.compile(r"\((\d+)\s+\"([^\"]*_Cu)\"")
+CU = re.compile(r"\((\d+)\s+\"([^\"]*\.Cu)\"")
 STR = re.compile(rb"[\x20-\x7e]{4,}")
 COUNT = {
     "footprints": re.compile(r"\(footprint\b"),
@@ -55,7 +55,8 @@ def altium_readme_map(readme: Path):
 def project_features(root: Path):
     """Artefacts shipped next to a board (testing-stage evidence)."""
     feats = {"schematic": False, "spice": False, "thermal": False, "gerber": False,
-             "bom": False, "pdf": False, "step": False, "pos": False, "dru": False}
+             "bom": False, "pdf": False, "step": False, "pos": False, "dru": False,
+             "touch": False}
     names = []
     for p in root.rglob("*"):
         if ".git" in p.parts or p.is_dir():
@@ -64,7 +65,7 @@ def project_features(root: Path):
         n = p.name.lower()
         if p.suffix in (".kicad_sch", ".SchDoc", ".dsn") or n.endswith(".kicad_sch"):
             feats["schematic"] = True
-        if p.suffix in SPICE_EXT or "spice" in n or "sim" in n:
+        if p.suffix in SPICE_EXT or "spice" in n or re.search(r"(^|[^a-z])sim([^a-z]|$)", n):
             feats["spice"] = True
         if p.suffix == ".kicad_dru":
             feats["dru"] = True
@@ -81,6 +82,8 @@ def project_features(root: Path):
     joined = " ".join(names)
     if THERMAL_HINT.search(joined):
         feats["thermal"] = True
+    if re.search(r"touch|capacitive|mpr121|cap1188|qt10\d\d|mtch6102", joined):
+        feats["touch"] = True
     return feats
 
 
@@ -106,7 +109,8 @@ def parse_binary_board(p: Path):
     strs = STR.findall(data_head)
     text = b" ".join(strs).decode(errors="replace")
     layers = sorted(set(re.findall(r"[\w ]{0,20}Layer\b", text)))[:20]
-    ascii_pcbdoc = data_head.startswith(b"|") or b"RECORD=" in data_head[:4096]
+    ole = data_head.startswith(b"\xd0\xcf\x11\xe0")  # MS OLE compound = binary PcbDoc
+    ascii_pcbdoc = (not ole) and (data_head.startswith(b"|") or b"RECORD=" in data_head[:4096])
     rec = {"binary_ascii": bool(ascii_pcbdoc), "layer_hints": layers}
     if b"<eagle" in data_head[:4096].lower():  # Eagle XML .brd/.sch
         t = data_head.decode(errors="replace")
@@ -139,6 +143,8 @@ def complexity_stage(rec: dict, path: Path):
     if layers >= 4:
         return "S4" if (fps > 150 or pads > 600) else "S3"
     if layers == 2:
+        if fps and fps <= 12 and pads <= 80:
+            return "S0"
         return "S2" if fps > 60 else "S1"
     if layers == 1 or (fps and fps <= 12 and pads <= 80):
         return "S0"
@@ -168,7 +174,7 @@ def categorize(path: Path, rec: dict, forced_cat: str | None):
         if "ddr" in kw or "fpga" in kw:
             return "04_fpga_ddr"
         if rec["copper_layers"] <= 2 and n_tht >= n_smd:
-            return "01_simple_dip_tht_1-2layer"
+            return "01_simple_dip_tht"
         if rec["copper_layers"] <= 2:
             return "02_smd_2layer"
         if rec["copper_layers"] >= 6 or big:
@@ -189,6 +195,148 @@ def stages(rec, feats):
     if feats["gerber"] or feats["bom"] or feats["pos"]: s.append("manufacturing")
     if feats["step"] or rec.get("models"): s.append("3d-step")
     return s
+
+
+CATEGORY_DESC = {
+    "01_simple_dip_tht": "Single/double-sided through-hole-only boards: DIP ICs, tube sockets, buttons, terminal blocks. No SMD, no inner layers.",
+    "02_smd_2layer": "Two-copper-layer SMD boards: breakouts, sensor modules, simple regulators and 2-layer Eagle/KiCad designs.",
+    "03_smd_4layer_mcu_rf": "Four-layer MCU/radio/analog boards: ESP32/nRF/RP2040-class designs, RF front ends, audio and mixed-signal 4-layer SMD.",
+    "04_fpga_ddr": "FPGA boards with DDR3/DDR4/LPDDR4 memory interfaces and other programmable-logic boards (ECP5, Kintex, iCE40).",
+    "05_fpga_ddr5": "FPGA boards interfacing DDR5 memory (RDIMM/SO-DIMM/single-chip test platforms).",
+    "06_sbc_soc_multilayer": "SBCs, SoC carriers and computer motherboards: laptop mainboards, Pi/Jetson carriers, BeagleBone-class designs, 6-12+ layers.",
+    "07_spice_simulation": "Schematic/SPICE simulation projects (ngspice models, simulator demos); some have no PCB by design.",
+    "08_thermal_power": "Thermal and high-power design studies: board heat-sinking, FEM/thermal examples, power stages.",
+    "09_altium_binary_corpus": "Pre-existing Altium PcbDoc corpus under realworld-test/altium (binary boards collected from many open projects).",
+    "10_hdi_flex": "HDI (microvia/blind-buried), flex and rigid-flex constructions.",
+    "11_multi_format": "Multi-format interchange: the same designs as Altium binary/ASCII, Allegro, ODB++, IPC-2581 and EDIF.",
+    "12_touch_support": "Capacitive-touch boards: touch controllers (MPR121, CAP1188, AT42QT-series) and touch sensor breakouts/pads.",
+    "13_multiboard_connected": "Multi-board projects joined by pin headers, mezzanine/stack connectors or cabled (FFC/FPC) board sets.",
+}
+
+STAGE_DESC = {
+    "S0": "S0 micro: single-component/button/LED-class, 1-layer or a handful of parts.",
+    "S1": "S1 simple: 2-layer through-hole or minimal SMD, tens of parts.",
+    "S2": "S2 entry SMD: 2-layer SMD breakout/module.",
+    "S3": "S3 MCU/radio: 4-layer microcontroller, wireless or small BGA designs.",
+    "S4": "S4 dense 4-layer: dense analog/RF/power 4-layer boards.",
+    "S5": "S5 FPGA/SoC 6-layer: 6-layer FPGA or SoC boards, DDR3-class interfaces.",
+    "S6": "S6 high-density: 8-layer HDI or FPGA+DDR4-class designs.",
+    "S7": "S7 computer-class: 8-layer+ SBC/SoC/DDR5/server-ish boards.",
+    "S8": "S8 extreme construction: flex/rigid-flex, blind+buried via, 12+ layer or panelized boards.",
+}
+
+
+def project_key(r):
+    parts = Path(r["path"]).parts
+    if len(parts) > 4 and parts[2] == "downloads":
+        return "/".join(parts[:5])  # examples/corpus/downloads/<cat>/<project>
+    if parts and parts[0] == "examples":
+        return "/".join(parts[:4])
+    return "/".join(parts[:-1])  # realworld-test project directory
+
+
+def upstream_blurb(project_dir: Path):
+    for cand in ("README.md", "readme.md", "README"):
+        f = project_dir / cand
+        if f.exists():
+            lines = [ln.strip() for ln in f.read_text(errors="replace").splitlines()
+                     if ln.strip() and not ln.strip().startswith("#")]
+            return " ".join(lines)[:400]
+    return ""
+
+
+def write_category_tree(records, root: Path, repo: Path):
+    """Nested by-category/<category>/<stage>/<project>/ tree, README.md at every
+    level, board files symlinked (never copied/duplicated)."""
+    import os as _os
+    tree = root / "by-category"
+    by_cat = defaultdict(list)
+    for r in records:
+        by_cat[r["category"]].append(r)
+    index = ["# Example corpus by category", "",
+             "Nested view of every transcribed board: "
+             "`<category>/<complexity-stage>/<project>/`, with a README.md describing "
+             "each category, stage folder and project. Board files are symlinks to the "
+             "downloaded projects under `downloads/` (or `realworld-test/` for the "
+             "pre-existing corpora).", ""]
+    for cat in sorted(by_cat):
+        rs = by_cat[cat]
+        stages = Counter(r.get("complexity_stage", "?") for r in rs)
+        cdir = tree / cat
+        cdir.mkdir(parents=True, exist_ok=True)
+        lines = [f"# {cat}", "", CATEGORY_DESC.get(cat, ""), "",
+                 f"Boards: {len(rs)} · stages: " + ", ".join(f"{s}×{n}" for s, n in sorted(stages.items())), "",
+                 "## Projects", ""]
+        projects = defaultdict(list)
+        for r in rs:
+            projects[project_key(r)].append(r)
+        for pk in sorted(projects):
+            prs = projects[pk]
+            lines.append(f"- [{pk}]({pk.split('/')[-1]}/) — {len(prs)} board(s): " +
+                         ", ".join(sorted({r['file'] for r in prs})[:6]))
+        (cdir / "README.md").write_text("\n".join(lines) + "\n")
+        index.append(f"- **{cat}** ({len(rs)} boards) — {CATEGORY_DESC.get(cat, '')}")
+        for stage in sorted(stages):
+            sdir = cdir / stage
+            sdir.mkdir(parents=True, exist_ok=True)
+            srs = [r for r in rs if r.get("complexity_stage") == stage]
+            slines = [f"# {cat} / {stage}", "", STAGE_DESC.get(stage, ""), "",
+                      f"Boards: {len(srs)}", "", "## Boards", ""]
+            for r in srs:
+                slines.append(f"- `{r['path']}` — {r.get('copper_layers') or '?'}L, "
+                              f"{r.get('footprints', '?')} fp, [{', '.join(r['stages']) or 'pcb-only'}], "
+                              f"construction: {', '.join(r.get('construction', [])) or '-'}")
+            (sdir / "README.md").write_text("\n".join(slines) + "\n")
+        # per-project READMEs (one per distinct project, under its dominant stage folder)
+        for pk, prs in sorted(projects.items()):
+            dom_stage = Counter(r.get("complexity_stage", "?") for r in prs).most_common(1)[0][0]
+            pdir = cdir / dom_stage / pk.split("/")[-1]
+            pdir.mkdir(parents=True, exist_ok=True)
+            proj_path = repo / pk
+            blurb = upstream_blurb(proj_path) if proj_path.is_dir() else ""
+            lic = ""
+            for cand in sorted(proj_path.glob("LICENSE*")) if proj_path.is_dir() else []:
+                try:
+                    lic = cand.read_text(errors="replace").splitlines()[0][:120]; break
+                except Exception:
+                    pass
+            plines = [f"# {pk.split('/')[-1]}", "", f"- project: `{pk}`",
+                      f"- category: `{cat}` · dominant stage: {dom_stage}",
+                      f"- boards: {len(prs)} · formats: {', '.join(sorted({r.get('format', 'kicad') for r in prs}))}",
+                      f"- testing stages covered: {', '.join(sorted({s for r in prs for s in r['stages']})) or '(board files only)'}"]
+            if lic:
+                plines.append(f"- licence (upstream file, first line): {lic}")
+            if blurb:
+                plines += ["", "## Upstream description", "", blurb]
+            plines += ["", "## Boards", ""]
+            for r in prs:
+                tgt = repo / r["path"]
+                link = pdir / r["file"]
+                try:
+                    if not link.exists() and not link.is_symlink():
+                        link.symlink_to(_os.path.relpath(tgt, pdir))
+                except OSError:
+                    pass
+                plines.append(f"- `{r['file']}` — [{r.get('complexity_stage')}] "
+                              f"{r.get('copper_layers') or '?'}L, {r.get('footprints', '?')} fp, "
+                              f"{r.get('pads', '?')} pads, [{', '.join(r['stages']) or 'pcb-only'}] "
+                              f"→ symlink to `{r['path']}`")
+            (pdir / "README.md").write_text("\n".join(plines) + "\n")
+            # also drop a generated description into the downloaded project folder itself
+            if proj_path.is_dir() and "downloads" in pk:
+                (proj_path / "CORPUS_DESCRIPTION.md").write_text("\n".join(plines) + "\n")
+    (tree / "README.md").write_text("\n".join(index) + "\n")
+    # category READMEs inside the download tree itself
+    dl = root / "downloads"
+    if dl.is_dir():
+        for cat_dir in sorted(p for p in dl.iterdir() if p.is_dir() and re.match(r"\d\d_", p.name)):
+            rs = by_cat.get({"07_spice": "07_spice_simulation"}.get(cat_dir.name, cat_dir.name), [])
+            (cat_dir / "README.md").write_text(
+                f"# {cat_dir.name}\n\n{CATEGORY_DESC.get(cat_dir.name, '')}\n\n"
+                f"Downloaded projects live in subdirectories here (one per upstream repo). "
+                f"Transcribed boards in this category: {len(rs)}. "
+                f"See ../../by-category/{cat_dir.name}/README.md and ../../CATALOG.md.\n")
+    return tree
 
 
 def main():
@@ -218,7 +366,7 @@ def main():
         if not base.exists():
             continue
         for p in sorted(base.rglob("*")):
-            if p.is_dir() or ".git" in p.parts:
+            if p.is_dir() or ".git" in p.parts or "_src" in p.parts:
                 continue
             ext = p.suffix.lower()
             is_board = ext == ".kicad_pcb" or p.name.lower().endswith(".pcbdoc") or ext == ".brd"
@@ -251,20 +399,115 @@ def main():
                 rec.update(parse_binary_board(p))
                 rec["copper_layers"] = 0
                 rec["documented_as"] = altium_docs.get(p.name, "")
-            rec["category"] = categorize(p, rec, forced)
+            rec["category"] = {"07_spice": "07_spice_simulation"}.get(forced, categorize(p, rec, forced))
             rec["complexity_stage"] = complexity_stage(rec, p)
             kw = str(p).lower()
+            if forced and forced in kw:  # category folder name must not self-tag (e.g. 10_hdi_flex -> "hdi")
+                kw = kw.split(forced, 1)[1] if forced in kw else kw
             rec["construction"] = [t for t, keys in (
-                ("flex-rigidflex", ("flex",)), ("hdi", ("hdi", "microvia", "micro-via")),
+                ("flex-rigidflex", ("flex", "ffc", "fpc")), ("hdi", ("hdi", "microvia", "micro-via")),
                 ("blind-buried", ("blind", "buried")), ("bga", ("bga", "fpga")),
                 ("panelized", ("panel",)), ("high-current-power", ("buck", "psu", "bms", "pdb", "heater")),
+                ("touch-capacitive", ("touch", "capacitive", "mpr121", "cap1188", "qt1010", "qt1070", "mtch6102")),
+                ("pin-header-stack", ("stack", "mezzanine", "shield", "featherwing")),
+                ("cabled-boards", ("cable", "ffc", "fpc")),
             ) if any(k in kw for k in keys)]
+            if feats.get("touch") and "touch-capacitive" not in rec["construction"]:
+                rec["construction"].append("touch-capacitive")
+            # multi-board set: climb to the project root (dir with .kicad_pro/.PrjPcb);
+            # for fetched clones the project root is downloads/<cat>/<project>
+            sroot = proj
+            if "downloads" in p.parts:
+                di = p.parts.index("downloads")
+                sroot = Path(*p.parts[:di + 3])
+            _climb = range(3) if "downloads" not in p.parts else range(0)
+            for _ in _climb:
+                if any(sroot.glob("*.kicad_pro")) or any(sroot.glob("*.PrjPcb")) or any(sroot.glob("*.PrjPCB")) or any(sroot.glob("*.epro")):
+                    break
+                if sroot.parent == sroot:
+                    break
+                sroot = sroot.parent
+            rec["_set"] = str(sroot.relative_to(repo)) if sroot.is_relative_to(repo) else str(sroot)
+            # README/docs at the project root often state the interconnection
+            # (FFC/FPC cable, pin-header stack, flex construction) better than paths do.
+            hint_text = ""
+            if "downloads" in p.parts:  # hints only for fetched projects, not flat corpora
+                for md in list(sroot.glob("*.md")) + list(sroot.glob("*.txt"))[:2]:
+                    try:
+                        hint_text += md.read_text(errors="replace")[:60_000].lower() + "\n"
+                    except OSError:
+                        pass
+            for tag, pat in (("flex-rigidflex", r"(flex(ible)? (pcb|circuit|board|substrate)|rigid[- ]flex|\bffc\b|\bfpc\b)"),
+                             ("cabled-boards", r"\b(ffc|fpc|cable|cabled)\b"),
+                             ("pin-header-stack", r"pin[- ]headers?|mezzanine|daughter ?boards?|stackable|stacks? (on|onto|above)")):
+                # NOTE: no touch hint here - touch is per-board (path/feats), not project-wide
+                if re.search(pat, hint_text) and tag not in rec["construction"]:
+                    rec["construction"].append(tag)
             rec["features"] = feats
             rec["stages"] = stages(rec, feats)
             if feats["thermal"] and rec["category"] not in ("07_spice_simulation",):
                 # thermal evidence upgrades the stage tag, not the folder category
                 pass
             records.append(rec)
+
+    # Interchange formats that are not board files: ODB++ job archives (zip),
+    # IPC-2581 XML and EDIF netlists/schematics (agni-samples cadence/odb trees).
+    import zipfile
+    if downloads.exists():
+        for p in sorted(downloads.rglob("*")):
+            if p.is_dir() or ".git" in p.parts or "_src" in p.parts:
+                continue
+            low = str(p).lower()
+            is_odb = p.suffix == ".zip" and "/odb" in low.replace("\\", "/")
+            is_ipc = "ipc2581" in low or "ipc-2581" in low
+            is_edif = p.suffix in (".edf", ".edn", ".edif")
+            if not (is_odb or is_ipc or is_edif):
+                continue
+            rec = {"path": str(p.relative_to(repo)), "source_tree": "downloads",
+                   "file": p.name, "bytes": p.stat().st_size, "sha256": sha1_of(p)[:16],
+                   "project": p.parent.name, "copper_layers": 0, "cu_layers": [],
+                   "format": "odb++" if is_odb else "ipc-2581" if is_ipc else "edif"}
+            if is_odb:
+                try:
+                    names = zipfile.ZipFile(p).namelist()
+                    layers = sorted({re.sub(r"\.(top|bot)$|_.*$", "", Path(n).name)
+                                     for n in names if "/layers/" in n.replace("\\", "/")})
+                    rec["copper_layers"] = len(layers); rec["cu_layers"] = layers[:24]
+                    rec["odb_entries"] = len(names)
+                except zipfile.BadZipFile:
+                    pass
+            forced = next((x for x in p.parts if re.match(r"\d\d_", x)), "11_multi_format")
+            rec["category"] = forced
+            rec["complexity_stage"] = complexity_stage(rec, p)
+            rec["construction"] = []
+            rec["features"] = project_features(p.parent)
+            rec["stages"] = stages(rec, rec["features"])
+            records.append(rec)
+
+    for r in records:
+        r.pop("_set", None)
+    # multi-board sets: boards sharing a downloaded project folder (or a
+    # realworld project directory) form one connected multi-board project
+    grp = {}
+    for r in records:
+        parts = Path(r["path"]).parts
+        if len(parts) > 4 and parts[2] == "downloads":
+            key = "/".join(parts[:5])  # examples/corpus/downloads/<cat>/<project>
+        elif parts[0] == "examples":
+            key = "/".join(parts[:4])
+        else:
+            key = "/".join(parts[:-1])
+        r["_grp"] = key
+        grp.setdefault(key, []).append(str(Path(r["path"]).parent))
+    for r in records:
+        # a connected set = one project folder with boards in distinct subdirectories
+        # AND an interconnection signal (header stack / cable / flex / category 13);
+        # a flat corpus directory of unrelated boards does not count
+        linked = (r["category"] == "13_multiboard_connected" or
+                  bool(set(r["construction"]) & {"pin-header-stack", "cabled-boards", "flex-rigidflex"}))
+        if linked and len(set(grp[r["_grp"]])) >= 2 and "multi-board-set" not in r["construction"]:
+            r["construction"].append("multi-board-set")
+        r.pop("_grp", None)
 
     records.sort(key=lambda r: (r["category"], r["path"]))
     root.mkdir(parents=True, exist_ok=True)
@@ -315,6 +558,8 @@ def main():
     docs.parent.mkdir(parents=True, exist_ok=True)
     docs.write_text("\n".join(md))
     (root / "CATALOG.md").write_text("\n".join(md))
+    tree = write_category_tree(records, root, repo)
+    print(f"category tree: {tree}")
     print(f"transcribed {len(records)} boards")
     for c, n in sorted(total.items()):
         print(f"  {c}: {n}")

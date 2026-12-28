@@ -355,6 +355,17 @@ impl Oxide {
                     window: Some(window),
                 })
             }
+            // D2: Direct Altium muscle-memory bindings for ERC (F8) and DRC (F9).
+            keyboard::Key::Named(keyboard::key::Named::F8) => {
+                Claim::Consume(Message::Dock(crate::dock::DockMessage::Panel(
+                    crate::panels::PanelMsg::RunErc,
+                )))
+            }
+            keyboard::Key::Named(keyboard::key::Named::F9) => {
+                Claim::Consume(Message::Dock(crate::dock::DockMessage::Panel(
+                    crate::panels::PanelMsg::RunDrc,
+                )))
+            }
             _ => Claim::Pass,
         }
     }
@@ -363,9 +374,20 @@ impl Oxide {
     /// open. Stays hardcoded because it depends on which modal is open —
     /// app state, not the keymap profile.
     fn claim_shortcuts_sheet(&self, target: InputTarget, event: &keyboard::Event) -> Claim {
-        let keyboard::Event::KeyPressed { key, .. } = event else {
+        let keyboard::Event::KeyPressed { key, modifiers, .. } = event else {
             return Claim::Pass;
         };
+        // D2: Altium `L` opens the View Configuration panel when on a PCB tab.
+        if !modifiers.command()
+            && !modifiers.control()
+            && !modifiers.alt()
+            && matches!(key.as_ref(), keyboard::Key::Character(c) if c.eq_ignore_ascii_case("l"))
+            && self.has_active_pcb()
+        {
+            return Claim::Consume(Message::Overlay(OverlayMsg::OpenPanel(
+                crate::panels::PanelKind::ViewConfig,
+            )));
+        }
         if !matches!(key.as_ref(), keyboard::Key::Named(keyboard::key::Named::F1)) {
             return Claim::Pass;
         }

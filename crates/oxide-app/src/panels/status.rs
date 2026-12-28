@@ -173,11 +173,8 @@ pub fn view_erc<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                             .color(theme_ext::text_secondary(&ctx.tokens)),
                         Space::new().width(6).height(Length::Shrink),
                         text(format!(
-                            "{}  ({:.2}, {:.2})  {}",
-                            v.sheet_name,
-                            v.world_x,
-                            v.world_y,
-                            v.sheet_path.display()
+                            "{}  ({:.2}, {:.2})",
+                            v.sheet_name, v.world_x, v.world_y,
                         ))
                         .size(9)
                         .color(theme_ext::text_secondary(&ctx.tokens)),

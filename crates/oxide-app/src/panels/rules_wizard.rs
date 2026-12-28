@@ -33,9 +33,9 @@ pub fn view_rules_wizard<'a>(
         RuleCategory::Smt,
         RuleCategory::SignalIntegrity,
     ];
-    let mut cat_row = row![].spacing(4);
+    let mut cat_buttons: Vec<Element<'a, PanelMsg>> = Vec::with_capacity(categories.len());
     for cat in categories {
-        cat_row = cat_row.push(
+        cat_buttons.push(
             button(
                 text(format!("{cat:?}"))
                     .size(dna::TEXT_XS)
@@ -58,10 +58,15 @@ pub fn view_rules_wizard<'a>(
                     radius: 2.0.into(),
                 },
                 ..Default::default()
-            }),
+            })
+            .into(),
         );
     }
-    col = col.push(cat_row);
+    col = col.push(
+        iced_aw::Wrap::with_elements(cat_buttons)
+            .spacing(4.0)
+            .line_spacing(4.0),
+    );
 
     for rule in rules {
         col = col.push(
