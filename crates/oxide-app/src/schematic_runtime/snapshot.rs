@@ -779,16 +779,40 @@ pub(super) fn build_renderer_snapshot(
     }
 
     // Sheet frame, zone grid (1-6, A-D), and bottom-right title block.
-    super::sheet_frame::emit_sheet_frame(
-        &snapshot.paper_size,
-        &snapshot.title_block,
-        to_rgba(to_iced(&colors.body)),
-        to_rgba(to_iced(&colors.body_fill)),
-        to_rgba(to_iced(&colors.value)),
-        &mut wires,
-        &mut polygons,
-        &mut parameter_texts,
-    );
+    // Skip Oxide's synthetic frame when an imported sheet (e.g. Altium `.SchDoc`)
+    // already carries its own full-size border polygon/drawing (> 180 mm wide)
+    // to prevent double nested sheet frames (`S01`, `S03`, `LcdKey2V1`).
+    let has_imported_border = polygons.iter().any(|p| {
+        if p.vertices.len() < 4 {
+            return false;
+        }
+        let (mut mn_x, mut mx_x) = (f32::INFINITY, f32::NEG_INFINITY);
+        let (mut mn_y, mut mx_y) = (f32::INFINITY, f32::NEG_INFINITY);
+        for v in &p.vertices {
+            mn_x = mn_x.min(v[0]);
+            mx_x = mx_x.max(v[0]);
+            mn_y = mn_y.min(v[1]);
+            mx_y = mx_y.max(v[1]);
+        }
+        (mx_x - mn_x) > 180.0 && (mx_y - mn_y) > 120.0
+    }) || snapshot.drawings.iter().any(|d| match d {
+        oxide_types::schematic::SchDrawing::Rect { start, end, .. } => {
+            (end.x - start.x).abs() > 180.0 && (end.y - start.y).abs() > 120.0
+        }
+        _ => false,
+    });
+    if !has_imported_border {
+        super::sheet_frame::emit_sheet_frame(
+            &snapshot.paper_size,
+            &snapshot.title_block,
+            to_rgba(to_iced(&colors.body)),
+            to_rgba(to_iced(&colors.body_fill)),
+            to_rgba(to_iced(&colors.value)),
+            &mut wires,
+            &mut polygons,
+            &mut parameter_texts,
+        );
+    }
 
     RendererSnapshot {
         wires,

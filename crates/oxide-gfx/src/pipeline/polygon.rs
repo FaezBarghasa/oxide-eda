@@ -59,45 +59,50 @@ pub(crate) fn triangulate_polygons(polygons: &[GpuPolygon]) -> Vec<PolygonVertex
 /// best-effort rather than drawing nothing.
 fn append_fill(vertices: &mut Vec<PolygonVertex>, polygon: &GpuPolygon) {
     let points = &polygon.vertices;
-    let points_2d: Vec<oxide_sketch::geom::Point2> = points
+    // Strip consecutive duplicate vertices (including a redundant closing
+    // vertex equal to `points[0]`) so `ear_clip` handles KiCad
+    // `(filled_polygon ...)` contours cleanly.
+    let mut clean_pts: Vec<[f32; 2]> = Vec::with_capacity(points.len());
+    for &p in points {
+        if let Some(prev) = clean_pts.last()
+            && (p[0] - prev[0]).abs() < 1e-4
+            && (p[1] - prev[1]).abs() < 1e-4
+        {
+            continue;
+        }
+        clean_pts.push(p);
+    }
+    if let (Some(first), Some(last)) = (clean_pts.first(), clean_pts.last())
+        && clean_pts.len() > 2
+        && (first[0] - last[0]).abs() < 1e-4
+        && (first[1] - last[1]).abs() < 1e-4
+    {
+        clean_pts.pop();
+    }
+    if clean_pts.len() < 3 {
+        return;
+    }
+
+    let points_2d: Vec<oxide_sketch::geom::Point2> = clean_pts
         .iter()
         .map(|p| oxide_sketch::geom::Point2::new(p[0] as f64, p[1] as f64))
         .collect();
     let triangles = oxide_sketch::geom::ear_clip(&points_2d);
 
     if triangles.is_empty() {
-        append_fan_fill(vertices, points, polygon.fill_color);
+        // Never emit a convex triangle fan for a failed concave/holey contour:
+        // fanning from `points[0]` paints giant diagonal streaks across the
+        // board (as observed on Easyduino_ESP32's copper pour in `eval_v7`).
         return;
     }
 
     for [a, b, c] in triangles {
         for idx in [a, b, c] {
             vertices.push(PolygonVertex {
-                position: points[idx],
+                position: clean_pts[idx],
                 color: polygon.fill_color,
             });
         }
-    }
-}
-
-/// Triangle-fan fill from the first vertex — exact for convex contours only.
-/// Used as the [`append_fill`] fallback when `ear_clip` can't triangulate the
-/// contour at all.
-fn append_fan_fill(vertices: &mut Vec<PolygonVertex>, points: &[[f32; 2]], fill_color: [f32; 4]) {
-    let origin = points[0];
-    for idx in 1..(points.len() - 1) {
-        vertices.push(PolygonVertex {
-            position: origin,
-            color: fill_color,
-        });
-        vertices.push(PolygonVertex {
-            position: points[idx],
-            color: fill_color,
-        });
-        vertices.push(PolygonVertex {
-            position: points[idx + 1],
-            color: fill_color,
-        });
     }
 }
 

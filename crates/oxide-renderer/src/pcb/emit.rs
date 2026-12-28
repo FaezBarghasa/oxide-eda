@@ -243,7 +243,9 @@ pub(super) fn mm_with_floor(value: f64, fallback: f64, floor: f64) -> f32 {
 }
 
 pub(super) fn rotate_local(point: [f32; 2], rotation_deg: f32) -> [f32; 2] {
-    let angle = rotation_deg.to_radians();
+    // KiCad PCB coordinates are Y-down with positive rotation CCW, so rotating
+    // a footprint-local offset into world space negates the angle.
+    let angle = (-rotation_deg).to_radians();
     let cos_a = angle.cos();
     let sin_a = angle.sin();
 

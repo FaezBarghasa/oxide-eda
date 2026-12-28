@@ -466,7 +466,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 let mut min_y = f64::MAX;
                 let mut max_x = f64::MIN;
                 let mut max_y = f64::MIN;
-                let a = fp.rotation.to_radians();
+                let a = (-fp.rotation).to_radians();
                 let (cos_a, sin_a) = (a.cos(), a.sin());
                 for pad in &fp.pads {
                     let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;

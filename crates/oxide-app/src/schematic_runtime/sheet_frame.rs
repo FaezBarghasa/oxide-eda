@@ -120,10 +120,9 @@ pub(crate) fn emit_sheet_frame(
         }
     }
 
-    // Bottom-right title block.
-    if title_block.is_empty() {
-        return;
-    }
+    // Bottom-right title block — always drawn on sheets using Oxide's frame
+    // (even when `title_block` has no explicit entries, matching KiCad's
+    // standard sheet footer).
     let bw = 88.0_f32;
     let bh = 22.0_f32;
     let x0 = pw - m_in - bw;
@@ -135,41 +134,48 @@ pub(crate) fn emit_sheet_frame(
         stroke_width_mm: frame_w,
     });
     line(wire_lines, [x0, y0 + 10.5], [x0 + bw, y0 + 10.5], thin_w);
-    let title = title_block.get("title").map(String::as_str).unwrap_or("");
+    let title = title_block
+        .get("title")
+        .map(String::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Untitled Schematic");
     let rev = title_block.get("rev").map(String::as_str).unwrap_or("");
     let date = title_block.get("date").map(String::as_str).unwrap_or("");
     let company = title_block.get("company").map(String::as_str).unwrap_or("");
-    if !title.is_empty() {
-        texts.push(TextInput {
-            content: title.to_string(),
-            position: [x0 + 3.0, y0 + 4.2],
-            size_mm: 2.2,
-            color: border_rgba,
-            bold: true,
-            italic: false,
-            rotation_rad: 0.0,
-            h_align: HAlign::Left,
-            v_align: VAlign::Top,
-        });
+    texts.push(TextInput {
+        content: title.to_string(),
+        position: [x0 + 3.0, y0 + 4.2],
+        size_mm: 2.2,
+        color: border_rgba,
+        bold: true,
+        italic: false,
+        rotation_rad: 0.0,
+        h_align: HAlign::Left,
+        v_align: VAlign::Top,
+    });
+    let mut meta_parts = Vec::new();
+    meta_parts.push(format!("Size: {paper_size}"));
+    if !company.is_empty() {
+        meta_parts.push(company.to_string());
     }
-    let meta = [company, rev, date]
-        .into_iter()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("  •  ");
-    if !meta.is_empty() {
-        texts.push(TextInput {
-            content: meta,
-            position: [x0 + 3.0, y0 + 13.5],
-            size_mm: 1.4,
-            color: meta_rgba,
-            bold: false,
-            italic: false,
-            rotation_rad: 0.0,
-            h_align: HAlign::Left,
-            v_align: VAlign::Top,
-        });
+    if !rev.is_empty() {
+        meta_parts.push(format!("Rev: {rev}"));
     }
+    if !date.is_empty() {
+        meta_parts.push(date.to_string());
+    }
+    let meta = meta_parts.join("  •  ");
+    texts.push(TextInput {
+        content: meta,
+        position: [x0 + 3.0, y0 + 13.5],
+        size_mm: 1.4,
+        color: meta_rgba,
+        bold: false,
+        italic: false,
+        rotation_rad: 0.0,
+        h_align: HAlign::Left,
+        v_align: VAlign::Top,
+    });
 }
 
 /// Strip KiCad active-low overbar markup (`~{RESET}` → `RESET`, `/CS` → `CS`)

@@ -699,12 +699,47 @@ pub fn board_mid_drc_collisions(
 ) -> std::collections::HashSet<String> {
     let mut bodies = Vec::new();
     for fp in &board.footprints {
+        // Skip carrier/module/shield-can footprints whose pad bbox encloses
+        // >= 2 other footprints (or high-aspect > 6.0 enclosing >= 1) so
+        // internal passives placed inside a module like ESP32-WROOM never
+        // trigger false red collision monoliths in 3D MID DRC.
+        if !fp.pads.is_empty() {
+            let a = (-fp.rotation).to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
+            let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
+                (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+            for pad in &fp.pads {
+                let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                mn_x = mn_x.min(wx);
+                mn_y = mn_y.min(wy);
+                mx_x = mx_x.max(wx);
+                mx_y = mx_y.max(wy);
+            }
+            let bw = (mx_x - mn_x).max(0.01);
+            let bh = (mx_y - mn_y).max(0.01);
+            let aspect = bw.max(bh) / bw.min(bh);
+            let enclosed = board
+                .footprints
+                .iter()
+                .filter(|other| {
+                    other.uuid != fp.uuid
+                        && other.position.x > mn_x
+                        && other.position.x < mx_x
+                        && other.position.y > mn_y
+                        && other.position.y < mx_y
+                })
+                .count();
+            if enclosed >= 2 || (aspect > 6.0 && enclosed >= 1) {
+                continue;
+            }
+        }
         let (body_w, body_h) = if !fp.pads.is_empty() {
             let mut min_x = f64::MAX;
             let mut min_y = f64::MAX;
             let mut max_x = f64::MIN;
             let mut max_y = f64::MIN;
-            let a = fp.rotation.to_radians();
+            let a = (-fp.rotation).to_radians();
             let (cos_a, sin_a) = (a.cos(), a.sin());
             for pad in &fp.pads {
                 let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;

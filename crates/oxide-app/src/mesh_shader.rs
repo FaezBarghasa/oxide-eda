@@ -288,13 +288,7 @@ impl shader::Primitive for MeshPrimitive {
                 // (and the badge above it is a later stack layer); the
                 // mesh composites over what is already there.
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        // Linear-space neutral studio slate (#1E232A).
-                        r: 0.013,
-                        g: 0.017,
-                        b: 0.023,
-                        a: 1.0,
-                    }),
+                    load: wgpu::LoadOp::Load,
                     store: wgpu::StoreOp::Store,
                 },
             })],
