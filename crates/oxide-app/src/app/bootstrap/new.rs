@@ -548,6 +548,7 @@ impl Oxide {
         // winit confirms the window is mapped.
         let (main_id, open_task) = iced::window::open(iced::window::Settings {
             size: iced::Size::new(1400.0, 900.0),
+            maximized: true,
             icon: super::bundled_window_icon(),
             // Borderless main window: the custom chrome in
             // `Oxide::view_main_window_chrome` supplies wordmark +

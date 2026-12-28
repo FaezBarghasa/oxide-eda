@@ -13,11 +13,19 @@ const ROBOTO_REGULAR: &[u8] = include_bytes!("../assets/fonts/Roboto-Regular.ttf
 const ROBOTO_BOLD: &[u8] = include_bytes!("../assets/fonts/Roboto-Bold.ttf");
 
 fn main() -> iced::Result {
-    if std::env::args()
-        .skip(1)
-        .any(|a| a == "--version" || a == "-V")
-    {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("oxide {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!(
+            "oxide {} — AI-first electronics design automation\n\n\
+             USAGE:\n    oxide [OPTIONS] [FILE...]\n\n\
+             OPTIONS:\n    -V, --version    Print version and exit\n    -h, --help       Print help and exit\n\n\
+             SUPPORTED FILES:\n    .oxprj, .oxsch, .oxpcb, .snxprj, .kicad_pro, .kicad_sch, .kicad_pcb, .PrjPCB, .SchDoc, .PcbDoc",
+            env!("CARGO_PKG_VERSION")
+        );
         return Ok(());
     }
 

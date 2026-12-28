@@ -139,13 +139,25 @@ impl Log for OxideLogger {
         {
             return;
         }
-        let (code, message) = summarize_record(record.target(), &rendered);
-        push_entry(DiagnosticEntry {
-            id: NEXT_ENTRY_ID.fetch_add(1, Ordering::Relaxed),
-            level: DiagnosticLevel::from(record.level()),
-            code,
-            message,
-        });
+        let target = record.target();
+        let is_dep_chatter = !target.starts_with("oxide")
+            && (target.starts_with("wgpu")
+                || target.starts_with("naga")
+                || target.starts_with("iced_")
+                || target.starts_with("winit")
+                || target.starts_with("calloop")
+                || target.starts_with("sctk")
+                || target.starts_with("smithay")
+                || target.starts_with("cosmic_text"));
+        if !(is_dep_chatter && record.level() >= Level::Warn) {
+            let (code, message) = summarize_record(target, &rendered);
+            push_entry(DiagnosticEntry {
+                id: NEXT_ENTRY_ID.fetch_add(1, Ordering::Relaxed),
+                level: DiagnosticLevel::from(record.level()),
+                code,
+                message,
+            });
+        }
 
         eprintln!("[{}] {rendered}", record.level());
     }

@@ -28,6 +28,10 @@ impl Oxide {
             }
             Err(error) => {
                 crate::diagnostics::log_error("Failed to open document path", &error);
+                self.document_state
+                    .dock
+                    .focus_panel(crate::panels::PanelId::Messages);
+                self.refresh_panel_ctx();
                 iced::Task::none()
             }
         }
@@ -156,6 +160,33 @@ impl Oxide {
             .unwrap_or("")
             .to_ascii_lowercase();
         let task = match ext.as_str() {
+            // `.kicad_pro` MUST precede `ends_with("_pro")`, otherwise
+            // `ends_with("_pro")` swallows it and routes it to the native
+            // `.oxprj` parser.
+            "kicad_pro" => {
+                let stem = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Project")
+                    .to_string();
+                let dir = path.parent().unwrap_or(std::path::Path::new("."));
+                let mut tasks = Vec::new();
+                let sch_path = dir.join(format!("{stem}.kicad_sch"));
+                let pcb_path = dir.join(format!("{stem}.kicad_pcb"));
+                if sch_path.exists() {
+                    tasks.push(self.open_schematic_file(sch_path)?);
+                }
+                if pcb_path.exists() {
+                    tasks.push(self.open_pcb_file(pcb_path)?);
+                }
+                if tasks.is_empty() {
+                    anyhow::bail!(
+                        "no matching .kicad_sch or .kicad_pcb found next to {}",
+                        path.display()
+                    );
+                }
+                iced::Task::batch(tasks)
+            }
             // Returns the project's cold `.snxlib` mount preparations
             // (#99 part 2c) — must be propagated, not dropped. Dropping
             // it leaves every library recorded as pending and never
@@ -193,30 +224,6 @@ impl Oxide {
             // (or activates it if a tab for the same library is
             // already open).
             "snxlib" => self.handle_open_library_browser(path),
-            "kicad_pro" => {
-                let stem = path
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("Project")
-                    .to_string();
-                let dir = path.parent().unwrap_or(std::path::Path::new("."));
-                let mut tasks = Vec::new();
-                let sch_path = dir.join(format!("{stem}.kicad_sch"));
-                let pcb_path = dir.join(format!("{stem}.kicad_pcb"));
-                if sch_path.exists() {
-                    tasks.push(self.open_schematic_file(sch_path)?);
-                }
-                if pcb_path.exists() {
-                    tasks.push(self.open_pcb_file(pcb_path)?);
-                }
-                if tasks.is_empty() {
-                    anyhow::bail!(
-                        "no matching .kicad_sch or .kicad_pcb found next to {}",
-                        path.display()
-                    );
-                }
-                iced::Task::batch(tasks)
-            }
             // 1-Click Altium Designer Importer (Component 3)
             "schdoc" | "pcbdoc" | "schlib" | "pcblib" | "intlib" | "prjpcb" => {
                 self.open_altium_file(path)?

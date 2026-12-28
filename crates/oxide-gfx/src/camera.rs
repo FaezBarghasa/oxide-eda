@@ -93,7 +93,9 @@ impl CameraUniform {
             1.0
         };
 
-        let view = glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Y);
+        // Board geometry (board_mesh) and Camera3d::eye() are Z-up (component
+        // heights along +Z, XY board plane).
+        let view = glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Z);
         let proj = glam::camera::rh::proj::opengl::perspective(fov_rad, aspect, 0.01, 10_000.0);
         let view_proj = proj * view;
 
@@ -166,5 +168,39 @@ impl CameraGpu {
 
     pub fn bind_group(&self) -> &wgpu::BindGroup {
         &self.bind_group
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn perspective_z_up_places_board_horizontal() {
+        let target = glam::Vec3::ZERO;
+        let pitch = 0.615f32;
+        let yaw = std::f32::consts::FRAC_PI_4;
+        let dist = 100.0f32;
+        let eye = glam::Vec3::new(
+            pitch.cos() * yaw.cos() * dist,
+            pitch.cos() * yaw.sin() * dist,
+            pitch.sin() * dist,
+        );
+        let cam = CameraUniform::perspective([1600.0, 1000.0], eye, target, 40.0f32.to_radians());
+        let vp = glam::Mat4::from_cols_array_2d(&cam.view_proj);
+        let project = |p: glam::Vec3| {
+            let v = vp * p.extend(1.0);
+            v.truncate() / v.w
+        };
+        let origin = project(glam::Vec3::ZERO);
+        let plus_z = project(glam::Vec3::new(0.0, 0.0, 5.0));
+        assert!(
+            plus_z.y > origin.y,
+            "+Z must project above origin (Z-up PCB orientation): origin={origin:?} plus_z={plus_z:?}"
+        );
+        assert!(
+            (plus_z.x - origin.x).abs() < 0.01,
+            "+Z must stay vertically aligned with origin: origin={origin:?} plus_z={plus_z:?}"
+        );
     }
 }

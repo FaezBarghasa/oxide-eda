@@ -3,10 +3,13 @@
 
 use iced::widget::canvas;
 use iced::{Color, Rectangle};
+use oxide_gfx::primitive::circle::Circle as GfxCircle;
+use oxide_gfx::primitive::line::LineSegment;
+use oxide_gfx::primitive::polygon::GpuPolygon;
+use oxide_gfx::scene::{CPU_PCB_DRAW_ORDER, Scene, SceneBucket};
 use oxide_renderer::pcb::PcbSnapshot;
-use oxide_renderer::scene::{CircleItem, LineItem, PolygonItem, Scene, SceneBucket, TextItem};
 
-use crate::camera::Camera;
+use crate::canvas::Camera;
 
 pub(super) fn color_from_rgba(rgba: [f32; 4]) -> Color {
     Color::from_rgba(rgba[0], rgba[1], rgba[2], rgba[3])
@@ -27,7 +30,12 @@ pub(super) fn include_world_point(bounds: &mut Option<(f32, f32, f32, f32)>, x: 
     }
 }
 
-pub(super) fn include_world_span(bounds: &mut Option<(f32, f32, f32, f32)>, x: f32, y: f32, radius: f32) {
+pub(super) fn include_world_span(
+    bounds: &mut Option<(f32, f32, f32, f32)>,
+    x: f32,
+    y: f32,
+    radius: f32,
+) {
     let r = radius.max(0.0);
     include_world_point(bounds, x - r, y - r);
     include_world_point(bounds, x + r, y + r);
@@ -311,7 +319,12 @@ pub(super) fn draw_texts(
     }
 }
 
-pub(super) fn draw_scene(frame: &mut canvas::Frame, scene: &Scene, camera: &Camera, bounds: Rectangle) {
+pub(super) fn draw_scene(
+    frame: &mut canvas::Frame,
+    scene: &Scene,
+    camera: &Camera,
+    bounds: Rectangle,
+) {
     // Walk the shared `CPU_PCB_DRAW_ORDER` so this CPU path and the GPU
     // `scene_shader` cannot silently drift apart; the `scene::order` parity test
     // diffs the two orders. Main geometry first, then the overlay pass.
@@ -335,4 +348,3 @@ pub(super) fn draw_scene(frame: &mut canvas::Frame, scene: &Scene, camera: &Came
         }
     }
 }
-

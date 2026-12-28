@@ -4,10 +4,8 @@ use iced::event::Event;
 use iced::mouse;
 use iced::widget::canvas;
 use iced::{Color, Rectangle, Renderer, Theme};
-use oxide_gfx::primitive::circle::Circle as GfxCircle;
-use oxide_gfx::primitive::line::LineSegment;
 use oxide_gfx::primitive::polygon::GpuPolygon;
-use oxide_gfx::scene::{CPU_PCB_DRAW_ORDER, DirtyFlags, Scene, SceneBucket};
+use oxide_gfx::scene::{DirtyFlags, Scene};
 use oxide_renderer::pcb::{PcbRenderer, PcbSnapshot};
 use oxide_renderer::schematic::ViewRenderer;
 use oxide_renderer::theme::ResolvedTheme;
@@ -620,10 +618,10 @@ impl PcbCanvas {
     }
 }
 
-use crate::pcb_canvas_draw::{
-    color_from_rgba, draw_scene, mid_drc_cache_key, renderer_snapshot_bounds, world_to_screen,
-};
 pub use crate::pcb_canvas_draw::mid_drc_collisions;
+use crate::pcb_canvas_draw::{
+    draw_scene, mid_drc_cache_key, renderer_snapshot_bounds, world_to_screen,
+};
 
 impl canvas::Program<Message> for PcbCanvas {
     type State = PcbCanvasState;

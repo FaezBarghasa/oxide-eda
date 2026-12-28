@@ -275,6 +275,45 @@ impl Oxide {
     }
 
     pub(crate) fn save_active_document_as(&mut self, path: PathBuf) -> Result<()> {
+        if let Some(tab) = self.document_state.tabs.get(self.document_state.active_tab)
+            && matches!(tab.kind, super::super::super::TabKind::Pcb)
+        {
+            let ext = path
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
+            if matches!(ext.as_str(), "kicad_pcb" | "pcbdoc") {
+                anyhow::bail!(
+                    "Save As writes native '.oxpcb' / '.snxpcb' (use File ▸ Export for '.{ext}')"
+                );
+            }
+            let Some(board) = self.active_pcb().cloned() else {
+                anyhow::bail!("no active PCB board to save");
+            };
+            let text = oxide_types::format::SnxPcb::new(board)
+                .write_string()
+                .context("serialise PCB for Save As")?;
+            oxide_types::atomic_io::atomic_write(&path, text.as_bytes())
+                .with_context(|| format!("write PCB {}", path.display()))?;
+            let old_path = tab.path.clone();
+            if let Some(tab_mut) = self
+                .document_state
+                .tabs
+                .get_mut(self.document_state.active_tab)
+            {
+                tab_mut.path = path.clone();
+                tab_mut.title = path
+                    .file_name()
+                    .map(|f| f.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+            }
+            self.document_state.dirty_paths.remove(&old_path);
+            self.document_state.dirty_paths.remove(&path);
+            self.document_state.active_path = Some(path.clone());
+            crate::diagnostics::log_info(format!("[save-as] Wrote {}", path.display()));
+            self.refresh_panel_ctx();
+            return Ok(());
+        }
         if let Some(result) =
             self.with_active_schematic_session_mut(|session| session.save_as(path.clone()))
         {

@@ -4,6 +4,7 @@ use oxide_types::coord::Unit;
 use super::super::*;
 
 mod clicked;
+mod clicked_helpers;
 mod double_clicked;
 mod layout_drag;
 #[cfg(test)]

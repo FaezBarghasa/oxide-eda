@@ -223,6 +223,7 @@ pub fn view_messages<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             text(format!("level {}", ctx.diagnostics_level))
                 .size(10)
                 .color(theme_ext::text_secondary(&ctx.tokens)),
+            Space::new().width(10).height(Length::Shrink),
         ]
         .align_y(iced::Alignment::Center),
     );

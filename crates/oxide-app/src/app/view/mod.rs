@@ -9,6 +9,7 @@ pub(crate) mod overlay_id;
 pub(crate) mod translate;
 
 mod chrome;
+mod chrome_resize;
 mod context_menu;
 mod modals;
 mod overlays;

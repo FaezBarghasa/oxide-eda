@@ -463,7 +463,7 @@ impl Oxide {
 /// gaps between the fixed extremes for the Distribute ops (which need
 /// ≥3 anchors — with fewer, distribute degrades to no move, the same
 /// guard `align_selected` applies).
-fn axis_targets(
+pub(super) fn axis_targets(
     pairs: &[(uuid::Uuid, f64)],
     op: Option<AlignAxisOp>,
 ) -> Option<std::collections::HashMap<uuid::Uuid, f64>> {
@@ -514,7 +514,7 @@ fn axis_targets(
 
 /// Grow a selection bounding box to include one world point (Phase 2
 /// `zoom_to_selection`). `None` seeds the box at the point itself.
-fn accumulate_bbox(x: f64, y: f64, bbox: &mut Option<(f64, f64, f64, f64)>) {
+pub(super) fn accumulate_bbox(x: f64, y: f64, bbox: &mut Option<(f64, f64, f64, f64)>) {
     *bbox = Some(match *bbox {
         Some((min_x, min_y, max_x, max_y)) => {
             (min_x.min(x), min_y.min(y), max_x.max(x), max_y.max(y))
@@ -527,7 +527,10 @@ fn accumulate_bbox(x: f64, y: f64, bbox: &mut Option<(f64, f64, f64, f64)>) {
 /// grown by `margin` on every side, with a 1 mm minimum extent so a
 /// single-point selection still yields a usable fit target. Same
 /// construction as the Find Similar dialog's Zoom Matching path.
-fn margin_rect(bbox: Option<(f64, f64, f64, f64)>, margin: f64) -> Option<iced::Rectangle> {
+pub(super) fn margin_rect(
+    bbox: Option<(f64, f64, f64, f64)>,
+    margin: f64,
+) -> Option<iced::Rectangle> {
     let (min_x, min_y, max_x, max_y) = bbox?;
     Some(iced::Rectangle::new(
         iced::Point::new((min_x - margin) as f32, (min_y - margin) as f32),

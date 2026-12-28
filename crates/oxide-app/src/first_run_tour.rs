@@ -11,8 +11,6 @@ use crate::app::{Message, OverlayMsg};
 use crate::styles;
 
 const CARD_W: f32 = 360.0;
-const CARD_PAD_RIGHT: f32 = 24.0;
-const CARD_PAD_TOP: f32 = 48.0;
 
 pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
     let text_primary = styles::ti(tokens.text);
@@ -66,12 +64,8 @@ pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
     container(card)
         .width(Length::Fill)
         .height(Length::Fill)
-        .padding(
-            iced::Padding::default()
-                .right(CARD_PAD_RIGHT)
-                .top(CARD_PAD_TOP),
-        )
-        .align_x(iced::alignment::Horizontal::Right)
-        .align_y(iced::alignment::Vertical::Top)
+        .padding(iced::Padding::default().bottom(40.0))
+        .align_x(iced::alignment::Horizontal::Center)
+        .align_y(iced::alignment::Vertical::Bottom)
         .into()
 }

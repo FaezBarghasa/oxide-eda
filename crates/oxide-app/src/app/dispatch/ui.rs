@@ -1,6 +1,7 @@
 use iced::Task;
 
 use super::super::*;
+use super::ui_dialog::{accumulate_bbox, axis_targets, margin_rect};
 
 impl Oxide {
     pub(super) fn dispatch_ui_message(&mut self, message: UiMsg) -> Task<Message> {
@@ -1109,5 +1110,4 @@ impl Oxide {
             iced::Task::none()
         }
     }
-
 }

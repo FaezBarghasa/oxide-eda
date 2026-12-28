@@ -420,6 +420,7 @@ impl MenuColors {
     }
 }
 
+mod alt_menu;
 mod view;
 
 pub use view::alt_menu_entries;
