@@ -92,6 +92,7 @@ fn qfp16() -> Footprint {
             [3.0, 3.0],
             [-3.0, 3.0],
         ])),
+        model_path: None,
     };
     fp
 }
@@ -470,6 +471,7 @@ fn cylinder_fixture() -> Footprint {
         top_color: [0.10, 0.10, 0.35, 1.0],
         side_color: [0.08, 0.08, 0.30, 1.0],
         outline: None,
+        model_path: None,
     };
     fp
 }
@@ -488,6 +490,7 @@ fn dome_fixture() -> Footprint {
         top_color: [0.9, 0.1, 0.1, 0.0], // zero alpha → floored to 0.85
         side_color: [0.8, 0.1, 0.1, 1.0],
         outline: None,
+        model_path: None,
     };
     fp
 }

@@ -45,6 +45,7 @@ fn footprint_json_roundtrip_with_body3d() {
             top_color: [0.10, 0.10, 0.10, 1.0],
             side_color: [0.20, 0.20, 0.20, 1.0],
             outline: None,
+            model_path: None,
         },
         step_attachment: Some(StepAttachment {
             content_hash: "abcdef0123456789".into(),

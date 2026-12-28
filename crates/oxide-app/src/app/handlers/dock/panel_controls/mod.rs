@@ -16,6 +16,9 @@ impl Oxide {
             crate::panels::PageFormatMode::Custom => (ctx.custom_paper_w_mm, ctx.custom_paper_h_mm),
             _ => crate::panels::paper_dimensions(&ctx.paper_size),
         };
+        self.interaction_state.canvas.paper_width_mm = w;
+        self.interaction_state.canvas.paper_height_mm = h;
+        self.interaction_state.canvas.clear_bg_cache();
         self.interaction_state.active_canvas_mut().paper_width_mm = w;
         self.interaction_state.active_canvas_mut().paper_height_mm = h;
         self.interaction_state.active_canvas_mut().clear_bg_cache();

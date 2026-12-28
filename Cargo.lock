@@ -8883,6 +8883,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide-a11y"
+version = "1.5.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "oxide-aeda"
 version = "1.5.0"
 dependencies = [

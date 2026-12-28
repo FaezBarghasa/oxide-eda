@@ -1,0 +1,85 @@
+//! Linux AT-SPI2 D-Bus bridge adapter (`org.a11y.atspi.*`).
+//!
+//! Reads `AT_SPI_BUS_ADDRESS` and degrades to a graceful no-op in headless CI
+//! environments where no accessibility bus is running.
+
+use crate::{A11yBackend, A11yTreeSnapshot};
+
+/// AT-SPI2 D-Bus bridge state holding the latest published semantic snapshot.
+#[derive(Debug, Default)]
+pub struct AtspiBridge {
+    bus_address: Option<String>,
+    enabled: bool,
+    last_snapshot: Option<A11yTreeSnapshot>,
+    publish_count: u64,
+}
+
+impl AtspiBridge {
+    /// Detect `AT_SPI_BUS_ADDRESS` from the current environment.
+    pub fn from_env() -> Self {
+        let bus_address = std::env::var("AT_SPI_BUS_ADDRESS")
+            .ok()
+            .filter(|s| !s.trim().is_empty());
+        let enabled = bus_address.is_some();
+        Self {
+            bus_address,
+            enabled,
+            last_snapshot: None,
+            publish_count: 0,
+        }
+    }
+
+    pub fn bus_address(&self) -> Option<&str> {
+        self.bus_address.as_deref()
+    }
+
+    pub fn last_snapshot(&self) -> Option<&A11yTreeSnapshot> {
+        self.last_snapshot.as_ref()
+    }
+
+    pub fn publish_count(&self) -> u64 {
+        self.publish_count
+    }
+
+    /// Format the current root object path for `org.a11y.atspi.Accessible`.
+    pub fn object_path(node_id: u64) -> String {
+        format!("/org/a11y/atspi/accessible/{node_id}")
+    }
+}
+
+impl A11yBackend for AtspiBridge {
+    fn backend_name(&self) -> &'static str {
+        "linux-atspi2"
+    }
+
+    fn is_active(&self) -> bool {
+        self.enabled
+    }
+
+    fn publish(&mut self, snapshot: &A11yTreeSnapshot) -> Result<(), String> {
+        snapshot.validate().map_err(|e| e.to_string())?;
+        self.last_snapshot = Some(snapshot.clone());
+        self.publish_count += 1;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::build_ide_snapshot;
+
+    #[test]
+    fn atspi_bridge_publishes_validated_snapshots_and_formats_paths() {
+        let mut bridge = AtspiBridge::default();
+        assert_eq!(bridge.backend_name(), "linux-atspi2");
+        assert_eq!(
+            AtspiBridge::object_path(40),
+            "/org/a11y/atspi/accessible/40"
+        );
+        let snap = build_ide_snapshot(1, "Board.oxpcb", &["File"], &["Board.oxpcb"], "Ready");
+        bridge.publish(&snap).expect("publish snapshot");
+        assert_eq!(bridge.publish_count(), 1);
+        assert!(bridge.last_snapshot().is_some());
+    }
+}
