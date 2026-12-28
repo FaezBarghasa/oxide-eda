@@ -62,14 +62,22 @@ fn hundred_step_undo_redo_round_trip() {
         engine.undo().expect("undo");
     }
     assert!(!engine.can_undo(), "history exhausted after 100 undos");
-    assert_eq!(serialise(&engine), initial, "100 undos restore initial state");
+    assert_eq!(
+        serialise(&engine),
+        initial,
+        "100 undos restore initial state"
+    );
 
     for step in 0..100 {
         assert!(engine.can_redo(), "redo {step} must be available");
         engine.redo().expect("redo");
     }
     assert!(!engine.can_redo(), "redo stack exhausted after 100 redos");
-    assert_eq!(serialise(&engine), after_edits, "100 redos restore edited state");
+    assert_eq!(
+        serialise(&engine),
+        after_edits,
+        "100 redos restore edited state"
+    );
     assert_eq!(engine.document().wires.len(), 100);
 }
 
@@ -85,7 +93,9 @@ fn save_refuses_to_overwrite_foreign_schematic_in_place() {
         let foreign = dir.join(name);
         std::fs::write(&foreign, b"FOREIGN-ORIGINAL").unwrap();
         let mut engine = Engine::new(sheet()).expect("engine");
-        let err = engine.save_as(&foreign).expect_err("foreign save must refuse");
+        let err = engine
+            .save_as(&foreign)
+            .expect_err("foreign save must refuse");
         assert!(
             err.to_string().contains("foreign"),
             "error names the refusal: {err}"
@@ -111,6 +121,9 @@ fn save_as_native_oxsch_still_works() {
     let mut engine = Engine::new(sheet()).expect("engine");
     engine.save_as(&target).expect("native save");
     let text = std::fs::read_to_string(&target).unwrap();
-    assert!(text.contains("sheet") || !text.is_empty(), "native file written");
+    assert!(
+        text.contains("sheet") || !text.is_empty(),
+        "native file written"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

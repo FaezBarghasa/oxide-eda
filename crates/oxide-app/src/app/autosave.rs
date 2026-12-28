@@ -90,8 +90,7 @@ pub fn recovery_dir() -> PathBuf {
     if let Ok(home) = std::env::var("HOME")
         && !home.is_empty()
     {
-        return PathBuf::from(home)
-            .join(".local/state/oxide-eda/recovery");
+        return PathBuf::from(home).join(".local/state/oxide-eda/recovery");
     }
     std::env::temp_dir().join("oxide-eda-recovery")
 }
@@ -144,7 +143,7 @@ pub fn write_snapshot(
 pub fn discard_snapshot(dir: &Path, source: &Path) {
     let path = snapshot_path(dir, source);
     if path.exists() {
-        let _ = std::fs::remove_file(&path);
+        let _removed = std::fs::remove_file(&path).ok();
     }
 }
 
@@ -229,7 +228,7 @@ pub fn recover(record: &RecoveryRecord) -> Result<PathBuf> {
 
 /// Discard one recovery record's snapshot file.
 pub fn discard_record(record: &RecoveryRecord) {
-    let _ = std::fs::remove_file(&record.snapshot_path);
+    let _removed = std::fs::remove_file(&record.snapshot_path).ok();
 }
 
 impl crate::app::Oxide {
@@ -254,7 +253,9 @@ impl crate::app::Oxide {
                 match oxide_types::format::SnxSchematic::new(engine.document().clone())
                     .write_string()
                 {
-                    Ok(text) => payloads.push((path.clone(), SnapshotKind::Schematic, text.into_bytes())),
+                    Ok(text) => {
+                        payloads.push((path.clone(), SnapshotKind::Schematic, text.into_bytes()))
+                    }
                     Err(e) => {
                         crate::diagnostics::log_error(
                             "Autosave: schematic serialise failed",
@@ -313,7 +314,7 @@ impl crate::app::Oxide {
             .pending_recoveries
             .retain(|r| r.snapshot_path != snapshot);
         if self.document_state.pending_recoveries.len() != before {
-            let _ = std::fs::remove_file(snapshot);
+            let _removed = std::fs::remove_file(snapshot).ok();
         }
     }
 
@@ -358,18 +359,18 @@ impl crate::app::Oxide {
         }
         let _ = first;
         iced::widget::container(rows)
-        .padding([6, 12])
-        .width(iced::Length::Fill)
-        .style(move |_: &iced::Theme| iced::widget::container::Style {
-            background: Some(crate::styles::ti(tokens.panel_bg).into()),
-            border: iced::Border {
-                color: crate::styles::ti(tokens.border),
-                width: 1.0,
-                ..iced::Border::default()
-            },
-            ..iced::widget::container::Style::default()
-        })
-        .into()
+            .padding([6, 12])
+            .width(iced::Length::Fill)
+            .style(move |_: &iced::Theme| iced::widget::container::Style {
+                background: Some(crate::styles::ti(tokens.panel_bg).into()),
+                border: iced::Border {
+                    color: crate::styles::ti(tokens.border),
+                    width: 1.0,
+                    ..iced::Border::default()
+                },
+                ..iced::widget::container::Style::default()
+            })
+            .into()
     }
 }
 

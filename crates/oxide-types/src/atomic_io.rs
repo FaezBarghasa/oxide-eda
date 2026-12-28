@@ -182,6 +182,23 @@ mod tests {
         assert!(!has_stray_tmp(dir.path()));
     }
 
+    /// P1 disk-safety gate: a failed atomic save (read-only target
+    /// directory) must leave the original file byte-identical — never
+    /// truncated or half-written.
+    #[test]
+    fn failed_write_leaves_original_byte_identical() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("board.oxpcb");
+        std::fs::write(&path, b"ORIGINAL").unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+        let result = atomic_write(&path, b"REPLACEMENT");
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(result.is_err(), "read-only dir must reject the write");
+        assert_eq!(std::fs::read(&path).unwrap(), b"ORIGINAL");
+        assert!(!has_stray_tmp(dir.path()), "no stranded temp sibling");
+    }
+
     #[test]
     fn overwrites_existing_file() {
         let dir = tempfile::tempdir().unwrap();
