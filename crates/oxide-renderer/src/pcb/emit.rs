@@ -743,7 +743,7 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
         scene.texts.push(TextItem {
             content: t.text.clone(),
             position: t.position,
-            size_mm: t.font_size_mm,
+            size_mm: t.font_size_mm.clamp(0.4, 2.5),
             color: silkscreen_color,
             bold: false,
             italic: false,
@@ -753,14 +753,18 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
         });
     }
 
-    // 2. Pad numbers & net names inside pads
+    // 2. Pad numbers & net names inside pads (skip KiCad auto `unconnected-(...)` noise)
     for pad in &snapshot.pads {
         let pad_w = pad.size_mm[0];
         let pad_h = pad.size_mm[1];
         let font_size = (pad_w.min(pad_h) * 0.38).clamp(0.2, 1.2);
+        let visible_net = pad
+            .net_name
+            .as_deref()
+            .filter(|n| !n.is_empty() && !n.starts_with("unconnected-"));
 
         if !pad.pad_number.is_empty() {
-            let offset_y = if pad.net_name.is_some() {
+            let offset_y = if visible_net.is_some() {
                 font_size * 0.55
             } else {
                 0.0
@@ -778,12 +782,11 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
             });
         }
 
-        if let Some(net) = &pad.net_name
-            && !net.is_empty()
+        if let Some(net) = visible_net
             && font_size >= 0.25
         {
             scene.texts.push(TextItem {
-                content: net.clone(),
+                content: net.to_string(),
                 position: [pad.center[0], pad.center[1] + font_size * 0.55],
                 size_mm: font_size * 0.8,
                 color: net_text_color,

@@ -3,11 +3,11 @@
 /// Sheet background colour presets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SheetColor {
-    #[default]
     Black,
     White,
     DarkGray,
     LightGray,
+    #[default]
     Cream,
 }
 

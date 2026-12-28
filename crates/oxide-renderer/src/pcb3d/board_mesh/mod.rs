@@ -36,8 +36,10 @@ use primitives::{push_box, push_cylinder, push_track_box};
 #[cfg(test)]
 mod tests;
 
-const DEFAULT_FR4_HEX: u32 = 0x293D2E;
-const DEFAULT_COPPER_HEX: u32 = 0xD18C47;
+const DEFAULT_FR4_HEX: u32 = 0x1B4332;
+const DEFAULT_COPPER_HEX: u32 = 0xC87D3B;
+const DEFAULT_PAD_HEX: u32 = 0xE5C158;
+const DEFAULT_BODY_HEX: u32 = 0x262930;
 const COLLISION_TINT_HEX: u32 = 0xE64738;
 
 const fn rgba_from_hex(rgb: u32) -> [f32; 4] {
@@ -363,7 +365,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         [wx, wy],
                         (z0, z1),
                         [hx, hy],
-                        options.copper_color,
+                        rgba_from_hex(DEFAULT_PAD_HEX),
                     );
                 }
             }
@@ -444,7 +446,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     if options.include_bodies {
         // Neutral package colour (the CPU 3D viewport's cap colour),
         // used when the footprint carries no library body.
-        const BODY_COLOR: [f32; 4] = [0.16, 0.17, 0.20, 1.0];
+        const BODY_COLOR: [f32; 4] = rgba_from_hex(DEFAULT_BODY_HEX);
         // 3D MID DRC collision tint (Altium `3DMID_DRC1..3_AD26`):
         // bodies whose reference is in `options.colliding` paint this
         // instead of their library colour.
@@ -517,7 +519,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 }
             }
             let height = body
-                .map(|b| b.height_mm as f64)
+                .map(|b| (b.height_mm as f64).clamp(0.2, 18.0))
                 .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
             let (top_color, side_color) = if colliding {
                 (COLLISION_COLOR, COLLISION_COLOR)
