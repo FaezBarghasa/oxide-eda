@@ -460,154 +460,153 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         ]),
     );
 
-    let design_menu = Item::with_menu(
-        root_btn("Design", mc),
-        menu_template(vec![
-            annotation_submenu,
-            separator(mc),
-            // Phase 4.1 — Altium's Design menu carries the board-level
-            // definition entries (design-environment-elements.md:
-            // Design » Layer Stack Manager, Design » Rules).
+    let mut design_items = Vec::new();
+    if ctx.has_schematic {
+        design_items.push(annotation_submenu);
+        design_items.push(separator(mc));
+        design_items.push(leaf_if(
+            &cmd_label("run_erc", "Electrical Rules Check"),
+            shortcut_for(&ctx, "run_erc", "F8"),
+            MenuMessage::Erc,
+            true,
+        ));
+        design_items.push(leaf_if(
+            "Update PCB Document from Schematic (ECO)",
+            None,
+            MenuMessage::UpdatePcbFromSchematic,
+            true,
+        ));
+        design_items.push(separator(mc));
+        design_items.push(leaf_if("Generate BOM", None, MenuMessage::ExportBom, true));
+        design_items.push(leaf_if(
+            "Generate Netlist",
+            None,
+            MenuMessage::ExportNetlist,
+            true,
+        ));
+    }
+    if ctx.has_pcb {
+        if !design_items.is_empty() {
+            design_items.push(separator(mc));
+        }
+        design_items.extend([
             leaf_if(
                 "Layer Stack Manager",
                 None,
                 MenuMessage::OpenLayerStackPanel,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Rules…",
                 shortcut_for(&ctx, "open_rules_wizard", "D R"),
                 MenuMessage::OpenRulesPanel,
-                ctx.has_pcb,
+                true,
             ),
-            leaf_if(
-                // S4.2 — the split-plane editor's list surface (the PCB
-                // panel's SplitPlane mode).
-                "Split Planes…",
-                None,
-                MenuMessage::DesignSplitPlanes,
-                ctx.has_pcb,
-            ),
-            leaf_if(
-                // S4.4 — engine step-&-repeat panelization (rails,
-                // tooling holes, fiducials, V-scores).
-                "Panelize Board…",
-                None,
-                MenuMessage::DesignPanelize,
-                ctx.has_pcb,
-            ),
+            leaf_if("Split Planes…", None, MenuMessage::DesignSplitPlanes, true),
+            leaf_if("Panelize Board…", None, MenuMessage::DesignPanelize, true),
             leaf_if(
                 "Panelize Preview (V-scores)",
                 None,
                 MenuMessage::DesignPanelizePreview,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Create Split Plane",
                 None,
                 MenuMessage::DesignCreateSplitPlane,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Create Room from Selection",
                 None,
                 MenuMessage::DesignCreateRoom,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Create Channel Room",
                 None,
                 MenuMessage::DesignCreateChannelRoom,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Create xSignal from Selection",
                 None,
                 MenuMessage::DesignCreateXSignal,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Create Union from Selection",
                 None,
                 MenuMessage::DesignCreateUnion,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Toggle Board Insight",
                 None,
                 MenuMessage::DesignToggleBoardInsight,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Rigid-Flex Fold Preview",
                 None,
                 MenuMessage::DesignRigidFlexFoldPreview,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Insert Barcode",
                 None,
                 MenuMessage::DesignInsertBarcode,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Add Printed-Electronics Layer",
                 None,
                 MenuMessage::DesignAddPrintedLayer,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "SI Analyzer (longest net)",
                 None,
                 MenuMessage::DesignSiAnalyzer,
-                ctx.has_pcb,
+                true,
             ),
-            leaf_if(
-                "IBIS Models…",
-                None,
-                MenuMessage::DesignIbisModels,
-                ctx.has_pcb,
-            ),
+            leaf_if("IBIS Models…", None, MenuMessage::DesignIbisModels, true),
             leaf_if(
                 "Refactor Net Name",
                 None,
                 MenuMessage::DesignRefactorNet,
-                ctx.has_pcb,
+                true,
             ),
             leaf_if(
                 "Replicate Selected Room",
                 None,
                 MenuMessage::DesignReplicateRoom,
-                ctx.has_pcb,
+                true,
             ),
-            separator(mc),
-            leaf_if(
-                &cmd_label("run_erc", "Electrical Rules Check"),
-                shortcut_for(&ctx, "run_erc", "F8"),
-                MenuMessage::Erc,
-                ctx.has_schematic,
-            ),
-            leaf_if(
-                "Update PCB Document from Schematic (ECO)",
-                None,
-                MenuMessage::UpdatePcbFromSchematic,
-                ctx.has_schematic,
-            ),
-            separator(mc),
-            leaf_if(
-                "Generate BOM",
-                None,
-                MenuMessage::ExportBom,
-                ctx.has_schematic,
-            ),
-            leaf_if(
-                "Generate Netlist",
-                None,
-                MenuMessage::ExportNetlist,
-                ctx.has_schematic,
-            ),
-        ]),
-    );
+        ]);
+    }
+    if design_items.is_empty() {
+        design_items.push(leaf_if(
+            "Electrical Rules Check",
+            shortcut_for(&ctx, "run_erc", "F8"),
+            MenuMessage::Erc,
+            false,
+        ));
+        design_items.push(leaf_if(
+            "Rules…",
+            shortcut_for(&ctx, "open_rules_wizard", "D R"),
+            MenuMessage::OpenRulesPanel,
+            false,
+        ));
+        design_items.push(leaf_if(
+            "Layer Stack Manager",
+            None,
+            MenuMessage::OpenLayerStackPanel,
+            false,
+        ));
+        design_items.push(leaf_if("Generate BOM", None, MenuMessage::ExportBom, false));
+    }
+    let design_menu = Item::with_menu(root_btn("Design", mc), menu_template(design_items));
 
     let tools_menu = Item::with_menu(
         root_btn("Tools", mc),

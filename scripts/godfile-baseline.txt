@@ -10,6 +10,5 @@
 1237 crates/oxide-app/src/app/handlers/canvas/clicked.rs
 1192 crates/oxide-app/src/app/dispatch/ui.rs
 1168 crates/oxide-app/src/panels/messages.rs
-1104 crates/oxide-app/src/menu_bar/view.rs
 1099 crates/oxide-app/src/app/view/chrome.rs
 1072 crates/oxide-app/src/fonts/mod.rs
