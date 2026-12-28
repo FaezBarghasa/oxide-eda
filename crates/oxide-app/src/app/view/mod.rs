@@ -692,17 +692,20 @@ impl Oxide {
                 // Neutral studio slate backdrop (#1E232A) painted behind the
                 // transparent-load 3D mesh shader so `wgpu::LoadOp::Load`
                 // preserves all surrounding IDE chrome on every GL/Vulkan backend.
-                let slate_backdrop: Element<'_, Message> =
-                    container(iced::widget::Space::new().width(Length::Fill).height(Length::Fill))
+                let slate_backdrop: Element<'_, Message> = container(
+                    iced::widget::Space::new()
                         .width(Length::Fill)
-                        .height(Length::Fill)
-                        .style(|_: &iced::Theme| container::Style {
-                            background: Some(iced::Background::Color(iced::Color::from_rgb8(
-                                0x1E, 0x23, 0x2A,
-                            ))),
-                            ..Default::default()
-                        })
-                        .into();
+                        .height(Length::Fill),
+                )
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(|_: &iced::Theme| container::Style {
+                    background: Some(iced::Background::Color(iced::Color::from_rgb8(
+                        0x1E, 0x23, 0x2A,
+                    ))),
+                    ..Default::default()
+                })
+                .into();
                 stack![slate_backdrop, base, mesh_shader_el, badge].into()
             } else {
                 base

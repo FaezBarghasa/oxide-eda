@@ -249,6 +249,7 @@ mod board_mesh;
 mod glb;
 mod glb_writer;
 mod projection;
+pub mod stackup_25d;
 
 pub use board_mesh::*;
 pub use glb::*;

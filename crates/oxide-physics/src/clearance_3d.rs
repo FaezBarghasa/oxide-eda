@@ -706,8 +706,7 @@ pub fn board_mid_drc_collisions(
         if !fp.pads.is_empty() {
             let a = (-fp.rotation).to_radians();
             let (cos_a, sin_a) = (a.cos(), a.sin());
-            let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
-                (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+            let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
             for pad in &fp.pads {
                 let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
                 let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;

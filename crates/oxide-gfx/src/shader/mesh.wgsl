@@ -64,14 +64,14 @@ fn vs_main(v: MeshVertex) -> VertexOut {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    // Two-sided Lambert with a fixed key light + ambient floor. `abs(dot)`
-    // keeps back faces lit when cull_mode is None (board 3D views orbit
-    // freely; winding discipline is the mesh builder's job, not the
-    // light's).
+    // Two-sided Lambert + clean studio hemisphere fill & subtle rim highlight.
+    // `abs(dot)` keeps back faces lit when cull_mode is None.
     let light = normalize(rig.key_dir.xyz);
     let n = normalize(in.normal);
     let ndl = abs(dot(n, light));
-    var lambert = vec3<f32>(0.35 + 0.65 * ndl);
+    let hemi = 0.5 + 0.5 * clamp(n.z, -1.0, 1.0);
+    let ambient = mix(vec3<f32>(0.24, 0.27, 0.32), vec3<f32>(0.42, 0.44, 0.48), hemi);
+    var lambert = ambient + vec3<f32>(0.62 * ndl);
     // Rig lights add on top of the base look (B2). Each contributes
     // colour × intensity × |n·dir|; intensity 0 (default) skips it.
     if rig.top.a > 0.0 {
@@ -87,5 +87,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         let cam_dir = normalize(rig.cam_pos.xyz - in.world_pos);
         lambert += rig.cam.rgb * (rig.cam.a * abs(dot(n, cam_dir)));
     }
-    return vec4<f32>(in.color.rgb * lambert, in.color.a);
+    let lit = in.color.rgb * lambert;
+    // Soft ACES-style highlight rolloff so metallic/bright pads never clip harshly.
+    let mapped = (lit * (2.51 * lit + 0.03)) / (lit * (2.43 * lit + 0.59) + 0.14);
+    return vec4<f32>(clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0)), in.color.a);
 }

@@ -145,10 +145,9 @@ fn fpga3_layers_and_open_budget() {
 
 #[test]
 fn rules_modal_and_view_chord_contracts() {
-    let bridge_src = std::fs::read_to_string(repo_path(
-        "crates/oxide-app/src/app/command/bridge/mod.rs",
-    ))
-    .expect("read bridge/mod.rs");
+    let bridge_src =
+        std::fs::read_to_string(repo_path("crates/oxide-app/src/app/command/bridge/mod.rs"))
+            .expect("read bridge/mod.rs");
     assert!(
         bridge_src.contains("OpenRulesPanel"),
         "D,R (`open_rules_wizard`) must route to MenuMessage::OpenRulesPanel in bridge/mod.rs"
@@ -170,8 +169,8 @@ fn altium_library_actually_mounts_in_library_set() {
         eprintln!("skipping altium_library_actually_mounts_in_library_set: corpus absent");
         return;
     }
-    let imported = oxide_altium_importer::import_altium_file(&lib_path)
-        .expect("import Connectors.PcbLib");
+    let imported =
+        oxide_altium_importer::import_altium_file(&lib_path).expect("import Connectors.PcbLib");
     let fps = match imported {
         oxide_altium_importer::AltiumImportResult::FootprintLibrary(fps) => fps,
         other => panic!("expected FootprintLibrary, got {other:?}"),

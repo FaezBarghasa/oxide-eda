@@ -497,7 +497,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // >= 1), preventing board-covering red collision monoliths even
             // when a library body is attached (Track 3).
             if !fp.pads.is_empty() {
-                let a = fp.rotation.to_radians();
+                let a = (-fp.rotation).to_radians();
                 let (cos_a, sin_a) = (a.cos(), a.sin());
                 let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
                     (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
