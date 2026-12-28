@@ -138,13 +138,9 @@ impl BoardSurfaceAtlas {
                 )
             };
             for g in &fp.graphics {
-                if let oxide_types::pcb::FpGraphic::Line {
-                    start,
-                    end,
-                    layer,
-                    width: w,
-                } = g
-                    && silk_matches(layer)
+                if g.graphic_type.eq_ignore_ascii_case("line")
+                    && silk_matches(&g.layer)
+                    && let (Some(start), Some(end)) = (g.start, g.end)
                 {
                     let (wx0, wy0) = xform(start.x, start.y);
                     let (wx1, wy1) = xform(end.x, end.y);
@@ -152,7 +148,7 @@ impl BoardSurfaceAtlas {
                     let (ex, ey) = to_px(wx1, wy1);
                     let dist = ((ex - sx).powi(2) + (ey - sy).powi(2)).sqrt();
                     let steps = dist.ceil().max(1.0) as usize;
-                    let r = (w * 0.5 * scale).max(0.5);
+                    let r = (g.width * 0.5 * scale).max(0.5);
                     for i in 0..=steps {
                         let t = i as f64 / steps as f64;
                         paint_disc(
