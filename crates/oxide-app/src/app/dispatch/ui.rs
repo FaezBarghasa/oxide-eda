@@ -1110,7 +1110,4 @@ impl Oxide {
         }
     }
 
-    /// Custom Selection Filter modal handler (namespaced family,
-    /// ADR-0001 D3). Drives the footprint editor's selection-filter
-    /// customization modal.
 }

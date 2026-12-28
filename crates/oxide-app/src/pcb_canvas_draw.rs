@@ -4,9 +4,9 @@
 use iced::widget::canvas;
 use iced::{Color, Rectangle};
 use oxide_renderer::pcb::PcbSnapshot;
-use oxide_renderer::scene::Scene;
+use oxide_renderer::scene::{CircleItem, LineItem, PolygonItem, Scene, SceneBucket, TextItem};
 
-use super::Camera;
+use crate::camera::Camera;
 
 pub(super) fn color_from_rgba(rgba: [f32; 4]) -> Color {
     Color::from_rgba(rgba[0], rgba[1], rgba[2], rgba[3])

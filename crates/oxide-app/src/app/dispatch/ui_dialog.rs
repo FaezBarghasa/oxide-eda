@@ -4,6 +4,9 @@
 use super::super::*;
 
 impl Oxide {
+    /// Custom Selection Filter modal handler (namespaced family,
+    /// ADR-0001 D3). Drives the footprint editor's selection-filter
+    /// customization modal.
     pub(crate) fn dispatch_selection_filter_message(
         &mut self,
         msg: SelectionFilterMsg,
