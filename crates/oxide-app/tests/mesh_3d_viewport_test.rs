@@ -364,6 +364,7 @@ fn library_body_shapes_mesh_cylinder_and_dome() {
         top_color: [0.1, 0.1, 0.35, 1.0],
         side_color: [0.08, 0.08, 0.3, 1.0],
         outline: None,
+        model_path: None,
     });
     board.footprints.push(Footprint {
         uuid: Uuid::new_v4(),
@@ -402,6 +403,7 @@ fn library_body_shapes_mesh_cylinder_and_dome() {
             top_color: [0.9, 0.1, 0.1, 1.0],
             side_color: [0.8, 0.1, 0.1, 1.0],
             outline: None,
+            model_path: None,
         }],
         cavity: None,
     });

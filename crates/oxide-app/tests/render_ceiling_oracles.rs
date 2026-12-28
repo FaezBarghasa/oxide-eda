@@ -82,7 +82,10 @@ fn easyduino_surface_atlas_has_mask_pads_and_drills() {
             mask_px += 1;
         }
     }
-    assert!(mask_px > 1_000, "expected matte solder mask pixels, got {mask_px}");
+    assert!(
+        mask_px > 1_000,
+        "expected matte solder mask pixels, got {mask_px}"
+    );
     assert!(
         metallic_pad_px > 20,
         "expected metallic ENIG pad pixels, got {metallic_pad_px}"

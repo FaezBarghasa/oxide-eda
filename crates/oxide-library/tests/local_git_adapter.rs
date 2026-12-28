@@ -165,6 +165,7 @@ fn fixture_footprint(name: &str) -> Footprint {
             top_color: [0.1, 0.1, 0.1, 1.0],
             side_color: [0.2, 0.2, 0.2, 1.0],
             outline: None,
+            model_path: None,
         },
         step_attachment: None,
         pcb_params: ParamMap::new(),
