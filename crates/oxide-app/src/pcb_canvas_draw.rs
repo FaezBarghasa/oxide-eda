@@ -387,14 +387,16 @@ mod framing_tests {
     /// content bounds dragged sideways by far-flung fab geometry.
     #[test]
     fn outline_bounds_win_over_far_flung_content() {
-        let mut board = PcbBoard::default();
         // 101.60 x 69.85 mm outline (FPGA3-class board).
-        board.outline = vec![
-            oxide_types::schematic::Point::new(0.0, 0.0),
-            oxide_types::schematic::Point::new(101.6, 0.0),
-            oxide_types::schematic::Point::new(101.6, 69.85),
-            oxide_types::schematic::Point::new(0.0, 69.85),
-        ];
+        let board = PcbBoard {
+            outline: vec![
+                oxide_types::schematic::Point::new(0.0, 0.0),
+                oxide_types::schematic::Point::new(101.6, 0.0),
+                oxide_types::schematic::Point::new(101.6, 69.85),
+                oxide_types::schematic::Point::new(0.0, 69.85),
+            ],
+            ..Default::default()
+        };
         let snapshot = PcbSnapshot::from_board(&board);
         let bounds = renderer_snapshot_bounds(&snapshot).expect("outline bounds");
         // 8% margin each side.
