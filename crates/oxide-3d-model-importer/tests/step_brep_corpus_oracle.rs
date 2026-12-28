@@ -36,9 +36,9 @@ fn sample_step_files(root: &Path, per_lib: usize) -> Vec<PathBuf> {
         let mut files: Vec<PathBuf> = rd
             .filter_map(|e| e.ok().map(|x| x.path()))
             .filter(|p| {
-                p.extension()
-                    .and_then(|s| s.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("step") || e.eq_ignore_ascii_case("stp"))
+                p.extension().and_then(|s| s.to_str()).is_some_and(|e| {
+                    e.eq_ignore_ascii_case("step") || e.eq_ignore_ascii_case("stp")
+                })
             })
             .collect();
         files.sort();
