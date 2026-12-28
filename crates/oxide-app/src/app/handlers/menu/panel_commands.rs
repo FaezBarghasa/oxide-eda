@@ -32,6 +32,9 @@ impl Oxide {
             MenuMessage::OpenLayerStackPanel => {
                 Some(self.show_panel(crate::panels::PanelKind::LayerStack))
             }
+            MenuMessage::OpenViewConfigPanel => {
+                Some(self.show_panel(crate::panels::PanelKind::ViewConfig))
+            }
             MenuMessage::OpenRulesPanel => {
                 Some(self.show_panel(crate::panels::PanelKind::NetClasses))
             }

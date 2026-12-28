@@ -20,11 +20,9 @@ impl PanelPosition {
     /// that list used to send everything.
     pub fn default_for(kind: PanelKind) -> Self {
         match kind {
-            PanelKind::Projects
-            | PanelKind::Components
-            | PanelKind::Library
-            | PanelKind::Signal => PanelPosition::Left,
-            PanelKind::Erc
+            PanelKind::Projects | PanelKind::Components | PanelKind::Library => PanelPosition::Left,
+            PanelKind::Signal
+            | PanelKind::Erc
             | PanelKind::Waveform
             | PanelKind::Telecom
             | PanelKind::McuConsole

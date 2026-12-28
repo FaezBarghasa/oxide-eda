@@ -168,14 +168,24 @@ impl Oxide {
                     .unwrap_or("Project")
                     .to_string();
                 let dir = path.parent().unwrap_or(std::path::Path::new("."));
+                let sch_name = format!("{stem}.kicad_sch");
+                let pcb_name = format!("{stem}.kicad_pcb");
+                let sch_path = dir.join(&sch_name);
+                let pcb_path = dir.join(&pcb_name);
                 let mut tasks = Vec::new();
-                let sch_path = dir.join(format!("{stem}.kicad_sch"));
-                let pcb_path = dir.join(format!("{stem}.kicad_pcb"));
+                let mut sheets = Vec::new();
                 if sch_path.exists() {
-                    tasks.push(self.open_schematic_file(sch_path)?);
+                    sheets.push(oxide_types::project::SheetEntry {
+                        name: sch_name.clone(),
+                        filename: sch_name.clone(),
+                        symbols_count: 0,
+                        wires_count: 0,
+                        labels_count: 0,
+                    });
+                    tasks.push(self.open_schematic_file(sch_path.clone())?);
                 }
                 if pcb_path.exists() {
-                    tasks.push(self.open_pcb_file(pcb_path)?);
+                    tasks.push(self.open_pcb_file(pcb_path.clone())?);
                 }
                 if tasks.is_empty() {
                     anyhow::bail!(
@@ -183,6 +193,29 @@ impl Oxide {
                         path.display()
                     );
                 }
+                let project_data = oxide_types::project::ProjectData {
+                    name: stem,
+                    dir: dir.to_string_lossy().to_string(),
+                    schematic_root: sch_path.exists().then_some(sch_name),
+                    pcb_file: pcb_path.exists().then_some(pcb_name),
+                    sheets,
+                    variant_definitions: Vec::new(),
+                    active_variant: None,
+                    libraries: Vec::new(),
+                    dependencies: Vec::new(),
+                    enable_git: false,
+                };
+                let id = self.document_state.mint_project_id();
+                self.document_state
+                    .projects
+                    .push(crate::app::state::LoadedProject {
+                        id,
+                        path: path.clone(),
+                        data: project_data,
+                        pending_libraries: std::collections::HashMap::new(),
+                    });
+                self.document_state.active_project = Some(id);
+                self.refresh_panel_ctx();
                 iced::Task::batch(tasks)
             }
             // Returns the project's cold `.snxlib` mount preparations

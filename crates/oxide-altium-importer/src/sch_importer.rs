@@ -377,21 +377,27 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     if let Some((lib_id, origin)) =
                         owner_symbol_info(rec, &component_indices, &sheet)
                     {
-                        let local_pts = pts
-                            .into_iter()
-                            .map(|p| Point::new(p.x - origin.x, p.y - origin.y))
-                            .collect();
-                        ensure_lib_symbol(&mut sheet, &lib_id)
-                            .graphics
-                            .push(LibGraphic {
-                                unit: 1,
-                                body_style: 1,
-                                graphic: Graphic::Polyline {
-                                    points: local_pts,
-                                    width,
-                                    fill,
-                                },
-                            });
+                        let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
+                        let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
+                        if part_id <= 1
+                            && is_first_instance.get(&owner_idx).copied().unwrap_or(false)
+                        {
+                            let local_pts = pts
+                                .into_iter()
+                                .map(|p| Point::new(p.x - origin.x, p.y - origin.y))
+                                .collect();
+                            ensure_lib_symbol(&mut sheet, &lib_id)
+                                .graphics
+                                .push(LibGraphic {
+                                    unit: 1,
+                                    body_style: 1,
+                                    graphic: Graphic::Polyline {
+                                        points: local_pts,
+                                        width,
+                                        fill,
+                                    },
+                                });
+                        }
                     } else {
                         sheet.drawings.push(SchDrawing::Polyline {
                             uuid: Uuid::now_v7(),
@@ -547,7 +553,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
                 if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
                     let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
-                    if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
+                    if part_id <= 1 && is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
                         ensure_lib_symbol(&mut sheet, &lib_id)
                             .graphics
                             .push(LibGraphic {

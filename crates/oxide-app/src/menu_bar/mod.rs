@@ -154,6 +154,7 @@ pub enum MenuMessage {
     /// Phase 4.1 — Design ▸ Layer Stack Manager: Altium's stackup
     /// editor entry. Oxide hosts the stackup in the LayerStack panel.
     OpenLayerStackPanel,
+    OpenViewConfigPanel,
     /// Phase 4.1 — Design ▸ Rules: Altium's *PCB Rules and Constraints
     /// Editor*. Oxide hosts the rules wizard in the NetClasses panel
     /// (same target as the `D R` chord, bridge.rs).

@@ -608,62 +608,81 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     }
     let design_menu = Item::with_menu(root_btn("Design", mc), menu_template(design_items));
 
-    let tools_menu = Item::with_menu(
-        root_btn("Tools", mc),
-        menu_template(vec![
-            leaf(
-                "Assign Footprints",
-                None,
-                MenuMessage::OpenPropertiesPanel,
-                mc,
-            ),
-            leaf("Library Editor", None, MenuMessage::OpenComponentsPanel, mc),
-            separator(mc),
-            leaf_if(
-                "Design Rule Check (DRC)",
-                None,
-                MenuMessage::RunDrc,
-                ctx.has_pcb || ctx.has_schematic,
-            ),
-            leaf_if(
-                "Run SPICE Simulation (TRAN/DC)",
-                None,
-                MenuMessage::RunSimulation,
-                ctx.has_schematic || ctx.has_pcb,
-            ),
-            leaf("Net Inspector", None, MenuMessage::OpenNavigatorPanel, mc),
-            separator(mc),
-            // Multi-part component flow — only meaningful when the
-            // active tab is a `.snxsym` standalone editor; the
-            // dispatcher silently no-ops on non-Symbol tabs.
-            leaf("New Part", None, MenuMessage::ToolsNewPart, mc),
-            leaf("Remove Part", None, MenuMessage::ToolsRemovePart, mc),
-            separator(mc),
-            // Document Options — Altium SchLib parity. Sheet color
-            // / grid / unit per `.snxlib`. Greyed when not on a
-            // primitive editor tab.
-            leaf(
-                "Document Options...",
-                None,
-                MenuMessage::ToolsDocumentOptions,
-                mc,
-            ),
-            separator(mc),
-            leaf(
-                "Passive Network Calculator...",
-                None,
-                MenuMessage::OpenPassiveCalculator,
-                mc,
-            ),
-            separator(mc),
-            leaf(
-                &cmd_label("open_preferences", "Preferences..."),
-                shortcut_for(&ctx, "open_preferences", "Ctrl+,"),
-                MenuMessage::OpenPreferences,
-                mc,
-            ),
-        ]),
-    );
+    let mut tools_items = Vec::new();
+    if ctx.has_schematic {
+        tools_items.push(leaf(
+            "Assign Footprints",
+            None,
+            MenuMessage::OpenPropertiesPanel,
+            mc,
+        ));
+        tools_items.push(leaf(
+            "Library Editor",
+            None,
+            MenuMessage::OpenComponentsPanel,
+            mc,
+        ));
+        tools_items.push(separator(mc));
+        tools_items.push(leaf(
+            "Run SPICE Simulation (TRAN/DC)",
+            None,
+            MenuMessage::RunSimulation,
+            mc,
+        ));
+        tools_items.push(leaf("Net Inspector", None, MenuMessage::OpenNavigatorPanel, mc));
+        tools_items.push(separator(mc));
+        tools_items.push(leaf("New Part", None, MenuMessage::ToolsNewPart, mc));
+        tools_items.push(leaf("Remove Part", None, MenuMessage::ToolsRemovePart, mc));
+        tools_items.push(separator(mc));
+        tools_items.push(leaf(
+            "Passive Network Calculator...",
+            None,
+            MenuMessage::OpenPassiveCalculator,
+            mc,
+        ));
+        tools_items.push(separator(mc));
+    }
+    if ctx.has_pcb {
+        tools_items.push(leaf(
+            "Design Rule Check (DRC)",
+            shortcut_for(&ctx, "run_drc", "F9"),
+            MenuMessage::RunDrc,
+            mc,
+        ));
+        tools_items.push(leaf(
+            "Net Inspector",
+            None,
+            MenuMessage::OpenNavigatorPanel,
+            mc,
+        ));
+        tools_items.push(leaf(
+            "Layer Stack Manager",
+            None,
+            MenuMessage::OpenLayerStackPanel,
+            mc,
+        ));
+        tools_items.push(leaf(
+            "View Configuration...",
+            Some("L".to_string()),
+            MenuMessage::OpenViewConfigPanel,
+            mc,
+        ));
+        tools_items.push(separator(mc));
+    }
+    tools_items.push(leaf(
+        "Document Options...",
+        None,
+        MenuMessage::ToolsDocumentOptions,
+        mc,
+    ));
+    tools_items.push(separator(mc));
+    tools_items.push(leaf(
+        &cmd_label("open_preferences", "Preferences..."),
+        shortcut_for(&ctx, "open_preferences", "Ctrl+,"),
+        MenuMessage::OpenPreferences,
+        mc,
+    ));
+    let tools_menu = Item::with_menu(root_btn("Tools", mc), menu_template(tools_items));
 
     let route_menu = Item::with_menu(
         root_btn("Route", mc),
