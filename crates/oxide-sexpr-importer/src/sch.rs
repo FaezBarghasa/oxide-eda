@@ -89,7 +89,7 @@ pub fn parse_sexpr_schematic(input: &str) -> Result<SchematicSheet> {
                     .unwrap_or(0.0);
                 labels.push(Label {
                     uuid: Uuid::new_v4(),
-                    text: text.to_string(),
+                    text: normalize_overbar_text(text),
                     position,
                     rotation,
                     label_type,
@@ -163,6 +163,25 @@ fn parse_child_sheet(node: &SExpr) -> Option<ChildSheet> {
         pins: Vec::new(),
         instances: Vec::new(),
     })
+}
+
+fn normalize_overbar_text(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(start) = rest.find("~{") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        if let Some(end) = after.find('}') {
+            out.push('/');
+            out.push_str(&after[..end]);
+            rest = &after[end + 1..];
+        } else {
+            out.push_str("~{");
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
@@ -292,6 +311,7 @@ fn parse_symbol(node: &SExpr) -> Option<Symbol> {
         }
     }
 
+    let is_power = reference.starts_with('#') || lib_id.starts_with("power:");
     Some(Symbol {
         uuid: Uuid::new_v4(),
         lib_id,
@@ -304,14 +324,14 @@ fn parse_symbol(node: &SExpr) -> Option<Symbol> {
         mirror_x: false,
         mirror_y: false,
         unit,
-        is_power: false,
+        is_power,
         ref_text: None,
         val_text: None,
         fields_autoplaced: false,
         fields_user_placed: false,
         dnp: false,
-        in_bom: true,
-        on_board: true,
+        in_bom: !is_power,
+        on_board: !is_power,
         exclude_from_sim: false,
         locked: false,
         fields,

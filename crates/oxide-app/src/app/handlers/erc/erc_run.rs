@@ -385,7 +385,14 @@ impl Oxide {
             ));
             return;
         };
-        let Ok(sheet) = oxide_types::format::SnxSchematic::parse(&text).map(|snx| snx.sheet) else {
+        let sheet_res = if text.trim_start().starts_with('(') {
+            oxide_sexpr_importer::parse_sexpr_schematic(&text).map_err(|e| e.to_string())
+        } else {
+            oxide_types::format::SnxSchematic::parse(&text)
+                .map(|snx| snx.sheet)
+                .map_err(|e| e.to_string())
+        };
+        let Ok(sheet) = sheet_res else {
             crate::diagnostics::log_info(format!(
                 "ERC navigation: failed to parse sheet {}",
                 path.display()

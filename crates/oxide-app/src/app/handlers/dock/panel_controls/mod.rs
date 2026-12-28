@@ -695,6 +695,7 @@ impl Oxide {
 
                     let violation_count = violations.len();
                     self.document_state.panel_ctx.drc_violations = violations;
+                    self.document_state.panel_ctx.drc_has_run = true;
                     crate::diagnostics::log_info(format!(
                         "Design Rule Check (2D + 3D) complete: {} violations detected.",
                         violation_count
@@ -709,6 +710,7 @@ impl Oxide {
             }
             crate::panels::PanelMsg::ClearDrc => {
                 self.document_state.panel_ctx.drc_violations.clear();
+                self.document_state.panel_ctx.drc_has_run = false;
                 self.sync_pcb_canvas_from_visible_board();
                 self.interaction_state.pcb_canvas.clear_content_cache();
                 self.refresh_panel_ctx();

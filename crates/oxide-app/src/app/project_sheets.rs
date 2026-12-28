@@ -138,6 +138,11 @@ fn load_sheet(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("could not be read: {e}")),
     };
+    if text.trim_start().starts_with('(') {
+        return oxide_sexpr_importer::parse_sexpr_schematic(&text)
+            .map(Some)
+            .map_err(|e| format!("could not be parsed: {e}"));
+    }
     match oxide_types::format::SnxSchematic::parse(&text) {
         Ok(parsed) => Ok(Some(parsed.sheet)),
         Err(e) => Err(format!("could not be parsed: {e}")),

@@ -954,6 +954,38 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // Library body (B3) wins over the pad-derived fallback:
             // shape, height, and face colours all come from it.
             let body = fp.bodies.first();
+            // Skip synthetic fallback slabs for carrier/breakout/socket
+            // footprints whose pad bbox encloses >= 2 other footprints
+            // (e.g. ESP32-DevKitC headers), preventing board-covering red
+            // collision monoliths (C1).
+            if body.is_none() && !fp.pads.is_empty() {
+                let a = fp.rotation.to_radians();
+                let (cos_a, sin_a) = (a.cos(), a.sin());
+                let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
+                    (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+                for pad in &fp.pads {
+                    let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                    let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                    mn_x = mn_x.min(wx);
+                    mn_y = mn_y.min(wy);
+                    mx_x = mx_x.max(wx);
+                    mx_y = mx_y.max(wy);
+                }
+                let enclosed = board
+                    .footprints
+                    .iter()
+                    .filter(|other| {
+                        other.uuid != fp.uuid
+                            && other.position.x > mn_x
+                            && other.position.x < mx_x
+                            && other.position.y > mn_y
+                            && other.position.y < mx_y
+                    })
+                    .count();
+                if enclosed >= 2 {
+                    continue;
+                }
+            }
             let height = body
                 .map(|b| b.height_mm as f64)
                 .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
