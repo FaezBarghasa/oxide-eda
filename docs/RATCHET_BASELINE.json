@@ -3,7 +3,7 @@
   "commands_golden": 242,
   "panels_all_panels": 38,
   "gui_test_files": 47,
-  "workspace_crates": 42,
+  "workspace_crates": 37,
   "benchmarks": {
     "_comment": "Re-measured 2026-12-26 (Phase 1 task 4, post-oxide-kernel) via scripts/measure_all_benchmarks.py; see docs/BENCHMARKS.md. Update there in the same commit.",
     "startup_s": 0.027,

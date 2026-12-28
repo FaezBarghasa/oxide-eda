@@ -13,6 +13,14 @@ const ROBOTO_REGULAR: &[u8] = include_bytes!("../assets/fonts/Roboto-Regular.ttf
 const ROBOTO_BOLD: &[u8] = include_bytes!("../assets/fonts/Roboto-Bold.ttf");
 
 fn main() -> iced::Result {
+    if std::env::args()
+        .skip(1)
+        .any(|a| a == "--version" || a == "-V")
+    {
+        println!("oxide {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+
     if let Err(error) = diagnostics::init_logging() {
         eprintln!("[oxide] failed to initialize logging: {error:#}");
     }

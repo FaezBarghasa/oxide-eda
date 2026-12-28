@@ -32,7 +32,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 git2 = { workspace = true }
 uuid = { workspace = true }
-wasmtime = { version = "51", default-features = false, features = ["std", "runtime", "cranelift"] }
+wasmtime = { version = "51", optional = true, default-features = false, features = ["std", "runtime", "cranelift"] }
 anyhow = { workspace = true }
 oxide-widgets = { workspace = true }
 oxide-erc = { workspace = true }
@@ -95,6 +95,10 @@ tokio = { workspace = true }
 tempfile = "3"
 
 [features]
+# Optional WASM plugin host (`wasmtime` + `cranelift`). Disabled by default
+# to keep the desktop binary lean and fast to compile (A8).
+plugins-wasm = ["dep:wasmtime"]
+
 # Redirects all four prefs resolvers (`fonts::prefs_path()`,
 # `keymap::profile::config_path()`,
 # `library::settings::persistence::config_path()`,

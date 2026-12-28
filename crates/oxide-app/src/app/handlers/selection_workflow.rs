@@ -288,8 +288,7 @@ impl Oxide {
                 // position — the footprint editor's
                 // `last_click_world_mm` contract. No anchor, or an
                 // empty stack, is a silent no-op.
-                let Some((wx, wy)) =
-                    self.interaction_state.pcb_canvas.last_click_world.get()
+                let Some((wx, wy)) = self.interaction_state.pcb_canvas.last_click_world.get()
                 else {
                     return Task::none();
                 };

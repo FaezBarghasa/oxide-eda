@@ -444,29 +444,36 @@ impl Oxide {
                 .unwrap_or_default(),
             has_schematic: self.has_active_schematic(),
             has_pcb: self.has_active_pcb(),
-            // Local Burn inference (iced-ai-tools pillar 2): classify
-            // every net of the active board offline, most-certain first.
-            // Trains once per process behind a `OnceLock` in
-            // `oxide_ml::burn_nets`.
-            burn_net_proposals: active_pcb_snapshot
-                .map(oxide_ml::burn_nets::propose_net_classes)
-                .unwrap_or_default(),
-            // I4 generative placement (H2H-PLAN §I): the connectivity
-            // force layout proposes a pull toward connected neighbours
-            // for every footprint of the active board. Proposals only —
-            // the accept-flow applies them through the mutation
-            // gateway (hard invariant: AI never mutates directly).
-            placement_proposals: active_pcb_snapshot
-                .map(oxide_ml::placement::propose_placements)
-                .unwrap_or_default(),
-            // I5 critical-net via planning (H2H-PLAN §I): every net
-            // whose pads span more than one copper layer, with the
-            // ViaPlanner's layer-transition advice. Proposals only —
-            // the accept-flow applies them through the mutation
-            // gateway (hard invariant: AI never mutates directly).
-            via_advice: active_pcb_snapshot
-                .map(oxide_ml::propose_via_planning)
-                .unwrap_or_default(),
+            // Local Burn inference (iced-ai-tools pillar 2): only run when
+            // NetClasses is actually visible so normal refreshes never block
+            // the UI thread (A9).
+            burn_net_proposals: if self
+                .is_panel_active_or_floating(crate::panels::PanelKind::NetClasses)
+            {
+                active_pcb_snapshot
+                    .map(oxide_ml::burn_nets::propose_net_classes)
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            },
+            // I4 generative placement & I5 via planning: only compute when
+            // Copilot is visible so normal refreshes stay instant (A9).
+            placement_proposals: if self
+                .is_panel_active_or_floating(crate::panels::PanelKind::Copilot)
+            {
+                active_pcb_snapshot
+                    .map(oxide_ml::placement::propose_placements)
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            },
+            via_advice: if self.is_panel_active_or_floating(crate::panels::PanelKind::Copilot) {
+                active_pcb_snapshot
+                    .map(oxide_ml::propose_via_planning)
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            },
             flex_substacks: self
                 .active_pcb()
                 .map(|b| b.flex_substacks.clone())
@@ -890,6 +897,10 @@ impl Oxide {
     /// listed; otherwise the panel falls back to its `PadType::
     /// Connect`/`Thru` heuristic so unattributed boards still surface
     /// candidates.
+    fn is_panel_active_or_floating(&self, kind: crate::panels::PanelKind) -> bool {
+        self.document_state.dock.is_panel_visible(kind)
+    }
+
     fn compute_testpoints(&self) -> Vec<crate::panels::testpoint_manager::TestpointEntry> {
         let Some(engine) = self.active_pcb_engine() else {
             return Vec::new();

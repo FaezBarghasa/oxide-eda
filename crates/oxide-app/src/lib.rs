@@ -49,6 +49,7 @@ pub mod passive_calculator_modal;
 pub mod pcb_canvas;
 #[cfg(test)]
 mod perf_budget_tests;
+#[cfg(feature = "plugins-wasm")]
 pub mod plugins;
 pub mod preferences;
 pub mod render_config;

@@ -555,6 +555,11 @@ impl Oxide {
             // that call `iced::window::drag_resize` per direction so
             // the user can still drag-resize the window.
             decorations: false,
+            #[cfg(target_os = "linux")]
+            platform_specific: iced::window::settings::PlatformSpecific {
+                application_id: "org.oxide-eda.Oxide".to_string(),
+                ..Default::default()
+            },
             ..Default::default()
         });
         app.ui_state.main_window_id = Some(main_id);

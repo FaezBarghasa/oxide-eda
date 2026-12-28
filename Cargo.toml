@@ -31,17 +31,12 @@ members = [
     "crates/oxide-proto",
     "crates/oxide-cosim",
     "crates/oxide-cli",
-    "crates/oxide-cam-re",
     "crates/oxide-altium-importer",
     "crates/oxide-sexpr-importer",
-    "crates/oxide-skills",
     "crates/oxide-doc",
     "crates/oxide-aeda",
     "crates/oxide-gerber-import",
     "crates/oxide-legacy-import",
-    "crates/oxide-topoflow",
-    "crates/oxide-kicad-import",
-    "crates/oxide-kernel",
     "xtask",
 ]
 # A bare `cargo build` / `cargo test` at the root only builds the daily-

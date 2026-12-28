@@ -19,9 +19,7 @@ use oxide_app::app::contracts::Message;
 use oxide_app::app::{FileMsg, Oxide};
 use oxide_app::canvas::CanvasEvent;
 use oxide_app::keymap::AppCommandId;
-use oxide_types::pcb::{
-    Footprint, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard, Point,
-};
+use oxide_types::pcb::{Footprint, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard, Point};
 
 /// U1 and U2 each carry one pad at the SAME world point (20, 20) —
 /// the overlap stack a click there records for Shift+Tab cycling.

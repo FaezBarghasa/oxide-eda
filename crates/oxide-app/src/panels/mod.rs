@@ -21,9 +21,6 @@ mod properties_parameters;
 pub mod releaser_panel;
 pub mod routing_hud_overlay;
 pub mod rules_wizard;
-pub mod switcher_constraints;
-pub mod switcher_fidelity;
-pub mod switcher_panels;
 mod symbol_editor_properties;
 
 // v0.14.x -- domain modules split out of the former single-file panels module.

@@ -272,12 +272,8 @@ mod tests {
 
         // Track at (35, 30) — inside the zone.
         let newly = tracker.mark_dirty_aabb(
-            "In1.Cu",
-            34_750_000,
-            29_750_000, // 35mm - 0.25mm half-width
-            35_250_000,
-            30_250_000,
-            200_000,
+            "In1.Cu", 34_750_000, 29_750_000, // 35mm - 0.25mm half-width
+            35_250_000, 30_250_000, 200_000,
         );
         assert_eq!(newly, 1, "an edit inside the zone must dirty it");
         assert!(tracker.is_dirty(uuid));
@@ -313,12 +309,7 @@ mod tests {
         // Edit 1 mm outside the zone's right edge, halo 2 mm: the
         // clearance cut still reaches the pour, so it must dirty.
         let newly = tracker.mark_dirty_aabb(
-            "F.Cu",
-            60_500_000,
-            30_000_000,
-            61_000_000,
-            31_000_000,
-            2_000_000,
+            "F.Cu", 60_500_000, 30_000_000, 61_000_000, 31_000_000, 2_000_000,
         );
         assert_eq!(newly, 1, "the halo must pull near-miss edits in");
     }

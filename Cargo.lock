@@ -9046,16 +9046,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxide-cam-re"
-version = "1.5.0"
-dependencies = [
- "oxide-types",
- "pcb-geom",
- "serde",
- "thiserror 2.0.24",
-]
-
-[[package]]
 name = "oxide-cli"
 version = "1.5.0"
 dependencies = [
@@ -9198,23 +9188,6 @@ dependencies = [
  "serde",
  "serde_json",
  "wgpu 27.0.1",
-]
-
-[[package]]
-name = "oxide-kernel"
-version = "0.1.0"
-
-[[package]]
-name = "oxide-kicad-import"
-version = "1.5.0"
-dependencies = [
- "anyhow",
- "oxide-aeda",
- "oxide-types",
- "serde",
- "serde_json",
- "thiserror 2.0.24",
- "uuid",
 ]
 
 [[package]]
@@ -9473,27 +9446,6 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tracing",
  "uuid",
-]
-
-[[package]]
-name = "oxide-skills"
-version = "1.5.0"
-dependencies = [
- "criterion",
- "loom",
- "proptest",
- "tokio",
-]
-
-[[package]]
-name = "oxide-topoflow"
-version = "1.5.0"
-dependencies = [
- "anyhow",
- "rustfft",
- "serde",
- "serde_json",
- "thiserror 2.0.24",
 ]
 
 [[package]]

@@ -64,7 +64,7 @@ pub fn config_root() -> Option<PathBuf> {
 /// would have silently diverged production from the tests that are
 /// supposed to prove it (#440 review).
 pub fn config_root_for_dir(base: &std::path::Path) -> PathBuf {
-    base.join("oxide")
+    base.join("oxide-eda")
 }
 
 #[cfg(test)]

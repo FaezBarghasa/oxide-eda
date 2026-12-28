@@ -100,10 +100,7 @@ pub enum PourVerdictKind {
     /// The poured outline exceeded [`ON_DEMAND_VERTEX_BUDGET`] — the
     /// zone keeps its previous fill until the marker is clicked
     /// (click-to-fill is the on-demand demand).
-    FillDeferred {
-        vertex_count: usize,
-        budget: usize,
-    },
+    FillDeferred { vertex_count: usize, budget: usize },
 }
 
 /// One Messages-panel pour marker. `location` is the world position
@@ -343,20 +340,19 @@ fn segment_segment_distance_mm(
     b0: oxide_types::pcb::Point,
     b1: oxide_types::pcb::Point,
 ) -> f64 {
-    let d = |p: oxide_types::pcb::Point,
-             s0: oxide_types::pcb::Point,
-             s1: oxide_types::pcb::Point| {
-        let (vx, vy) = (s1.x - s0.x, s1.y - s0.y);
-        let (wx, wy) = (p.x - s0.x, p.y - s0.y);
-        let len_sq = vx * vx + vy * vy;
-        if len_sq <= 1e-12 {
-            return (wx * wx + wy * wy).sqrt();
-        }
-        let t = ((wx * vx + wy * vy) / len_sq).clamp(0.0, 1.0);
-        let px = s0.x + t * vx;
-        let py = s0.y + t * vy;
-        ((p.x - px).powi(2) + (p.y - py).powi(2)).sqrt()
-    };
+    let d =
+        |p: oxide_types::pcb::Point, s0: oxide_types::pcb::Point, s1: oxide_types::pcb::Point| {
+            let (vx, vy) = (s1.x - s0.x, s1.y - s0.y);
+            let (wx, wy) = (p.x - s0.x, p.y - s0.y);
+            let len_sq = vx * vx + vy * vy;
+            if len_sq <= 1e-12 {
+                return (wx * wx + wy * wy).sqrt();
+            }
+            let t = ((wx * vx + wy * vy) / len_sq).clamp(0.0, 1.0);
+            let px = s0.x + t * vx;
+            let py = s0.y + t * vy;
+            ((p.x - px).powi(2) + (p.y - py).powi(2)).sqrt()
+        };
     d(a0, b0, b1)
         .min(d(a1, b0, b1))
         .min(d(b0, a0, a1))
@@ -523,10 +519,8 @@ fn run_repour_pass(
                         if !on_layer {
                             continue;
                         }
-                        let px =
-                            fp.position.x + pad.position.x * cos_r - pad.position.y * sin_r;
-                        let py =
-                            fp.position.y + pad.position.x * sin_r + pad.position.y * cos_r;
+                        let px = fp.position.x + pad.position.x * cos_r - pad.position.y * sin_r;
+                        let py = fp.position.y + pad.position.x * sin_r + pad.position.y * cos_r;
                         if !point_in_outline(oxide_types::pcb::Point::new(px, py), &zone.outline) {
                             continue;
                         }
@@ -580,8 +574,7 @@ fn copper_balance(
     }
     // Track copper on the live board.
     for seg in &board.segments {
-        let len =
-            ((seg.end.x - seg.start.x).powi(2) + (seg.end.y - seg.start.y).powi(2)).sqrt();
+        let len = ((seg.end.x - seg.start.x).powi(2) + (seg.end.y - seg.start.y).powi(2)).sqrt();
         if len > 1e-9 && seg.width > 0.0 {
             *copper_by_layer.entry(seg.layer.clone()).or_insert(0.0) += seg.width * len;
         }
@@ -622,10 +615,7 @@ fn copper_balance(
 
 /// Bbox area (mm²) of every copper point on the board + poured zones —
 /// the outline-less denominator for [`copper_balance`].
-fn copper_bbox_area_mm2(
-    board: &oxide_types::pcb::PcbBoard,
-    applied: &[AppliedZone],
-) -> f64 {
+fn copper_bbox_area_mm2(board: &oxide_types::pcb::PcbBoard, applied: &[AppliedZone]) -> f64 {
     let mut min_x = f64::MAX;
     let mut min_y = f64::MAX;
     let mut max_x = f64::MIN;
@@ -703,7 +693,11 @@ impl Oxide {
                         segment.end.y + half,
                     ));
                 }
-                oxide_engine::PcbCommand::MoveSegment { uuid, new_start, new_end } => {
+                oxide_engine::PcbCommand::MoveSegment {
+                    uuid,
+                    new_start,
+                    new_end,
+                } => {
                     // The segment is already at its new position
                     // post-execute: mark the new bbox with the live
                     // segment's own layer/width.
@@ -791,7 +785,11 @@ impl Oxide {
                 // (old + new position).
                 oxide_engine::PcbCommand::MoveFootprint { uuid, dx, dy } => {
                     if let Some(fp) = board.footprints.iter().find(|f| f.uuid == *uuid) {
-                        point_marks.push((fp.layer.clone(), fp.position.x - *dx, fp.position.y - *dy));
+                        point_marks.push((
+                            fp.layer.clone(),
+                            fp.position.x - *dx,
+                            fp.position.y - *dy,
+                        ));
                         point_marks.push((fp.layer.clone(), fp.position.x, fp.position.y));
                     }
                 }
@@ -822,15 +820,13 @@ impl Oxide {
         // ── Phase 2: mutate the tracker ──
         {
             let tracker = &mut self.document_state.zone_tracker;
-            tracker.rebuild(
-                zone_copies
-                    .iter()
-                    .map(|(uuid, layer, outline)| pcb_geom::dirty_zones::ZoneIndex {
-                        uuid: *uuid,
-                        layer,
-                        outline,
-                    }),
-            );
+            tracker.rebuild(zone_copies.iter().map(|(uuid, layer, outline)| {
+                pcb_geom::dirty_zones::ZoneIndex {
+                    uuid: *uuid,
+                    layer,
+                    outline,
+                }
+            }));
             for (layer, x0, y0, x1, y1) in &edits {
                 tracker.mark_dirty_aabb(
                     layer,
@@ -876,15 +872,13 @@ impl Oxide {
             .collect();
         drop(engine);
         let tracker = &mut self.document_state.zone_tracker;
-        tracker.rebuild(
-            zone_copies
-                .iter()
-                .map(|(uuid, layer, outline)| pcb_geom::dirty_zones::ZoneIndex {
-                    uuid: *uuid,
-                    layer,
-                    outline,
-                }),
-        );
+        tracker.rebuild(zone_copies.iter().map(|(uuid, layer, outline)| {
+            pcb_geom::dirty_zones::ZoneIndex {
+                uuid: *uuid,
+                layer,
+                outline,
+            }
+        }));
         tracker.mark_dirty_all();
         if tracker.dirty_count() > 0 {
             self.queue_repour();
@@ -992,7 +986,11 @@ impl Oxide {
             if let Some(engine) = self.active_pcb_engine_mut() {
                 let mut board = engine.board().clone();
                 for applied in &outcome.applied {
-                    if let Some(pos) = board.zones.iter().position(|z| z.uuid == applied.original_uuid) {
+                    if let Some(pos) = board
+                        .zones
+                        .iter()
+                        .position(|z| z.uuid == applied.original_uuid)
+                    {
                         if applied.zones.is_empty() {
                             // Every island pruned — the zone is gone.
                             board.zones.remove(pos);
@@ -1016,7 +1014,9 @@ impl Oxide {
         // Clear applied dirty marks — only when no edit landed mid-pour.
         if generation_stable {
             for applied in &outcome.applied {
-                self.document_state.zone_tracker.clear_dirty(applied.original_uuid);
+                self.document_state
+                    .zone_tracker
+                    .clear_dirty(applied.original_uuid);
             }
         }
 
@@ -1178,7 +1178,9 @@ mod tests {
             cm.resolve_copper_sliver_rule("GND", None, None).is_some(),
             "the pour pass must resolve a CopperSliverRule for verdicts"
         );
-        let rule = cm.resolve_polygon_connect_rule("SIG", None, None).expect("polygon connect rule");
+        let rule = cm
+            .resolve_polygon_connect_rule("SIG", None, None)
+            .expect("polygon connect rule");
         assert!(!rule.direct_connect, "the default demands relief spokes");
         assert_eq!(rule.spoke_count, 4);
     }

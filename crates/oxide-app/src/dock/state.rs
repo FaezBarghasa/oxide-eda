@@ -53,6 +53,15 @@ impl DockArea {
     /// Messages **bottom**, editor centre — the layout an Altium user
     /// expects on first launch. Boot seeds via [`DockPreset::seed`];
     /// users rearrange freely after that.
+    pub fn is_panel_visible(&self, kind: PanelKind) -> bool {
+        let in_region =
+            |r: &DockRegion| !r.collapsed && r.panels.get(r.active).copied() == Some(kind);
+        in_region(&self.left)
+            || in_region(&self.right)
+            || in_region(&self.bottom)
+            || self.floating.iter().any(|f| f.kind == kind)
+    }
+
     pub fn seed_preset(&mut self, preset: DockPreset) {
         match preset {
             DockPreset::Altium => {
