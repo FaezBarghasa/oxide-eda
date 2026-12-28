@@ -9,6 +9,7 @@ mod file_commands;
 mod panel_commands;
 mod placement;
 mod route;
+mod route_optimize;
 mod view_commands;
 
 impl Oxide {

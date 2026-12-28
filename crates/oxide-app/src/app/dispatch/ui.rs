@@ -1014,72 +1014,7 @@ impl Oxide {
     /// route segments into single spans (fewer corners, cleaner
     /// current paths). Undoable per delete/add pair.
     pub fn gloss_selected_routes(&mut self) {
-        let Some(engine) = self.active_pcb_engine() else {
-            return;
-        };
-        let board = engine.board();
-        let mut chains: Vec<Vec<oxide_types::pcb::Segment>> = Vec::new();
-        for item in engine.selected_items() {
-            if item.kind == oxide_engine::SelectedPcbKind::Segment
-                && let Some(seg) = board.segments.iter().find(|s| s.uuid == item.uuid)
-            {
-                chains.push(vec![seg.clone()]);
-            }
-        }
-        // Merge each chain's collinear, end-to-end-connected segments.
-        let mut replacements: Vec<oxide_types::pcb::Segment> = Vec::new();
-        let mut consumed: Vec<uuid::Uuid> = Vec::new();
-        for chain in &mut chains {
-            let mut merged: Option<oxide_types::pcb::Segment> = None;
-            for seg in chain.drain(..) {
-                match merged.take() {
-                    None => merged = Some(seg),
-                    Some(mut acc) => {
-                        let collinear = (acc.end.x - acc.start.x).abs() * (seg.end.y - seg.start.y)
-                            - (acc.end.y - acc.start.y) * (seg.end.x - seg.start.x);
-                        let connected = (acc.end.x - seg.start.x).abs() < 1e-9
-                            && (acc.end.y - seg.start.y).abs() < 1e-9;
-                        if collinear.abs() < 1e-9 && connected && acc.layer == seg.layer {
-                            acc.end = seg.end;
-                            merged = Some(acc);
-                        } else {
-                            // Not mergeable — keep both as-is.
-                            replacements.push(acc);
-                            replacements.push(seg);
-                        }
-                    }
-                }
-            }
-            if let Some(acc) = merged {
-                consumed.extend(chain.iter().map(|s| s.uuid).collect::<Vec<_>>());
-                // The merged span replaces the chain: consume all
-                // originals, add one span.
-                replacements.push(acc);
-            }
-        }
-        if replacements.is_empty() {
-            return;
-        }
-        if let Some(engine) = self.active_pcb_engine_mut() {
-            // Delete every selected segment, then add the merged spans.
-            let sel: Vec<uuid::Uuid> = engine
-                .selected_items()
-                .iter()
-                .filter(|i| i.kind == oxide_engine::SelectedPcbKind::Segment)
-                .map(|i| i.uuid)
-                .collect();
-            for uuid in &sel {
-                drop(engine.execute(oxide_engine::PcbCommand::DeleteSegment { uuid: *uuid }));
-            }
-            let _ = consumed; // (kept for clarity — deletions cover them)
-            for seg in &replacements {
-                drop(engine.execute(oxide_engine::PcbCommand::AddSegment {
-                    segment: seg.clone(),
-                }));
-            }
-            self.interaction_state.pcb_canvas.clear_content_cache();
-            self.refresh_panel_ctx();
-        }
+        self.gloss_selected_routes_real();
     }
 
     /// `Alt+Insert` — paste onto the current layer regardless of the
