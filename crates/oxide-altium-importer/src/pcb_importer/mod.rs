@@ -203,6 +203,10 @@ fn parse_board_metadata(
     records: &[AltiumRecord],
     board: &mut PcbBoard,
 ) -> Result<(), AltiumImportError> {
+    let mut v9_layers: Vec<(usize, oxide_types::pcb::LayerDef)> = Vec::new();
+    let mut legacy_copper_layers: Vec<oxide_types::pcb::LayerDef> = Vec::new();
+    let mut has_explicit_layer_records = false;
+
     for rec in records {
         // P25 write-back records: outline, layer stack. Polygon records
         // carry a NAME (the zone's net name) and must not leak into
@@ -224,6 +228,7 @@ fn parse_board_metadata(
             continue;
         }
         if record_type == "Layer" {
+            has_explicit_layer_records = true;
             let id = rec.get_i64("ID").unwrap_or(0).clamp(0, u8::MAX as i64) as u8;
             if let Some(name) = rec.get("NAME") {
                 board.layers.push(oxide_types::pcb::LayerDef {
@@ -233,6 +238,45 @@ fn parse_board_metadata(
                 });
             }
             continue;
+        }
+        // Altium Board6 real stackup: V9_STACK_LAYER{n}_NAME / _LAYERID / _DIELTYPE
+        if rec.get("V9_STACK_LAYER0_NAME").is_some() {
+            let mut idx = 0usize;
+            while let Some(raw_name) = rec.get(&format!("V9_STACK_LAYER{idx}_NAME")) {
+                let diel = rec.get_i64(&format!("V9_STACK_LAYER{idx}_DIELTYPE"));
+                let (name, layer_type) = classify_altium_stack_layer(raw_name, diel);
+                v9_layers.push((
+                    idx,
+                    oxide_types::pcb::LayerDef {
+                        id: idx.min(u8::MAX as usize) as u8,
+                        name,
+                        layer_type,
+                    },
+                ));
+                idx += 1;
+            }
+        } else if v9_layers.is_empty() && rec.get("LAYER1NAME").is_some() {
+            // Classic Altium Board6 linked-list layers (`LAYER{1..54}NAME` + `PREV`/`NEXT`).
+            for lid in 1usize..=54 {
+                let Some(raw_name) = rec.get(&format!("LAYER{lid}NAME")) else {
+                    continue;
+                };
+                let prev = rec.get_i64(&format!("LAYER{lid}PREV")).unwrap_or(0);
+                let next = rec.get_i64(&format!("LAYER{lid}NEXT")).unwrap_or(0);
+                let in_stack = lid == 1 || lid == 32 || prev > 0 || next > 0;
+                if !in_stack {
+                    continue;
+                }
+                let is_copper = (1..=32).contains(&lid) || (39..=54).contains(&lid);
+                if is_copper {
+                    let (name, layer_type) = classify_altium_stack_layer(raw_name, None);
+                    legacy_copper_layers.push(oxide_types::pcb::LayerDef {
+                        id: lid as u8,
+                        name,
+                        layer_type,
+                    });
+                }
+            }
         }
         if rec.get("POLYGONTYPE").is_some() {
             continue;
@@ -250,7 +294,79 @@ fn parse_board_metadata(
             }
         }
     }
+
+    if !has_explicit_layer_records {
+        if !v9_layers.is_empty() {
+            v9_layers.sort_by_key(|(idx, _)| *idx);
+            let parsed: Vec<_> = v9_layers
+                .into_iter()
+                .map(|(_, l)| l)
+                .filter(|l| l.layer_type != "dielectric")
+                .collect();
+            if parsed
+                .iter()
+                .any(|l| l.layer_type == "signal" || l.layer_type == "plane")
+            {
+                board.layers = parsed;
+            }
+        } else if legacy_copper_layers.len() > 2 {
+            // Replace only the default Top/Bottom placeholders while preserving mask/silkscreen.
+            let mut merged = legacy_copper_layers;
+            for default_layer in &board.layers {
+                if !matches!(default_layer.layer_type.as_str(), "signal" | "plane") {
+                    merged.push(default_layer.clone());
+                }
+            }
+            for (i, l) in merged.iter_mut().enumerate() {
+                l.id = i.min(u8::MAX as usize) as u8;
+            }
+            board.layers = merged;
+        }
+    }
+
     Ok(())
+}
+
+/// Map Altium `V9_STACK_LAYER` / `LAYER{n}NAME` entries to canonical Oxide names & types.
+fn classify_altium_stack_layer(raw_name: &str, diel_type: Option<i64>) -> (String, String) {
+    let trimmed = raw_name.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.contains("paste") {
+        return (trimmed.to_string(), "paste".to_string());
+    }
+    if lower.contains("overlay") || lower.contains("silk") {
+        return (trimmed.to_string(), "silkscreen".to_string());
+    }
+    if lower.contains("solder") {
+        return (trimmed.to_string(), "mask".to_string());
+    }
+    if matches!(diel_type, Some(1 | 2))
+        || lower.starts_with("core")
+        || lower.starts_with("prepreg")
+        || lower.contains("dielectric")
+    {
+        return (trimmed.to_string(), "dielectric".to_string());
+    }
+    if let Some(rest) = lower.strip_prefix("midlayer") {
+        let num = rest.trim().replace('-', "");
+        return (format!("Mid Layer {num}"), "signal".to_string());
+    }
+    if let Some(rest) = lower.strip_prefix("mid-layer") {
+        let num = rest.trim();
+        return (format!("Mid Layer {num}"), "signal".to_string());
+    }
+    if let Some(rest) = lower.strip_prefix("mid layer") {
+        let num = rest.trim();
+        return (format!("Mid Layer {num}"), "signal".to_string());
+    }
+    if let Some(rest) = lower.strip_prefix("plane") {
+        let num = rest.trim();
+        return (format!("Internal Plane {num}"), "plane".to_string());
+    }
+    if lower.starts_with("internal plane") {
+        return (trimmed.to_string(), "plane".to_string());
+    }
+    (trimmed.to_string(), "signal".to_string())
 }
 
 /// Altium internal coordinate unit: 1e-7 inch, expressed in mm.

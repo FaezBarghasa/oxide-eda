@@ -61,6 +61,11 @@ pub(super) fn parse_binary_tracks(data: &[u8], board: &mut PcbBoard) {
 /// 6 length-prefixed sub-records (sub[0]=Pascal name, sub[4]=main binary payload).
 /// Attaches each pad directly to `board.footprints[comp_idx]` in component-local coords.
 pub(super) fn parse_binary_pads6(data: &[u8], board: &mut PcbBoard) {
+    let net_names: std::collections::HashMap<u32, String> = board
+        .nets
+        .iter()
+        .map(|n| (n.number, n.name.clone()))
+        .collect();
     let mut off = 0usize;
     while off < data.len() {
         if data[off] != 0x02 {
@@ -134,14 +139,13 @@ pub(super) fn parse_binary_pads6(data: &[u8], board: &mut PcbBoard) {
         let net = if net_raw == 0xFFFF {
             None
         } else {
+            let net_num = net_raw as u32;
             Some(oxide_types::pcb::PadNet {
-                number: net_raw as u32,
-                name: board
-                    .nets
-                    .iter()
-                    .find(|n| n.number == net_raw as u32)
-                    .map(|n| n.name.clone())
-                    .unwrap_or_else(|| format!("NET_{net_raw}")),
+                number: net_num,
+                name: net_names
+                    .get(&net_num)
+                    .cloned()
+                    .unwrap_or_else(|| format!("NET_{net_num}")),
             })
         };
         let mut pad = oxide_types::pcb::Pad {
@@ -179,7 +183,10 @@ pub(super) fn parse_binary_pads6(data: &[u8], board: &mut PcbBoard) {
 }
 
 /// Clean-room PCB6 binary `Texts6` decoder: `0x05` + u32 main_len + main payload + u32 str_len + Pascal string.
+/// Deduplicates exact `(layer_id, x_raw, y_raw, text)` entries.
 pub(super) fn parse_binary_texts6(data: &[u8], board: &mut PcbBoard) {
+    let mut seen: std::collections::HashSet<(u8, i32, i32, String)> =
+        std::collections::HashSet::new();
     let mut off = 0usize;
     while off + 5 <= data.len() {
         if data[off] != 0x05 {
@@ -206,10 +213,10 @@ pub(super) fn parse_binary_texts6(data: &[u8], board: &mut PcbBoard) {
             continue;
         }
         let layer_id = main[0];
-        let x = i32::from_le_bytes([main[13], main[14], main[15], main[16]]) as f64
-            * ALTIUM_INTERNAL_UNIT_MM;
-        let y = i32::from_le_bytes([main[17], main[18], main[19], main[20]]) as f64
-            * ALTIUM_INTERNAL_UNIT_MM;
+        let x_raw = i32::from_le_bytes([main[13], main[14], main[15], main[16]]);
+        let y_raw = i32::from_le_bytes([main[17], main[18], main[19], main[20]]);
+        let x = x_raw as f64 * ALTIUM_INTERNAL_UNIT_MM;
+        let y = y_raw as f64 * ALTIUM_INTERNAL_UNIT_MM;
         let h = (i32::from_le_bytes([main[21], main[22], main[23], main[24]]) as f64
             * ALTIUM_INTERNAL_UNIT_MM)
             .abs()
@@ -220,6 +227,9 @@ pub(super) fn parse_binary_texts6(data: &[u8], board: &mut PcbBoard) {
             .trim()
             .to_string();
         if text.is_empty() || !(-2000.0..=2000.0).contains(&x) || !(-2000.0..=2000.0).contains(&y) {
+            continue;
+        }
+        if !seen.insert((layer_id, x_raw, y_raw, text.clone())) {
             continue;
         }
         let layer = match layer_id {

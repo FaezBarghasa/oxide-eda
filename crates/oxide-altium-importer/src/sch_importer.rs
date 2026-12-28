@@ -45,6 +45,35 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
         lib_symbols: HashMap::new(),
     };
 
+    // Pre-scan RECORD=31 for custom/non-A4 sheet height so Y-flip never goes negative.
+    let (sheet_w_mm, sheet_h_mm, paper_size) = records
+        .iter()
+        .find(|r| r.get_i64("RECORD") == Some(31))
+        .map(|r| {
+            let use_custom = r.get_bool("USECUSTOMSHEET");
+            let w = if use_custom {
+                r.get_sch_coord_mm("CUSTOMX").unwrap_or(297.0)
+            } else {
+                297.0
+            };
+            let h = if use_custom {
+                r.get_sch_coord_mm("CUSTOMY").unwrap_or(210.0)
+            } else {
+                210.0
+            };
+            let size = if w > 420.0 || h > 297.0 {
+                "A2"
+            } else if w > 297.0 || h > 210.0 {
+                "A3"
+            } else {
+                "A4"
+            };
+            (w, h.max(210.0), size.to_string())
+        })
+        .unwrap_or((297.0, 210.0, "A4".to_string()));
+    let _ = sheet_w_mm;
+    sheet.paper_size = paper_size;
+
     // Track parent components to link parameters/designators (OwnerIndex -> Symbol).
     let mut component_indices: HashMap<usize, usize> = HashMap::new();
     // Deduplicate lib_symbols across multiple instances of the same LIBREFERENCE.
@@ -84,11 +113,12 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=1: Component instance
             1 => {
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let lib_ref = rec.get("LIBREFERENCE").unwrap_or("").to_string();
                 let designator = rec.get("DESIGNATOR").unwrap_or("").to_string();
                 let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
                 let mirrored = rec.get_bool("MIRRORED");
+                let unit = rec.get_i64("CURRENTPARTID").unwrap_or(1).max(1) as u32;
 
                 let mut symbol = Symbol::empty();
                 symbol.uuid = Uuid::now_v7();
@@ -97,6 +127,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 symbol.position = Point::new(x, y);
                 symbol.rotation = rotation;
                 symbol.mirror_x = mirrored;
+                symbol.unit = unit;
 
                 let symbol_idx = sheet.symbols.len();
                 sheet.symbols.push(symbol);
@@ -114,8 +145,21 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     && let Some(&sym_idx) = component_indices.get(&(owner_idx as usize))
                     && let Some(sym) = sheet.symbols.get_mut(sym_idx)
                 {
-                    if name.eq_ignore_ascii_case("Comment") || name.eq_ignore_ascii_case("Value") {
-                        sym.value = text.to_string();
+                    if name.eq_ignore_ascii_case("Comment") {
+                        // Preserve explicit Value if Comment is an `=Parameter` indirection.
+                        if text.starts_with('=') {
+                            sym.fields.insert(name.to_string(), text.to_string());
+                            if sym.value.is_empty() {
+                                sym.value = text.to_string();
+                            }
+                        } else {
+                            sym.value = text.to_string();
+                        }
+                    } else if name.eq_ignore_ascii_case("Value") {
+                        sym.fields.insert(name.to_string(), text.to_string());
+                        if !text.is_empty() {
+                            sym.value = text.to_string();
+                        }
                     } else if name.eq_ignore_ascii_case("Footprint") {
                         sym.footprint = text.to_string();
                     } else if name.eq_ignore_ascii_case("Designator") {
@@ -145,16 +189,16 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         if let (Some(x), Some(y)) =
                             (rec.get_sch_coord_mm(&x_key), rec.get_sch_coord_mm(&y_key))
                         {
-                            points.push(Point::new(x, 210.0 - y));
+                            points.push(Point::new(x, sheet_h_mm - y));
                         }
                     }
                 }
 
                 if points.len() < 2 {
                     let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                    let y1 = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let y1 = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                     let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1 + 10.0);
-                    let y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
+                    let y2 = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
                     points = vec![Point::new(x1, y1), Point::new(x2, y2)];
                 }
 
@@ -171,7 +215,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=29: Junction
             29 => {
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 sheet.junctions.push(Junction {
                     uuid: Uuid::now_v7(),
                     position: Point::new(x, y),
@@ -184,7 +228,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             4 => {
                 let text = rec.get("TEXT").unwrap_or("").to_string();
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
 
                 sheet.labels.push(Label {
@@ -204,8 +248,11 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             17 => {
                 let text = rec.get("TEXT").unwrap_or("GND").to_string();
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
-                let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let rotation = rec
+                    .get_f64("ROTATION")
+                    .or_else(|| rec.get_i64("ORIENTATION").map(|o| (o & 3) as f64 * 90.0))
+                    .unwrap_or(0.0);
 
                 sheet.labels.push(Label {
                     uuid: Uuid::now_v7(),
@@ -230,7 +277,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     if let (Some(x), Some(y)) =
                         (rec.get_sch_coord_mm(&x_key), rec.get_sch_coord_mm(&y_key))
                     {
-                        points.push(Point::new(x, 210.0 - y));
+                        points.push(Point::new(x, sheet_h_mm - y));
                     }
                 }
                 for w in points.windows(2) {
@@ -245,9 +292,9 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=25: Bus Entry
             25 => {
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let cx = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x + 2.54);
-                let cy = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y + 2.54);
+                let cy = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y + 2.54);
 
                 sheet.bus_entries.push(BusEntry {
                     uuid: Uuid::now_v7(),
@@ -261,7 +308,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 let sheet_name = rec.get("SHEETNAME").unwrap_or("").to_string();
                 let file_name = rec.get("FILENAME").unwrap_or("").to_string();
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let xs = rec.get_sch_coord_mm("XSIZE").unwrap_or(50.0);
                 let ys = rec.get_sch_coord_mm("YSIZE").unwrap_or(30.0);
 
@@ -287,7 +334,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 let sheet_name = rec.get("SHEETNAME").unwrap_or("").to_string();
                 let file_name = rec.get("FILENAME").unwrap_or("").to_string();
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let xs = rec.get_sch_coord_mm("XSIZE").unwrap_or(50.0);
                 let ys = rec.get_sch_coord_mm("YSIZE").unwrap_or(30.0);
 
@@ -306,7 +353,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     instances: Vec::new(),
                 });
             }
-            // RECORD=2: Component Pin (populate each shared lib_symbol only once)
+            // RECORD=2: Component Pin (populate each shared lib_symbol only once, preserving OWNERPARTID)
             2 => {
                 if let Some(owner_idx) = rec.get_i64("OWNERINDEX")
                     && is_first_instance
@@ -318,13 +365,14 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 {
                     let lib_id = sym.lib_id.clone();
                     let wx = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                    let wy = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let wy = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                     let local_pos = world_to_symbol_local(
                         Point::new(wx, wy),
                         sym.position,
                         sym.rotation,
                         sym.mirror_x,
                     );
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
                     let length = rec.get_sch_coord_mm("PINLENGTH").unwrap_or(2.54);
                     let conglom = rec.get_i64("PINCONGLOMERATE").unwrap_or(0);
                     let rotation = ((conglom & 0x03) as f64) * 90.0;
@@ -351,7 +399,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         number_visible,
                     };
                     ensure_lib_symbol(&mut sheet, &lib_id).pins.push(LibPin {
-                        unit: 1,
+                        unit: part_id,
                         body_style: 1,
                         pin,
                     });
@@ -367,7 +415,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         rec.get_sch_coord_mm(&format!("X{i}")),
                         rec.get_sch_coord_mm(&format!("Y{i}")),
                     ) {
-                        pts.push(Point::new(x, 210.0 - y));
+                        pts.push(Point::new(x, sheet_h_mm - y));
                     }
                 }
                 if record_type == 7 && pts.len() >= 3 && pts.first() != pts.last() {
@@ -386,10 +434,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         owner_symbol_info(rec, &component_indices, &sheet)
                     {
                         let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
-                        let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
-                        if part_id <= 1
-                            && is_first_instance.get(&owner_idx).copied().unwrap_or(false)
-                        {
+                        let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
+                        if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
                             let local_pts = pts
                                 .into_iter()
                                 .map(|p| Point::new(p.x - origin.x, p.y - origin.y))
@@ -397,7 +443,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                             ensure_lib_symbol(&mut sheet, &lib_id)
                                 .graphics
                                 .push(LibGraphic {
-                                    unit: 1,
+                                    unit: part_id,
                                     body_style: 1,
                                     graphic: Graphic::Polyline {
                                         points: local_pts,
@@ -421,7 +467,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=8 (Ellipse/Circle) & RECORD=12 (Arc)
             8 | 12 => {
                 let cx = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let cy = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let cy = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let radius = rec.get_sch_coord_mm("RADIUS").unwrap_or(1.0).max(0.05);
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
                 let fill = if rec.get_bool("ISSOLID") {
@@ -458,12 +504,12 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         }
                     };
                     let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
-                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
-                    if part_id <= 1 && is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
+                    if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
                         ensure_lib_symbol(&mut sheet, &lib_id)
                             .graphics
                             .push(LibGraphic {
-                                unit: 1,
+                                unit: part_id,
                                 body_style: 1,
                                 graphic,
                             });
@@ -500,18 +546,18 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=13: Line
             13 => {
                 let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y1 = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y1 = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1);
-                let y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
+                let y2 = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
                 if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
                     let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
-                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
-                    if part_id <= 1 && is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
+                    if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
                         ensure_lib_symbol(&mut sheet, &lib_id)
                             .graphics
                             .push(LibGraphic {
-                                unit: 1,
+                                unit: part_id,
                                 body_style: 1,
                                 graphic: Graphic::Polyline {
                                     points: vec![
@@ -540,7 +586,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     && !text.is_empty()
                 {
                     let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                    let y = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                    let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                     sheet.text_notes.push(TextNote {
                         uuid: Uuid::now_v7(),
                         text: text.to_string(),
@@ -556,9 +602,9 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=14: Rectangle without sheet markers → component body or sheet drawing.
             14 => {
                 let raw_x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let raw_y1 = 210.0 - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let raw_y1 = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let raw_x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(raw_x1);
-                let raw_y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y1);
+                let raw_y2 = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y1);
                 let (x1, x2) = (raw_x1.min(raw_x2), raw_x1.max(raw_x2));
                 let (y1, y2) = (raw_y1.min(raw_y2), raw_y1.max(raw_y2));
                 let fill = if rec.get_bool("ISSOLID") {
@@ -569,12 +615,12 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
                 if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
                     let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
-                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
-                    if part_id <= 1 && is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
+                    if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
                         ensure_lib_symbol(&mut sheet, &lib_id)
                             .graphics
                             .push(LibGraphic {
-                                unit: 1,
+                                unit: part_id,
                                 body_style: 1,
                                 graphic: Graphic::Rectangle {
                                     start: Point::new(x1 - origin.x, y1 - origin.y),
@@ -649,8 +695,22 @@ fn ensure_lib_symbol<'a>(sheet: &'a mut SchematicSheet, lib_id: &str) -> &'a mut
         })
 }
 
-/// Expand Altium `=Key` special strings in sheet text notes and labels using `title_block`.
+/// Expand Altium `=Key` special strings in sheet text notes, labels, and component values.
 fn expand_special_strings(sheet: &mut SchematicSheet) {
+    for sym in &mut sheet.symbols {
+        if let Some(key) = sym.value.trim().strip_prefix('=') {
+            let key_lc = key.to_ascii_lowercase();
+            if let Some((_, v)) = sym
+                .fields
+                .iter()
+                .find(|(k, _)| k.to_ascii_lowercase() == key_lc)
+            {
+                sym.value = v.clone();
+            } else if let Some(v) = sheet.title_block.get(&key_lc) {
+                sym.value = v.clone();
+            }
+        }
+    }
     if sheet.title_block.is_empty() {
         return;
     }
