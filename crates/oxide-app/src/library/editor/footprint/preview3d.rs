@@ -1,13 +1,7 @@
-//! Procedural 3D preview pane.
-//!
-//! Stub-quality CPU isometric render of the footprint's pads
-//! (extruded as boxes), the courtyard outline, and the Body3D box
-//! straight from `Footprint::body_3d`. The render is intentionally
-//! cheap — a single `iced::widget::Canvas` with no GPU pipeline.
-//!
-//! TODO(v2.x): real 3D pipeline per
-//! `docs/internal/docs/PCB_3D_RENDER_PLAN.md` (wgpu Shader widget
-//! + STEP geometry triangulation + lighting model).
+//! Footprint 3D preview pane — mounts the shared wgpu `MeshShaderProgram`
+//! (ADR-0009) using `super::footprint_mesh::build_footprint_mesh`.
+
+use std::sync::Arc;
 
 use iced::widget::canvas::{self, Path, Stroke};
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Theme, mouse};
@@ -15,13 +9,45 @@ use oxide_library::{BodyShape, Footprint};
 
 use crate::library::messages::LibraryMessage;
 
-/// Render the procedural 3D preview as an iced canvas widget.
+/// Render the footprint 3D preview via the shared wgpu `MeshShaderProgram`
+/// (reuses `oxide_gfx::pipeline::mesh::MeshPipeline` — single wgpu version).
 pub fn view<'a>(fp: &'a Footprint) -> Element<'a, LibraryMessage> {
-    let program = Preview3D { fp };
-    iced::widget::Canvas::new(program)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    let mesh = super::footprint_mesh::build_footprint_mesh(fp);
+    if mesh.indices.is_empty() {
+        return iced::widget::Canvas::new(Preview3D { fp })
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for v in &mesh.vertices {
+        min_x = min_x.min(v.position[0]);
+        min_y = min_y.min(v.position[1]);
+        max_x = max_x.max(v.position[0]);
+        max_y = max_y.max(v.position[1]);
+    }
+    let centre = if max_x >= min_x && max_y >= min_y {
+        [(min_x + max_x) * 0.5, (min_y + max_y) * 0.5, 0.0]
+    } else {
+        [0.0, 0.0, 0.0]
+    };
+    let extent = ((max_x - min_x).max(max_y - min_y)).max(2.0);
+    let camera = crate::mesh_shader::Camera3d {
+        yaw: std::f32::consts::FRAC_PI_4,
+        pitch: 0.615,
+        zoom: 1.35,
+        centre,
+        extent,
+    };
+    iced::widget::shader(crate::mesh_shader::MeshShaderProgram::new(
+        Arc::new(mesh),
+        None,
+        camera,
+        oxide_gfx::pipeline::mesh::LightRig::default(),
+    ))
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
 }
 
 struct Preview3D<'a> {

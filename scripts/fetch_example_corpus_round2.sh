@@ -23,6 +23,11 @@ clone_sparse() {
       git clone --depth 1 --filter=blob:none --sparse "$url" "$dest" >/dev/null 2>&1 \
         && git -C "$dest" sparse-checkout set "$@" >>"$LOG.tmp.log" 2>&1
     fi
+    if [ ! -d "$dest/.git" ]; then
+      rm -rf "$dest"
+      git clone --depth 1 "$url" "$dest" >/dev/null 2>&1
+      [ $# -gt 0 ] && [ -d "$dest/.git" ] && git -C "$dest" sparse-checkout set "$@" >>"$LOG.tmp.log" 2>&1
+    fi
   fi
   if [ -d "$dest/.git" ]; then
     record "$cat" "$name" "$url" "$(git -C "$dest" rev-parse HEAD 2>/dev/null)" OK

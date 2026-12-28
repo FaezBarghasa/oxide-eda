@@ -31,6 +31,7 @@ impl Package3DExtruder {
             top_color: [0.18, 0.18, 0.18, 1.0], // Dark IC epoxy black
             side_color: [0.22, 0.22, 0.22, 1.0], // Dark charcoal sides
             outline: Some(outline),
+            model_path: None,
         }
     }
 

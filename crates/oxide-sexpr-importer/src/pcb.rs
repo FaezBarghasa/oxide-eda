@@ -190,6 +190,16 @@ fn parse_footprint(node: &SExpr) -> Footprint {
     }
 
     let pads = node.find_all("pad").map(parse_pad).collect();
+    let bodies: Vec<oxide_types::bodies::Body3D> = node
+        .find_all("model")
+        .filter_map(|m| {
+            let path = m.items().get(1)?.as_atom()?.to_string();
+            Some(oxide_types::bodies::Body3D {
+                model_path: Some(path),
+                ..Default::default()
+            })
+        })
+        .collect();
 
     Footprint {
         uuid: Uuid::new_v4(),
@@ -203,7 +213,7 @@ fn parse_footprint(node: &SExpr) -> Footprint {
         pads,
         properties: Vec::new(),
         graphics: Vec::new(),
-        bodies: Vec::new(),
+        bodies,
         cavity: None,
     }
 }

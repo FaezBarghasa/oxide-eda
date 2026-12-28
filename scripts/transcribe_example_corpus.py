@@ -269,18 +269,20 @@ def main():
     records.sort(key=lambda r: (r["category"], r["path"]))
     root.mkdir(parents=True, exist_ok=True)
     (root / "CATALOG.json").write_text(json.dumps(records, indent=1, ensure_ascii=False))
-    tsv = ["category\tboard\tfile\tbytes\tcu_layers\tfootprints\tpads\tsegments\tvias\tzones\tsmd_pads\ttht_pads\tstages\tsha256"]
+    tsv = ["category\tstage\tformat\tboard\tfile\tbytes\tcu_layers\tfootprints\tpads\tsegments\tvias\tzones\tsmd_pads\ttht_pads\tconstruction\tstages\tsha256"]
     for r in records:
         tsv.append("\t".join(str(r.get(k, "")) for k in
-                    ("category", "path", "file", "bytes", "copper_layers", "footprints",
+                    ("category", "complexity_stage", "format", "path", "file", "bytes", "copper_layers", "footprints",
                      "pads", "segments", "vias", "zones", "smd_pads", "tht_pads")) +
-                   f"\t{','.join(r['stages'])}\t{r['sha256']}")
+                   f"\t{','.join(r.get('construction', []))}\t{','.join(r['stages'])}\t{r['sha256']}")
     (root / "CATALOG.tsv").write_text("\n".join(tsv) + "\n")
 
     by_cat = defaultdict(list)
     for r in records:
         by_cat[r["category"]].append(r)
         lines = [f"# {r['file']}", "", f"- path: `{r['path']}`", f"- category: `{r['category']}`",
+                 f"- complexity stage: {r.get('complexity_stage')}  construction: {', '.join(r.get('construction', [])) or '-'}",
+                 f"- format: {r.get('format', 'kicad')}",
                  f"- size: {r['bytes']} B, sha256[:16]: `{r['sha256']}`"]
         if r.get("copper_layers"):
             lines += [f"- copper layers: {r['copper_layers']} ({', '.join(r.get('cu_layers', []))})",
@@ -306,7 +308,7 @@ def main():
         for r in rs:
             lay = f"{r['copper_layers']}L" if r.get("copper_layers") else "layers n/a (binary)"
             st = ",".join(r["stages"]) or "pcb-only"
-            md.append(f"- `{r['path']}` — {lay}, {r.get('footprints','?')} fp, "
+            md.append(f"- [{r.get('complexity_stage','?')}] `{r['path']}` — {lay}, {r.get('footprints','?')} fp, "
                       f"{r.get('pads','?')} pads, {r.get('segments','?')} seg, {r.get('vias','?')} via [{st}]")
         md.append("")
     docs = repo / args.docs_out

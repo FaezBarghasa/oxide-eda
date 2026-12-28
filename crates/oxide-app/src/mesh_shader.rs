@@ -105,6 +105,25 @@ impl MeshShaderProgram {
     }
 }
 
+impl shader::Program<crate::library::messages::LibraryMessage> for MeshShaderProgram {
+    type State = ();
+    type Primitive = MeshPrimitive;
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        _cursor: mouse::Cursor,
+        _bounds: Rectangle,
+    ) -> Self::Primitive {
+        MeshPrimitive {
+            mesh: Arc::clone(&self.mesh),
+            generation: self.generation,
+            camera: self.camera.clone(),
+            light: self.light.clone(),
+        }
+    }
+}
+
 impl shader::Program<Message> for MeshShaderProgram {
     type State = ();
     type Primitive = MeshPrimitive;

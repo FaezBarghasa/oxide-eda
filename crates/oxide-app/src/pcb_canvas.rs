@@ -1548,7 +1548,9 @@ impl canvas::Program<Message> for PcbCanvas {
                 state.camera_3d_pitch
             };
             let zoom = if state.camera_3d_zoom <= 0.0 {
-                1.0
+                // C2: Default pull-back factor so the board fits comfortably
+                // inside the 3D viewport instead of cropping top/bottom.
+                1.35
             } else {
                 state.camera_3d_zoom
             };
@@ -1612,7 +1614,6 @@ impl canvas::Program<Message> for PcbCanvas {
             });
 
             let center_screen = iced::Point::new(bounds.width * 0.5, bounds.height * 0.5);
-            let iso_scale = (camera.scale * 0.85).max(4.0);
             let yaw = if state.camera_3d_yaw == 0.0 {
                 std::f32::consts::FRAC_PI_4
             } else {
@@ -1633,6 +1634,11 @@ impl canvas::Program<Message> for PcbCanvas {
                     width: 50.0,
                     height: 50.0,
                 });
+                // C2: Fit the 3D isometric projection to the board's bounding
+                // sphere instead of reusing 2D `camera.scale * 0.85`.
+                let diag = b_bounds.width.hypot(b_bounds.height).max(1.0);
+                let fit_dim = bounds.width.min(bounds.height).max(64.0) * 0.78;
+                let iso_scale = (fit_dim / diag).max(1.0);
                 let bcx = b_bounds.x + b_bounds.width * 0.5;
                 let bcy = b_bounds.y + b_bounds.height * 0.5;
                 let project_3d = |x: f32, y: f32, z: f32| -> iced::Point {
@@ -1923,6 +1929,23 @@ impl canvas::Program<Message> for PcbCanvas {
 
                 // Extruded 3D Component Packages
                 for body in &snapshot.footprint_bodies {
+                    // C1: Skip board-covering carrier/breakout bodies (e.g.
+                    // ESP32-DevKitC headers) whose box encloses >= 2 other
+                    // component centers, preventing giant red collision slabs.
+                    let (bhw, bhh) = (body.size_mm[0] * 0.5, body.size_mm[1] * 0.5);
+                    let enclosed = snapshot
+                        .footprint_bodies
+                        .iter()
+                        .filter(|other| {
+                            other.reference != body.reference
+                                && other.is_bottom == body.is_bottom
+                                && (other.center[0] - body.center[0]).abs() < bhw
+                                && (other.center[1] - body.center[1]).abs() < bhh
+                        })
+                        .count();
+                    if enclosed >= 2 {
+                        continue;
+                    }
                     let is_colliding = colliding_refs.contains(body.reference.as_str());
                     let hw = body.size_mm[0] * 0.5;
                     let hh = body.size_mm[1] * 0.5;

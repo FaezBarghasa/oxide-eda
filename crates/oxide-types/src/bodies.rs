@@ -70,6 +70,10 @@ pub struct Body3D {
     /// Optional outline override; defaults to `fab_f` convex hull when `None`.
     #[serde(default)]
     pub outline: Option<Polygon>,
+    /// Optional external 3D model path (`.step`, `.wrl`, `.glb`) parsed from
+    /// source CAD files for `oxide-3d-model-importer` (C3).
+    #[serde(default)]
+    pub model_path: Option<String>,
 }
 
 impl Default for Body3D {
@@ -82,6 +86,7 @@ impl Default for Body3D {
             top_color: [0.20, 0.20, 0.20, 1.0],
             side_color: [0.30, 0.30, 0.30, 1.0],
             outline: None,
+            model_path: None,
         }
     }
 }
