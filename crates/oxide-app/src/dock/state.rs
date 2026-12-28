@@ -362,6 +362,11 @@ impl DockArea {
         }
     }
 
+    /// Which tab is active in `position`.
+    pub fn active_tab_index(&self, position: PanelPosition) -> usize {
+        self.region(position).active
+    }
+
     /// Which tab is active in `position`. Test-facing: the field is
     /// private and `view.rs` reads it through `super::`.
     #[cfg(test)]

@@ -629,7 +629,12 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
             MenuMessage::RunSimulation,
             mc,
         ));
-        tools_items.push(leaf("Net Inspector", None, MenuMessage::OpenNavigatorPanel, mc));
+        tools_items.push(leaf(
+            "Net Inspector",
+            None,
+            MenuMessage::OpenNavigatorPanel,
+            mc,
+        ));
         tools_items.push(separator(mc));
         tools_items.push(leaf("New Part", None, MenuMessage::ToolsNewPart, mc));
         tools_items.push(leaf("Remove Part", None, MenuMessage::ToolsRemovePart, mc));

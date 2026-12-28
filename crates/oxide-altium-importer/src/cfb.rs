@@ -36,8 +36,11 @@ impl CfbContainer {
         let _mini_cutoff = (&data[56..60]).read_u32::<LittleEndian>()?;
         let first_mini_fat = (&data[60..64]).read_u32::<LittleEndian>()?;
         let _num_mini_fat = (&data[64..68]).read_u32::<LittleEndian>()?;
+        let mut difat_sector = (&data[68..72]).read_u32::<LittleEndian>()?;
+        let num_difat_sectors = (&data[72..76]).read_u32::<LittleEndian>()? as usize;
 
-        // 1. Read DIFAT entries (first 109 entries are in the header)
+        // 1. Read DIFAT entries (first 109 entries are in the header, then
+        // follow the DIFAT sector chain for large containers such as FPGA3.PcbDoc).
         let mut fat_sector_locs = Vec::with_capacity(num_fat_sectors);
         let mut rdr = &data[76..512];
         for _ in 0..109 {
@@ -48,6 +51,27 @@ impl CfbContainer {
             if sec != FREESECT && sec != ENDOFCHAIN {
                 fat_sector_locs.push(sec);
             }
+        }
+        let difat_entries_per_sector = (sector_size / 4).saturating_sub(1);
+        let mut difat_hops = 0usize;
+        while difat_sector != ENDOFCHAIN
+            && difat_sector != FREESECT
+            && fat_sector_locs.len() < num_fat_sectors
+            && difat_hops < num_difat_sectors.max(1)
+        {
+            let offset = (difat_sector as usize + 1) * sector_size;
+            if offset + sector_size > data.len() {
+                break;
+            }
+            let mut drdr = &data[offset..offset + sector_size];
+            for _ in 0..difat_entries_per_sector {
+                let sec = drdr.read_u32::<LittleEndian>()?;
+                if fat_sector_locs.len() < num_fat_sectors && sec != FREESECT && sec != ENDOFCHAIN {
+                    fat_sector_locs.push(sec);
+                }
+            }
+            difat_sector = drdr.read_u32::<LittleEndian>()?;
+            difat_hops += 1;
         }
 
         // 2. Build the FAT table

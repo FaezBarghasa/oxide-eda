@@ -51,8 +51,16 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
     let mut first_instance_lib_ids: std::collections::HashSet<String> =
         std::collections::HashSet::new();
     let mut is_first_instance: HashMap<usize, bool> = HashMap::new();
+    // Altium `OwnerIndex` is 0-based relative to the first record *after* the
+    // leading `HEADER=` stream preamble (which carries no `RECORD=` key).
+    let owner_offset = usize::from(
+        records
+            .first()
+            .is_some_and(|r| r.get("HEADER").is_some() && r.get("RECORD").is_none()),
+    );
 
     for (rec_idx, rec) in records.iter().enumerate() {
+        let logical_idx = rec_idx.saturating_sub(owner_offset);
         let record_type = rec.get_i64("RECORD").unwrap_or(-1);
 
         match record_type {
@@ -92,9 +100,9 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
 
                 let symbol_idx = sheet.symbols.len();
                 sheet.symbols.push(symbol);
-                component_indices.insert(rec_idx, symbol_idx);
+                component_indices.insert(logical_idx, symbol_idx);
                 let first = first_instance_lib_ids.insert(lib_ref);
-                is_first_instance.insert(rec_idx, first);
+                is_first_instance.insert(logical_idx, first);
             }
 
             // RECORD=34 (Designator) & RECORD=41 (Parameter) linked to Component or Sheet
@@ -449,13 +457,17 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                             fill,
                         }
                     };
-                    ensure_lib_symbol(&mut sheet, &lib_id)
-                        .graphics
-                        .push(LibGraphic {
-                            unit: 1,
-                            body_style: 1,
-                            graphic,
-                        });
+                    let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
+                    if part_id <= 1 && is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                        ensure_lib_symbol(&mut sheet, &lib_id)
+                            .graphics
+                            .push(LibGraphic {
+                                unit: 1,
+                                body_style: 1,
+                                graphic,
+                            });
+                    }
                 } else if record_type == 12 {
                     let start_deg = rec.get_f64("STARTANGLE").unwrap_or(0.0);
                     let end_deg = rec.get_f64("ENDANGLE").unwrap_or(180.0);
@@ -493,20 +505,24 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 let y2 = 210.0 - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
                 if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
-                    ensure_lib_symbol(&mut sheet, &lib_id)
-                        .graphics
-                        .push(LibGraphic {
-                            unit: 1,
-                            body_style: 1,
-                            graphic: Graphic::Polyline {
-                                points: vec![
-                                    Point::new(x1 - origin.x, y1 - origin.y),
-                                    Point::new(x2 - origin.x, y2 - origin.y),
-                                ],
-                                width,
-                                fill: FillType::None,
-                            },
-                        });
+                    let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
+                    let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1);
+                    if part_id <= 1 && is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                        ensure_lib_symbol(&mut sheet, &lib_id)
+                            .graphics
+                            .push(LibGraphic {
+                                unit: 1,
+                                body_style: 1,
+                                graphic: Graphic::Polyline {
+                                    points: vec![
+                                        Point::new(x1 - origin.x, y1 - origin.y),
+                                        Point::new(x2 - origin.x, y2 - origin.y),
+                                    ],
+                                    width,
+                                    fill: FillType::None,
+                                },
+                            });
+                    }
                 } else {
                     sheet.drawings.push(SchDrawing::Line {
                         uuid: Uuid::now_v7(),

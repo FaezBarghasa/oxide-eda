@@ -100,7 +100,8 @@ pub fn parse_record_stream(data: &[u8]) -> Result<Vec<AltiumRecord>, AltiumImpor
             break;
         }
 
-        let len = (&data[cursor..cursor + 4]).read_u32::<LittleEndian>()? as usize;
+        let raw_len = (&data[cursor..cursor + 4]).read_u32::<LittleEndian>()?;
+        let len = (raw_len & 0x00FF_FFFF) as usize;
         cursor += 4;
 
         if len == 0 || cursor + len > data.len() {
@@ -116,11 +117,6 @@ pub fn parse_record_stream(data: &[u8]) -> Result<Vec<AltiumRecord>, AltiumImpor
 
         let record_bytes = &data[cursor..cursor + len];
         cursor += len;
-
-        // Skip potential null terminator or padding
-        if cursor < data.len() && data[cursor] == 0 {
-            cursor += 1;
-        }
 
         let s = String::from_utf8_lossy(record_bytes);
         if s.contains('|') {

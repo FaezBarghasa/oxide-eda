@@ -600,26 +600,28 @@ impl Oxide {
                     })
                 }
                 Ok(oxide_altium_importer::AltiumImportResult::SymbolLibrary(symbols)) => {
-                    crate::diagnostics::log_info(format!(
-                        "Imported Altium SchLib with {} symbols",
-                        symbols.len()
-                    ));
-                    Message::Noop
+                    Message::File(FileMsg::AltiumLibraryImported {
+                        path: path.clone(),
+                        title: title.clone(),
+                        symbols,
+                        footprints: Vec::new(),
+                    })
                 }
                 Ok(oxide_altium_importer::AltiumImportResult::FootprintLibrary(fps)) => {
-                    crate::diagnostics::log_info(format!(
-                        "Imported Altium PcbLib with {} footprints",
-                        fps.len()
-                    ));
-                    Message::Noop
+                    Message::File(FileMsg::AltiumLibraryImported {
+                        path: path.clone(),
+                        title: title.clone(),
+                        symbols: Vec::new(),
+                        footprints: fps,
+                    })
                 }
                 Ok(oxide_altium_importer::AltiumImportResult::IntegratedLibrary(intlib)) => {
-                    crate::diagnostics::log_info(format!(
-                        "Imported Altium IntLib with {} symbols, {} footprints",
-                        intlib.symbols.len(),
-                        intlib.footprints.len()
-                    ));
-                    Message::Noop
+                    Message::File(FileMsg::AltiumLibraryImported {
+                        path: path.clone(),
+                        title: title.clone(),
+                        symbols: intlib.symbols,
+                        footprints: intlib.footprints,
+                    })
                 }
                 Err(err) => {
                     if ext == "pcbdoc" {

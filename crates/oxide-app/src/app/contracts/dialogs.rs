@@ -275,6 +275,14 @@ pub enum FileMsg {
         title: String,
         result: Result<Box<oxide_types::pcb::PcbBoard>, String>,
     },
+    /// Read-only Altium library (`.SchLib` / `.PcbLib` / `.IntLib`) mounted
+    /// into the session instead of silently dropping with `Message::Noop`.
+    AltiumLibraryImported {
+        path: PathBuf,
+        title: String,
+        symbols: Vec<oxide_types::schematic::LibSymbol>,
+        footprints: Vec<oxide_types::pcb::Footprint>,
+    },
     Save,
     SaveAs(PathBuf),
     /// User picked a destination from the Save-As dialog spawned the

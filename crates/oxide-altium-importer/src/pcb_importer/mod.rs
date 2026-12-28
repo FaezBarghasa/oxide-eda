@@ -96,7 +96,10 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
                         pts.push(Point::new(x, y));
                         idx += 1;
                     }
-                    if pts.len() >= 3 && rec.get("POLYGONTYPE").is_none() {
+                    if pts.len() >= 3
+                        && (rec.get("KIND") == Some("Protel_Advanced_PCB")
+                            || rec.get("POLYGONTYPE").is_none())
+                    {
                         board.outline = pts;
                         break;
                     }

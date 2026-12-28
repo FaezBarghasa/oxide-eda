@@ -1,4 +1,4 @@
-use iced::widget::{canvas, column, container, row, shader, stack, text_input};
+use iced::widget::{canvas, column, container, shader, stack, text_input};
 use iced::{Element, Length};
 
 pub(crate) mod dialogs;
@@ -11,6 +11,7 @@ pub(crate) mod translate;
 mod chrome;
 mod chrome_resize;
 mod context_menu;
+mod edge_rails;
 mod modals;
 mod overlays;
 mod pdf_preview;
@@ -169,38 +170,10 @@ impl Oxide {
         let menu_ctx = self.menu_context_for(window_id);
         let menu_row = menu_bar::view(&document.panel_ctx.tokens, menu_ctx).map(Message::Menu);
 
-        let left_has_panels = document.dock.has_panels(PanelPosition::Left);
-        let right_has_panels = document.dock.has_panels(PanelPosition::Right);
         let bottom_has_panels = document.dock.has_panels(PanelPosition::Bottom);
-        let left_collapsed = document.dock.is_collapsed(PanelPosition::Left);
-        let right_collapsed = document.dock.is_collapsed(PanelPosition::Right);
         let bottom_collapsed = document.dock.is_collapsed(PanelPosition::Bottom);
 
-        let left = self.view_dock_panel(
-            PanelPosition::Left,
-            left_has_panels,
-            left_collapsed,
-            ui.left_width,
-        );
-        let left_handle = self.view_resize_handle(
-            DragTarget::LeftPanel,
-            left_has_panels && !left_collapsed,
-            true,
-        );
-        let center = self.view_center(window_id);
-        let right_handle = self.view_resize_handle(
-            DragTarget::RightPanel,
-            right_has_panels && !right_collapsed,
-            true,
-        );
-        let right = self.view_dock_panel(
-            PanelPosition::Right,
-            right_has_panels,
-            right_collapsed,
-            ui.right_width,
-        );
-
-        let center_row = row![left, left_handle, center, right_handle, right];
+        let center_row = self.view_center_row_with_rails(window_id);
         let bottom_handle = self.view_resize_handle(
             DragTarget::BottomPanel,
             bottom_has_panels && !bottom_collapsed,
