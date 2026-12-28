@@ -8,6 +8,7 @@
 //! `Net` (highest) > `NetClass` > `Room` > `Global` (lowest).
 
 pub mod domains;
+mod drc_3d;
 pub mod dru;
 pub mod incremental;
 pub mod manager;
