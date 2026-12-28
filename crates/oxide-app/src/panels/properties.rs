@@ -500,7 +500,9 @@ pub fn view_properties<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
             // both engines on click (one re-entrant update each —
             // their existing handlers stay the single mutation site).
             let drc_count = ctx.drc_violations.len();
-            let (verdict, verdict_color) = if drc_count == 0 {
+            let (verdict, verdict_color) = if !ctx.drc_has_run {
+                ("Not run — click Run Check".to_string(), muted)
+            } else if drc_count == 0 {
                 (
                     "PASS — 0 DRC violations".to_string(),
                     oxide_widgets::theme_ext::success_color(&ctx.tokens),

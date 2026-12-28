@@ -604,6 +604,7 @@ impl Oxide {
             harness_state: self.document_state.panel_ctx.harness_state.clone(),
             repl_state: self.document_state.panel_ctx.repl_state.clone(),
             drc_violations: self.document_state.panel_ctx.drc_violations.clone(),
+            drc_has_run: self.document_state.panel_ctx.drc_has_run,
             variant_state: self.document_state.panel_ctx.variant_state.clone(),
             footprint_wizard_state: self.document_state.panel_ctx.footprint_wizard_state.clone(),
             pin_swap_state: self.document_state.panel_ctx.pin_swap_state.clone(),

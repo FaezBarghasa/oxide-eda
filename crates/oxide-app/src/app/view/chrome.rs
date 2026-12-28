@@ -722,7 +722,13 @@ impl Oxide {
         let tool = self.interaction_state.current_tool;
         let label = match tool {
             crate::app::Tool::Select => return Space::new().width(0).height(0).into(),
-            crate::app::Tool::Wire => "Interactive Routing — click pads to route",
+            crate::app::Tool::Wire => {
+                if self.has_active_pcb() {
+                    "Interactive Routing — click pads to route"
+                } else {
+                    "Place Wire — click pin to start, Space cycles corner"
+                }
+            }
             crate::app::Tool::Bus => "Bus Drawing — click to place bus segments",
             crate::app::Tool::Label => "Net Label — click to place a label",
             crate::app::Tool::Component => "Component Place — click to place a symbol",

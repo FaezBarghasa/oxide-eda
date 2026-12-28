@@ -432,6 +432,7 @@ impl Oxide {
                     harness_state: crate::panels::harness::HarnessPanelState::default(),
                     repl_state: crate::panels::repl::ReplPanelState::default(),
                     drc_violations: Vec::new(),
+                    drc_has_run: false,
                     // Phase 5 task 4 — island/sliver verdict markers
                     // (Messages panel, click-to-zoom). Populated by the
                     // debounced re-pour completion.

@@ -79,10 +79,6 @@ pub fn view_rules_wizard<'a>(
         );
     }
 
-    col = col.push(
-        text(format!("3D DirectionSphere: {active_preset:?}"))
-            .size(9)
-            .color(dna::TEXT_MUTED_AA),
-    );
+    let _ = active_preset;
     col.into()
 }

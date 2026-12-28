@@ -524,14 +524,14 @@ impl Oxide {
             .unwrap_or_default();
         let result: anyhow::Result<()> = (|| -> anyhow::Result<()> {
             match ext.as_str() {
-                "kicad_pcb" => {
-                    let text = oxide_router::topoflow::to_kicad_pcb(&board);
-                    std::fs::write(path, text).context("write .kicad_pcb")?;
-                }
-                "pcbdoc" => {
-                    let bytes = oxide_altium_importer::exporter::export_pcbdoc_bytes(&board)
-                        .context("serialise .PcbDoc")?;
-                    std::fs::write(path, bytes).context("write .PcbDoc")?;
+                "kicad_pcb" | "pcbdoc" => {
+                    // B1 safety gate: never overwrite foreign binary/S-expr
+                    // source files on Ctrl+S — lossy exporters lose Pads6,
+                    // polygons, rules, and 3D bodies. Save native `.oxpcb`
+                    // instead and keep foreign write-back in File ▸ Export.
+                    anyhow::bail!(
+                        "Refusing to overwrite foreign '.{ext}' file in place (use File ▸ Save As '.oxpcb' or File ▸ Export)"
+                    );
                 }
                 _ => {
                     let text = oxide_types::format::SnxPcb::new(board)

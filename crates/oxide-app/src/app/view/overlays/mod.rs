@@ -116,19 +116,25 @@ impl Oxide {
         // Offset to bottom-right so the card never sits directly under
         // the cursor — keeps the underlying symbol visible and avoids
         // hover flicker when the tooltip itself enters the cursor's
-        // hover rectangle.
+        // hover rectangle. Clamp left bound past the left dock so the
+        // tooltip never covers Projects / Components / Library (D6).
         const OFFSET: f32 = 16.0;
         let (ww, wh) = self.ui_state.window_size;
+        let min_x = if self.document_state.dock.is_collapsed(crate::dock::PanelPosition::Left) {
+            0.0
+        } else {
+            self.ui_state.left_width
+        };
         // Conservative card-size estimate for edge clamping. The
         // actual size depends on font metrics so this is a guess
         // intended to keep the card on-screen near the right/bottom
         // edges; the iced layout will still render at its true size.
         const ESTIMATED_W: f32 = CARD_W;
         const ESTIMATED_H: f32 = 110.0;
-        let mut x = sx + OFFSET;
+        let mut x = (sx + OFFSET).max(min_x);
         let mut y = sy + OFFSET;
         if x + ESTIMATED_W > ww {
-            x = (sx - OFFSET - ESTIMATED_W).max(0.0);
+            x = (sx - OFFSET - ESTIMATED_W).max(min_x);
         }
         if y + ESTIMATED_H > wh {
             y = (sy - OFFSET - ESTIMATED_H).max(0.0);

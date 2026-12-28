@@ -248,6 +248,8 @@ pub struct PanelContext {
     pub repl_state: super::repl::ReplPanelState,
     /// Active DRC rule violations for the Design Rule Check panel.
     pub drc_violations: Vec<oxide_rules::RuleViolation>,
+    /// True only after DRC has executed at least once for the active view (D1).
+    pub drc_has_run: bool,
     /// Assembly Variant and DNP manager state.
     pub variant_state: super::variants::VariantManagerState,
     /// IPC-7351 Footprint Wizard state.
