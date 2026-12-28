@@ -250,6 +250,7 @@ mod glb;
 mod glb_writer;
 mod projection;
 pub mod stackup_25d;
+pub mod surface_atlas;
 
 pub use board_mesh::*;
 pub use glb::*;

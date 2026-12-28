@@ -780,27 +780,44 @@ pub(super) fn build_renderer_snapshot(
 
     // Sheet frame, zone grid (1-6, A-D), and bottom-right title block.
     // Skip Oxide's synthetic frame when an imported sheet (e.g. Altium `.SchDoc`)
-    // already carries its own full-size border polygon/drawing (> 180 mm wide)
-    // to prevent double nested sheet frames (`S01`, `S03`, `LcdKey2V1`).
-    let has_imported_border = polygons.iter().any(|p| {
-        if p.vertices.len() < 4 {
-            return false;
+    // already carries its own full-size border polygon/drawing or >= 2 full-span
+    // border lines (> 200 mm wide / > 140 mm tall) to prevent double nested
+    // sheet frames (`S01`, `S03`, `LcdKey2V1`).
+    let mut long_h_lines = 0usize;
+    let mut long_v_lines = 0usize;
+    for d in &snapshot.drawings {
+        if let oxide_types::schematic::SchDrawing::Line { start, end, .. } = d {
+            let dx = (end.x - start.x).abs();
+            let dy = (end.y - start.y).abs();
+            if dx > 200.0 && dy < 1.0 {
+                long_h_lines += 1;
+            }
+            if dy > 140.0 && dx < 1.0 {
+                long_v_lines += 1;
+            }
         }
-        let (mut mn_x, mut mx_x) = (f32::INFINITY, f32::NEG_INFINITY);
-        let (mut mn_y, mut mx_y) = (f32::INFINITY, f32::NEG_INFINITY);
-        for v in &p.vertices {
-            mn_x = mn_x.min(v[0]);
-            mx_x = mx_x.max(v[0]);
-            mn_y = mn_y.min(v[1]);
-            mx_y = mx_y.max(v[1]);
-        }
-        (mx_x - mn_x) > 180.0 && (mx_y - mn_y) > 120.0
-    }) || snapshot.drawings.iter().any(|d| match d {
-        oxide_types::schematic::SchDrawing::Rect { start, end, .. } => {
-            (end.x - start.x).abs() > 180.0 && (end.y - start.y).abs() > 120.0
-        }
-        _ => false,
-    });
+    }
+    let has_imported_border = (long_h_lines >= 2 && long_v_lines >= 2)
+        || polygons.iter().any(|p| {
+            if p.vertices.len() < 4 {
+                return false;
+            }
+            let (mut mn_x, mut mx_x) = (f32::INFINITY, f32::NEG_INFINITY);
+            let (mut mn_y, mut mx_y) = (f32::INFINITY, f32::NEG_INFINITY);
+            for v in &p.vertices {
+                mn_x = mn_x.min(v[0]);
+                mx_x = mx_x.max(v[0]);
+                mn_y = mn_y.min(v[1]);
+                mx_y = mx_y.max(v[1]);
+            }
+            (mx_x - mn_x) > 180.0 && (mx_y - mn_y) > 120.0
+        })
+        || snapshot.drawings.iter().any(|d| match d {
+            oxide_types::schematic::SchDrawing::Rect { start, end, .. } => {
+                (end.x - start.x).abs() > 180.0 && (end.y - start.y).abs() > 120.0
+            }
+            _ => false,
+        });
     if !has_imported_border {
         super::sheet_frame::emit_sheet_frame(
             &snapshot.paper_size,

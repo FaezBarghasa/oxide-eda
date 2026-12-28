@@ -593,7 +593,8 @@ mod tests {
         assert_eq!(snapshot.traces[0].width_mm, 0.25);
         assert_eq!(snapshot.vias[0].diameter_mm, 0.8);
         assert_eq!(snapshot.pads[0].center[0], 10.0);
-        assert_eq!(snapshot.pads[0].center[1], 22.0);
+        // KiCad PCB coords are Y-down with positive rotation CCW: (2, 0) rotated +90° -> (0, -2).
+        assert_eq!(snapshot.pads[0].center[1], 18.0);
         assert_eq!(snapshot.zones[0].vertices.len(), 4);
         assert_eq!(snapshot.rule_areas[0].vertices.len(), 4);
         assert_eq!(snapshot.zones[0].priority, 2);

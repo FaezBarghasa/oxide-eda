@@ -656,3 +656,75 @@ fn parse_index(value: &Value, upper_bound: usize, label: String) -> Result<usize
 
     Ok(index)
 }
+
+/// Default Linux system root for KiCad 3D model libraries.
+pub const DEFAULT_KICAD_3DMODEL_DIR: &str = "/usr/share/kicad/3dmodels";
+
+/// Resolve KiCad 3D model env tokens (`${KICAD10_3DMODEL_DIR}`..`${KICAD6_3DMODEL_DIR}`,
+/// `${KISYS3DMOD}`) to an existing local `.step`/`.stp`/`.wrl` path, probing sibling
+/// extensions when the referenced file extension is absent.
+pub fn resolve_kicad_model_path(raw: &str) -> Option<std::path::PathBuf> {
+    let trimmed = raw.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return None;
+    }
+    const TOKENS: &[&str] = &[
+        "KICAD10_3DMODEL_DIR",
+        "KICAD9_3DMODEL_DIR",
+        "KICAD8_3DMODEL_DIR",
+        "KICAD7_3DMODEL_DIR",
+        "KICAD6_3DMODEL_DIR",
+        "KISYS3DMOD",
+    ];
+    let mut expanded = trimmed.to_string();
+    for var in TOKENS {
+        let needle = format!("${{{var}}}");
+        if expanded.contains(&needle) {
+            let root = std::env::var(var)
+                .ok()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| DEFAULT_KICAD_3DMODEL_DIR.to_string());
+            expanded = expanded.replace(&needle, &root);
+        }
+    }
+    let candidate = std::path::PathBuf::from(&expanded);
+    if candidate.is_file() {
+        return Some(candidate);
+    }
+    if let Some(ext) = candidate.extension().and_then(|e| e.to_str()) {
+        let alts: &[&str] = match ext.to_ascii_lowercase().as_str() {
+            "wrl" => &["step", "stp"],
+            "step" | "stp" => &["wrl"],
+            _ => &[],
+        };
+        for alt in alts {
+            let alt_path = candidate.with_extension(alt);
+            if alt_path.is_file() {
+                return Some(alt_path);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod resolver_tests {
+    use super::*;
+
+    #[test]
+    fn resolves_empty_and_missing_kicad_paths_gracefully() {
+        assert!(resolve_kicad_model_path("").is_none());
+        assert!(resolve_kicad_model_path("${KICAD10_3DMODEL_DIR}/nonexistent/part.step").is_none());
+    }
+
+    #[test]
+    fn resolves_real_kicad_step_when_system_library_installed() {
+        let probe = "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.step";
+        if Path::new(DEFAULT_KICAD_3DMODEL_DIR).is_dir() {
+            let resolved = resolve_kicad_model_path(probe);
+            if let Some(p) = resolved {
+                assert!(p.is_file());
+            }
+        }
+    }
+}

@@ -124,6 +124,59 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
             board.outline = vec![s, Point::new(e.x, s.y), e, Point::new(s.x, e.y)];
         }
     }
+    if board.outline.is_empty() {
+        let mut edge_segs: Vec<(Point, Point)> = Vec::new();
+        for gr_line in root.find_all("gr_line") {
+            let layer = gr_line
+                .find("layer")
+                .and_then(|n| n.items().get(1))
+                .and_then(SExpr::as_atom)
+                .unwrap_or("");
+            if layer == "Edge.Cuts"
+                && let (Some(s), Some(e)) = (
+                    parse_xy(gr_line.find("start")),
+                    parse_xy(gr_line.find("end")),
+                )
+            {
+                edge_segs.push((s, e));
+            }
+        }
+        if !edge_segs.is_empty() {
+            let mut loop_pts: Vec<Point> = Vec::with_capacity(edge_segs.len());
+            let (first_s, first_e) = edge_segs.remove(0);
+            loop_pts.push(first_s);
+            let mut cur = first_e;
+            while !edge_segs.is_empty() {
+                let mut best_idx = None;
+                let mut best_dist = 0.05_f64;
+                let mut flip = false;
+                for (i, (s, e)) in edge_segs.iter().enumerate() {
+                    let ds = ((s.x - cur.x).powi(2) + (s.y - cur.y).powi(2)).sqrt();
+                    let de = ((e.x - cur.x).powi(2) + (e.y - cur.y).powi(2)).sqrt();
+                    if ds < best_dist {
+                        best_dist = ds;
+                        best_idx = Some(i);
+                        flip = false;
+                    }
+                    if de < best_dist {
+                        best_dist = de;
+                        best_idx = Some(i);
+                        flip = true;
+                    }
+                }
+                if let Some(i) = best_idx {
+                    let (s, e) = edge_segs.remove(i);
+                    loop_pts.push(cur);
+                    cur = if flip { s } else { e };
+                } else {
+                    break;
+                }
+            }
+            if loop_pts.len() >= 3 {
+                board.outline = loop_pts;
+            }
+        }
+    }
 
     Ok(board)
 }

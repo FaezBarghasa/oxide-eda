@@ -133,7 +133,7 @@ mod tests {
             .map(|(i, n)| LayerDef {
                 id: i as u8,
                 name: (*n).to_string(),
-                layer_type: oxide_types::pcb::LayerType::Signal,
+                layer_type: "signal".to_string(),
             })
             .collect();
         board
