@@ -418,10 +418,12 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         pts.push(Point::new(x, sheet_h_mm - y));
                     }
                 }
-                if record_type == 7 && pts.len() >= 3 && pts.first() != pts.last() {
-                    if let Some(first) = pts.first().copied() {
-                        pts.push(first);
-                    }
+                if record_type == 7
+                    && pts.len() >= 3
+                    && pts.first() != pts.last()
+                    && let Some(first) = pts.first().copied()
+                {
+                    pts.push(first);
                 }
                 if pts.len() >= 2 {
                     let fill = if record_type == 7 && rec.get_bool("ISSOLID") {

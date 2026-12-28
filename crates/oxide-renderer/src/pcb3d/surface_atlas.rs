@@ -299,13 +299,15 @@ mod tests {
 
     #[test]
     fn bakes_pbr_albedo_mr_drill_alpha_and_minimal_slab() {
-        let mut board = PcbBoard::default();
-        board.outline = vec![
-            Point::new(0.0, 0.0),
-            Point::new(20.0, 0.0),
-            Point::new(20.0, 10.0),
-            Point::new(0.0, 10.0),
-        ];
+        let mut board = PcbBoard {
+            outline: vec![
+                Point::new(0.0, 0.0),
+                Point::new(20.0, 0.0),
+                Point::new(20.0, 10.0),
+                Point::new(0.0, 10.0),
+            ],
+            ..Default::default()
+        };
         board.vias.push(oxide_types::pcb::Via {
             uuid: uuid::Uuid::new_v4(),
             position: Point::new(10.0, 5.0),

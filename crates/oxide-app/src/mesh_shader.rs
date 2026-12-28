@@ -128,8 +128,8 @@ impl shader::Program<crate::library::messages::LibraryMessage> for MeshShaderPro
         MeshPrimitive {
             mesh: Arc::clone(&self.mesh),
             generation: self.generation,
-            camera: self.camera.clone(),
-            light: self.light.clone(),
+            camera: self.camera,
+            light: self.light,
             stackup_25d: self.stackup_25d,
         }
     }

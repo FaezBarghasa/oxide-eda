@@ -988,30 +988,31 @@ mod tests {
     }
 
     fn test_board() -> oxide_types::pcb::PcbBoard {
-        let mut board = oxide_types::pcb::PcbBoard::default();
-        board.layers = vec![
-            oxide_types::pcb::LayerDef {
-                id: 0,
-                name: "F.Cu".to_string(),
-                layer_type: "signal".to_string(),
-            },
-            oxide_types::pcb::LayerDef {
-                id: 1,
-                name: "In1.Cu".to_string(),
-                layer_type: "plane".to_string(),
-            },
-        ];
-        board.nets = vec![
-            oxide_types::pcb::NetDef {
-                number: 1,
-                name: "GND".to_string(),
-            },
-            oxide_types::pcb::NetDef {
-                number: 2,
-                name: "SIG".to_string(),
-            },
-        ];
-        board
+        oxide_types::pcb::PcbBoard {
+            layers: vec![
+                oxide_types::pcb::LayerDef {
+                    id: 0,
+                    name: "F.Cu".to_string(),
+                    layer_type: "signal".to_string(),
+                },
+                oxide_types::pcb::LayerDef {
+                    id: 1,
+                    name: "In1.Cu".to_string(),
+                    layer_type: "plane".to_string(),
+                },
+            ],
+            nets: vec![
+                oxide_types::pcb::NetDef {
+                    number: 1,
+                    name: "GND".to_string(),
+                },
+                oxide_types::pcb::NetDef {
+                    number: 2,
+                    name: "SIG".to_string(),
+                },
+            ],
+            ..Default::default()
+        }
     }
 
     #[test]

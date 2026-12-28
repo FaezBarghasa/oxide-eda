@@ -108,7 +108,7 @@ fn kicad_step_corpus_brep_oracle() {
     let total = samples.len();
     let pct = 100.0 * loaded as f64 / total as f64;
     let mut top_unsupported: Vec<_> = unsupported_hist.into_iter().collect();
-    top_unsupported.sort_by(|a, b| b.1.cmp(&a.1));
+    top_unsupported.sort_by_key(|a| std::cmp::Reverse(a.1));
     println!(
         "\nSTEP ORACLE: {loaded}/{total} ({pct:.1}%) loaded, {failed} failed, {total_tris} tris, {total_ms}ms total"
     );

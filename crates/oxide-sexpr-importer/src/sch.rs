@@ -277,7 +277,6 @@ fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
             if let Some(pts_node) = pl.find("pts") {
                 let points: Vec<Point> = pts_node
                     .find_all("xy")
-                    .into_iter()
                     .filter_map(|xy| parse_xy(Some(xy)))
                     .collect();
                 if points.len() >= 2 {

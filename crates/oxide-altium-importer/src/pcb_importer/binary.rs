@@ -326,7 +326,6 @@ pub(super) fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
 }
 
 /// Parse Altium Pad records and assign to footprints or board elements.
-
 pub(super) fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
     // Altium PCB6 binary Via record: 1-byte type (0x03) + 4-byte record length + payload.
     let mut off = 0usize;

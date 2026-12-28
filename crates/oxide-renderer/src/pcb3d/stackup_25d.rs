@@ -174,18 +174,19 @@ mod tests {
     use oxide_types::pcb::LayerDef;
 
     fn sample_4layer() -> PcbBoard {
-        let mut board = PcbBoard::default();
-        board.thickness = 1.6;
-        board.layers = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
-            .iter()
-            .enumerate()
-            .map(|(i, n)| LayerDef {
-                id: i as u8,
-                name: (*n).to_string(),
-                layer_type: "signal".to_string(),
-            })
-            .collect();
-        board
+        PcbBoard {
+            thickness: 1.6,
+            layers: ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+                .iter()
+                .enumerate()
+                .map(|(i, n)| LayerDef {
+                    id: i as u8,
+                    name: (*n).to_string(),
+                    layer_type: "signal".to_string(),
+                })
+                .collect(),
+            ..Default::default()
+        }
     }
 
     #[test]

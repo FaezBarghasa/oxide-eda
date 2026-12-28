@@ -54,7 +54,7 @@ fn sweep_all_13_corpus_categories() {
     let mut ok = 0usize;
     let mut failed: Vec<String> = Vec::new();
     println!(
-        "{:<26} {:<38} {:>7}  {}",
+        "{:<26} {:<38} {:>7}  {:<6}",
         "CATEGORY", "FILE", "MS", "RESULT"
     );
     for cat in &cats {
