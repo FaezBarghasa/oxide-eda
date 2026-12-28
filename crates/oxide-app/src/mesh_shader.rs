@@ -28,8 +28,8 @@ use iced::widget::shader::{self, Viewport};
 use iced::{Rectangle, mouse};
 
 use oxide_gfx::camera::{CameraGpu, CameraUniform};
-use oxide_gfx::pipeline::instanced_mesh::InstancedMeshPipeline;
-use oxide_gfx::pipeline::mesh::{LightRig, MeshData, MeshPipeline};
+use oxide_gfx::pipeline::instanced_mesh::{GpuModelMesh, InstancedMeshPipeline, MeshInstance};
+use oxide_gfx::pipeline::mesh::{LightRig, MeshData, MeshPipeline, MeshVertex};
 use oxide_gfx::pipeline::pcb_slab::{PcbSlabPipeline, Stackup25dUniform};
 use oxide_gfx::wgpu;
 
@@ -84,12 +84,75 @@ impl Camera3d {
 /// built mesh (shared by `Arc` refcount with the canvas cache — building
 /// the primitive each frame is a refcount bump, not a deep copy) plus
 /// the orbit camera + light rig for this frame.
+/// CPU-side textured slab payload (P3): geometry + top/bottom PBR
+/// atlases baked once per board generation, uploaded in `prepare`.
+#[derive(Debug, Clone)]
+pub struct SlabUpload {
+    pub vertices: Vec<oxide_gfx::pipeline::pcb_slab::SlabVertex>,
+    pub indices: Vec<u32>,
+    pub width: u32,
+    pub height: u32,
+    pub top_albedo: Vec<u8>,
+    pub top_mr: Vec<u8>,
+    pub bot_albedo: Vec<u8>,
+    pub bot_mr: Vec<u8>,
+}
+
+impl SlabUpload {
+    /// Bake the slab for `board` (2048px-capped atlases). Vertices are
+    /// pushed 0.02mm outward in Z so the slab faces never sit coplanar
+    /// with the extruded substrate in `build_board_mesh` (z-fighting).
+    /// Returns `None` when the board has no bounds or the two faces
+    /// bake at different resolutions (the pipeline takes one extent).
+    pub fn from_board(board: &oxide_types::pcb::PcbBoard) -> Option<Arc<Self>> {
+        use oxide_renderer::pcb3d::surface_atlas::{BoardFace, build_textured_slab_mesh};
+        let mut slab = build_textured_slab_mesh(board)?;
+        for v in &mut slab.vertices {
+            v.position[2] += if v.position[2] >= 0.0 { 0.02 } else { -0.02 };
+        }
+        let top = bake_face_atlas(board, BoardFace::Top)?;
+        let bot = bake_face_atlas(board, BoardFace::Bottom)?;
+        if top.width != bot.width || top.height != bot.height {
+            return None;
+        }
+        Some(Arc::new(Self {
+            vertices: slab.vertices,
+            indices: slab.indices,
+            width: top.width,
+            height: top.height,
+            top_albedo: top.rgba,
+            top_mr: top.mr_rgba,
+            bot_albedo: bot.rgba,
+            bot_mr: bot.mr_rgba,
+        }))
+    }
+}
+
+fn bake_face_atlas(
+    board: &oxide_types::pcb::PcbBoard,
+    face: oxide_renderer::pcb3d::surface_atlas::BoardFace,
+) -> Option<oxide_renderer::pcb3d::surface_atlas::BoardSurfaceAtlas> {
+    oxide_renderer::pcb3d::surface_atlas::BoardSurfaceAtlas::bake(board, face, 2048)
+}
+
+/// CPU-side instanced model payload (P3 plumbing; populated from
+/// staged runtime models now, STEP/GLB streaming in P4): one unique
+/// mesh + its instance transforms.
+#[derive(Debug, Clone)]
+pub struct InstancedUpload {
+    pub vertices: Vec<MeshVertex>,
+    pub indices: Vec<u32>,
+    pub instances: Vec<MeshInstance>,
+}
+
 pub struct MeshShaderProgram {
     mesh: Arc<MeshData>,
     generation: Option<u64>,
     camera: Camera3d,
     light: LightRig,
     stackup_25d: Stackup25dUniform,
+    slab: Option<Arc<SlabUpload>>,
+    instances: Vec<Arc<InstancedUpload>>,
 }
 
 impl MeshShaderProgram {
@@ -105,12 +168,27 @@ impl MeshShaderProgram {
             camera,
             light,
             stackup_25d: Stackup25dUniform::default(),
+            slab: None,
+            instances: Vec::new(),
         }
     }
 
     /// Attach live 2.5D stackup cut-plane & opacity state.
     pub fn with_stackup_25d(mut self, stackup_25d: Stackup25dUniform) -> Self {
         self.stackup_25d = stackup_25d;
+        self
+    }
+
+    /// Attach the textured slab payload (drawn under the extruded
+    /// mesh bodies; absent = plain mesh preview).
+    pub fn with_slab(mut self, slab: Option<Arc<SlabUpload>>) -> Self {
+        self.slab = slab;
+        self
+    }
+
+    /// Attach instanced model payloads (one draw per entry).
+    pub fn with_instances(mut self, instances: Vec<Arc<InstancedUpload>>) -> Self {
+        self.instances = instances;
         self
     }
 }
@@ -131,6 +209,8 @@ impl shader::Program<crate::library::messages::LibraryMessage> for MeshShaderPro
             camera: self.camera,
             light: self.light,
             stackup_25d: self.stackup_25d,
+            slab: self.slab.clone(),
+            instances: self.instances.clone(),
         }
     }
 }
@@ -151,6 +231,8 @@ impl shader::Program<Message> for MeshShaderProgram {
             camera: self.camera,
             light: self.light,
             stackup_25d: self.stackup_25d,
+            slab: self.slab.clone(),
+            instances: self.instances.clone(),
         }
     }
 }
@@ -166,6 +248,8 @@ pub struct MeshPrimitive {
     pub camera: Camera3d,
     pub light: LightRig,
     pub stackup_25d: Stackup25dUniform,
+    pub slab: Option<Arc<SlabUpload>>,
+    pub instances: Vec<Arc<InstancedUpload>>,
 }
 
 /// The pipeline slot for [`MeshPrimitive`]: camera + mesh pipelines,
@@ -182,6 +266,11 @@ pub struct Mesh3dPipeline {
     /// Mesh generation resident in the vertex/index buffers (upload
     /// gate — identical to the scene path's contract).
     uploaded_generation: Option<u64>,
+    /// GPU-resident instanced meshes for the resident generation
+    /// (rebuilt when the gate flips; instance buffers are shared —
+    /// see `prepare`).
+    resident_models: Vec<GpuModelMesh>,
+    resident_instance_counts: Vec<u32>,
 }
 
 impl shader::Pipeline for Mesh3dPipeline {
@@ -199,6 +288,8 @@ impl shader::Pipeline for Mesh3dPipeline {
             instanced,
             depth: None,
             uploaded_generation: None,
+            resident_models: Vec::new(),
+            resident_instance_counts: Vec::new(),
         };
         // Seed the default light rig so a frame rendered before any
         // `set_light_rig` call still shades deterministically.
@@ -253,6 +344,49 @@ impl shader::Primitive for MeshPrimitive {
         );
         if !geometry_is_current {
             pipeline.mesh.upload(device, queue, &self.mesh);
+            // P3: textured slab upload once per generation (no-op
+            // draw until atlases land — `PcbSlabPipeline::draw`
+            // guards on the atlas bind group).
+            if let Some(slab) = &self.slab {
+                pipeline
+                    .slab
+                    .upload_slab(device, queue, &slab.vertices, &slab.indices);
+                pipeline.slab.upload_atlases(
+                    device,
+                    queue,
+                    slab.width,
+                    slab.height,
+                    &slab.top_albedo,
+                    &slab.top_mr,
+                    &slab.bot_albedo,
+                    &slab.bot_mr,
+                );
+            }
+            // P3: instanced model meshes. Instance data is uploaded
+            // per model into the shared instance buffer in turn —
+            // `draw_mesh` takes a range, and all models here carry
+            // exactly one instance each (staged runtime models), so
+            // ranges are 0..1 after each upload in `render` order.
+            // To keep ranges honest with >1 model, instances are
+            // concatenated and ranges tracked cumulatively.
+            pipeline.resident_models.clear();
+            pipeline.resident_instance_counts.clear();
+            let mut all_instances: Vec<MeshInstance> = Vec::new();
+            for upload in &self.instances {
+                pipeline.resident_models.push(GpuModelMesh::upload(
+                    device,
+                    queue,
+                    &upload.vertices,
+                    &upload.indices,
+                ));
+                pipeline
+                    .resident_instance_counts
+                    .push(upload.instances.len() as u32);
+                all_instances.extend_from_slice(&upload.instances);
+            }
+            pipeline
+                .instanced
+                .upload_instances(device, queue, &all_instances);
             pipeline.uploaded_generation = self.generation;
         }
 
@@ -344,6 +478,25 @@ impl shader::Primitive for MeshPrimitive {
             clip_bounds.width,
             clip_bounds.height,
         );
+        // P3 draw order: textured slab (substrate skin) first, then
+        // instanced component models, then the extruded mesh bodies
+        // (copper, vias, footprint volumes) on top. Both slab and
+        // instanced draws no-op safely when nothing was uploaded.
+        pipeline.slab.draw(&mut pass, pipeline.camera.bind_group());
+        let mut start = 0u32;
+        for (model, count) in pipeline
+            .resident_models
+            .iter()
+            .zip(pipeline.resident_instance_counts.iter())
+        {
+            pipeline.instanced.draw_mesh(
+                &mut pass,
+                pipeline.camera.bind_group(),
+                model,
+                start..start + count,
+            );
+            start += count;
+        }
         pipeline.mesh.draw(&mut pass, pipeline.camera.bind_group());
     }
 }
@@ -402,5 +555,62 @@ mod tests {
             body.contains("false"),
             "MeshPrimitive::draw must return false (depth pass lives in render): {body}"
         );
+    }
+}
+
+#[cfg(test)]
+mod slab_tests {
+    use super::*;
+    use oxide_types::pcb::PcbBoard;
+    use oxide_types::schematic::Point;
+
+    #[test]
+    fn slab_upload_bakes_matching_atlases_and_offsets_z() {
+        let board = PcbBoard {
+            outline: vec![
+                Point::new(0.0, 0.0),
+                Point::new(20.0, 0.0),
+                Point::new(20.0, 10.0),
+                Point::new(0.0, 10.0),
+            ],
+            thickness: 1.6,
+            ..Default::default()
+        };
+        let slab = SlabUpload::from_board(&board).expect("slab bake");
+        assert!(slab.width >= 16 && slab.height >= 16);
+        let px = (slab.width * slab.height * 4) as usize;
+        assert_eq!(slab.top_albedo.len(), px);
+        assert_eq!(slab.top_mr.len(), px);
+        assert_eq!(slab.bot_albedo.len(), px);
+        assert_eq!(slab.bot_mr.len(), px);
+        assert_eq!(slab.indices.len(), 36);
+        // Z expanded outward by 0.02 (top 0.8 -> 0.82).
+        let top_z = slab
+            .vertices
+            .iter()
+            .map(|v| v.position[2])
+            .fold(f32::MIN, f32::max);
+        assert!((top_z - 0.82).abs() < 1e-6, "top_z={top_z}");
+        assert!(slab.top_albedo.iter().any(|b| b != &0), "albedo not blank");
+    }
+
+    #[test]
+    fn trs_instance_places_translation_in_last_column() {
+        let inst = oxide_gfx::pipeline::instanced_mesh::MeshInstance::from_trs(
+            [5.0, -3.0, 2.5],
+            [0.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        assert_eq!(inst.model_3, [5.0, -3.0, 2.5, 1.0]);
+        let scaled = oxide_gfx::pipeline::instanced_mesh::MeshInstance::from_trs(
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [2.0, 3.0, 4.0],
+            [1.0; 4],
+        );
+        assert_eq!(scaled.model_0[0], 2.0);
+        assert_eq!(scaled.model_1[1], 3.0);
+        assert_eq!(scaled.model_2[2], 4.0);
     }
 }

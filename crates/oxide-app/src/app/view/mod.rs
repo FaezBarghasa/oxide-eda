@@ -682,12 +682,16 @@ impl Oxide {
                     centre,
                     extent,
                 };
-                let mesh_shader = shader(crate::mesh_shader::MeshShaderProgram::new(
-                    mesh,
-                    Some(generation),
-                    camera,
-                    oxide_gfx::pipeline::mesh::LightRig::default(),
-                ))
+                let mesh_shader = shader(
+                    crate::mesh_shader::MeshShaderProgram::new(
+                        mesh,
+                        Some(generation),
+                        camera,
+                        oxide_gfx::pipeline::mesh::LightRig::default(),
+                    )
+                    .with_slab(pcb_canvas.gpu_slab(board))
+                    .with_instances(pcb_canvas.gpu_instances()),
+                )
                 .width(Length::Fill)
                 .height(Length::Fill);
                 let badge = self.view_3d_view_cube(&self.document_state.panel_ctx.tokens);

@@ -19,6 +19,32 @@ pub struct MeshInstance {
 }
 
 impl MeshInstance {
+    /// Full TRS instance matrix (Euler XYZ degrees, matching
+    /// `ModelTransform` in the renderer) + RGBA tint.
+    pub fn from_trs(
+        offset_xyz: [f32; 3],
+        rotation_xyz_deg: [f32; 3],
+        scale_xyz: [f32; 3],
+        tint: [f32; 4],
+    ) -> Self {
+        let rx = crate::glam::Mat4::from_rotation_x(rotation_xyz_deg[0].to_radians());
+        let ry = crate::glam::Mat4::from_rotation_y(rotation_xyz_deg[1].to_radians());
+        let rz = crate::glam::Mat4::from_rotation_z(rotation_xyz_deg[2].to_radians());
+        let m = rz
+            * ry
+            * rx
+            * crate::glam::Mat4::from_scale(crate::glam::Vec3::from(scale_xyz))
+            * crate::glam::Mat4::from_translation(crate::glam::Vec3::from(offset_xyz));
+        let cols = m.to_cols_array();
+        Self {
+            model_0: [cols[0], cols[1], cols[2], cols[3]],
+            model_1: [cols[4], cols[5], cols[6], cols[7]],
+            model_2: [cols[8], cols[9], cols[10], cols[11]],
+            model_3: [cols[12], cols[13], cols[14], cols[15]],
+            tint,
+        }
+    }
+
     pub fn identity_at(x: f32, y: f32, z: f32, tint: [f32; 4]) -> Self {
         Self {
             model_0: [1.0, 0.0, 0.0, 0.0],

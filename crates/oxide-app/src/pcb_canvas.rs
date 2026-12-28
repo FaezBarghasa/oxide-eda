@@ -168,6 +168,16 @@ pub struct PcbCanvas {
     /// rebuilds instead of handing back an untinted mesh.
     mesh_cache:
         std::cell::RefCell<Option<(std::sync::Arc<oxide_gfx::pipeline::mesh::MeshData>, u64)>>,
+    /// P3: textured-slab payload cache, keyed by scene generation
+    /// (same invalidation sites as `mesh_cache`).
+    slab_cache: std::cell::RefCell<Option<(std::sync::Arc<crate::mesh_shader::SlabUpload>, u64)>>,
+    /// P3: instanced staged-model payloads, keyed by scene generation.
+    instances_cache: std::cell::RefCell<
+        Option<(
+            Vec<std::sync::Arc<crate::mesh_shader::InstancedUpload>>,
+            u64,
+        )>,
+    >,
     /// Mirrors `State::active_layer` for the bottom layer-tabs strip.
     pub active_layer_mirror: std::cell::RefCell<Option<String>>,
     /// Pending active layer pushed from the bottom layer-tabs strip into `State`.
@@ -240,6 +250,8 @@ impl PcbCanvas {
                 0.0,
             )),
             mesh_cache: std::cell::RefCell::new(None),
+            slab_cache: std::cell::RefCell::new(None),
+            instances_cache: std::cell::RefCell::new(None),
             active_layer_mirror: std::cell::RefCell::new(None),
             pending_active_layer: std::cell::RefCell::new(None),
             hidden_layers: std::collections::HashSet::new(),
@@ -320,6 +332,8 @@ impl PcbCanvas {
         *self.scene_generation.get_mut() += 1;
         // …and neither does the cached 3D mesh (B1).
         *self.mesh_cache.borrow_mut() = None;
+        *self.slab_cache.borrow_mut() = None;
+        *self.instances_cache.borrow_mut() = None;
     }
 
     pub fn clear_bg_cache(&mut self) {
@@ -333,6 +347,8 @@ impl PcbCanvas {
         *self.scene_generation.get_mut() += 1;
         // The 3D mesh shares it too (B1).
         *self.mesh_cache.borrow_mut() = None;
+        *self.slab_cache.borrow_mut() = None;
+        *self.instances_cache.borrow_mut() = None;
     }
 
     pub fn fit_to_board(&mut self) {
@@ -615,6 +631,81 @@ impl PcbCanvas {
         }
         *self.mesh_cache.borrow_mut() = Some((std::sync::Arc::clone(&mesh), key));
         Some(mesh)
+    }
+
+    /// P3: cached textured-slab payload for the wgpu 3D viewport,
+    /// keyed by scene generation (rebuilt only when the board
+    /// changes; atlas bake is CPU work that must not rerun per frame).
+    pub fn gpu_slab(
+        &self,
+        board: &oxide_types::pcb::PcbBoard,
+    ) -> Option<std::sync::Arc<crate::mesh_shader::SlabUpload>> {
+        let generation = self.scene_generation();
+        if let Some((slab, cached_gen)) = self.slab_cache.borrow().as_ref()
+            && *cached_gen == generation
+        {
+            return Some(std::sync::Arc::clone(slab));
+        }
+        let slab = crate::mesh_shader::SlabUpload::from_board(board)?;
+        *self.slab_cache.borrow_mut() = Some((std::sync::Arc::clone(&slab), generation));
+        Some(slab)
+    }
+
+    /// P3: instanced payloads built from runtime-staged 3D models
+    /// (`staged_3d_models`): each model's triangles become one
+    /// non-indexed mesh with flat face normals, instanced once at its
+    /// staged TRS transform. Empty when nothing is staged (the
+    /// extruded footprint bodies in the board mesh still render).
+    pub fn gpu_instances(&self) -> Vec<std::sync::Arc<crate::mesh_shader::InstancedUpload>> {
+        let generation = self.scene_generation();
+        if let Some((uploads, cached_gen)) = self.instances_cache.borrow().as_ref()
+            && *cached_gen == generation
+        {
+            return uploads.clone();
+        }
+        let mut uploads = Vec::new();
+        for model in self.staged_3d_models.values() {
+            if model.triangles.is_empty() {
+                continue;
+            }
+            let mut vertices = Vec::with_capacity(model.triangles.len() * 3);
+            for tri in &model.triangles {
+                let [a, b, c] = *tri;
+                let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+                let mut n = [
+                    u[1] * v[2] - u[2] * v[1],
+                    u[2] * v[0] - u[0] * v[2],
+                    u[0] * v[1] - u[1] * v[0],
+                ];
+                let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                if len > f32::EPSILON {
+                    n = [n[0] / len, n[1] / len, n[2] / len];
+                }
+                for p in [a, b, c] {
+                    vertices.push(oxide_gfx::pipeline::mesh::MeshVertex {
+                        position: p,
+                        normal: n,
+                        color: [1.0, 1.0, 1.0, 1.0],
+                    });
+                }
+            }
+            let index_count = vertices.len() as u32;
+            let indices: Vec<u32> = (0..index_count).collect();
+            let t = &model.transform;
+            uploads.push(std::sync::Arc::new(crate::mesh_shader::InstancedUpload {
+                vertices,
+                indices,
+                instances: vec![oxide_gfx::pipeline::instanced_mesh::MeshInstance::from_trs(
+                    t.offset_xyz_mm,
+                    t.rotation_xyz_deg,
+                    t.scale_xyz,
+                    [1.0, 1.0, 1.0, 1.0],
+                )],
+            }));
+        }
+        *self.instances_cache.borrow_mut() = Some((uploads.clone(), generation));
+        uploads
     }
 }
 
