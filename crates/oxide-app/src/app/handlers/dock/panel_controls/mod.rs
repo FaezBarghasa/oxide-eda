@@ -28,7 +28,8 @@ impl Oxide {
     /// summary reports the spread actually sampled; never invented
     /// numbers.
     fn handle_monte_carlo_run(&mut self) {
-        let params: Option<Vec<oxide_sim::analysis::TolerancedParameter>> =
+        use oxide_sim::analysis::{ParameterDistribution, TolerancedParameter};
+        let params: Option<Vec<TolerancedParameter>> =
             self.document_state.active_engine().map(|engine| {
                 engine
                     .document()
@@ -36,16 +37,13 @@ impl Oxide {
                     .iter()
                     .filter(|s| s.reference.trim().starts_with('R'))
                     .filter_map(|s| {
-                        parse_spice_number(&s.value).map(|nominal| {
-                            oxide_sim::analysis::TolerancedParameter {
-                                name: s.reference.trim().to_string(),
-                                nominal_value: nominal,
-                                distribution:
-                                    oxide_sim::analysis::ParameterDistribution::Gaussian {
-                                        sigma_percent: 5.0,
-                                        num_sigmas: 3.0,
-                                    },
-                            }
+                        parse_spice_number(&s.value).map(|nominal| TolerancedParameter {
+                            name: s.reference.trim().to_string(),
+                            nominal_value: nominal,
+                            distribution: ParameterDistribution::Gaussian {
+                                sigma_percent: 5.0,
+                                num_sigmas: 3.0,
+                            },
                         })
                     })
                     .collect()

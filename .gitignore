@@ -184,5 +184,8 @@ docs/media/.raw/
 docs/media/.edit/
 .context/
 .evolver/
+.oxide/anatomy_index.json
+scripts/__pycache__/
+*.pyc
 examples/
 reference/

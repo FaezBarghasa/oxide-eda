@@ -18,21 +18,11 @@ fn board_layer_name(layer_id: u8) -> String {
 /// `"TopCopper"`, UI `"F.Cu (Top)"`), so the match is by semantic
 /// family, not exact string.
 fn layer_name_matches(name: &str, current: &str) -> bool {
-    /// Classify a layer name into (family, inner-layer index).
-    fn family(s: &str) -> (u8, u64) {
-        if s.contains("Top") || s.contains("F.Cu") || s.contains("Front") {
-            (0, 0)
-        } else if s.contains("Bottom") || s.contains("B.Cu") || s.contains("Back") {
-            (1, 0)
-        } else {
-            let digits: String = s
-                .trim_start_matches("In")
-                .chars()
-                .take_while(|c| c.is_ascii_digit())
-                .collect();
-            (2, digits.parse().unwrap_or(0))
-        }
-    }
+    let family = |s: &str| -> (u8, u64) {
+        if s.contains("Top") || s.contains("F.Cu") || s.contains("Front") { (0, 0) }
+        else if s.contains("Bottom") || s.contains("B.Cu") || s.contains("Back") { (1, 0) }
+        else { (2, s.trim_start_matches("In").chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0)) }
+    };
     family(name) == family(current)
 }
 

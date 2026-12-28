@@ -1016,25 +1016,10 @@ pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<Menu
             row("Sheet Entry", "", "", MenuMessage::PlaceSheetEntry),
         ],
         "Route" => vec![
-            row(
-                "Interactive Routing",
-                "place_wire",
-                "Ctrl+W",
-                MenuMessage::RouteInteractive,
-            ),
-            row(
-                "Interactive Differential Pair Routing",
-                "",
-                "Shift+W",
-                MenuMessage::RouteDiffPair,
-            ),
+            row("Interactive Routing", "place_wire", "Ctrl+W", MenuMessage::RouteInteractive),
+            row("Interactive Differential Pair Routing", "", "Shift+W", MenuMessage::RouteDiffPair),
             row("Interactive Multi-Routing", "", "", MenuMessage::RouteMulti),
-            row(
-                "Interactive Length Tuning",
-                "",
-                "Shift+T",
-                MenuMessage::RouteLengthTuning,
-            ),
+            row("Interactive Length Tuning", "", "Shift+T", MenuMessage::RouteLengthTuning),
             row("Auto Route Board", "", "", MenuMessage::RouteAutoRoute),
             row("Place Via", "", "", MenuMessage::PlacePcbVia),
             row("Place Footprint / Pad", "", "", MenuMessage::PlacePcbPad),

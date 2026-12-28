@@ -84,7 +84,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # (iced) but we use the multi-thread runtime explicitly for the OAuth
 # exchange + Mouser test flow on a worker thread.
 webbrowser = "1"
-tiny_http = "0.12"
 dirs = "7.0.0"
 toml = { workspace = true }
 tokio = { workspace = true }

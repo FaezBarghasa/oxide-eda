@@ -1,0 +1,338 @@
+//! Pure 2D scene drawing and camera-bounds helpers for `PcbCanvas`.
+//! Extracted verbatim from `pcb_canvas.rs` (ADR-0001).
+
+use iced::widget::canvas;
+use iced::{Color, Rectangle};
+use oxide_renderer::pcb::PcbSnapshot;
+use oxide_renderer::scene::Scene;
+
+use super::Camera;
+
+pub(super) fn color_from_rgba(rgba: [f32; 4]) -> Color {
+    Color::from_rgba(rgba[0], rgba[1], rgba[2], rgba[3])
+}
+
+pub(super) fn world_to_screen(camera: &Camera, bounds: Rectangle, point: [f32; 2]) -> iced::Point {
+    camera.world_to_screen(iced::Point::new(point[0], point[1]), bounds)
+}
+
+pub(super) fn include_world_point(bounds: &mut Option<(f32, f32, f32, f32)>, x: f32, y: f32) {
+    if let Some((min_x, min_y, max_x, max_y)) = bounds.as_mut() {
+        *min_x = (*min_x).min(x);
+        *min_y = (*min_y).min(y);
+        *max_x = (*max_x).max(x);
+        *max_y = (*max_y).max(y);
+    } else {
+        *bounds = Some((x, y, x, y));
+    }
+}
+
+pub(super) fn include_world_span(bounds: &mut Option<(f32, f32, f32, f32)>, x: f32, y: f32, radius: f32) {
+    let r = radius.max(0.0);
+    include_world_point(bounds, x - r, y - r);
+    include_world_point(bounds, x + r, y + r);
+}
+
+/// Order-independent hash of a colliding-reference set — the
+/// [`PcbCanvas::gpu_mesh`] cache key. Sorted so two callers with the
+/// same set (any iteration order) share the cached mesh.
+pub(super) fn mid_drc_cache_key(colliding: &std::collections::HashSet<String>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut sorted: Vec<&str> = colliding.iter().map(|s| s.as_str()).collect();
+    sorted.sort_unstable();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    sorted.len().hash(&mut h);
+    for s in sorted {
+        s.hash(&mut h);
+    }
+    h.finish()
+}
+
+/// 3D MID DRC (Altium `3DMID_DRC1..3_AD26`, H2H-PLAN B3): the
+/// footprint references whose extruded bodies collide in 3D — the
+/// collision set the wgpu 3D viewport tints red and the `3DMID_DRC`
+/// golden snapshots. Home is `oxide_physics::clearance_3d` (both the
+/// GUI and `oxide-cli render --mid-drc` consume it); this wrapper
+/// keeps the app-side call site short.
+pub fn mid_drc_collisions(board: &oxide_types::pcb::PcbBoard) -> std::collections::HashSet<String> {
+    oxide_physics::clearance_3d::board_mid_drc_collisions(board)
+}
+
+pub(super) fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
+    let mut xs = Vec::new();
+    let mut ys = Vec::new();
+    let mut bounds: Option<(f32, f32, f32, f32)> = None;
+
+    for trace in &snapshot.traces {
+        let half_w = (trace.width_mm * 0.5).max(0.02);
+        include_world_span(&mut bounds, trace.p0[0], trace.p0[1], half_w);
+        include_world_span(&mut bounds, trace.p1[0], trace.p1[1], half_w);
+        xs.push(trace.p0[0]);
+        ys.push(trace.p0[1]);
+        xs.push(trace.p1[0]);
+        ys.push(trace.p1[1]);
+    }
+
+    for via in &snapshot.vias {
+        include_world_span(
+            &mut bounds,
+            via.center[0],
+            via.center[1],
+            (via.diameter_mm * 0.5).max(0.02),
+        );
+        xs.push(via.center[0]);
+        ys.push(via.center[1]);
+    }
+
+    for pad in &snapshot.pads {
+        include_world_span(
+            &mut bounds,
+            pad.center[0],
+            pad.center[1],
+            (pad.size_mm[0].max(pad.size_mm[1]) * 0.5).max(0.02),
+        );
+        xs.push(pad.center[0]);
+        ys.push(pad.center[1]);
+    }
+
+    for zone in &snapshot.zones {
+        for vertex in &zone.vertices {
+            include_world_point(&mut bounds, vertex[0], vertex[1]);
+        }
+    }
+
+    for rule_area in &snapshot.rule_areas {
+        for vertex in &rule_area.vertices {
+            include_world_point(&mut bounds, vertex[0], vertex[1]);
+        }
+    }
+
+    for line in &snapshot.ratsnest_lines {
+        include_world_point(&mut bounds, line.p0[0], line.p0[1]);
+        include_world_point(&mut bounds, line.p1[0], line.p1[1]);
+    }
+
+    for marker in &snapshot.drc_markers {
+        include_world_span(
+            &mut bounds,
+            marker.center[0],
+            marker.center[1],
+            marker.radius_mm.max(0.02),
+        );
+    }
+
+    // B14: Trim extreme single outlier coordinates (e.g. stray imported
+    // Altium pads/tracks) when the board has enough primitives so FitAll
+    // frames the actual PCB instead of zooming 10× out.
+    if xs.len() >= 32 && ys.len() >= 32 {
+        xs.sort_by(|a, b| a.total_cmp(b));
+        ys.sort_by(|a, b| a.total_cmp(b));
+        let lo = (xs.len() / 50).max(1);
+        let hi_x = xs.len().saturating_sub(lo + 1);
+        let hi_y = ys.len().saturating_sub(lo + 1);
+        let (min_x, max_x) = (xs[lo], xs[hi_x]);
+        let (min_y, max_y) = (ys[lo], ys[hi_y]);
+        if max_x > min_x && max_y > min_y {
+            let pad = ((max_x - min_x).max(max_y - min_y) * 0.05).max(2.0);
+            return Some(Rectangle::new(
+                iced::Point::new(min_x - pad, min_y - pad),
+                iced::Size::new((max_x - min_x) + pad * 2.0, (max_y - min_y) + pad * 2.0),
+            ));
+        }
+    }
+
+    bounds.map(|(min_x, min_y, max_x, max_y)| {
+        Rectangle::new(
+            iced::Point::new(min_x, min_y),
+            iced::Size::new((max_x - min_x).max(0.1), (max_y - min_y).max(0.1)),
+        )
+    })
+}
+
+pub(super) fn draw_dashed_line(
+    frame: &mut canvas::Frame,
+    p0: iced::Point,
+    p1: iced::Point,
+    width: f32,
+    color: Color,
+) {
+    let dx = p1.x - p0.x;
+    let dy = p1.y - p0.y;
+    let length = (dx * dx + dy * dy).sqrt();
+    if length <= 0.0001 {
+        return;
+    }
+
+    let dash = 8.0;
+    let gap = 5.0;
+    let ux = dx / length;
+    let uy = dy / length;
+    let mut dist = 0.0;
+
+    while dist < length {
+        let seg_end = (dist + dash).min(length);
+        let sp = iced::Point::new(p0.x + ux * dist, p0.y + uy * dist);
+        let ep = iced::Point::new(p0.x + ux * seg_end, p0.y + uy * seg_end);
+        let path = canvas::Path::line(sp, ep);
+        frame.stroke(
+            &path,
+            canvas::Stroke::default()
+                .with_width(width)
+                .with_color(color),
+        );
+        dist += dash + gap;
+    }
+}
+
+pub(super) fn draw_lines(
+    frame: &mut canvas::Frame,
+    lines: &[LineSegment],
+    camera: &Camera,
+    bounds: Rectangle,
+) {
+    for line in lines {
+        let p0 = world_to_screen(camera, bounds, line.p0);
+        let p1 = world_to_screen(camera, bounds, line.p1);
+        let width = (line.width * camera.scale).max(0.5);
+        let color = color_from_rgba(line.color);
+
+        if line.is_dashed() {
+            draw_dashed_line(frame, p0, p1, width, color);
+        } else {
+            let path = canvas::Path::line(p0, p1);
+            frame.stroke(
+                &path,
+                canvas::Stroke::default()
+                    .with_width(width)
+                    .with_color(color),
+            );
+        }
+    }
+}
+
+pub(super) fn draw_circles(
+    frame: &mut canvas::Frame,
+    circles: &[GfxCircle],
+    camera: &Camera,
+    bounds: Rectangle,
+) {
+    for circle in circles {
+        let center = world_to_screen(camera, bounds, circle.center);
+        let radius = (circle.radius * camera.scale).max(0.5);
+        let stroke_width = (circle.stroke_width * camera.scale).max(0.5);
+        let color = color_from_rgba(circle.color);
+        let path = canvas::Path::circle(center, radius);
+
+        if circle.is_filled() {
+            frame.fill(&path, color);
+        } else {
+            frame.stroke(
+                &path,
+                canvas::Stroke::default()
+                    .with_width(stroke_width)
+                    .with_color(color),
+            );
+        }
+    }
+}
+
+pub(super) fn draw_polygons(
+    frame: &mut canvas::Frame,
+    polygons: &[GpuPolygon],
+    camera: &Camera,
+    bounds: Rectangle,
+) {
+    for polygon in polygons {
+        if polygon.vertices.len() < 3 {
+            continue;
+        }
+
+        let points: Vec<iced::Point> = polygon
+            .vertices
+            .iter()
+            .map(|vertex| world_to_screen(camera, bounds, *vertex))
+            .collect();
+
+        let path = canvas::Path::new(|builder| {
+            builder.move_to(points[0]);
+            for point in &points[1..] {
+                builder.line_to(*point);
+            }
+            builder.close();
+        });
+
+        frame.fill(&path, color_from_rgba(polygon.fill_color));
+
+        if let Some(stroke_color) = polygon.stroke_color {
+            frame.stroke(
+                &path,
+                canvas::Stroke::default()
+                    .with_width((polygon.stroke_width * camera.scale).max(0.5))
+                    .with_color(color_from_rgba(stroke_color)),
+            );
+        }
+    }
+}
+
+pub(super) fn draw_texts(
+    frame: &mut canvas::Frame,
+    texts: &[oxide_gfx::primitive::text::TextItem],
+    camera: &Camera,
+    bounds: Rectangle,
+) {
+    use oxide_gfx::primitive::text::{TextHAlign, TextVAlign};
+    for item in texts {
+        let screen_size = item.size_mm * camera.scale;
+        if screen_size < 4.5 {
+            continue;
+        }
+        let clamped_size = screen_size.clamp(5.0, 48.0);
+        let pos = world_to_screen(camera, bounds, item.position);
+        let color = Color::from_rgba(item.color[0], item.color[1], item.color[2], item.color[3]);
+        let align_x = match item.h_align {
+            TextHAlign::Left => iced::alignment::Horizontal::Left.into(),
+            TextHAlign::Center => iced::alignment::Horizontal::Center.into(),
+            TextHAlign::Right => iced::alignment::Horizontal::Right.into(),
+        };
+        let align_y = match item.v_align {
+            TextVAlign::Top => iced::alignment::Vertical::Top,
+            TextVAlign::Center => iced::alignment::Vertical::Center,
+            TextVAlign::Bottom => iced::alignment::Vertical::Bottom,
+        };
+        frame.fill_text(canvas::Text {
+            content: item.content.clone(),
+            position: pos,
+            color,
+            size: clamped_size.into(),
+            align_x,
+            align_y,
+            ..Default::default()
+        });
+    }
+}
+
+pub(super) fn draw_scene(frame: &mut canvas::Frame, scene: &Scene, camera: &Camera, bounds: Rectangle) {
+    // Walk the shared `CPU_PCB_DRAW_ORDER` so this CPU path and the GPU
+    // `scene_shader` cannot silently drift apart; the `scene::order` parity test
+    // diffs the two orders. Main geometry first, then the overlay pass.
+    for &bucket in CPU_PCB_DRAW_ORDER {
+        match bucket {
+            SceneBucket::Lines => draw_lines(frame, &scene.lines, camera, bounds),
+            SceneBucket::Circles => draw_circles(frame, &scene.circles, camera, bounds),
+            SceneBucket::Polygons => draw_polygons(frame, &scene.polygons, camera, bounds),
+            SceneBucket::OverlayLines => draw_lines(frame, &scene.overlay_lines, camera, bounds),
+            SceneBucket::OverlayCircles => {
+                draw_circles(frame, &scene.overlay_circles, camera, bounds)
+            }
+            SceneBucket::OverlayPolygons => {
+                draw_polygons(frame, &scene.overlay_polygons, camera, bounds)
+            }
+            SceneBucket::Texts => draw_texts(frame, &scene.texts, camera, bounds),
+            SceneBucket::Arcs
+            | SceneBucket::ErcMarkerLines
+            | SceneBucket::ErcMarkerCircles
+            | SceneBucket::ErcMarkerPolygons => {}
+        }
+    }
+}
+

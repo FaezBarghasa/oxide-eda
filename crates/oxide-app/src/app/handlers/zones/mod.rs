@@ -19,6 +19,7 @@
 //!    over-budget zones to on-demand fill, and recomputes the per-layer
 //!    copper-balance report after every re-pour.
 
+#![allow(dead_code)] // Planned re-pour-on-edit loop; helpers wired incrementally.
 mod balance;
 
 use balance::copper_balance;
@@ -782,7 +783,6 @@ impl Oxide {
             .iter()
             .map(|z| (z.uuid, z.layer.clone(), z.outline.clone()))
             .collect();
-        drop(engine);
         let tracker = &mut self.document_state.zone_tracker;
         tracker.rebuild(zone_copies.iter().map(|(uuid, layer, outline)| {
             pcb_geom::dirty_zones::ZoneIndex {
@@ -967,7 +967,6 @@ impl Oxide {
         };
         let board = engine.board().clone();
         let generation = engine.generation();
-        drop(engine);
         let cm = pour_rules(&board);
         let mut outcome = run_repour_pass(&board, std::slice::from_ref(&uuid), &cm);
         outcome.generation = generation;

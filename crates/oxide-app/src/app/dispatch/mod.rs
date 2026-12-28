@@ -12,6 +12,7 @@ mod overlay;
 mod text_edit;
 mod tool;
 mod ui;
+mod ui_dialog;
 
 impl Oxide {
     pub(crate) fn dispatch_update(&mut self, message: Message) -> Task<Message> {

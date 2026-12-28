@@ -47,6 +47,7 @@ pub mod mesh_shader;
 pub mod panels;
 pub mod passive_calculator_modal;
 pub mod pcb_canvas;
+mod pcb_canvas_draw;
 #[cfg(test)]
 mod perf_budget_tests;
 #[cfg(feature = "plugins-wasm")]

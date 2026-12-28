@@ -1,0 +1,515 @@
+//! Board stackup extrusion → triangle mesh (PLAN Phase 1).
+//!
+//! Turns a `PcbBoard` into a [`MeshData`] that
+//! `oxide_gfx::pipeline::mesh::MeshPipeline` draws: the FR4 substrate slab
+//! (ear-clip-extruded board outline), copper pads and tracks per signal
+//! layer, and via barrels. This is the cleanroom Rust path to KiCad's
+//! `pcb render` 3D surface — no OCCT tax, sculta-class footprint.
+//!
+//! CLEAN ROOM DECLARATION
+//! This module was written without reference to GPL-licensed software.
+//! Sources: IPC-2612-1 layer semantics, wgpu/WGSL public docs, the
+//! ear-clip triangulator contract in `oxide_sketch::ear_clip`.
+//!
+//! ## Z layout (v1)
+//!
+//! Signal layers are distributed evenly through the board thickness
+//! (top signal layer just under the top surface, bottom just over the
+//! bottom surface). Copper is extruded `copper_thickness_mm` around each
+//! layer's Z. Thru-hole pads span the full copper Z range. Silk and
+//! soldermask are not meshed yet (tracked in PLAN Phase 1.3).
+//!
+//! ## Winding
+//!
+//! Outward normals + CCW-as-seen-from-outside winding, so `FrontFace::Ccw`
+//! and the two-sided Lambert light in `mesh.wgsl` agree.
+
+use oxide_gfx::pipeline::mesh::MeshData;
+use oxide_types::bodies::BodyShape;
+use oxide_types::pcb::{PadType, PcbBoard};
+use std::collections::{HashMap, HashSet};
+
+mod primitives;
+pub use primitives::{push_body_cylinder, push_body_dome, push_rotated_box, push_slab};
+use primitives::{push_box, push_cylinder, push_track_box};
+
+#[cfg(test)]
+mod tests;
+
+const DEFAULT_FR4_HEX: u32 = 0x293D2E;
+const DEFAULT_COPPER_HEX: u32 = 0xD18C47;
+const COLLISION_TINT_HEX: u32 = 0xE64738;
+
+const fn rgba_from_hex(rgb: u32) -> [f32; 4] {
+    [
+        ((rgb >> 16) & 0xFF) as f32 / 255.0,
+        ((rgb >> 8) & 0xFF) as f32 / 255.0,
+        (rgb & 0xFF) as f32 / 255.0,
+        1.0,
+    ]
+}
+
+/// Render options for [`build_board_mesh`].
+#[derive(Clone, Debug)]
+pub struct BoardMeshOptions {
+    /// Substrate (FR4) colour, RGBA.
+    pub substrate_color: [f32; 4],
+    /// Copper colour for signal-layer geometry, RGBA.
+    pub copper_color: [f32; 4],
+    /// Copper extrusion thickness per layer, mm (0.035 ≈ 1 oz).
+    pub copper_thickness_mm: f64,
+    /// Mesh via barrels as cylinders.
+    pub include_vias: bool,
+    /// Via barrel radial segments (8 = cheap, 16 = smooth).
+    pub via_segments: u32,
+    /// Floor plane beneath the board (H2H-PLAN B2 — KiCad `--floor`
+    /// parity). A large darkened slab just below the substrate; KiCad's
+    /// `--floor` also enables shadows and post-processing — Oxide ships
+    /// the floor geometry now, shadows land with the light rig (B2).
+    pub floor: bool,
+    /// Footprint bodies (component packages) — H2H-PLAN B1/B3 3D
+    /// bodies. Footprints carrying a library `Body3D` extrude it with
+    /// its own shape (Extrude/Cylinder/Dome) and face colours; the
+    /// rest fall back to the pad-derived box exactly like
+    /// `PcbSnapshot::from_board_with_selection` (pad-bbox × 0.72, min
+    /// 1.2 mm; height by pad count), so the 3D viewport and `oxide-cli
+    /// render` show the same packages the CPU 3D path drew.
+    pub include_bodies: bool,
+    /// Footprint references in 3D MID DRC collision (Altium
+    /// `3DMID_DRC1..3_AD26`, H2H-PLAN B3) — their bodies tint
+    /// `COLLISION_COLOR` in the mesh instead of their library colour.
+    /// Empty = no collisions (all bodies keep library/neutral colour).
+    pub colliding: HashSet<String>,
+}
+
+impl Default for BoardMeshOptions {
+    fn default() -> Self {
+        Self {
+            // FR4 substrate: the dark olive-green of a bare board.
+            substrate_color: rgba_from_hex(DEFAULT_FR4_HEX),
+            // Copper: warm metallic orange, lit by the mesh shader.
+            copper_color: rgba_from_hex(DEFAULT_COPPER_HEX),
+            copper_thickness_mm: 0.035,
+            include_vias: true,
+            via_segments: 12,
+            floor: false,
+            include_bodies: true,
+            colliding: HashSet::new(),
+        }
+    }
+}
+
+/// surface** (`±thickness/2`) — real-stackup semantics, so top/bottom
+/// copper is visible in 3D renders instead of buried inside the slab.
+/// Inner layers distribute evenly between them; a single-layer board
+/// puts its copper on the top surface.
+/// Map every signal/jumper layer name to its Z (mm) within the board
+/// thickness, top-down. **Outermost signal layers sit ON the board
+fn layer_z_map(board: &PcbBoard) -> HashMap<String, f64> {
+    let signal: Vec<&oxide_types::pcb::LayerDef> = board
+        .layers
+        .iter()
+        .filter(|l| l.layer_type == "signal" || l.layer_type == "jumper")
+        .collect();
+    let t = if board.thickness > 0.0 {
+        board.thickness
+    } else {
+        1.6
+    };
+    let mut map = HashMap::new();
+    let n = signal.len().max(1);
+    let span = (n - 1).max(1) as f64;
+    for (i, layer) in signal.iter().enumerate() {
+        let z = t / 2.0 - t * (i as f64) / span;
+        map.insert(layer.name.clone(), z);
+    }
+    map
+}
+
+/// Board-space bounding box over every placed entity (footprint origin +
+/// pad world positions, segments, vias). Used for the substrate fallback
+/// and camera framing.
+pub fn board_bounds(board: &PcbBoard) -> Option<(f64, f64, f64, f64)> {
+    let mut min_x = f64::MAX;
+    let mut min_y = f64::MAX;
+    let mut max_x = f64::MIN;
+    let mut max_y = f64::MIN;
+    let mut hit = false;
+    let mut extend = |x: f64, y: f64| {
+        min_x = min_x.min(x);
+        min_y = min_y.min(y);
+        max_x = max_x.max(x);
+        max_y = max_y.max(y);
+        hit = true;
+    };
+    for p in &board.outline {
+        extend(p.x, p.y);
+    }
+    for fp in &board.footprints {
+        for pad in &fp.pads {
+            let a = fp.rotation.to_radians();
+            let wx = fp.position.x + pad.position.x * a.cos() - pad.position.y * a.sin();
+            let wy = fp.position.y + pad.position.x * a.sin() + pad.position.y * a.cos();
+            extend(wx, wy);
+        }
+    }
+    for s in &board.segments {
+        extend(s.start.x, s.start.y);
+        extend(s.end.x, s.end.y);
+    }
+    for via in &board.vias {
+        extend(via.position.x, via.position.y);
+    }
+    hit.then_some((min_x, min_y, max_x, max_y))
+}
+
+/// Build the board's triangle mesh. Returns an empty `MeshData` for a
+/// board with no outline and no placed geometry.
+pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshData {
+    let mut mesh = MeshData::default();
+    let z_map = layer_z_map(board);
+    let t = if board.thickness > 0.0 {
+        board.thickness
+    } else {
+        1.6
+    };
+    let ct = options.copper_thickness_mm.max(0.001) / 2.0;
+
+    // 1. Substrate slab: the board outline when present and non-degenerate,
+    //    else the bounding box of every placed entity (never empty geometry
+    //    gets a slab — an empty board renders as empty).
+    let outline_area = if board.outline.len() >= 3 {
+        let mut sum = 0.0f64;
+        for i in 0..board.outline.len() {
+            let a = board.outline[i];
+            let b = board.outline[(i + 1) % board.outline.len()];
+            sum += a.x * b.y - b.x * a.y;
+        }
+        (sum * 0.5).abs()
+    } else {
+        0.0
+    };
+    let outline: Option<Vec<[f32; 2]>> = if outline_area > 1.0 {
+        Some(
+            board
+                .outline
+                .iter()
+                .map(|p| [p.x as f32, p.y as f32])
+                .collect(),
+        )
+    } else {
+        board_bounds(board).map(|(x0, y0, x1, y1)| {
+            let pad = 0.5;
+            vec![
+                [(x0 - pad) as f32, (y0 - pad) as f32],
+                [(x1 + pad) as f32, (y0 - pad) as f32],
+                [(x1 + pad) as f32, (y1 + pad) as f32],
+                [(x0 - pad) as f32, (y1 + pad) as f32],
+            ]
+        })
+    };
+    if let Some(contour) = outline {
+        push_slab(
+            &mut mesh,
+            &contour,
+            -t / 2.0,
+            t / 2.0,
+            options.substrate_color,
+            options.substrate_color,
+        );
+    }
+
+    // 1b. Floor plane (H2H-PLAN B2 — `--floor` parity with KiCad
+    //     `pcb render`): a large darkened slab below the substrate.
+    //     KiCad's --floor also enables shadows and post-processing;
+    //     Oxide ships the floor geometry now, shadows land with the
+    //     light rig (B2).
+    if options.floor
+        && let Some((x0, y0, x1, y1)) = board_bounds(board)
+    {
+        let extent = (((x1 - x0).max(y1 - y0)) as f32).max(1.0);
+        let cx = ((x0 + x1) / 2.0) as f32;
+        let cy = ((y0 + y1) / 2.0) as f32;
+        let half = extent * 1.5;
+        let z_top = -t / 2.0 - (extent as f64).max(1.0) * 0.05;
+        let s = options.substrate_color;
+        let floor_color = [s[0] * 0.5, s[1] * 0.5, s[2] * 0.5, 1.0];
+        let contour = [
+            [cx - half, cy - half],
+            [cx + half, cy - half],
+            [cx + half, cy + half],
+            [cx - half, cy + half],
+        ];
+        push_slab(
+            &mut mesh,
+            &contour,
+            z_top - 0.05,
+            z_top,
+            floor_color,
+            floor_color,
+        );
+    }
+
+    // 2. Copper pads per layer.
+    for fp in &board.footprints {
+        let a = fp.rotation.to_radians();
+        let (cos_a, sin_a) = (a.cos(), a.sin());
+        for pad in &fp.pads {
+            let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+            let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+            let hx = pad.size.x.max(0.0) / 2.0;
+            let hy = pad.size.y.max(0.0) / 2.0;
+            if hx <= 0.0 || hy <= 0.0 {
+                continue;
+            }
+            match pad.pad_type {
+                PadType::Smd => {
+                    // SMD copper sits on its declared layer(s).
+                    let layers: Vec<&str> = if pad.layers.is_empty() {
+                        vec![&fp.layer]
+                    } else {
+                        pad.layers.iter().map(|s| s.as_str()).collect()
+                    };
+                    for lname in layers {
+                        if let Some(&z) = z_map.get(lname) {
+                            push_box(
+                                &mut mesh,
+                                [wx, wy],
+                                (z - ct, z + ct),
+                                [hx, hy],
+                                options.copper_color,
+                            );
+                        }
+                    }
+                }
+                // Thru-hole / connect / NPTH: barrel spans the full copper
+                // Z range (v1 approximation — a drilled hole is not cut).
+                _ => {
+                    let zs: Vec<f64> = z_map.values().copied().collect();
+                    let (z0, z1) = if zs.is_empty() {
+                        (-t / 2.0 + ct, t / 2.0 - ct)
+                    } else {
+                        let lo = zs.iter().copied().fold(f64::MAX, f64::min);
+                        let hi = zs.iter().copied().fold(f64::MIN, f64::max);
+                        (lo - ct, hi + ct)
+                    };
+                    push_box(
+                        &mut mesh,
+                        [wx, wy],
+                        (z0, z1),
+                        [hx, hy],
+                        options.copper_color,
+                    );
+                }
+            }
+        }
+    }
+
+    // 3. Track ribbons on their layer.
+    for seg in &board.segments {
+        let w = if seg.width > 0.0 { seg.width } else { 0.25 };
+        if let Some(&z) = z_map.get(&seg.layer) {
+            push_track_box(
+                &mut mesh,
+                (seg.start.x, seg.start.y),
+                (seg.end.x, seg.end.y),
+                w,
+                z - ct,
+                z + ct,
+                options.copper_color,
+            );
+        } else if z_map.is_empty() {
+            // No layer info at all: centre copper in the slab.
+            push_track_box(
+                &mut mesh,
+                (seg.start.x, seg.start.y),
+                (seg.end.x, seg.end.y),
+                w,
+                -ct,
+                ct,
+                options.copper_color,
+            );
+        }
+    }
+
+    // 4. Via barrels.
+    if options.include_vias {
+        for via in &board.vias {
+            let r = if via.diameter > 0.0 {
+                via.diameter / 2.0
+            } else {
+                0.3
+            };
+            let zs: Vec<f64> = via
+                .layers
+                .iter()
+                .filter_map(|l| z_map.get(l).copied())
+                .collect();
+            let (z0, z1) = if zs.is_empty() {
+                (-t / 2.0 + ct, t / 2.0 - ct)
+            } else {
+                let lo = zs.iter().copied().fold(f64::MAX, f64::min);
+                let hi = zs.iter().copied().fold(f64::MIN, f64::max);
+                (lo - ct, hi + ct)
+            };
+            push_cylinder(
+                &mut mesh,
+                [via.position.x, via.position.y],
+                (z0, z1),
+                r,
+                options.via_segments,
+                options.copper_color,
+            );
+        }
+    }
+
+    // 5. Footprint bodies (component packages — H2H-PLAN B1 3D
+    //    viewport / B3 3D bodies). Shape dispatch honours the
+    //    library `Body3D` (H2H-PLAN B3): `Extrude`/`Custom` → rotated
+    //    box, `Cylinder` → body cylinder (electrolytics, crystals),
+    //    `Dome` → ellipsoidal cap (LEDs, TO-92) — the same primitive
+    //    maths sculta's `make_sphere`/`make_cone` use, adapted to the
+    //    board's per-face normal convention. Footprints WITHOUT a
+    //    library body fall back to the pad-derived box exactly like
+    //    `PcbSnapshot::from_board_with_selection`: pad-bbox × 0.72
+    //    (min 1.2 mm per axis), or a 2.4×2.4 fallback body for padless
+    //    footprints; height 1.4 mm for ≥16-pad packages, else
+    //    0.85 mm. Top bodies sit 0.04 mm proud of the slab's +Z face,
+    //    bottom bodies flush under −Z — the CPU 3D path's conventions.
+    if options.include_bodies {
+        // Neutral package colour (the CPU 3D viewport's cap colour),
+        // used when the footprint carries no library body.
+        const BODY_COLOR: [f32; 4] = [0.16, 0.17, 0.20, 1.0];
+        // 3D MID DRC collision tint (Altium `3DMID_DRC1..3_AD26`):
+        // bodies whose reference is in `options.colliding` paint this
+        // instead of their library colour.
+        const COLLISION_COLOR: [f32; 4] = rgba_from_hex(COLLISION_TINT_HEX);
+        for fp in &board.footprints {
+            let colliding = options.colliding.contains(fp.reference.as_str());
+            let is_bottom = fp.layer.to_ascii_lowercase().contains("bottom")
+                || fp.layer.eq_ignore_ascii_case("b.cu");
+            let (body_w, body_h) = if !fp.pads.is_empty() {
+                let mut min_x = f64::MAX;
+                let mut min_y = f64::MAX;
+                let mut max_x = f64::MIN;
+                let mut max_y = f64::MIN;
+                let a = fp.rotation.to_radians();
+                let (cos_a, sin_a) = (a.cos(), a.sin());
+                for pad in &fp.pads {
+                    let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                    let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                    let hx = pad.size.x.max(0.0) * 0.5;
+                    let hy = pad.size.y.max(0.0) * 0.5;
+                    min_x = min_x.min(wx - hx);
+                    min_y = min_y.min(wy - hy);
+                    max_x = max_x.max(wx + hx);
+                    max_y = max_y.max(wy + hy);
+                }
+                if max_x > min_x && max_y > min_y {
+                    (
+                        ((max_x - min_x) * 0.72).max(1.2),
+                        ((max_y - min_y) * 0.72).max(1.2),
+                    )
+                } else {
+                    (2.4, 2.4)
+                }
+            } else {
+                (2.4, 2.4)
+            };
+            // Library body (B3) wins over the pad-derived fallback:
+            // shape, height, and face colours all come from it.
+            let body = fp.bodies.first();
+            // Skip synthetic fallback slabs for carrier/breakout/socket
+            // footprints whose pad bbox encloses >= 2 other footprints
+            // (e.g. ESP32-DevKitC headers), preventing board-covering red
+            // collision monoliths (C1).
+            if body.is_none() && !fp.pads.is_empty() {
+                let a = fp.rotation.to_radians();
+                let (cos_a, sin_a) = (a.cos(), a.sin());
+                let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
+                    (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+                for pad in &fp.pads {
+                    let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                    let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                    mn_x = mn_x.min(wx);
+                    mn_y = mn_y.min(wy);
+                    mx_x = mx_x.max(wx);
+                    mx_y = mx_y.max(wy);
+                }
+                let enclosed = board
+                    .footprints
+                    .iter()
+                    .filter(|other| {
+                        other.uuid != fp.uuid
+                            && other.position.x > mn_x
+                            && other.position.x < mx_x
+                            && other.position.y > mn_y
+                            && other.position.y < mx_y
+                    })
+                    .count();
+                if enclosed >= 2 {
+                    continue;
+                }
+            }
+            let height = body
+                .map(|b| b.height_mm as f64)
+                .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
+            let (top_color, side_color) = if colliding {
+                (COLLISION_COLOR, COLLISION_COLOR)
+            } else if let Some(b) = body {
+                (b.top_color, b.side_color)
+            } else {
+                (BODY_COLOR, BODY_COLOR)
+            };
+            let (z0, z1) = if is_bottom {
+                (-t / 2.0 - height, -t / 2.0)
+            } else {
+                (t / 2.0 + 0.04, t / 2.0 + 0.04 + height)
+            };
+            let shape = body.map(|b| b.shape).unwrap_or(BodyShape::Extrude);
+            match shape {
+                BodyShape::Cylinder => {
+                    // Cylinder radius: the smaller pad-bbox half-axis —
+                    // a cylindrical body inscribes its package.
+                    let r = ((body_w.min(body_h)) * 0.5) as f32;
+                    push_body_cylinder(
+                        &mut mesh,
+                        [fp.position.x as f32, fp.position.y as f32],
+                        (z0 as f32, z1 as f32),
+                        r,
+                        options.via_segments.max(8) as usize,
+                        side_color,
+                        top_color,
+                    );
+                }
+                BodyShape::Dome => {
+                    let r = ((body_w.min(body_h)) * 0.5) as f32;
+                    push_body_dome(
+                        &mut mesh,
+                        [fp.position.x as f32, fp.position.y as f32],
+                        z0 as f32,
+                        (z1 - z0) as f32,
+                        r,
+                        options.via_segments.max(8) as usize,
+                        top_color,
+                    );
+                }
+                // Extrude, Custom, and any future non-exhaustive
+                // variant fall through to the extruded box.
+                _ => {
+                    push_rotated_box(
+                        &mut mesh,
+                        [fp.position.x as f32, fp.position.y as f32],
+                        (z0 as f32, z1 as f32),
+                        [(body_w * 0.5) as f32, (body_h * 0.5) as f32],
+                        fp.rotation.to_radians() as f32,
+                        top_color,
+                        side_color,
+                    );
+                }
+            }
+        }
+    }
+
+    mesh
+}
