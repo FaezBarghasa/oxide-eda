@@ -48,7 +48,7 @@ pub fn view_drc<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     // Summary count badge
     col = col.push(
         row![
-            text("Altium-Grade Hierarchical Rule Engine")
+            text("DRC Engine")
                 .size(10)
                 .color(theme_ext::text_secondary(&ctx.tokens)),
             Space::new().width(Length::Fill).height(Length::Shrink),

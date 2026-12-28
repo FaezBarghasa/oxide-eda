@@ -211,8 +211,14 @@ pub fn drc_body_bounds_for_board(board: &PcbBoard) -> Vec<(String, String, [f64;
             }
             let cx = (mn_x + mx_x) * 0.5;
             let cy = (mn_y + mx_y) * 0.5;
-            let hw = ((mx_x - mn_x) * 0.36).max(0.25);
-            let hh = ((mx_y - mn_y) * 0.36).max(0.25);
+            let span_x = (mx_x - mn_x).max(0.1);
+            let span_y = (mx_y - mn_y).max(0.1);
+            // Skip extreme 1-row pin-header spans from synthetic collision boxes.
+            if span_x / span_y > 6.0 || span_y / span_x > 6.0 {
+                return None;
+            }
+            let hw = (span_x * 0.36).max(0.25);
+            let hh = (span_y * 0.36).max(0.25);
             let is_bot = fp.layer.to_ascii_lowercase().contains("bottom")
                 || fp.layer.eq_ignore_ascii_case("b.cu");
             let (z0, z1) = if is_bot {

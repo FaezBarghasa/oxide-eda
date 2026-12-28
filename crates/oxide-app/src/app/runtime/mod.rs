@@ -225,12 +225,24 @@ impl Oxide {
         // The DRAFT theme, not the committed one: picking a theme in
         // Preferences previews it on the canvas immediately, which is
         // what the `PrefMsg::DraftTheme` arm used to push by hand.
-        let colors = self.canvas_colors_for(self.ui_state.preferences_draft_theme);
+        let sheet_color = self.document_state.panel_ctx.sheet_color;
+        let is_light_paper = matches!(
+            sheet_color,
+            crate::panels::SheetColor::Cream
+                | crate::panels::SheetColor::White
+                | crate::panels::SheetColor::LightGray
+        );
+        let theme_colors = self.canvas_colors_for(self.ui_state.preferences_draft_theme);
+        let colors = if is_light_paper {
+            self.canvas_colors_for(ThemeId::AltiumLight)
+        } else {
+            theme_colors
+        };
         crate::canvas::CanvasViewPrefs {
             grid_visible: self.ui_state.grid_visible,
-            theme_bg: crate::render_config::to_iced(&colors.background),
+            theme_bg: crate::render_config::to_iced(&theme_colors.background),
             theme_grid: crate::render_config::to_iced(&colors.grid),
-            theme_paper: crate::render_config::to_iced(&colors.paper),
+            theme_paper: sheet_color.to_color(),
             canvas_colors: colors,
             snap_enabled: self.ui_state.snap_enabled,
             snap_grid_mm: self.ui_state.grid_size_mm as f64,

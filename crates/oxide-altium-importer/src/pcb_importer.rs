@@ -76,6 +76,27 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         // Pour/polygon primitives live inside the Board stream's pipe records
         // (`POLYGONTYPE=Polygon` + `VX{n}`/`VY{n}` vertex keys), not in the
         // (often empty) Polygons6 stream — parse them here so zones survive.
+        // Board6 carries the PCB outline (`VX0..` / `VY0..` on `Protel_Advanced_PCB`)
+        // alongside pour/polygon records.
+        if board.outline.is_empty() {
+            for rec in &records {
+                if rec.get("KIND") == Some("Protel_Advanced_PCB") || rec.get("VX0").is_some() {
+                    let mut pts = Vec::new();
+                    let mut idx = 0usize;
+                    while let (Some(x), Some(y)) = (
+                        rec.get_coord_mm(&format!("VX{idx}")),
+                        rec.get_coord_mm(&format!("VY{idx}")),
+                    ) {
+                        pts.push(Point::new(x, y));
+                        idx += 1;
+                    }
+                    if pts.len() >= 3 && rec.get("POLYGONTYPE").is_none() {
+                        board.outline = pts;
+                        break;
+                    }
+                }
+            }
+        }
         parse_polygons(&records, &mut board);
     }
 
@@ -106,9 +127,11 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
         }
     }
 
-    // 3. Process Vias stream (text records or binary Vias6 records)
+    // 3. Process Vias stream (binary Vias6 starts with 0x03; check before ASCII pipe parser!)
     if let Ok(vias_data) = cfb.get_stream("Vias").or_else(|_| cfb.get_stream("Vias6")) {
-        if let Ok(records) = parse_record_stream(&vias_data)
+        if vias_data.first() == Some(&0x03) {
+            parse_binary_vias(&vias_data, &mut board);
+        } else if let Ok(records) = parse_record_stream(&vias_data)
             && !records.is_empty()
         {
             parse_vias(&records, &mut board);

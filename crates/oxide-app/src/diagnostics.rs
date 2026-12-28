@@ -141,7 +141,8 @@ impl Log for OxideLogger {
         }
         let target = record.target();
         let is_dep_chatter = !target.starts_with("oxide")
-            && (target.starts_with("wgpu")
+            && (target.starts_with("tracing")
+                || target.starts_with("wgpu")
                 || target.starts_with("naga")
                 || target.starts_with("iced_")
                 || target.starts_with("winit")

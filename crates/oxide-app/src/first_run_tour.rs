@@ -64,7 +64,7 @@ pub fn view<'a>(tokens: &'a ThemeTokens) -> Element<'a, Message> {
     container(card)
         .width(Length::Fill)
         .height(Length::Fill)
-        .padding(iced::Padding::default().bottom(40.0))
+        .padding(iced::Padding::default().bottom(190.0))
         .align_x(iced::alignment::Horizontal::Center)
         .align_y(iced::alignment::Vertical::Bottom)
         .into()

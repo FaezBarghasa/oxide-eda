@@ -86,13 +86,13 @@ impl ConstraintManager {
             RuleScope::Global,
             150,
         )));
-        // Global standard via style (0.3mm drill, 0.6mm diameter)
+        // Global standard via style (0.20mm min drill, 0.45mm min diameter; matches JLCPCB/PCBWay 2/4-layer fab)
         cm.add_rule(DesignRule::ViaStyle(ViaStyleRule {
             scope: RuleScope::Global,
-            min_drill: 300,
-            min_diameter: 600,
-            preferred_drill: 300,
-            preferred_diameter: 600,
+            min_drill: 200,
+            min_diameter: 450,
+            preferred_drill: 250,
+            preferred_diameter: 500,
         }));
         // P20 — via-in-pad allowed as-is (the permissive default;
         // designs requiring VIPPO flip the policy to RequireFilled).
