@@ -910,7 +910,13 @@ impl Oxide {
 
         let mut cells: Vec<Element<'_, Message>> = Vec::new();
 
-        // Snap indicator — Altium shows nothing in Off mode.
+        // D8: The main blue status bar already displays E-Snap; keep the
+        // extra strip zero-height unless a live measurement is active so
+        // `(Hotspot Snap)` never wraps onto a permanent second row.
+        if self.ui_state.measure_mode.is_none() && self.ui_state.measure_points.is_empty() {
+            return Space::new().height(0).into();
+        }
+        // Snap indicator — shown alongside live measurement HUD only.
         let snap_label = self.ui_state.hotspot_snap.status_label();
         if !snap_label.is_empty() {
             cells.push(

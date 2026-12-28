@@ -348,7 +348,7 @@ impl Default for MenuContext {
 // ─── Constants ────────────────────────────────────────────────
 
 pub const MENU_BAR_HEIGHT: f32 = 36.0;
-const DROPDOWN_WIDTH: f32 = 240.0;
+const DROPDOWN_WIDTH: f32 = 310.0;
 
 /// Menu typography scale. Labels are the baseline; shortcuts ride a step
 /// smaller so they read as metadata; the submenu chevron rides a step

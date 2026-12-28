@@ -815,26 +815,68 @@ impl Oxide {
                                     .size(11)
                                     .color(primary_c)
                             )
-                            .padding([6, 12])
-                            .style(crate::styles::menu_item(
-                                &self.document_state.panel_ctx.tokens
-                            ))
+                            .padding([6, 14])
+                            .style(move |_: &iced::Theme, status| {
+                                let bg = if matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed) {
+                                    iced::Color::from_rgba(0.22, 0.45, 0.78, 0.95)
+                                } else {
+                                    iced::Color::from_rgba(0.18, 0.36, 0.64, 0.90)
+                                };
+                                iced::widget::button::Style {
+                                    background: Some(iced::Background::Color(bg)),
+                                    text_color: primary_c,
+                                    border: iced::Border {
+                                        color: iced::Color::from_rgba(0.36, 0.62, 0.95, 0.85),
+                                        width: 1.0,
+                                        radius: 4.0.into(),
+                                    },
+                                    ..Default::default()
+                                }
+                            })
                             .on_press(Message::Menu(MenuMessage::OpenProject)),
                             iced::widget::button(
                                 iced::widget::text("New Project").size(11).color(primary_c)
                             )
-                            .padding([6, 12])
-                            .style(crate::styles::menu_item(
-                                &self.document_state.panel_ctx.tokens
-                            ))
+                            .padding([6, 14])
+                            .style(move |_: &iced::Theme, status| {
+                                let bg = if matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed) {
+                                    iced::Color::from_rgba(0.26, 0.28, 0.32, 1.0)
+                                } else {
+                                    iced::Color::from_rgba(0.20, 0.21, 0.25, 1.0)
+                                };
+                                iced::widget::button::Style {
+                                    background: Some(iced::Background::Color(bg)),
+                                    text_color: primary_c,
+                                    border: iced::Border {
+                                        color: border_c,
+                                        width: 1.0,
+                                        radius: 4.0.into(),
+                                    },
+                                    ..Default::default()
+                                }
+                            })
                             .on_press(Message::Menu(MenuMessage::NewProject)),
                             iced::widget::button(
                                 iced::widget::text("Preferences").size(11).color(primary_c)
                             )
-                            .padding([6, 12])
-                            .style(crate::styles::menu_item(
-                                &self.document_state.panel_ctx.tokens
-                            ))
+                            .padding([6, 14])
+                            .style(move |_: &iced::Theme, status| {
+                                let bg = if matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed) {
+                                    iced::Color::from_rgba(0.26, 0.28, 0.32, 1.0)
+                                } else {
+                                    iced::Color::from_rgba(0.20, 0.21, 0.25, 1.0)
+                                };
+                                iced::widget::button::Style {
+                                    background: Some(iced::Background::Color(bg)),
+                                    text_color: primary_c,
+                                    border: iced::Border {
+                                        color: border_c,
+                                        width: 1.0,
+                                        radius: 4.0.into(),
+                                    },
+                                    ..Default::default()
+                                }
+                            })
                             .on_press(Message::Menu(MenuMessage::OpenPreferences)),
                         ]
                         .spacing(8)

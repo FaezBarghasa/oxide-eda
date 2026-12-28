@@ -433,7 +433,7 @@ pub fn form_font_link_row<'a>(
             text(label)
                 .size(11)
                 .color(label_c)
-                .width(Length::FillPortion(PROPERTY_LABEL_PORTION))
+                .width(Length::Shrink)
                 .wrapping(iced::widget::text::Wrapping::None),
             iced::widget::button(
                 text(summary)
@@ -443,7 +443,7 @@ pub fn form_font_link_row<'a>(
             )
             .on_press(PanelMsg::OpenCanvasFontPopup)
             .padding([1, 0])
-            .width(Length::FillPortion(PROPERTY_CONTROL_PORTION))
+            .width(Length::Fill)
             .style(move |_: &Theme, status: iced::widget::button::Status| {
                 let underline = matches!(status, iced::widget::button::Status::Hovered);
                 iced::widget::button::Style {
@@ -459,7 +459,7 @@ pub fn form_font_link_row<'a>(
                 }
             }),
         ]
-        .spacing(4)
+        .spacing(8)
         .width(Length::Fill)
         .align_y(iced::Alignment::Center),
     )

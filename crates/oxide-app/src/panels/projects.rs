@@ -326,13 +326,21 @@ pub fn view_projects<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 recent_col = recent_col.push(text("").size(4));
                 recent_col = recent_col.push(text("Recent").size(9).color(muted));
                 for entry in &recents {
-                    let name = std::path::Path::new(entry)
+                    let p = std::path::Path::new(entry);
+                    let file_name = p
                         .file_name()
                         .map(|f| f.to_string_lossy().to_string())
                         .unwrap_or_else(|| entry.clone());
+                    // D15: Disambiguate identically named files (e.g. multiple
+                    // `board.kicad_pcb` projects) by showing `parent/file.ext`.
+                    let label = p
+                        .parent()
+                        .and_then(|dir| dir.file_name())
+                        .map(|d| format!("{}/{file_name}", d.to_string_lossy()))
+                        .unwrap_or(file_name);
                     let path = std::path::PathBuf::from(entry);
                     recent_col = recent_col.push(
-                        button(text(name).size(10).color(theme_ext::accent(&ctx.tokens)))
+                        button(text(label).size(10).color(theme_ext::accent(&ctx.tokens)))
                             .padding([2, 4])
                             .width(Length::Fill)
                             .style(crate::styles::menu_item(&ctx.tokens))

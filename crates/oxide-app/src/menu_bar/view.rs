@@ -790,19 +790,6 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
         root_btn("Window", mc),
         menu_template(vec![
             leaf(
-                "Tile Horizontally",
-                None,
-                MenuMessage::WindowTileHorizontally,
-                mc,
-            ),
-            leaf(
-                "Tile Vertically",
-                None,
-                MenuMessage::WindowTileVertically,
-                mc,
-            ),
-            separator(mc),
-            leaf(
                 "Close All Documents",
                 None,
                 MenuMessage::CloseAllDocuments,
@@ -1092,13 +1079,6 @@ pub fn alt_menu_entries(root: &str, ctx: &MenuContext) -> Vec<DropdownEntry<Menu
             ),
         ],
         "Window" => vec![
-            row(
-                "Tile Horizontally",
-                "",
-                "",
-                MenuMessage::WindowTileHorizontally,
-            ),
-            row("Tile Vertically", "", "", MenuMessage::WindowTileVertically),
             row(
                 "Close All Documents",
                 "",

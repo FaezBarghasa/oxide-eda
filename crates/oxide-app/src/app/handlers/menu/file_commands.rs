@@ -179,10 +179,10 @@ impl Oxide {
                 Some(self.handle_tab_context_action(crate::app::TabContextAction::CloseAll))
             }
             MenuMessage::About => {
-                crate::diagnostics::log_info(
-                    "Oxide EDA v1.5.0 — Next-Generation Systems & Electronics Design Automation",
-                );
-                self.ui_state.keyboard_shortcuts_open = true;
+                crate::diagnostics::log_info(format!(
+                    "Oxide EDA v{} — Next-Generation Systems & Electronics Design Automation (Apache-2.0)",
+                    env!("CARGO_PKG_VERSION")
+                ));
                 self.interaction_state.context_menu = None;
                 self.ui_state.panel_list_open = false;
                 Some(Task::none())
