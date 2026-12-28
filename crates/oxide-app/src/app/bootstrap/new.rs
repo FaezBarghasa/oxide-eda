@@ -465,6 +465,9 @@ impl Oxide {
                 pending_pdf_files: None,
                 pending_bom_options: None,
                 error_notice: None,
+                pending_recoveries: crate::app::autosave::list_recoveries(
+                    &crate::app::autosave::recovery_dir(),
+                ),
                 netlist_incomplete_prompt: None,
                 bom_preview: None,
                 pending_git_commits: Vec::new(),

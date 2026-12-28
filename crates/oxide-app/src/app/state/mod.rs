@@ -454,6 +454,11 @@ pub struct DocumentState {
     /// file(s)", so a failed close announced itself to the user as
     /// "Export Failed" (#532). The title now travels with the message.
     pub error_notice: Option<ErrorNotice>,
+    /// P1 autosave journal: recovery snapshots found at startup (the
+    /// previous run exited without a clean save). Drives the
+    /// Recover / Discard banner in `view_main_for`; cleared per-record
+    /// by `UiMsg::AutosaveRecover` / `AutosaveDiscard`.
+    pub pending_recoveries: Vec<crate::app::autosave::RecoveryRecord>,
     /// #431 — pending "Export anyway (incomplete)?" prompt. `Some` while the
     /// netlist-incomplete modal is up, waiting on the user's choice. Set by
     /// `handle_export_netlist_finished` when the derived netlist has a hole;

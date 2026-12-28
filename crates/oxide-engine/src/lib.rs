@@ -132,6 +132,15 @@ impl Engine {
             self.path = Some(path.to_path_buf());
             return Ok(());
         }
+        // P1 foreign-format safety: never overwrite a KiCad/Altium
+        // source with native S-expression text on Save. The user must
+        // Save As a native '.oxsch' (or Export) — the foreign original
+        // stays byte-identical.
+        if matches!(ext.as_str(), "kicad_sch" | "schdoc") {
+            return Err(EngineError::SaveFailed(std::io::Error::other(format!(
+                "refusing to overwrite foreign '.{ext}' file in place (use Save As '.oxsch' or Export)"
+            ))));
+        }
         if matches!(ext.as_str(), "aeda" | "oxsch") {
             let name = path
                 .file_stem()

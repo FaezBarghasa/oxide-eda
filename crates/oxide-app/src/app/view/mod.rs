@@ -225,6 +225,9 @@ impl Oxide {
             menu_bar::wrap_plain(menu_row, &document.panel_ctx.tokens)
         };
         let mut main = column![top_chrome];
+        if is_main_window {
+            main = main.push(self.view_recovery_banner());
+        }
         let visible_paths: std::collections::HashSet<std::path::PathBuf> = if is_main_window {
             document
                 .tabs

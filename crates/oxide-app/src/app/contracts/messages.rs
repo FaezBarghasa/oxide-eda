@@ -235,6 +235,13 @@ pub enum UiMsg {
     AltMenuClose,
     /// Fly-through ticker tick — advance the orbit yaw by one frame.
     FlythroughTick,
+    /// P1: 60 s autosave tick — snapshot every dirty document into the
+    /// recovery journal (see `app/autosave.rs`).
+    AutosaveTick,
+    /// P1: recover the snapshot at this path (banner Recover button).
+    AutosaveRecover(std::path::PathBuf),
+    /// P1: discard the snapshot at this path (banner Discard button).
+    AutosaveDiscard(std::path::PathBuf),
     /// OrCAD X 26.1 layer cycling (H2H-PLAN C6): step the active layer
     /// through the board's visible layers (wrapping), saving the
     /// pre-cycle layer + hidden-layer set for last-visibility recall.

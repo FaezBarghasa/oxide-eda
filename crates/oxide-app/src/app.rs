@@ -12,6 +12,7 @@ use crate::tab_bar::{self, TabMessage};
 use crate::toolbar::ToolMessage;
 
 mod actions;
+pub mod autosave;
 mod bootstrap;
 pub mod command;
 pub mod command_palette;

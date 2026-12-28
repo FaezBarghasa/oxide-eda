@@ -709,6 +709,17 @@ impl Oxide {
             Subscription::none()
         };
 
+        // P1 autosave journal tick: only armed while something is
+        // dirty, so a clean session pays no periodic wakeups.
+        let autosave_tick = if self.document_state.dirty_paths.is_empty() {
+            Subscription::none()
+        } else {
+            iced::time::every(std::time::Duration::from_secs(
+                crate::app::autosave::AUTOSAVE_INTERVAL_SECS,
+            ))
+            .map(|_| Message::Ui(UiMsg::AutosaveTick))
+        };
+
         Subscription::batch([
             kbd,
             mouse_sub,
@@ -718,6 +729,7 @@ impl Oxide {
             hover_tick,
             hover_tooltip_tick,
             chord_timeout_tick,
+            autosave_tick,
         ])
     }
 }

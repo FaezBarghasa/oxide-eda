@@ -120,6 +120,18 @@ impl Oxide {
                     |_| Message::Ui(UiMsg::FlythroughTick),
                 )
             }
+            UiMsg::AutosaveTick => {
+                self.handle_autosave_tick();
+                self.finish_update()
+            }
+            UiMsg::AutosaveRecover(snapshot) => {
+                self.handle_autosave_recover(&snapshot);
+                self.finish_update()
+            }
+            UiMsg::AutosaveDiscard(snapshot) => {
+                self.handle_autosave_discard(&snapshot);
+                self.finish_update()
+            }
             UiMsg::CycleLayerForward => {
                 self.cycle_active_layer(1);
                 self.finish_update()

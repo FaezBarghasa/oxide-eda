@@ -66,6 +66,7 @@ impl Oxide {
         if let Some(result) = self.with_active_schematic_session_mut(|session| session.save()) {
             result.context("save active schematic session")?;
             let path = self.active_tab_path().unwrap_or_default();
+            self.discard_autosave_for(&path);
             crate::diagnostics::log_info(format!("[save] Wrote {}", path.display()));
             // v0.22 Phase 8.4 — auto-commit the saved schematic into
             // the owning project's git repo when enable_git is on.
@@ -295,7 +296,9 @@ impl Oxide {
                 .context("serialise PCB for Save As")?;
             oxide_types::atomic_io::atomic_write(&path, text.as_bytes())
                 .with_context(|| format!("write PCB {}", path.display()))?;
+            self.discard_autosave_for(&path);
             let old_path = tab.path.clone();
+            self.discard_autosave_for(&old_path);
             if let Some(tab_mut) = self
                 .document_state
                 .tabs
@@ -318,6 +321,7 @@ impl Oxide {
             self.with_active_schematic_session_mut(|session| session.save_as(path.clone()))
         {
             result.with_context(|| format!("save active schematic as {}", path.display()))?;
+            self.discard_autosave_for(&path);
             crate::diagnostics::log_info(format!("[save-as] Wrote {}", path.display()));
         }
         Ok(())
@@ -576,13 +580,17 @@ impl Oxide {
                     let text = oxide_types::format::SnxPcb::new(board)
                         .write_string()
                         .context("serialise .snxpcb/.oxpcb")?;
-                    std::fs::write(path, text).context("write snxpcb")?;
+                    // P1: atomic (temp + fsync + rename) — a crash
+                    // mid-save must never truncate the board on disk.
+                    oxide_types::atomic_io::atomic_write(path, text.as_bytes())
+                        .context("write snxpcb")?;
                 }
             }
             Ok(())
         })();
         match result {
             Ok(()) => {
+                self.discard_autosave_for(path);
                 crate::diagnostics::log_info(format!(
                     "[save] Wrote {} (PCB write-through)",
                     path.display()
