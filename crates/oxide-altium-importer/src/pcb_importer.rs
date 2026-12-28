@@ -441,8 +441,18 @@ fn parse_binary_tracks(data: &[u8], board: &mut PcbBoard) {
         let layer_id = rec[46];
         let layer_name = match layer_id {
             1 => "Top Layer".to_string(),
+            2..=31 => format!("Mid Layer {}", layer_id - 1),
             32 => "Bottom Layer".to_string(),
-            6 => "Keep-Out Layer".to_string(),
+            33 => "Top Overlay".to_string(),
+            34 => "Bottom Overlay".to_string(),
+            35 => "Top Paste".to_string(),
+            36 => "Bottom Paste".to_string(),
+            37 => "Top Solder".to_string(),
+            38 => "Bottom Solder".to_string(),
+            39..=54 => format!("Internal Plane {}", layer_id - 38),
+            55 => "Drill Guide".to_string(),
+            56 => "Keep-Out Layer".to_string(),
+            74 => "Multi-Layer".to_string(),
             _ => format!("Layer_{layer_id}"),
         };
 
@@ -482,8 +492,8 @@ fn parse_binary_pad_parts(data: &[u8], board: &mut PcbBoard) {
 
         let x = x_raw as f64 * 0.00000254;
         let y = y_raw as f64 * 0.00000254;
-        let size_x = (sx_raw as f64 * 0.00000254).abs().clamp(0.5, 25.0);
-        let size_y = (sy_raw as f64 * 0.00000254).abs().clamp(0.5, 25.0);
+        let size_x = (sx_raw as f64 * 0.00000254).abs().clamp(0.5, 6.0);
+        let size_y = (sy_raw as f64 * 0.00000254).abs().clamp(0.5, 6.0);
         let hole = (hole_raw as f64 * 0.00000254).abs().min(size_x.min(size_y));
         let coords_valid = (0.0..=500.0).contains(&x) && (0.0..=500.0).contains(&y);
 

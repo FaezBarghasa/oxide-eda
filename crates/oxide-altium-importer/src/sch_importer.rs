@@ -90,8 +90,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 component_indices.insert(rec_idx, symbol_idx);
             }
 
-            // RECORD=34: Parameter / Designator property linked to Component
-            34 => {
+            // RECORD=34 (Designator) & RECORD=41 (Parameter) linked to Component or Sheet
+            34 | 41 => {
                 let name = rec.get("NAME").unwrap_or("");
                 let text = rec.get("TEXT").unwrap_or("");
 
@@ -107,9 +107,14 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         if sym.reference.is_empty() {
                             sym.reference = text.to_string();
                         }
-                    } else {
+                    } else if !name.is_empty() {
                         sym.fields.insert(name.to_string(), text.to_string());
                     }
+                } else if record_type == 41 && !name.is_empty() && !text.is_empty() {
+                    // Sheet-level parameter (e.g. Title, Revision, DocumentNumber, SheetNumber)
+                    sheet
+                        .title_block
+                        .insert(name.to_ascii_lowercase(), text.to_string());
                 }
             }
 

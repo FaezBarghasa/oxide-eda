@@ -2,8 +2,9 @@
 
 use anyhow::{Result, bail};
 use oxide_types::schematic::{
-    ChildSheet, FillType, HAlign, Junction, Label, LabelType, LibPin, LibSymbol, NoConnect, Pin,
-    PinDirection, PinShapeStyle, Point, SchematicSheet, Symbol, VAlign, Wire,
+    ChildSheet, FillType, Graphic, HAlign, Junction, Label, LabelType, LibGraphic, LibPin,
+    LibSymbol, NoConnect, Pin, PinDirection, PinShapeStyle, Point, SchematicSheet, Symbol,
+    TextNote, VAlign, Wire,
 };
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -108,12 +109,61 @@ pub fn parse_sexpr_schematic(input: &str) -> Result<SchematicSheet> {
         }
     }
 
+    let paper_size = root
+        .find("paper")
+        .and_then(|p| p.items().get(1))
+        .and_then(SExpr::as_atom)
+        .unwrap_or("A4")
+        .to_string();
+
+    let mut title_block = HashMap::new();
+    if let Some(tb) = root.find("title_block") {
+        for key in ["title", "date", "rev", "company"] {
+            if let Some(val) = tb
+                .find(key)
+                .and_then(|n| n.items().get(1))
+                .and_then(SExpr::as_atom)
+            {
+                title_block.insert(key.to_string(), val.to_string());
+            }
+        }
+    }
+
+    let mut text_notes = Vec::new();
+    for t in root.find_all("text") {
+        if let Some(raw) = t.items().get(1).and_then(SExpr::as_atom)
+            && let Some(position) = parse_xy(t.find("at"))
+        {
+            let rotation = t
+                .find("at")
+                .and_then(|n| n.items().get(3))
+                .and_then(SExpr::as_f64)
+                .unwrap_or(0.0);
+            let font_size = t
+                .find("effects")
+                .and_then(|e| e.find("font"))
+                .and_then(|f| f.find("size"))
+                .and_then(|s| s.items().get(1))
+                .and_then(SExpr::as_f64)
+                .unwrap_or(1.27);
+            text_notes.push(TextNote {
+                uuid: Uuid::new_v4(),
+                text: normalize_overbar_text(raw),
+                position,
+                rotation,
+                font_size,
+                justify_h: HAlign::Left,
+                justify_v: VAlign::Bottom,
+            });
+        }
+    }
+
     Ok(SchematicSheet {
         uuid: Uuid::new_v4(),
         version: 1,
         generator: "oxide-sexpr-importer".to_string(),
         generator_version: "1.5.0".to_string(),
-        paper_size: "A4".to_string(),
+        paper_size,
         root_sheet_page: "1".to_string(),
         symbols,
         wires,
@@ -121,12 +171,12 @@ pub fn parse_sexpr_schematic(input: &str) -> Result<SchematicSheet> {
         labels,
         child_sheets,
         no_connects,
-        text_notes: Vec::new(),
+        text_notes,
         buses: Vec::new(),
         bus_entries: Vec::new(),
         drawings: Vec::new(),
         no_erc_directives: Vec::new(),
-        title_block: HashMap::new(),
+        title_block,
         lib_symbols,
     })
 }
@@ -187,6 +237,101 @@ fn normalize_overbar_text(raw: &str) -> String {
 fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
     let id = node.items().get(1)?.as_atom()?.to_string();
     let mut pins = Vec::new();
+    let mut graphics = Vec::new();
+
+    let parse_stroke_width = |g: &SExpr| -> f64 {
+        g.find("stroke")
+            .and_then(|s| s.find("width"))
+            .and_then(|w| w.items().get(1))
+            .and_then(SExpr::as_f64)
+            .unwrap_or(0.254)
+    };
+    let parse_fill = |g: &SExpr| -> FillType {
+        match g
+            .find("fill")
+            .and_then(|f| f.find("type"))
+            .and_then(|t| t.items().get(1))
+            .and_then(SExpr::as_atom)
+        {
+            Some("background") => FillType::Background,
+            Some("outline") => FillType::Outline,
+            _ => FillType::None,
+        }
+    };
+    let collect_graphics = |unit_node: &SExpr, out: &mut Vec<LibGraphic>| {
+        for r in unit_node.find_all("rectangle") {
+            if let (Some(start), Some(end)) = (parse_xy(r.find("start")), parse_xy(r.find("end"))) {
+                out.push(LibGraphic {
+                    unit: 1,
+                    body_style: 1,
+                    graphic: Graphic::Rectangle {
+                        start,
+                        end,
+                        width: parse_stroke_width(r),
+                        fill: parse_fill(r),
+                    },
+                });
+            }
+        }
+        for pl in unit_node.find_all("polyline") {
+            if let Some(pts_node) = pl.find("pts") {
+                let points: Vec<Point> = pts_node
+                    .find_all("xy")
+                    .into_iter()
+                    .filter_map(|xy| parse_xy(Some(xy)))
+                    .collect();
+                if points.len() >= 2 {
+                    out.push(LibGraphic {
+                        unit: 1,
+                        body_style: 1,
+                        graphic: Graphic::Polyline {
+                            points,
+                            width: parse_stroke_width(pl),
+                            fill: parse_fill(pl),
+                        },
+                    });
+                }
+            }
+        }
+        for c in unit_node.find_all("circle") {
+            if let Some(center) = parse_xy(c.find("center"))
+                && let Some(radius) = c
+                    .find("radius")
+                    .and_then(|r| r.items().get(1))
+                    .and_then(SExpr::as_f64)
+            {
+                out.push(LibGraphic {
+                    unit: 1,
+                    body_style: 1,
+                    graphic: Graphic::Circle {
+                        center,
+                        radius,
+                        width: parse_stroke_width(c),
+                        fill: parse_fill(c),
+                    },
+                });
+            }
+        }
+        for a in unit_node.find_all("arc") {
+            if let (Some(start), Some(mid), Some(end)) = (
+                parse_xy(a.find("start")),
+                parse_xy(a.find("mid")),
+                parse_xy(a.find("end")),
+            ) {
+                out.push(LibGraphic {
+                    unit: 1,
+                    body_style: 1,
+                    graphic: Graphic::Arc {
+                        start,
+                        mid,
+                        end,
+                        width: parse_stroke_width(a),
+                        fill: parse_fill(a),
+                    },
+                });
+            }
+        }
+    };
     let collect_pins = |unit_node: &SExpr, out: &mut Vec<LibPin>| {
         for pin_node in unit_node.find_all("pin") {
             let dir = match pin_node.items().get(1).and_then(SExpr::as_atom) {
@@ -209,12 +354,13 @@ fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
                 .and_then(|n| n.items().get(1))
                 .and_then(SExpr::as_f64)
                 .unwrap_or(2.54);
-            let name = pin_node
-                .find("name")
-                .and_then(|n| n.items().get(1))
-                .and_then(SExpr::as_atom)
-                .unwrap_or("")
-                .to_string();
+            let name = normalize_overbar_text(
+                pin_node
+                    .find("name")
+                    .and_then(|n| n.items().get(1))
+                    .and_then(SExpr::as_atom)
+                    .unwrap_or(""),
+            );
             let number = pin_node
                 .find("number")
                 .and_then(|n| n.items().get(1))
@@ -240,8 +386,10 @@ fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
         }
     };
     collect_pins(node, &mut pins);
+    collect_graphics(node, &mut graphics);
     for sub in node.find_all("symbol") {
         collect_pins(sub, &mut pins);
+        collect_graphics(sub, &mut graphics);
     }
     Some(LibSymbol {
         id,
@@ -256,7 +404,7 @@ fn parse_lib_symbol(node: &SExpr) -> Option<LibSymbol> {
         on_board: true,
         in_pos_files: true,
         duplicate_pin_numbers_are_jumpers: false,
-        graphics: Vec::new(),
+        graphics,
         pins,
         show_pin_numbers: true,
         show_pin_names: true,

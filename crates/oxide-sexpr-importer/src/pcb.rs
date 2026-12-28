@@ -2,8 +2,8 @@
 
 use anyhow::{Result, bail};
 use oxide_types::pcb::{
-    DrillDef, Footprint, LayerDef, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard, Point,
-    Segment, TestpointKind, Via, ViaType, Zone,
+    BoardText, DrillDef, Footprint, LayerDef, NetDef, Pad, PadNet, PadShape, PadType, PcbBoard,
+    Point, Segment, TestpointKind, Via, ViaType, Zone,
 };
 use uuid::Uuid;
 
@@ -78,6 +78,33 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
     for zone_node in root.find_all("zone") {
         if let Some(zone) = parse_zone(zone_node) {
             board.zones.push(zone);
+        }
+    }
+
+    for text_node in root.find_all("gr_text") {
+        if let Some(text) = text_node.items().get(1).and_then(SExpr::as_atom) {
+            let (position, rotation) = parse_at(text_node.find("at"));
+            let layer = text_node
+                .find("layer")
+                .and_then(|n| n.items().get(1))
+                .and_then(SExpr::as_atom)
+                .unwrap_or("F.SilkS")
+                .to_string();
+            let font_size = text_node
+                .find("effects")
+                .and_then(|e| e.find("font"))
+                .and_then(|f| f.find("size"))
+                .and_then(|s| s.items().get(1))
+                .and_then(SExpr::as_f64)
+                .unwrap_or(1.0);
+            board.texts.push(BoardText {
+                uuid: Uuid::new_v4(),
+                text: text.to_string(),
+                position,
+                layer,
+                font_size,
+                rotation,
+            });
         }
     }
 
@@ -156,6 +183,10 @@ fn parse_footprint(node: &SExpr) -> Footprint {
                 _ => {}
             }
         }
+    }
+
+    if reference.starts_with("kibuzzard-") {
+        reference.clear();
     }
 
     let pads = node.find_all("pad").map(parse_pad).collect();
@@ -345,7 +376,13 @@ fn parse_zone(node: &SExpr) -> Option<Zone> {
         .and_then(SExpr::as_atom)
         .unwrap_or("F.Cu")
         .to_string();
-    let poly_pts = node.find("polygon").and_then(|p| p.find("pts"))?;
+    // Prefer KiCad's pre-clipped `(filled_polygon ...)` outline when present
+    // so imported copper pours carry clearance cutouts instead of raw
+    // board-covering polygons (B9).
+    let poly_pts = node
+        .find("filled_polygon")
+        .or_else(|| node.find("polygon"))
+        .and_then(|p| p.find("pts"))?;
     let outline: Vec<Point> = poly_pts
         .find_all("xy")
         .filter_map(|xy| parse_xy(Some(xy)))

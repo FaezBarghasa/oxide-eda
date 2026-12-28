@@ -671,12 +671,18 @@ pub fn mid_drc_collisions(board: &oxide_types::pcb::PcbBoard) -> std::collection
 }
 
 fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
+    let mut xs = Vec::new();
+    let mut ys = Vec::new();
     let mut bounds: Option<(f32, f32, f32, f32)> = None;
 
     for trace in &snapshot.traces {
         let half_w = (trace.width_mm * 0.5).max(0.02);
         include_world_span(&mut bounds, trace.p0[0], trace.p0[1], half_w);
         include_world_span(&mut bounds, trace.p1[0], trace.p1[1], half_w);
+        xs.push(trace.p0[0]);
+        ys.push(trace.p0[1]);
+        xs.push(trace.p1[0]);
+        ys.push(trace.p1[1]);
     }
 
     for via in &snapshot.vias {
@@ -686,6 +692,8 @@ fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
             via.center[1],
             (via.diameter_mm * 0.5).max(0.02),
         );
+        xs.push(via.center[0]);
+        ys.push(via.center[1]);
     }
 
     for pad in &snapshot.pads {
@@ -695,6 +703,8 @@ fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
             pad.center[1],
             (pad.size_mm[0].max(pad.size_mm[1]) * 0.5).max(0.02),
         );
+        xs.push(pad.center[0]);
+        ys.push(pad.center[1]);
     }
 
     for zone in &snapshot.zones {
@@ -721,6 +731,26 @@ fn renderer_snapshot_bounds(snapshot: &PcbSnapshot) -> Option<Rectangle> {
             marker.center[1],
             marker.radius_mm.max(0.02),
         );
+    }
+
+    // B14: Trim extreme single outlier coordinates (e.g. stray imported
+    // Altium pads/tracks) when the board has enough primitives so FitAll
+    // frames the actual PCB instead of zooming 10× out.
+    if xs.len() >= 32 && ys.len() >= 32 {
+        xs.sort_by(|a, b| a.total_cmp(b));
+        ys.sort_by(|a, b| a.total_cmp(b));
+        let lo = (xs.len() / 50).max(1);
+        let hi_x = xs.len().saturating_sub(lo + 1);
+        let hi_y = ys.len().saturating_sub(lo + 1);
+        let (min_x, max_x) = (xs[lo], xs[hi_x]);
+        let (min_y, max_y) = (ys[lo], ys[hi_y]);
+        if max_x > min_x && max_y > min_y {
+            let pad = ((max_x - min_x).max(max_y - min_y) * 0.05).max(2.0);
+            return Some(Rectangle::new(
+                iced::Point::new(min_x - pad, min_y - pad),
+                iced::Size::new((max_x - min_x) + pad * 2.0, (max_y - min_y) + pad * 2.0),
+            ));
+        }
     }
 
     bounds.map(|(min_x, min_y, max_x, max_y)| {

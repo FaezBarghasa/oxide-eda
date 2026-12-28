@@ -193,6 +193,27 @@ impl Oxide {
             // (or activates it if a tab for the same library is
             // already open).
             "snxlib" => self.handle_open_library_browser(path),
+            "kicad_pro" => {
+                let stem = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Project")
+                    .to_string();
+                let dir = path.parent().unwrap_or(std::path::Path::new("."));
+                let mut tasks = Vec::new();
+                let sch_path = dir.join(format!("{stem}.kicad_sch"));
+                let pcb_path = dir.join(format!("{stem}.kicad_pcb"));
+                if sch_path.exists() {
+                    tasks.push(self.open_schematic_file(sch_path)?);
+                }
+                if pcb_path.exists() {
+                    tasks.push(self.open_pcb_file(pcb_path)?);
+                }
+                if tasks.is_empty() {
+                    anyhow::bail!("no matching .kicad_sch or .kicad_pcb found next to {}", path.display());
+                }
+                iced::Task::batch(tasks)
+            }
             // 1-Click Altium Designer Importer (Component 3)
             "schdoc" | "pcbdoc" | "schlib" | "pcblib" | "intlib" | "prjpcb" => {
                 self.open_altium_file(path)?
@@ -559,11 +580,21 @@ impl Oxide {
                     ));
                     Message::Noop
                 }
-                Err(err) => Message::File(FileMsg::SchematicOpenFinished {
-                    path: path.clone(),
-                    title: title.clone(),
-                    result: Err(err),
-                }),
+                Err(err) => {
+                    if ext == "pcbdoc" {
+                        Message::File(FileMsg::PcbOpenFinished {
+                            path: path.clone(),
+                            title: title.clone(),
+                            result: Err(err),
+                        })
+                    } else {
+                        Message::File(FileMsg::SchematicOpenFinished {
+                            path: path.clone(),
+                            title: title.clone(),
+                            result: Err(err),
+                        })
+                    }
+                }
             },
         ))
     }

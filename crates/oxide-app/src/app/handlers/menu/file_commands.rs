@@ -9,19 +9,19 @@ impl Oxide {
                 async {
                     rfd::AsyncFileDialog::new()
                         .set_title("Open Project, Schematic or Altium Document")
-                        .add_filter("All Supported (*.snxprj, *.oxsch, *.docsch, *.aeda, *.oxpcb, *.snxsch, *.snxpcb, *.PrjPcb, *.SchDoc, *.PcbDoc, *.kicad_pcb, *.kicad_sch)", &[
-                            "snxprj", "oxsch", "docsch", "aeda", "oxpcb", "snxsch", "snxpcb", "prjpcb", "schdoc", "pcbdoc", "schlib", "pcblib", "intlib", "dblib", "kicad_pcb", "kicad_sch"
+                        .add_filter("All Supported (*.snxprj, *.oxsch, *.docsch, *.aeda, *.oxpcb, *.snxsch, *.snxpcb, *.PrjPcb, *.SchDoc, *.PcbDoc, *.kicad_pcb, *.kicad_sch, *.kicad_pro)", &[
+                            "snxprj", "oxsch", "docsch", "aeda", "oxpcb", "snxsch", "snxpcb", "prjpcb", "schdoc", "pcbdoc", "schlib", "pcblib", "intlib", "kicad_pcb", "kicad_sch", "kicad_pro"
                         ])
                         .add_filter("Oxide Project (*.snxprj)", &["snxprj"])
                         .add_filter("Oxide Schematic (AEDA v2.0) (*.oxsch, *.docsch, *.aeda)", &["oxsch", "docsch", "aeda"])
                         .add_filter("Oxide PCB (AEDA v2.0) (*.oxpcb)", &["oxpcb"])
                         .add_filter("Legacy Oxide Schematic (*.snxsch)", &["snxsch"])
                         .add_filter("Legacy Oxide PCB (*.snxpcb)", &["snxpcb"])
-                        .add_filter("S-Expression EDA (*.kicad_pcb, *.kicad_sch)", &["kicad_pcb", "kicad_sch"])
+                        .add_filter("S-Expression EDA (*.kicad_pro, *.kicad_pcb, *.kicad_sch)", &["kicad_pro", "kicad_pcb", "kicad_sch"])
                         .add_filter("Altium Designer Project (*.PrjPcb)", &["prjpcb"])
                         .add_filter("Altium Schematic (*.SchDoc)", &["schdoc"])
                         .add_filter("Altium PCB (*.PcbDoc)", &["pcbdoc"])
-                        .add_filter("Altium Libraries (*.SchLib, *.PcbLib, *.IntLib, *.DbLib)", &["schlib", "pcblib", "intlib", "dblib"])
+                        .add_filter("Altium Libraries (*.SchLib, *.PcbLib, *.IntLib)", &["schlib", "pcblib", "intlib"])
                         .add_filter("All files", &["*"])
                         .pick_file()
                         .await
