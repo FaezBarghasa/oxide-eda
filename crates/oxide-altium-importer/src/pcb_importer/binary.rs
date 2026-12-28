@@ -1,8 +1,8 @@
 //! Clean-room Altium PCB6 binary stream decoders (`Tracks6`, `Pads6`, `Texts6`, `Vias6`).
 
-use uuid::Uuid;
-use oxide_types::pcb::{PcbBoard, Point, Segment, Via, ViaType};
 use super::ALTIUM_INTERNAL_UNIT_MM;
+use oxide_types::pcb::{PcbBoard, Point, Segment, Via, ViaType};
+use uuid::Uuid;
 
 pub(super) fn parse_binary_tracks(data: &[u8], board: &mut PcbBoard) {
     let rec_size = 54;
@@ -355,4 +355,3 @@ pub(super) fn parse_binary_vias(data: &[u8], board: &mut PcbBoard) {
         off += rec_len;
     }
 }
-
