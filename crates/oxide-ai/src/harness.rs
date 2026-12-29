@@ -93,14 +93,14 @@ impl ActionMask {
                 }
                 let key_alt = keys
                     .iter()
-                    .map(|k| format!("\"{}\"", escape_gbnf_literal(k)))
+                    .map(|k| format!("\"{}\"", escape_json_in_gbnf(k)))
                     .collect::<Vec<_>>()
                     .join(" | ");
                 let rule_name = format!("pair_{idx}");
                 pair_rules.push_str(&format!(
                     "{rule_name} ::= \"{{\\\"shard\\\":\\\"{}\\\",\\\"sid\\\":\\\"{}\\\",\\\"key\\\":\\\"\" ( {key_alt} ) \"\\\",\\\"value\\\":\\\"\" [^\"\\\\]* \"\\\"}}\"\n",
-                    escape_gbnf_literal(shard),
-                    escape_gbnf_literal(sid),
+                    escape_json_in_gbnf(shard),
+                    escape_json_in_gbnf(sid),
                 ));
                 pairs.push(rule_name);
                 idx += 1;
@@ -157,6 +157,16 @@ fn escape_gbnf_literal(s: &str) -> String {
         }
     }
     out
+}
+
+/// Double-escape a raw value for placement inside a JSON string nested in a GBNF literal (F-02).
+fn escape_json_in_gbnf(s: &str) -> String {
+    let json_escaped = serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string());
+    let inner = json_escaped
+        .strip_prefix('"')
+        .and_then(|r| r.strip_suffix('"'))
+        .unwrap_or("");
+    escape_gbnf_literal(inner)
 }
 
 /// Action space accepted by [`OxideEnv::step`].

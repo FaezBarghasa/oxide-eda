@@ -6,7 +6,7 @@
 //! `(shard_path, target_sid, param_or_drag_key)`, drops net-zero roundtrips, and
 //! strips all `rolled_back == true` records.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -39,79 +39,105 @@ pub fn compact_trajectories_with_stats(
     };
 
     for rec in raw {
-        // Strip rolled-back / undone branches so the model never trains on reverted dead-ends.
-        if rec.rolled_back {
-            stats.dropped_rollbacks += 1;
-            continue;
-        }
-        // F-05: detect interleaved full-state roundtrip cycles (`A -> ... -> A`).
-        if !rec.new_hash.is_empty()
-            && let Some(pos) = out.iter().rposition(|p| p.base_hash == rec.new_hash)
-        {
-            out.truncate(pos);
-            stats.dropped_roundtrips += 1;
-            continue;
-        }
-        // Coalesce consecutive edits targeting the same `(shard_path, target_sid, key)`
-        // for both `patch_param` and noisy GUI `move_entity` drag bursts.
-        if let Some(prev) = out.last_mut()
-            && prev.shard_path == rec.shard_path
-            && prev.target_sid == rec.target_sid
-            && action_coalesce_key(&prev.action).is_some()
-            && action_coalesce_key(&prev.action) == action_coalesce_key(&rec.action)
-        {
-            let keep_base = prev.base_hash.clone();
-            let keep_contracts_before = prev.contracts_before;
-            if keep_base == rec.new_hash {
-                // Net-zero `A -> B -> A` roundtrip: drop both edits entirely.
-                out.pop();
-                stats.dropped_roundtrips += 1;
-                continue;
-            }
-            let key = action_coalesce_key(&rec.action).unwrap_or("param");
-            *prev = rec.clone();
-            prev.base_hash = keep_base.clone();
-            prev.contracts_before = keep_contracts_before;
-            // Keep diff_snippet consistent with the coalesced `base_hash -> new_hash` transition (F-07).
-            prev.diff_snippet = format!(
-                "- {key} (hash={keep_base})\n+ {} (hash={})",
-                prev.action, prev.new_hash
-            );
-            stats.squashed_edits += 1;
-            continue;
-        }
-        out.push(rec.clone());
+        fold_trajectory_record(rec, &mut out, &mut stats);
     }
 
     stats.output_records = out.len();
     (out, stats)
 }
 
-/// Stream-compact an append-only `.jsonl` trajectory file into a clean SFT `.jsonl` file (F-04).
+fn fold_trajectory_record(
+    rec: &TrainingTrajectory,
+    out: &mut Vec<TrainingTrajectory>,
+    stats: &mut CompactionStats,
+) {
+    // Strip rolled-back / undone branches so the model never trains on reverted dead-ends.
+    if rec.rolled_back {
+        stats.dropped_rollbacks += 1;
+        return;
+    }
+    // F-01: scope cycle truncation strictly to the same `shard_path` so two shards
+    // sharing a per-shard hash never silently drop each other's edits.
+    if !rec.new_hash.is_empty()
+        && let Some(pos) = out
+            .iter()
+            .rposition(|p| p.shard_path == rec.shard_path && p.base_hash == rec.new_hash)
+        && out[pos..].iter().all(|p| p.shard_path == rec.shard_path)
+    {
+        out.truncate(pos);
+        stats.dropped_roundtrips += 1;
+        return;
+    }
+    // Coalesce consecutive edits targeting the same `(shard_path, target_sid, key)`
+    // for both `patch_param` and noisy GUI `move_entity` drag bursts.
+    if let Some(prev) = out.last_mut()
+        && prev.shard_path == rec.shard_path
+        && prev.target_sid == rec.target_sid
+        && action_coalesce_key(&prev.action).is_some()
+        && action_coalesce_key(&prev.action) == action_coalesce_key(&rec.action)
+    {
+        let keep_base = prev.base_hash.clone();
+        let keep_contracts_before = prev.contracts_before;
+        let key = action_coalesce_key(&rec.action).unwrap_or("param");
+        *prev = rec.clone();
+        prev.base_hash = keep_base.clone();
+        prev.contracts_before = keep_contracts_before;
+        // Keep diff_snippet consistent with the coalesced `base_hash -> new_hash` transition.
+        prev.diff_snippet = format!(
+            "- {key} (hash={keep_base})\n+ {} (hash={})",
+            prev.action, prev.new_hash
+        );
+        stats.squashed_edits += 1;
+        return;
+    }
+    out.push(rec.clone());
+}
+
+/// Stream-compact an append-only `.jsonl` trajectory file into a clean SFT `.jsonl` file (F-03).
 pub fn compact_jsonl_file(in_path: &Path, out_path: &Path) -> Result<CompactionStats, String> {
     let file = std::fs::File::open(in_path)
         .map_err(|e| format!("open trajectories `{}`: {e}", in_path.display()))?;
     let reader = BufReader::new(file);
-    let mut raw = Vec::new();
+    let mut out: Vec<TrainingTrajectory> = Vec::new();
+    let mut stats = CompactionStats::default();
     for line in reader.lines() {
         let line = line.map_err(|e| format!("read trajectory line: {e}"))?;
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
+        stats.input_records += 1;
         let rec: TrainingTrajectory =
             serde_json::from_str(trimmed).map_err(|e| format!("parse trajectory line: {e}"))?;
-        raw.push(rec);
+        fold_trajectory_record(&rec, &mut out, &mut stats);
     }
-    let (compacted, stats) = compact_trajectories_with_stats(&raw);
-    let mut buf = String::new();
-    for rec in &compacted {
-        let line = serde_json::to_string(rec).map_err(|e| e.to_string())?;
-        buf.push_str(&line);
-        buf.push('\n');
+    stats.output_records = out.len();
+
+    if let Some(parent) = out_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("create dir `{}`: {e}", parent.display()))?;
     }
-    oxide_types::atomic_io::atomic_write(out_path, buf.as_bytes())
-        .map_err(|e| format!("write compacted trajectories `{}`: {e}", out_path.display()))?;
+    let tmp_path = out_path.with_extension("jsonl.tmp");
+    let tmp_file = std::fs::File::create(&tmp_path)
+        .map_err(|e| format!("create temp trajectories `{}`: {e}", tmp_path.display()))?;
+    {
+        let mut writer = BufWriter::new(tmp_file);
+        for rec in &out {
+            let line = serde_json::to_string(rec).map_err(|e| e.to_string())?;
+            writeln!(writer, "{line}").map_err(|e| format!("write compacted line: {e}"))?;
+        }
+        writer
+            .flush()
+            .map_err(|e| format!("flush compacted trajectories: {e}"))?;
+    }
+    std::fs::rename(&tmp_path, out_path).map_err(|e| {
+        format!(
+            "rename compacted trajectories `{}`: {e}",
+            out_path.display()
+        )
+    })?;
     Ok(stats)
 }
 
