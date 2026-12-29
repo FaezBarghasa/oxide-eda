@@ -24,6 +24,7 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 oxide-3d-model-importer = { path = "../oxide-3d-model-importer" }
+oxide-gerber-import = { path = "../oxide-gerber-import" }
 uuid = { workspace = true }
 serde_json = { workspace = true }
 

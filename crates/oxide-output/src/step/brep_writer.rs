@@ -164,10 +164,51 @@ impl AnalyticalSolidBRepExporter {
         let plane_top = reg.next_id();
         writeln!(writer, "#{plane_top}=PLANE('',#{id_axis2});")?;
 
+        // Emit 8 VERTEX_POINTs and 6 ADVANCED_FACEs inside a valid CLOSED_SHELL
+        // so external MCAD tools and `oxide-3d-model-importer` load a true solid box.
+        let pts = [p0, p1, p2, p3, p4, p5, p6, p7];
+        let mut verts = [0usize; 8];
+        for (i, &p) in pts.iter().enumerate() {
+            let v = reg.next_id();
+            writeln!(writer, "#{v}=VERTEX_POINT('',#{p});")?;
+            verts[i] = v;
+        }
+        let faces_idx: [[usize; 4]; 6] = [
+            [0, 3, 2, 1], // bottom (-Z)
+            [4, 5, 6, 7], // top (+Z)
+            [0, 1, 5, 4], // front (-Y)
+            [2, 3, 7, 6], // back (+Y)
+            [1, 2, 6, 5], // right (+X)
+            [3, 0, 4, 7], // left (-X)
+        ];
+        let mut face_ids = Vec::with_capacity(6);
+        for quad in faces_idx {
+            let loop_id = reg.next_id();
+            writeln!(
+                writer,
+                "#{loop_id}=POLY_LOOP('',(#{},#{},#{},#{}));",
+                verts[quad[0]], verts[quad[1]], verts[quad[2]], verts[quad[3]]
+            )?;
+            let bound_id = reg.next_id();
+            writeln!(writer, "#{bound_id}=FACE_OUTER_BOUND('',#{loop_id},.T.);")?;
+            let face_id = reg.next_id();
+            writeln!(
+                writer,
+                "#{face_id}=ADVANCED_FACE('',(#{bound_id}),#{plane_top},.T.);"
+            )?;
+            face_ids.push(format!("#{face_id}"));
+        }
+        let shell_id = reg.next_id();
+        writeln!(
+            writer,
+            "#{shell_id}=CLOSED_SHELL('Board_Shell',({}));",
+            face_ids.join(",")
+        )?;
+
         let id_brep = reg.next_id();
         writeln!(
             writer,
-            "#{id_brep}=MANIFOLD_SOLID_BREP('Board_Solid',#{plane_top});"
+            "#{id_brep}=MANIFOLD_SOLID_BREP('Board_Solid',#{shell_id});"
         )?;
 
         writeln!(writer, "ENDSEC;")?;

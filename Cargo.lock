@@ -9301,6 +9301,7 @@ dependencies = [
  "oxide-3d-model-importer",
  "oxide-bom",
  "oxide-erc",
+ "oxide-gerber-import",
  "oxide-rules",
  "oxide-sim",
  "oxide-types",
