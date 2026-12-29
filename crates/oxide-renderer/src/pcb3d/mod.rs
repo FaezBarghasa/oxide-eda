@@ -248,6 +248,7 @@ impl std::error::Error for RuntimeModelBridgeError {}
 mod board_mesh;
 mod glb;
 mod glb_writer;
+pub mod instancing;
 mod projection;
 pub mod stackup_25d;
 pub mod surface_atlas;

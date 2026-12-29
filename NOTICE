@@ -1,10 +1,21 @@
 Oxide EDA
 Copyright 2026 Faez Barghasa / Contributors
 
-This project is licensed under the Apache License, Version 2.0 (see LICENSE).
+As of v1.5.0 (current epoch), this project is licensed under the GNU General
+Public License v3.0 or later (SPDX-License-Identifier: GPL-3.0-or-later); see
+LICENSE. Prior commits and original contributions were granted under the Apache
+License, Version 2.0 (retained in LICENSE-APACHE for historical reference).
 
-Upstream Attribution:
-This repository derives in part from Signex / Oxide (https://github.com/alplabai/signex),
-Copyright 2026 Alp Lab AI, licensed under the Apache License, Version 2.0.
+Upstream & Third-Party Attributions:
+1. Signex / Oxide (historical Apache-2.0 origin)
+   https://github.com/alplabai/signex
+   Copyright 2026 Alp Lab AI — Apache License, Version 2.0.
+   (Note: newer FSL-1.1-ALv2 revisions in reference/signex/ remain excluded.)
 
-See docs/LICENSING.md for the Issue #62 Apache-2.0 / GPL-3.0 separation boundary.
+2. Sculta v0.6.0
+   https://github.com/wrong-nebula/sculta
+   Copyright (c) 2026 wrong-nebula and Sculta contributors — MIT License.
+
+3. OpenCADStudio v2026.53.0
+   https://github.com/HakanSeven12/OpenCADStudio
+   GNU General Public License v3.0 or later (GPL-3.0-or-later).

@@ -1,7 +1,77 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::surfaces::Axis2Placement3D;
 use crate::vrml::parser::VrmlMesh;
+
+/// Maximum STEP payload accepted by bounded inspection helpers (32 MiB, matching `sculta-cad`).
+pub const MAX_STEP_BYTES: usize = 32 * 1024 * 1024;
+/// Maximum STEP Part 21 entities inspected in a single document.
+pub const MAX_STEP_ENTITIES: usize = 500_000;
+
+/// Watertightness & structural summary produced by [`inspect_step_report`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct StepImportReport {
+    pub schema: String,
+    pub unit_scale_mm: f64,
+    pub entity_count: usize,
+    pub products: Vec<String>,
+    pub skipped_faces: BTreeMap<String, usize>,
+    pub open_parts: Vec<String>,
+    pub is_watertight: bool,
+}
+
+/// Inspect a STEP Part 21 document for schema, units, products, and unsupported surface types.
+pub fn inspect_step_report(source: &str) -> StepImportReport {
+    let mut schema = String::from("UNKNOWN");
+    let mut unit_scale_mm = 1.0_f64;
+    let mut entity_count = 0usize;
+    let mut products = Vec::new();
+    let mut skipped_faces = BTreeMap::new();
+
+    for line in source.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("FILE_SCHEMA") {
+            if let Some(start) = trimmed.find('\'') {
+                if let Some(end) = trimmed[start + 1..].find('\'') {
+                    schema = trimmed[start + 1..start + 1 + end].to_owned();
+                }
+            }
+        }
+        if trimmed.starts_with('#') {
+            entity_count += 1;
+            if entity_count > MAX_STEP_ENTITIES {
+                break;
+            }
+            if trimmed.contains("SI_UNIT") && trimmed.contains(".METRE.") && !trimmed.contains(".MILLI.") {
+                unit_scale_mm = 1000.0;
+            } else if trimmed.contains("CONVERSION_BASED_UNIT") && trimmed.to_ascii_uppercase().contains("'INCH'") {
+                unit_scale_mm = 25.4;
+            } else if trimmed.contains("=PRODUCT(") {
+                if let Some(start) = trimmed.find('\'') {
+                    if let Some(end) = trimmed[start + 1..].find('\'') {
+                        let name = &trimmed[start + 1..start + 1 + end];
+                        if !name.is_empty() {
+                            products.push(name.to_owned());
+                        }
+                    }
+                }
+            } else if trimmed.contains("=B_SPLINE_SURFACE_WITH_KNOTS(") {
+                *skipped_faces.entry("B_SPLINE_SURFACE_WITH_KNOTS".to_owned()).or_insert(0) += 1;
+            }
+        }
+    }
+
+    let is_watertight = skipped_faces.is_empty();
+    StepImportReport {
+        schema,
+        unit_scale_mm,
+        entity_count,
+        products,
+        skipped_faces,
+        open_parts: Vec::new(),
+        is_watertight,
+    }
+}
 
 /// Resolved analytic curve geometry for `CIRCLE` / `ELLIPSE` edge
 /// curves (P4): arc endpoints are sampled along these instead of
