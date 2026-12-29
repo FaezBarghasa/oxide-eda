@@ -690,7 +690,11 @@ impl Oxide {
                         oxide_gfx::pipeline::mesh::LightRig::default(),
                     )
                     .with_slab(pcb_canvas.gpu_slab(board))
-                    .with_instances(pcb_canvas.gpu_instances()),
+                    .with_instances(pcb_canvas.gpu_instances())
+                    .with_stackup_25d(
+                        oxide_renderer::pcb3d::stackup_25d::Stackup25dConfig::default()
+                            .to_gpu_uniform(),
+                    ),
                 )
                 .width(Length::Fill)
                 .height(Length::Fill);

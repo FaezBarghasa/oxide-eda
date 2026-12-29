@@ -3,6 +3,7 @@
 
 use iced::widget::{Column, Row, button, container, row, scrollable, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
+use oxide_types::rules_constraints::{DesignRule, RuleCategory};
 use oxide_types::theme::ThemeTokens;
 
 use crate::app::{Message, OverlayMsg};
@@ -25,100 +26,93 @@ const CATEGORIES: &[&str] = &[
     "Signal Integrity",
 ];
 
-struct RuleMatrixRow {
-    category: &'static str,
-    name: &'static str,
-    scope: &'static str,
-    constraint: &'static str,
-    value: &'static str,
-    enabled: bool,
+fn category_label(cat: RuleCategory) -> &'static str {
+    match cat {
+        RuleCategory::Electrical => "Electrical",
+        RuleCategory::Routing => "Routing",
+        RuleCategory::HighSpeed => "High Speed",
+        RuleCategory::Manufacturing => "Manufacturing",
+        RuleCategory::Plane => "Plane",
+        RuleCategory::Placement => "Placement",
+        RuleCategory::Testpoint => "Testpoint",
+        RuleCategory::Mask => "Mask",
+        RuleCategory::Smt => "SMT",
+        RuleCategory::SignalIntegrity => "Signal Integrity",
+    }
 }
 
-const DEFAULT_RULES: &[RuleMatrixRow] = &[
-    RuleMatrixRow {
-        category: "Electrical",
-        name: "Clearance",
-        scope: "All ↔ All",
-        constraint: "Minimum Clearance",
-        value: "0.150 mm",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Electrical",
-        name: "Short-Circuit",
-        scope: "All",
-        constraint: "Allowed",
-        value: "No",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Electrical",
-        name: "Un-Routed Net",
-        scope: "All",
-        constraint: "Check Completeness",
-        value: "Enabled",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Routing",
-        name: "Width",
-        scope: "All Signal Layers",
-        constraint: "Min / Preferred / Max",
-        value: "0.150 / 0.250 / 2.500 mm",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Routing",
-        name: "Routing Via Style",
-        scope: "All",
-        constraint: "Drill / Diameter (Min)",
-        value: "0.200 / 0.450 mm",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Routing",
-        name: "Routing Layers",
-        scope: "All",
-        constraint: "Top / Bottom",
-        value: "Enabled",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "High Speed",
-        name: "Differential Pairs",
-        scope: "All Diff Pairs",
-        constraint: "Target Gap / Width",
-        value: "0.200 / 0.200 mm",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Manufacturing",
-        name: "Minimum Annular Ring",
-        scope: "All Vias / Pads",
-        constraint: "Minimum Ring",
-        value: "0.125 mm",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Manufacturing",
-        name: "Silk to Solder Mask",
-        scope: "All",
-        constraint: "Minimum Clearance",
-        value: "0.150 mm",
-        enabled: true,
-    },
-    RuleMatrixRow {
-        category: "Placement",
-        name: "Component Clearance",
-        scope: "All Footprints",
-        constraint: "Body Overlap Check",
-        value: "0.000 mm (body)",
-        enabled: true,
-    },
-];
+/// Builds the default `DesignRule` set backed by `oxide_types::rules_constraints`.
+pub fn default_design_rules() -> Vec<DesignRule> {
+    vec![
+        DesignRule {
+            name: "Clearance".into(),
+            category: RuleCategory::Electrical,
+            priority: 1,
+            scope_query: "All".into(),
+            min_value_mm: 0.150,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Short-Circuit".into(),
+            category: RuleCategory::Electrical,
+            priority: 2,
+            scope_query: "All".into(),
+            min_value_mm: 0.000,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Width".into(),
+            category: RuleCategory::Routing,
+            priority: 1,
+            scope_query: "All Signal Layers".into(),
+            min_value_mm: 0.150,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Routing Via Style".into(),
+            category: RuleCategory::Routing,
+            priority: 2,
+            scope_query: "All".into(),
+            min_value_mm: 0.200,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Differential Pairs".into(),
+            category: RuleCategory::HighSpeed,
+            priority: 1,
+            scope_query: "All Diff Pairs".into(),
+            min_value_mm: 0.200,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Minimum Annular Ring".into(),
+            category: RuleCategory::Manufacturing,
+            priority: 1,
+            scope_query: "All Vias / Pads".into(),
+            min_value_mm: 0.125,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Silk to Solder Mask".into(),
+            category: RuleCategory::Manufacturing,
+            priority: 2,
+            scope_query: "All".into(),
+            min_value_mm: 0.150,
+            enabled: true,
+        },
+        DesignRule {
+            name: "Component Clearance".into(),
+            category: RuleCategory::Placement,
+            priority: 1,
+            scope_query: "All Footprints".into(),
+            min_value_mm: 0.000,
+            enabled: true,
+        },
+    ]
+}
 
-/// Renders the centered `1040×680` Altium-style Rules Matrix modal.
-pub fn view_rules_modal<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
+/// Renders the centered `1040×680` Altium-style Rules Matrix modal backed by live [`DesignRule`]s.
+pub fn view_rules_modal<'a>(tokens: &ThemeTokens, rules: &[DesignRule]) -> Element<'a, Message> {
     let bg = crate::styles::ti(tokens.bg);
     let panel_bg = crate::styles::ti(tokens.panel_bg);
     let border = crate::styles::ti(tokens.border);
@@ -276,8 +270,8 @@ pub fn view_rules_modal<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
         }),
     );
 
-    for (i, r) in DEFAULT_RULES.iter().enumerate() {
-        let cell = |val: &'static str, w: f32, c: Color| {
+    for (i, r) in rules.iter().enumerate() {
+        let cell = |val: String, w: f32, c: Color| {
             container(text(val).size(11).color(c))
                 .width(Length::Fixed(w))
                 .padding([7, 8])
@@ -286,12 +280,16 @@ pub fn view_rules_modal<'a>(tokens: &ThemeTokens) -> Element<'a, Message> {
         table = table.push(
             container(
                 row![
-                    cell(r.category, 120.0, muted_c),
-                    cell(r.name, 160.0, text_c),
-                    cell(r.scope, 140.0, muted_c),
-                    cell(r.constraint, 160.0, text_c),
-                    cell(r.value, 160.0, accent_c),
-                    cell(if r.enabled { "✓" } else { "—" }, 42.0, text_c),
+                    cell(category_label(r.category).to_string(), 120.0, muted_c),
+                    cell(r.name.clone(), 160.0, text_c),
+                    cell(r.scope_query.clone(), 140.0, muted_c),
+                    cell(format!("Priority {}", r.priority), 160.0, text_c),
+                    cell(format!("{:.3} mm", r.min_value_mm), 160.0, accent_c),
+                    cell(
+                        (if r.enabled { "✓" } else { "—" }).to_string(),
+                        42.0,
+                        text_c
+                    ),
                 ]
                 .align_y(Alignment::Center),
             )
