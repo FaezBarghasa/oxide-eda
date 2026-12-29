@@ -752,8 +752,10 @@ pub fn board_mid_drc_collisions(
             }
             if max_x > min_x && max_y > min_y {
                 (
-                    ((max_x - min_x) * 0.72).max(1.2),
-                    ((max_y - min_y) * 0.72).max(1.2),
+                    // Do not inflate 0402/0603 passives to 1.2 mm (causes false
+                    // adjacent-body red collisions in 3D MID DRC).
+                    ((max_x - min_x) * 0.72).max(0.45),
+                    ((max_y - min_y) * 0.72).max(0.45),
                 )
             } else {
                 (2.4, 2.4)

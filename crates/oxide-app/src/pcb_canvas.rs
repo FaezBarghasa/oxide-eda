@@ -663,9 +663,41 @@ impl PcbCanvas {
         {
             return uploads.clone();
         }
-        let mut uploads = Vec::new();
+        // Group identical triangle meshes into one instanced GPU upload per
+        // unique shape so repeated passives/packages collapse to 1 draw call.
+        let mut grouped: std::collections::HashMap<u64, crate::mesh_shader::InstancedUpload> =
+            std::collections::HashMap::new();
         for model in self.staged_3d_models.values() {
             if model.triangles.is_empty() {
+                continue;
+            }
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            model.triangles.len().hash(&mut hasher);
+            if let Some(first) = model.triangles.first() {
+                for p in first {
+                    for c in p {
+                        c.to_bits().hash(&mut hasher);
+                    }
+                }
+            }
+            if let Some(last) = model.triangles.last() {
+                for p in last {
+                    for c in p {
+                        c.to_bits().hash(&mut hasher);
+                    }
+                }
+            }
+            let key = hasher.finish();
+            let t = &model.transform;
+            let inst = oxide_gfx::pipeline::instanced_mesh::MeshInstance::from_trs(
+                t.offset_xyz_mm,
+                t.rotation_xyz_deg,
+                t.scale_xyz,
+                [1.0, 1.0, 1.0, 1.0],
+            );
+            if let Some(entry) = grouped.get_mut(&key) {
+                entry.instances.push(inst);
                 continue;
             }
             let mut vertices = Vec::with_capacity(model.triangles.len() * 3);
@@ -692,18 +724,16 @@ impl PcbCanvas {
             }
             let index_count = vertices.len() as u32;
             let indices: Vec<u32> = (0..index_count).collect();
-            let t = &model.transform;
-            uploads.push(std::sync::Arc::new(crate::mesh_shader::InstancedUpload {
-                vertices,
-                indices,
-                instances: vec![oxide_gfx::pipeline::instanced_mesh::MeshInstance::from_trs(
-                    t.offset_xyz_mm,
-                    t.rotation_xyz_deg,
-                    t.scale_xyz,
-                    [1.0, 1.0, 1.0, 1.0],
-                )],
-            }));
+            grouped.insert(
+                key,
+                crate::mesh_shader::InstancedUpload {
+                    vertices,
+                    indices,
+                    instances: vec![inst],
+                },
+            );
         }
+        let uploads: Vec<_> = grouped.into_values().map(std::sync::Arc::new).collect();
         *self.instances_cache.borrow_mut() = Some((uploads.clone(), generation));
         uploads
     }
