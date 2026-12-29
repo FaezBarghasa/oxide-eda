@@ -23,9 +23,9 @@ pub use canonical::{
     canonicalize, compute_merkle_digests, deterministic_uuid_v5, emit_aeda, full_sha256_hex,
 };
 pub use contracts::{
-    ContractDiagnostic, DiagnosticSeverity, ExtractedImpedanceQuery, ExtractedThermalQuery,
-    RepairHint, StackupContext, VerifyCache, check_tier_a, extract_impedance_queries,
-    extract_impedance_queries_with_stackup, extract_thermal_queries,
+    CachedVerify, ContractDiagnostic, DiagnosticSeverity, ExtractedImpedanceQuery,
+    ExtractedThermalQuery, RepairHint, StackupContext, VerifyCache, check_tier_a,
+    extract_impedance_queries, extract_impedance_queries_with_stackup, extract_thermal_queries,
     extract_thermal_queries_with_stackup,
 };
 pub use delta::{

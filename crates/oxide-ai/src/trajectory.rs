@@ -1,39 +1,107 @@
 //! Trajectory compaction & noise-filtering pipeline for SFT / DPO / GRPO datasets.
 //!
-//! Raw human or AI sessions contain repeated drag/trial deltas, rolled-back branches,
-//! and broken intermediate states. [`compact_trajectories`] squashes consecutive
-//! updates targeting the same `(shard_path, target_sid, param_key)` and strips all
-//! `rolled_back == true` records.
+//! Raw human GUI sessions and AI rollouts contain repeated drag/trial deltas,
+//! net-zero `A -> B -> A` roundtrips, rolled-back branches, and broken intermediate
+//! states. [`compact_trajectories`] squashes consecutive updates targeting the same
+//! `(shard_path, target_sid, param_or_drag_key)`, drops net-zero roundtrips, and
+//! strips all `rolled_back == true` records.
+
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
 
 use crate::aeda_session::TrainingTrajectory;
 
+/// Summary counts produced by [`compact_jsonl_file`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompactionStats {
+    pub input_records: usize,
+    pub output_records: usize,
+    pub dropped_rollbacks: usize,
+    pub squashed_edits: usize,
+    pub dropped_roundtrips: usize,
+}
+
 /// Compact a sequence of raw [`TrainingTrajectory`] records for clean SFT/RL training.
 pub fn compact_trajectories(raw: &[TrainingTrajectory]) -> Vec<TrainingTrajectory> {
+    compact_trajectories_with_stats(raw).0
+}
+
+/// Compact a sequence of raw [`TrainingTrajectory`] records and return [`CompactionStats`].
+pub fn compact_trajectories_with_stats(
+    raw: &[TrainingTrajectory],
+) -> (Vec<TrainingTrajectory>, CompactionStats) {
     let mut out: Vec<TrainingTrajectory> = Vec::new();
+    let mut stats = CompactionStats {
+        input_records: raw.len(),
+        ..Default::default()
+    };
 
     for rec in raw {
         // Strip rolled-back / undone branches so the model never trains on reverted dead-ends.
         if rec.rolled_back {
+            stats.dropped_rollbacks += 1;
             continue;
         }
-        // Coalesce consecutive edits targeting the same `(shard_path, target_sid, action_prefix)`.
+        // Coalesce consecutive edits targeting the same `(shard_path, target_sid, key)`
+        // for both `patch_param` and noisy GUI `move_entity` drag bursts.
         if let Some(prev) = out.last_mut()
             && prev.shard_path == rec.shard_path
             && prev.target_sid == rec.target_sid
-            && action_param_key(&prev.action).is_some()
-            && action_param_key(&prev.action) == action_param_key(&rec.action)
+            && action_coalesce_key(&prev.action).is_some()
+            && action_coalesce_key(&prev.action) == action_coalesce_key(&rec.action)
         {
             let keep_base = prev.base_hash.clone();
             let keep_contracts_before = prev.contracts_before;
+            if keep_base == rec.new_hash {
+                // Net-zero `A -> B -> A` roundtrip: drop both edits entirely.
+                out.pop();
+                stats.dropped_roundtrips += 1;
+                continue;
+            }
+            let key = action_coalesce_key(&rec.action).unwrap_or("param");
             *prev = rec.clone();
-            prev.base_hash = keep_base;
+            prev.base_hash = keep_base.clone();
             prev.contracts_before = keep_contracts_before;
+            // Keep diff_snippet consistent with the coalesced `base_hash -> new_hash` transition (F-07).
+            prev.diff_snippet = format!(
+                "- {key} (hash={keep_base})\n+ {} (hash={})",
+                prev.action, prev.new_hash
+            );
+            stats.squashed_edits += 1;
             continue;
         }
         out.push(rec.clone());
     }
 
-    out
+    stats.output_records = out.len();
+    (out, stats)
+}
+
+/// Compact an append-only `.jsonl` trajectory file into a clean SFT `.jsonl` file.
+pub fn compact_jsonl_file(in_path: &Path, out_path: &Path) -> Result<CompactionStats, String> {
+    let text = std::fs::read_to_string(in_path)
+        .map_err(|e| format!("read trajectories `{}`: {e}", in_path.display()))?;
+    let mut raw = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let rec: TrainingTrajectory =
+            serde_json::from_str(trimmed).map_err(|e| format!("parse trajectory line: {e}"))?;
+        raw.push(rec);
+    }
+    let (compacted, stats) = compact_trajectories_with_stats(&raw);
+    let mut buf = String::new();
+    for rec in &compacted {
+        let line = serde_json::to_string(rec).map_err(|e| e.to_string())?;
+        buf.push_str(&line);
+        buf.push('\n');
+    }
+    oxide_types::atomic_io::atomic_write(out_path, buf.as_bytes())
+        .map_err(|e| format!("write compacted trajectories `{}`: {e}", out_path.display()))?;
+    Ok(stats)
 }
 
 /// Filter compacted trajectories to verified reward-improving steps (for positive SFT).
@@ -45,10 +113,15 @@ pub fn filter_verified_improvements(records: &[TrainingTrajectory]) -> Vec<Train
         .collect()
 }
 
-fn action_param_key(action: &str) -> Option<&str> {
-    let rest = action.strip_prefix("patch_param ")?;
-    let (lhs, _) = rest.split_once('=')?;
-    Some(lhs.trim())
+fn action_coalesce_key(action: &str) -> Option<&str> {
+    if let Some(rest) = action.strip_prefix("patch_param ") {
+        let (lhs, _) = rest.split_once('=')?;
+        return Some(lhs.trim());
+    }
+    if action.starts_with("move_entity ") {
+        return Some("move_entity");
+    }
+    None
 }
 
 #[cfg(test)]

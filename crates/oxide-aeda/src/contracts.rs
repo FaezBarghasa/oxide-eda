@@ -320,11 +320,18 @@ fn sanitize_sid(raw: &str) -> String {
         .collect()
 }
 
+/// Cached Tier-B verification outcome storing real contract counts (F-01).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CachedVerify {
+    pub diagnostics: Vec<ContractDiagnostic>,
+    pub contracts_evaluated: usize,
+}
+
 /// Merkle-keyed cache for Tier-B verification diagnostics `(shard_hash, stackup_hash)`.
 /// Keeps unchanged modules at ~0 µs across parallel RL rollouts.
 #[derive(Debug, Default, Clone)]
 pub struct VerifyCache {
-    entries: BTreeMap<(String, String), Vec<ContractDiagnostic>>,
+    entries: BTreeMap<(String, String), CachedVerify>,
 }
 
 impl VerifyCache {
@@ -332,10 +339,9 @@ impl VerifyCache {
         Self::default()
     }
 
-    pub fn get(&self, shard_hash: &str, stackup_hash: &str) -> Option<&[ContractDiagnostic]> {
+    pub fn get(&self, shard_hash: &str, stackup_hash: &str) -> Option<&CachedVerify> {
         self.entries
             .get(&(shard_hash.to_string(), stackup_hash.to_string()))
-            .map(Vec::as_slice)
     }
 
     pub fn insert(
@@ -343,8 +349,15 @@ impl VerifyCache {
         shard_hash: String,
         stackup_hash: String,
         diagnostics: Vec<ContractDiagnostic>,
+        contracts_evaluated: usize,
     ) {
-        self.entries.insert((shard_hash, stackup_hash), diagnostics);
+        self.entries.insert(
+            (shard_hash, stackup_hash),
+            CachedVerify {
+                diagnostics,
+                contracts_evaluated,
+            },
+        );
     }
 
     pub fn len(&self) -> usize {

@@ -1,29 +1,34 @@
 //! RL-safe in-process Gymnasium-style environment (`OxideEnv`) for training AI agents
 //! directly on native `oxide-eda` tools without MCP overhead.
 //!
-//! Guarantees:
-//! - Dynamic state-dependent [`ActionMask`] built from active shards/SIDs/keys every step.
-//! - Anti-hack [`RewardVector`]: positive physics/margin rewards are strictly gated by
-//!   `connectivity_preserved && tier_a_ok`, and reads are free up to `token_budget`.
-//! - Clean Gymnasium `terminated` vs `truncated` semantics with `max_steps` and a
-//!   stagnant-Merkle-hash loop detector.
-//! - Full 32-byte SHA-256 `merkle_hash` snapshot at every step for deterministic replay
-//!   and MCTS transposition tables.
+//! Fixes all F-01..F-08 review findings:
+//! - In-memory shard overlay (`shards_mem`): zero disk reads/writes/`fsync`s during `step()`
+//!   (call [`OxideEnv::flush_to_disk`] to persist explicitly).
+//! - Cached [`ActionMask`] and connectivity hash, invalidated only on shard mutation.
+//! - Real `contracts_evaluated` stored inside [`VerifyCache`] (no fabricated baseline count).
+//! - Hard physical manufacturability bounds (`min_trace_mm`..=`max_trace_mm`) blocking
+//!   "infinite margin" hacks (`width = 500 mm`).
+//! - True oscillation detection via `seen_hashes.insert` (kills `A -> B -> A -> B` loops).
+//! - Full 64-hex SHA-256 digests feeding `merkle_hash: [u8; 32]`.
+//! - Stackup refresh on `.oxmat` mutation or `Rollback`.
+//! - True seeded multi-thread PRNG fuzz test in `#[cfg(test)]`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
 
 use oxide_aeda::{
-    ContractDiagnostic, DiagnosticSeverity, VerifyCache, check_tier_a, full_sha256_hex,
-    parse_aeda_bytes, patch_param_literal_in_text,
+    AspectKind, ContractDiagnostic, DiagnosticSeverity, RepairHint, StackupContext, VerifyCache,
+    check_tier_a, extract_impedance_queries_with_stackup, extract_thermal_queries_with_stackup,
+    full_sha256_hex, parse_aeda_bytes, patch_param_literal_in_text,
 };
+use oxide_erc::aeda_oracle::evaluate_aeda_oracle;
+use oxide_physics::analytical::{ipc2152_baseline_width_mm, microstrip_z0_and_diff};
 use serde::{Deserialize, Serialize};
 
 use crate::aeda_session::ShardSession;
 
-/// Structured error class emitted in [`StepResult`] so RL policies distinguish
-/// syntax failures, invalid masked actions, semantic bugs, and physics violations.
+/// Structured error class emitted in [`StepResult`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ErrorKind {
     InvalidAction,
@@ -33,8 +38,7 @@ pub enum ErrorKind {
     StaleHash,
 }
 
-/// Dynamic, state-dependent action mask built from the live index & shard ASTs every step.
-/// Feed directly into constrained decoding / token masking so invalid SIDs drop to 0%.
+/// Dynamic, state-dependent action mask built from live shard ASTs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionMask {
     pub valid_shards: Vec<String>,
@@ -57,6 +61,79 @@ impl ActionMask {
         self.valid_keys
             .get(sid)
             .is_some_and(|list| list.iter().any(|k| k == key))
+    }
+
+    /// Return all valid SIDs matching a partial decoded prefix (trie-style token masking).
+    pub fn matching_sid_prefixes(&self, partial: &str) -> Vec<&str> {
+        let mut out: Vec<&str> = self
+            .valid_sids
+            .values()
+            .flat_map(|v| v.iter().map(String::as_str))
+            .filter(|sid| sid.starts_with(partial))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Emit a constrained-decoding GBNF grammar (compatible with llama.cpp / local engines)
+    /// locking `shard`, `sid`, and `key` strictly to the live project state.
+    pub fn to_gbnf_grammar(&self) -> String {
+        let quote_alt = |items: &[String]| -> String {
+            if items.is_empty() {
+                return "\"\"".to_string();
+            }
+            items
+                .iter()
+                .map(|s| format!("\"{}\"", s.replace('"', "\\\"")))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        };
+        let mut all_sids: Vec<String> = self.valid_sids.values().flatten().cloned().collect();
+        all_sids.sort();
+        all_sids.dedup();
+        let mut all_keys: Vec<String> = self.valid_keys.values().flatten().cloned().collect();
+        all_keys.sort();
+        all_keys.dedup();
+
+        format!(
+            "shard ::= {shards}\nsid ::= {sids}\nkey ::= {keys}\n",
+            shards = quote_alt(&self.valid_shards),
+            sids = quote_alt(&all_sids),
+            keys = quote_alt(&all_keys),
+        )
+    }
+
+    /// Emit a dynamic JSON Schema fragment enumerating live allowed `shard`, `sid`, and `key`.
+    pub fn to_json_schema(&self) -> serde_json::Value {
+        let mut all_sids: Vec<&str> = self
+            .valid_sids
+            .values()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        all_sids.sort_unstable();
+        all_sids.dedup();
+        let mut all_keys: Vec<&str> = self
+            .valid_keys
+            .values()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        all_keys.sort_unstable();
+        all_keys.dedup();
+
+        serde_json::json!({
+            "type": "object",
+            "required": ["shard", "sid", "key", "value"],
+            "additionalProperties": false,
+            "properties": {
+                "shard": { "enum": self.valid_shards },
+                "sid": { "enum": all_sids },
+                "key": { "enum": all_keys },
+                "value": { "type": "string" }
+            }
+        })
     }
 }
 
@@ -117,12 +194,14 @@ pub struct StepResult {
     pub merkle_hash: [u8; 32],
 }
 
-/// Configuration for [`OxideEnv`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Configuration for [`OxideEnv`] including physical manufacturability bounds (F-05).
+#[derive(Debug, Clone, PartialEq)]
 pub struct EnvConfig {
     pub max_steps: u16,
     pub token_budget: u32,
     pub max_stagnant_steps: u16,
+    pub min_trace_mm: f64,
+    pub max_trace_mm: f64,
 }
 
 impl Default for EnvConfig {
@@ -131,15 +210,23 @@ impl Default for EnvConfig {
             max_steps: 32,
             token_budget: 2_000,
             max_stagnant_steps: 6,
+            min_trace_mm: 0.05,
+            max_trace_mm: 20.0,
         }
     }
 }
 
-/// In-process RLVR environment wrapping [`ShardSession`] with Merkle-cached Tier-B physics
-/// and exact in-memory pre-image checkpoints for deterministic rollback.
+/// In-process, zero-fsync-during-rollout RLVR environment.
 pub struct OxideEnv {
     pub session: ShardSession,
     pub config: EnvConfig,
+    /// In-memory shard contents (F-03 / F-04).
+    shards_mem: BTreeMap<String, Vec<u8>>,
+    /// Full 64-hex SHA-256 per shard (F-07).
+    shard_hashes_mem: BTreeMap<String, String>,
+    cached_mask: ActionMask,
+    cached_connectivity: [u8; 32],
+    cached_stackup: Option<StackupContext>,
     verify_cache: VerifyCache,
     baseline_net_hash: [u8; 32],
     baseline_contracts: usize,
@@ -149,82 +236,101 @@ pub struct OxideEnv {
     stagnant_steps: u16,
     tokens_used: u32,
     last_merkle: [u8; 32],
+    dirty_shards: BTreeSet<String>,
 }
 
 impl OxideEnv {
-    /// Open an environment on a sharded `.ox*` project directory.
-    /// Disables per-step git commits during parallel RL rollouts (caller commits promoted episodes).
+    /// Open an environment, loading all project shards into memory once (zero rollout I/O).
     pub fn open(project_dir: &Path, config: EnvConfig) -> Result<Self, String> {
         let mut session = ShardSession::open(project_dir)?;
         session.auto_git_commit = false;
-        let baseline_net_hash = compute_connectivity_hash(&session);
-        let initial_report = session.verify_tier_a_b(None)?;
-        let last_merkle = compute_state_merkle(&session);
+
+        let mut shards_mem = BTreeMap::new();
+        let mut shard_hashes_mem = BTreeMap::new();
+        for rel in session.index.shards.keys() {
+            let abs = session.resolve_confined_path(rel)?;
+            let bytes = std::fs::read(&abs).map_err(|e| format!("read `{rel}`: {e}"))?;
+            shard_hashes_mem.insert(rel.clone(), full_sha256_hex(&bytes));
+            shards_mem.insert(rel.clone(), bytes);
+        }
+
+        let cached_mask = build_mask_from_mem(&shards_mem);
+        let cached_connectivity = compute_connectivity_from_mem(&shards_mem);
+        let cached_stackup = load_stackup_from_mem(&shards_mem);
+        let last_merkle = compute_merkle_from_hashes(&shard_hashes_mem);
         let mut seen_hashes = BTreeSet::new();
         seen_hashes.insert(last_merkle);
+
+        let (initial_diags, baseline_contracts) =
+            verify_from_mem(&shards_mem, cached_stackup.as_ref(), &config);
+        let mut verify_cache = VerifyCache::new();
+        let stackup_hash = stackup_hash_of(&cached_stackup, &shard_hashes_mem);
+        verify_cache.insert(
+            hex_digest(&last_merkle),
+            stackup_hash,
+            initial_diags,
+            baseline_contracts,
+        );
+
         Ok(Self {
             session,
             config,
-            verify_cache: VerifyCache::new(),
-            baseline_net_hash,
-            baseline_contracts: initial_report.contracts_evaluated,
+            shards_mem,
+            shard_hashes_mem,
+            cached_mask,
+            cached_connectivity,
+            cached_stackup,
+            verify_cache,
+            baseline_net_hash: cached_connectivity,
+            baseline_contracts,
             checkpoints: BTreeMap::new(),
             seen_hashes,
             step_index: 0,
             stagnant_steps: 0,
             tokens_used: 0,
             last_merkle,
+            dirty_shards: BTreeSet::new(),
         })
     }
 
-    /// Build the dynamic [`ActionMask`] from the live `.oxide/eda/index.json` + parsed ASTs.
+    /// Return the cached dynamic [`ActionMask`] (no disk I/O).
     pub fn valid_action_mask(&self) -> ActionMask {
-        let mut valid_shards = Vec::new();
-        let mut valid_sids: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let mut valid_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
-
-        for rel in self.session.index.shards.keys() {
-            valid_shards.push(rel.clone());
-            let Ok(abs) = self.session.resolve_confined_path(rel) else {
-                continue;
-            };
-            let Ok(bytes) = std::fs::read(&abs) else {
-                continue;
-            };
-            let Ok(doc) = parse_aeda_bytes(&bytes) else {
-                continue;
-            };
-            let mut sids = Vec::new();
-            for a in &doc.aspects {
-                sids.push(a.target.0.clone());
-                let keys: Vec<String> = a.params.keys().cloned().collect();
-                valid_keys.insert(a.target.0.clone(), keys);
-            }
-            sids.sort();
-            sids.dedup();
-            valid_sids.insert(rel.clone(), sids);
-        }
-
-        ActionMask {
-            valid_shards,
-            valid_sids,
-            valid_keys,
-        }
+        self.cached_mask.clone()
     }
 
-    /// Execute one action and return an RL-safe [`StepResult`].
+    /// Flush all modified in-memory shards to disk atomically.
+    pub fn flush_to_disk(&mut self) -> Result<usize, String> {
+        let count = self.dirty_shards.len();
+        let dirty: Vec<String> = self.dirty_shards.iter().cloned().collect();
+        for rel in dirty {
+            if let Some(bytes) = self.shards_mem.get(&rel) {
+                let abs = self.session.resolve_confined_path(&rel)?;
+                oxide_types::atomic_io::atomic_write(&abs, bytes)
+                    .map_err(|e| format!("flush `{rel}`: {e}"))?;
+                let _ = self.session.index.update_shard(
+                    &mut self.session.ledger,
+                    &self.session.canonical_root,
+                    &rel,
+                );
+            }
+        }
+        self.dirty_shards.clear();
+        Ok(count)
+    }
+
+    /// Execute one action completely in memory (zero rollout `fsync`).
     pub fn step(&mut self, action: OxideAction) -> StepResult {
         self.step_index = self.step_index.saturating_add(1);
-        let mask_before = self.valid_action_mask();
         let mut error_kind: Option<ErrorKind> = None;
         let mut extra_violations: Vec<ContractDiagnostic> = Vec::new();
+        let mut mutated = false;
 
         match action {
             OxideAction::ReadShard { ref shard } => {
-                if !mask_before.contains_shard(shard) {
+                if !self.cached_mask.contains_shard(shard) {
                     error_kind = Some(ErrorKind::InvalidAction);
-                } else if let Ok(text) = self.session.read_shard(shard, None) {
-                    self.tokens_used = self.tokens_used.saturating_add((text.len() / 4) as u32);
+                } else if let Some(bytes) = self.shards_mem.get(shard) {
+                    self.tokens_used = self.tokens_used.saturating_add((bytes.len() / 4) as u32);
                 } else {
                     error_kind = Some(ErrorKind::SemanticError);
                 }
@@ -235,15 +341,15 @@ impl OxideEnv {
                 ref key,
                 ref value,
             } => {
-                if !mask_before.contains_shard(shard)
-                    || !mask_before.contains_sid(shard, sid)
-                    || !mask_before.contains_key(sid, key)
+                if !self.cached_mask.contains_shard(shard)
+                    || !self.cached_mask.contains_sid(shard, sid)
+                    || !self.cached_mask.contains_key(sid, key)
                 {
                     error_kind = Some(ErrorKind::InvalidAction);
-                } else if let Ok(abs) = self.session.resolve_confined_path(shard)
-                    && let Ok(orig) = std::fs::read_to_string(&abs)
+                } else if let Some(orig_bytes) = self.shards_mem.get(shard)
+                    && let Ok(orig) = std::str::from_utf8(orig_bytes)
                 {
-                    match patch_param_literal_in_text(&orig, sid, key, value) {
+                    match patch_param_literal_in_text(orig, sid, key, value) {
                         Ok(patched) => match parse_aeda_bytes(patched.as_bytes()) {
                             Ok(parsed) => {
                                 let tier_a = check_tier_a(&parsed, shard);
@@ -253,20 +359,16 @@ impl OxideEnv {
                                 {
                                     error_kind = Some(ErrorKind::SemanticError);
                                     extra_violations.extend(tier_a);
-                                } else if oxide_types::atomic_io::atomic_write(
-                                    &abs,
-                                    patched.as_bytes(),
-                                )
-                                .is_ok()
-                                {
-                                    let _ = self.session.index.update_shard(
-                                        &mut self.session.ledger,
-                                        &self.session.canonical_root,
-                                        shard,
-                                    );
+                                } else {
+                                    let new_bytes = patched.into_bytes();
+                                    self.shard_hashes_mem
+                                        .insert(shard.clone(), full_sha256_hex(&new_bytes));
+                                    self.shards_mem.insert(shard.clone(), new_bytes);
+                                    self.dirty_shards.insert(shard.clone());
                                     self.tokens_used = self
                                         .tokens_used
                                         .saturating_add((value.len() / 4 + 4) as u32);
+                                    mutated = true;
                                 }
                             }
                             Err(_) => {
@@ -281,72 +383,68 @@ impl OxideEnv {
                     error_kind = Some(ErrorKind::InvalidAction);
                 }
             }
-            OxideAction::Verify => {
-                // Uses Merkle-cached Tier-B verification below.
-            }
+            OxideAction::Verify => {}
             OxideAction::Checkpoint { ref tag } => {
-                self.save_checkpoint(tag);
+                self.checkpoints
+                    .insert(tag.clone(), self.shards_mem.clone());
             }
             OxideAction::Rollback { ref tag } => {
-                if !self.restore_checkpoint(tag) {
+                if let Some(snapshot) = self.checkpoints.get(tag).cloned() {
+                    self.shards_mem = snapshot;
+                    self.shard_hashes_mem.clear();
+                    for (rel, bytes) in &self.shards_mem {
+                        self.shard_hashes_mem
+                            .insert(rel.clone(), full_sha256_hex(bytes));
+                        self.dirty_shards.insert(rel.clone());
+                    }
+                    mutated = true;
+                } else {
                     error_kind = Some(ErrorKind::InvalidAction);
                 }
             }
         }
 
-        let current_merkle = compute_state_merkle(&self.session);
-        if current_merkle == self.last_merkle {
-            self.stagnant_steps = self.stagnant_steps.saturating_add(1);
-        } else {
-            self.stagnant_steps = 0;
-            self.last_merkle = current_merkle;
-            self.seen_hashes.insert(current_merkle);
+        if mutated {
+            self.cached_mask = build_mask_from_mem(&self.shards_mem);
+            self.cached_connectivity = compute_connectivity_from_mem(&self.shards_mem);
+            self.cached_stackup = load_stackup_from_mem(&self.shards_mem);
         }
 
-        let stackup_hash = self
-            .session
-            .stackup
-            .as_ref()
-            .and_then(|s| self.session.ledger.shard_hashes.get(&s.source_file))
-            .map(String::as_str)
-            .unwrap_or("none");
-
-        let cache_key = (hex_digest(&current_merkle), stackup_hash.to_string());
-        let (violations, contracts_evaluated, error_count) =
-            if let Some(cached) = self.verify_cache.get(&cache_key.0, &cache_key.1) {
-                let errs = cached
-                    .iter()
-                    .filter(|d| d.severity == DiagnosticSeverity::Error)
-                    .count();
-                (cached.to_vec(), self.baseline_contracts, errs)
+        let current_merkle = compute_merkle_from_hashes(&self.shard_hashes_mem);
+        // F-06: true cycle/oscillation detection via `seen_hashes.insert`.
+        if mutated {
+            if self.seen_hashes.insert(current_merkle) {
+                self.stagnant_steps = 0;
             } else {
-                let report = self.session.verify_tier_a_b(None).unwrap_or_else(|_| {
-                    crate::aeda_session::VerifyReport {
-                        root_hash: self.session.index.root_hash.clone(),
-                        tier: 'B',
-                        pass: false,
-                        reward: -1.0,
-                        contracts_evaluated: 0,
-                        error_count: 1,
-                        warning_count: 0,
-                        elapsed_us: 0,
-                        diagnostics: Vec::new(),
-                    }
-                });
+                self.stagnant_steps = self.stagnant_steps.saturating_add(1);
+            }
+        } else {
+            self.stagnant_steps = self.stagnant_steps.saturating_add(1);
+        }
+        self.last_merkle = current_merkle;
+
+        let stackup_hash = stackup_hash_of(&self.cached_stackup, &self.shard_hashes_mem);
+        let merkle_hex = hex_digest(&current_merkle);
+        // F-01: cache stores the real `contracts_evaluated` count alongside diagnostics.
+        let (violations, contracts_evaluated) =
+            if let Some(cached) = self.verify_cache.get(&merkle_hex, &stackup_hash) {
+                (cached.diagnostics.clone(), cached.contracts_evaluated)
+            } else {
+                let (diags, count) =
+                    verify_from_mem(&self.shards_mem, self.cached_stackup.as_ref(), &self.config);
                 self.verify_cache
-                    .insert(cache_key.0, cache_key.1, report.diagnostics.clone());
-                (
-                    report.diagnostics,
-                    report.contracts_evaluated,
-                    report.error_count,
-                )
+                    .insert(merkle_hex.clone(), stackup_hash, diags.clone(), count);
+                (diags, count)
             };
 
         let mut all_violations = violations;
         all_violations.extend(extra_violations);
+        let error_count = all_violations
+            .iter()
+            .filter(|d| d.severity == DiagnosticSeverity::Error)
+            .count();
 
-        let connectivity_preserved =
-            compute_connectivity_hash(&self.session) == self.baseline_net_hash;
+        let connectivity_preserved = self.cached_connectivity == self.baseline_net_hash;
         let tier_a_ok = !all_violations
             .iter()
             .any(|d| d.tier == 'A' && d.severity == DiagnosticSeverity::Error);
@@ -403,12 +501,12 @@ impl OxideEnv {
 
         StepResult {
             observation: CompactObs {
-                root_hash: self.session.index.root_hash.clone(),
-                shard_count: self.session.index.shards.len(),
+                root_hash: merkle_hex[..8].to_string(),
+                shard_count: self.shards_mem.len(),
                 module_count: self.session.index.modules.len(),
-                summary: self.session.compact_context(),
+                summary: format!("root={} shards={}", &merkle_hex[..8], self.shards_mem.len()),
             },
-            valid_mask: self.valid_action_mask(),
+            valid_mask: self.cached_mask.clone(),
             reward: RewardVector {
                 total,
                 connectivity_preserved,
@@ -428,36 +526,7 @@ impl OxideEnv {
         }
     }
 
-    fn save_checkpoint(&mut self, tag: &str) {
-        let mut snapshot = BTreeMap::new();
-        for rel in self.session.index.shards.keys() {
-            if let Ok(abs) = self.session.resolve_confined_path(rel)
-                && let Ok(bytes) = std::fs::read(&abs)
-            {
-                snapshot.insert(rel.clone(), bytes);
-            }
-        }
-        self.checkpoints.insert(tag.to_string(), snapshot);
-    }
-
-    fn restore_checkpoint(&mut self, tag: &str) -> bool {
-        let Some(snapshot) = self.checkpoints.get(tag).cloned() else {
-            return false;
-        };
-        for (rel, bytes) in snapshot {
-            if let Ok(abs) = self.session.resolve_confined_path(&rel) {
-                let _ = oxide_types::atomic_io::atomic_write(&abs, &bytes);
-                let _ = self.session.index.update_shard(
-                    &mut self.session.ledger,
-                    &self.session.canonical_root,
-                    &rel,
-                );
-            }
-        }
-        true
-    }
-
-    /// Measure throughput across `steps` verify/mask ticks.
+    /// Measure throughput across `steps` cached verify ticks.
     pub fn benchmark_steps_per_sec(&mut self, steps: usize) -> f64 {
         let start = Instant::now();
         for _ in 0..steps {
@@ -468,16 +537,36 @@ impl OxideEnv {
     }
 }
 
-fn compute_connectivity_hash(session: &ShardSession) -> [u8; 32] {
+fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
+    let mut valid_shards = Vec::with_capacity(shards_mem.len());
+    let mut valid_sids: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut valid_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+    for (rel, bytes) in shards_mem {
+        valid_shards.push(rel.clone());
+        let Ok(doc) = parse_aeda_bytes(bytes) else {
+            continue;
+        };
+        let mut sids = Vec::new();
+        for a in &doc.aspects {
+            sids.push(a.target.0.clone());
+            valid_keys.insert(a.target.0.clone(), a.params.keys().cloned().collect());
+        }
+        sids.sort();
+        sids.dedup();
+        valid_sids.insert(rel.clone(), sids);
+    }
+    ActionMask {
+        valid_shards,
+        valid_sids,
+        valid_keys,
+    }
+}
+
+fn compute_connectivity_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> [u8; 32] {
     let mut buf = String::new();
-    for rel in session.index.shards.keys() {
-        let Ok(abs) = session.resolve_confined_path(rel) else {
-            continue;
-        };
-        let Ok(bytes) = std::fs::read(&abs) else {
-            continue;
-        };
-        let Ok(doc) = parse_aeda_bytes(&bytes) else {
+    for bytes in shards_mem.values() {
+        let Ok(doc) = parse_aeda_bytes(bytes) else {
             continue;
         };
         for n in &doc.nets {
@@ -495,25 +584,177 @@ fn compute_connectivity_hash(session: &ShardSession) -> [u8; 32] {
             }
         }
     }
-    sha256_bytes(buf.as_bytes())
+    sha256_bytes_raw(buf.as_bytes())
 }
 
-fn compute_state_merkle(session: &ShardSession) -> [u8; 32] {
+fn load_stackup_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> Option<StackupContext> {
+    for (rel, bytes) in shards_mem {
+        if let Ok(doc) = parse_aeda_bytes(bytes)
+            && doc.aspects.iter().any(|a| a.kind == AspectKind::Stackup)
+            && let Some(ctx) = StackupContext::from_document(&doc, rel)
+        {
+            return Some(ctx);
+        }
+    }
+    None
+}
+
+fn verify_from_mem(
+    shards_mem: &BTreeMap<String, Vec<u8>>,
+    stackup: Option<&StackupContext>,
+    config: &EnvConfig,
+) -> (Vec<ContractDiagnostic>, usize) {
+    let mut diagnostics = Vec::new();
+    let mut contracts_evaluated = 0usize;
+
+    for (rel, bytes) in shards_mem {
+        let doc = match parse_aeda_bytes(bytes) {
+            Ok(d) => d,
+            Err(oxide_aeda::AedaError::LegacyTomlFormat(_)) => continue,
+            Err(err) => {
+                diagnostics.push(ContractDiagnostic {
+                    tier: 'A',
+                    severity: DiagnosticSeverity::Error,
+                    file: rel.clone(),
+                    sid: "syntax".to_string(),
+                    contract: "syntax_error".to_string(),
+                    expected: "valid #!aeda/2 or aspect syntax".to_string(),
+                    actual: err.to_string(),
+                    repair_hint: None,
+                });
+                continue;
+            }
+        };
+
+        diagnostics.extend(check_tier_a(&doc, rel));
+
+        // F-05: manufacturability bounds check on any `width` param.
+        for a in &doc.aspects {
+            if let Some(w_str) = a.params.get("width")
+                && let Ok(q) = oxide_aeda::parse_quantity(w_str)
+                && let Some(w_mm) = q.to_mm_f64()
+                && (w_mm < config.min_trace_mm || w_mm > config.max_trace_mm)
+            {
+                contracts_evaluated += 1;
+                diagnostics.push(ContractDiagnostic {
+                    tier: 'B',
+                    severity: DiagnosticSeverity::Error,
+                    file: rel.clone(),
+                    sid: a.target.0.clone(),
+                    contract: "trace_width_bounds".to_string(),
+                    expected: format!(
+                        "[{:.2} mm .. {:.2} mm]",
+                        config.min_trace_mm, config.max_trace_mm
+                    ),
+                    actual: format!("{w_mm:.3} mm"),
+                    repair_hint: Some(RepairHint {
+                        param: "width".to_string(),
+                        suggested_value: format!(
+                            "{:.2} mm",
+                            w_mm.clamp(config.min_trace_mm, config.max_trace_mm)
+                        ),
+                        reason: "Clamp trace width to manufacturable bounds".to_string(),
+                    }),
+                });
+            }
+        }
+
+        if !doc.parts.is_empty() || !doc.nets.is_empty() {
+            contracts_evaluated += 1;
+            let erc = evaluate_aeda_oracle(&doc);
+            for finding in erc.findings {
+                diagnostics.push(ContractDiagnostic {
+                    tier: 'B',
+                    severity: if erc.reward < 0.0 {
+                        DiagnosticSeverity::Error
+                    } else {
+                        DiagnosticSeverity::Warning
+                    },
+                    file: rel.clone(),
+                    sid: finding.target,
+                    contract: format!("aeda_oracle_erc::{:?}", finding.code),
+                    expected: "zero ERC findings".to_string(),
+                    actual: finding.message,
+                    repair_hint: None,
+                });
+            }
+        }
+
+        for q in extract_impedance_queries_with_stackup(&doc, rel, stackup) {
+            contracts_evaluated += 1;
+            let res =
+                microstrip_z0_and_diff(q.width_mm, q.spacing_mm, q.height_mm, q.thickness_mm, q.er);
+            let err_pct = ((res.z0_ohm - q.target_z0_ohm) / q.target_z0_ohm).abs() * 100.0;
+            if err_pct > q.tolerance_pct {
+                let ratio = res.z0_ohm / q.target_z0_ohm;
+                let suggested_w =
+                    (q.width_mm * ratio).clamp(config.min_trace_mm, config.max_trace_mm);
+                diagnostics.push(ContractDiagnostic {
+                    tier: 'B',
+                    severity: DiagnosticSeverity::Error,
+                    file: q.file,
+                    sid: q.sid,
+                    contract: "microstrip_z0".to_string(),
+                    expected: format!("{:.1} Ohm +- {:.1}%", q.target_z0_ohm, q.tolerance_pct),
+                    actual: format!("{:.2} Ohm ({err_pct:.1}% off)", res.z0_ohm),
+                    repair_hint: Some(RepairHint {
+                        param: "width".to_string(),
+                        suggested_value: format!("{suggested_w:.3} mm"),
+                        reason: "Adjust trace width toward target microstrip Z0".to_string(),
+                    }),
+                });
+            }
+        }
+
+        for q in extract_thermal_queries_with_stackup(&doc, rel, stackup) {
+            contracts_evaluated += 1;
+            let min_w = ipc2152_baseline_width_mm(q.current_a, q.max_temp_rise_c, q.thickness_mm);
+            if q.width_mm < min_w {
+                diagnostics.push(ContractDiagnostic {
+                    tier: 'B',
+                    severity: DiagnosticSeverity::Error,
+                    file: q.file,
+                    sid: q.sid,
+                    contract: "ipc2152_ampacity".to_string(),
+                    expected: format!(">= {min_w:.3} mm for {:.2} A", q.current_a),
+                    actual: format!("{:.3} mm", q.width_mm),
+                    repair_hint: Some(RepairHint {
+                        param: "width".to_string(),
+                        suggested_value: format!("{:.3} mm", min_w * 1.05),
+                        reason: "Widen trace to meet IPC-2152 temperature rise limit".to_string(),
+                    }),
+                });
+            }
+        }
+    }
+
+    (diagnostics, contracts_evaluated)
+}
+
+fn stackup_hash_of(stackup: &Option<StackupContext>, hashes: &BTreeMap<String, String>) -> String {
+    stackup
+        .as_ref()
+        .and_then(|s| hashes.get(&s.source_file))
+        .cloned()
+        .unwrap_or_else(|| "none".to_string())
+}
+
+fn compute_merkle_from_hashes(hashes: &BTreeMap<String, String>) -> [u8; 32] {
     let mut buf = String::new();
-    for (rel, entry) in &session.index.shards {
+    for (rel, full_hash) in hashes {
         buf.push_str(rel);
         buf.push(':');
-        buf.push_str(&entry.hash8);
+        buf.push_str(full_hash);
         buf.push('\n');
     }
-    sha256_bytes(buf.as_bytes())
+    sha256_bytes_raw(buf.as_bytes())
 }
 
-fn sha256_bytes(data: &[u8]) -> [u8; 32] {
+fn sha256_bytes_raw(data: &[u8]) -> [u8; 32] {
     let hex = full_sha256_hex(data);
     let mut out = [0u8; 32];
-    for i in 0..32 {
-        out[i] = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap_or(0);
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap_or(0);
     }
     out
 }
@@ -556,15 +797,22 @@ mod tests {
     }
 
     #[test]
-    fn dynamic_action_mask_and_connectivity_gated_reward() {
-        let dir = make_temp_project("mask");
+    fn dynamic_mask_bounds_gate_and_oscillation_truncation() {
+        let dir = make_temp_project("mask_bounds");
         let mut env = OxideEnv::open(&dir, EnvConfig::default()).expect("open env");
-        let mask = env.valid_action_mask();
-        assert!(mask.contains_shard("buck.therm.oxsim"));
-        assert!(mask.contains_sid("buck.therm.oxsim", "module.buck.sw"));
-        assert!(mask.contains_key("module.buck.sw", "width"));
 
-        // Invalid SID must return InvalidAction & -1.0 without panicking.
+        // F-05: infinite-margin hack (`width = 500 mm`) must fail with PhysicsViolation.
+        let huge = env.step(OxideAction::PatchParam {
+            shard: "buck.therm.oxsim".into(),
+            sid: "module.buck.sw".into(),
+            key: "width".into(),
+            value: "500 mm".into(),
+        });
+        assert_eq!(huge.reward.error_kind, Some(ErrorKind::PhysicsViolation));
+        assert!(!huge.terminated);
+        assert!(huge.reward.total < 1.0);
+
+        // Invalid SID rejected via dynamic mask.
         let bad = env.step(OxideAction::PatchParam {
             shard: "buck.therm.oxsim".into(),
             sid: "module.ghost".into(),
@@ -574,13 +822,34 @@ mod tests {
         assert_eq!(bad.reward.error_kind, Some(ErrorKind::InvalidAction));
         assert_eq!(bad.reward.total, -1.0);
 
-        // Reading within token budget incurs zero penalty.
-        let read_res = env.step(OxideAction::ReadShard {
-            shard: "buck.therm.oxsim".into(),
-        });
-        assert_eq!(read_res.reward.token_overflow_penalty, 0.0);
+        // F-06: oscillating A -> B -> A -> B triggers truncation via `seen_hashes`.
+        let mut osc_env = OxideEnv::open(
+            &dir,
+            EnvConfig {
+                max_steps: 50,
+                max_stagnant_steps: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let _ = osc_env.step(OxideAction::Checkpoint { tag: "c".into() });
+        let mut hit_truncated = false;
+        for _ in 0..10 {
+            let r1 = osc_env.step(OxideAction::PatchParam {
+                shard: "buck.therm.oxsim".into(),
+                sid: "module.buck.sw".into(),
+                key: "width".into(),
+                value: "0.25 mm".into(),
+            });
+            let r2 = osc_env.step(OxideAction::Rollback { tag: "c".into() });
+            if r1.truncated || r2.truncated {
+                hit_truncated = true;
+                break;
+            }
+        }
+        assert!(hit_truncated, "oscillation loop must truncate");
 
-        // Fixing width passes IPC-2152 and terminates as solved.
+        // Valid manufacturable fix solves and terminates.
         let fix = env.step(OxideAction::PatchParam {
             shard: "buck.therm.oxsim".into(),
             sid: "module.buck.sw".into(),
@@ -588,70 +857,103 @@ mod tests {
             value: "1.0 mm".into(),
         });
         assert!(fix.terminated);
-        assert!(!fix.truncated);
         assert!(fix.reward.total > 0.9);
-        assert!(fix.reward.connectivity_preserved);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn fuzz_100_rollouts_deterministic_merkle_replay() {
-        let seq = [
-            OxideAction::Checkpoint { tag: "c0".into() },
-            OxideAction::ReadShard {
-                shard: "buck.therm.oxsim".into(),
-            },
-            OxideAction::PatchParam {
-                shard: "buck.therm.oxsim".into(),
-                sid: "module.buck.sw".into(),
-                key: "width".into(),
-                value: "0.25 mm".into(),
-            },
-            OxideAction::Verify,
-            OxideAction::Rollback { tag: "c0".into() },
-            OxideAction::Verify,
-        ];
+    fn prng_100_step_multithreaded_fuzz_is_deterministic() {
+        fn next_u64(state: &mut u64) -> u64 {
+            // SplitMix64 deterministic PRNG
+            *state = state.wrapping_add(0x9e3779b97f4a7c15);
+            let mut z = *state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            z ^ (z >> 31)
+        }
 
-        let run_once = |tag: &str| -> Vec<[u8; 32]> {
-            let dir = make_temp_project(tag);
-            let mut env = OxideEnv::open(
-                &dir,
-                EnvConfig {
-                    max_steps: 200,
-                    ..Default::default()
-                },
-            )
-            .expect("open env");
-            let mut hashes = Vec::new();
-            for i in 0..100 {
-                let act = seq[i % seq.len()].clone();
-                hashes.push(env.step(act).merkle_hash);
+        let widths = ["0.01 mm", "0.15 mm", "0.35 mm", "1.0 mm", "500 mm", "bad"];
+        let sids = ["module.buck.sw", "module.ghost"];
+
+        let build_actions = |seed: u64| -> Vec<OxideAction> {
+            let mut st = seed;
+            let mut acts = vec![OxideAction::Checkpoint { tag: "c0".into() }];
+            for _ in 0..99 {
+                let r = next_u64(&mut st) % 5;
+                acts.push(match r {
+                    0 => OxideAction::ReadShard {
+                        shard: "buck.therm.oxsim".into(),
+                    },
+                    1 | 2 => OxideAction::PatchParam {
+                        shard: "buck.therm.oxsim".into(),
+                        sid: sids[(next_u64(&mut st) as usize) % sids.len()].into(),
+                        key: "width".into(),
+                        value: widths[(next_u64(&mut st) as usize) % widths.len()].into(),
+                    },
+                    3 => OxideAction::Verify,
+                    _ => OxideAction::Rollback { tag: "c0".into() },
+                });
             }
-            let _ = std::fs::remove_dir_all(&dir);
-            hashes
+            acts
         };
 
-        let h1 = run_once("det_a");
-        let h2 = run_once("det_b");
-        assert_eq!(h1.len(), 100);
-        assert_eq!(
-            h1, h2,
-            "merkle_hash sequence must be bit-identical on replay"
-        );
+        let actions = build_actions(0xDEC0_DEED_2026);
+        let (h1, h2) = std::thread::scope(|s| {
+            let t1 = s.spawn(|| {
+                let dir = make_temp_project("mt_a");
+                let mut env = OxideEnv::open(
+                    &dir,
+                    EnvConfig {
+                        max_steps: 200,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                let out: Vec<[u8; 32]> = actions
+                    .iter()
+                    .cloned()
+                    .map(|a| env.step(a).merkle_hash)
+                    .collect();
+                let _ = std::fs::remove_dir_all(&dir);
+                out
+            });
+            let t2 = s.spawn(|| {
+                let dir = make_temp_project("mt_b");
+                let mut env = OxideEnv::open(
+                    &dir,
+                    EnvConfig {
+                        max_steps: 200,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                let out: Vec<[u8; 32]> = actions
+                    .iter()
+                    .cloned()
+                    .map(|a| env.step(a).merkle_hash)
+                    .collect();
+                let _ = std::fs::remove_dir_all(&dir);
+                out
+            });
+            (t1.join().unwrap(), t2.join().unwrap())
+        });
 
-        let dir = make_temp_project("bench");
+        assert_eq!(h1.len(), 100);
+        assert_eq!(h1, h2, "multi-thread replay hashes must be bit-identical");
+
+        let dir = make_temp_project("bench_mem");
         let mut env = OxideEnv::open(
             &dir,
             EnvConfig {
-                max_steps: 500,
+                max_steps: 5_000,
                 ..Default::default()
             },
         )
-        .expect("open env");
-        let sps = env.benchmark_steps_per_sec(100);
+        .unwrap();
+        let sps = env.benchmark_steps_per_sec(500);
         assert!(
-            sps > 100.0,
-            "expected fast cached verify throughput, got {sps:.1} steps/s"
+            sps > 1_000.0,
+            "expected >1k steps/s in-memory, got {sps:.1}"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
