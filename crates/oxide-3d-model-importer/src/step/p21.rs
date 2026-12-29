@@ -114,15 +114,19 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
                 placement_refs.insert(id, parse_refs(&entity.params));
             }
             "CIRCLE" => {
-                if let (Some(axis), Ok(nums)) = (first_ref(&entity.params), parse_numbers(&entity.params, entity.line))
-                    && let Some(radius) = nums.last().copied()
+                if let (Some(axis), Ok(nums)) = (
+                    first_ref(&entity.params),
+                    parse_numbers(&entity.params, entity.line),
+                ) && let Some(radius) = nums.last().copied()
                 {
                     analytic_curves.insert(id, (axis, radius, radius));
                 }
             }
             "ELLIPSE" => {
-                if let (Some(axis), Ok(nums)) = (first_ref(&entity.params), parse_numbers(&entity.params, entity.line))
-                    && nums.len() >= 2
+                if let (Some(axis), Ok(nums)) = (
+                    first_ref(&entity.params),
+                    parse_numbers(&entity.params, entity.line),
+                ) && nums.len() >= 2
                 {
                     let n = nums.len();
                     analytic_curves.insert(id, (axis, nums[n - 2], nums[n - 1]));
