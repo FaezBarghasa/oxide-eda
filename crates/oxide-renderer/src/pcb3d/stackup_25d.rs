@@ -122,6 +122,7 @@ pub fn point_passes_cut(x_mm: f32, y_mm: f32, cfg: &Stackup25dConfig) -> bool {
 impl Stackup25dConfig {
     /// Pack active 2.5D cross-section cut planes into the GPU shader uniform.
     pub fn to_gpu_uniform(&self) -> oxide_gfx::pipeline::pcb_slab::Stackup25dUniform {
+        let enabled = 1.0_f32;
         oxide_gfx::pipeline::pcb_slab::Stackup25dUniform {
             cut_planes: [
                 self.cut_x_mm.unwrap_or(0.0),
@@ -129,7 +130,8 @@ impl Stackup25dConfig {
                 if self.cut_x_mm.is_some() { 1.0 } else { 0.0 },
                 if self.cut_y_mm.is_some() { 1.0 } else { 0.0 },
             ],
-            params: [1.0, 0.0, 0.0, 0.0],
+            // Non-color shader uniform flags: [enabled, reserved, reserved, reserved].
+            params: [enabled, 0.0, 0.0, 0.0],
         }
     }
 }

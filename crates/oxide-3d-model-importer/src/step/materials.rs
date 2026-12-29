@@ -34,6 +34,7 @@ pub fn is_style_entity(kind: &str) -> bool {
             | "SURFACE_STYLE_USAGE"
             | "PRESENTATION_STYLE_ASSIGNMENT"
             | "STYLED_ITEM"
+            | "OVER_RIDING_STYLED_ITEM"
     )
 }
 

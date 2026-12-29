@@ -6,7 +6,6 @@ use crate::vrml::parser::VrmlMesh;
 /// Resolved analytic curve geometry for `CIRCLE` / `ELLIPSE` edge
 /// curves (P4): arc endpoints are sampled along these instead of
 /// connecting edge vertices with a single straight chord.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 enum ResolvedCurve {
     Circle {
@@ -18,6 +17,85 @@ enum ResolvedCurve {
         semi_major: f32,
         semi_minor: f32,
     },
+}
+
+const MAX_ARC_SEGMENTS: usize = 16;
+
+fn resolve_placement(
+    axis_id: u32,
+    placement_refs: &HashMap<u32, Vec<u32>>,
+    points: &HashMap<u32, [f32; 3]>,
+    directions: &HashMap<u32, [f32; 3]>,
+) -> Option<Axis2Placement3D> {
+    let refs = placement_refs.get(&axis_id)?;
+    let origin = *points.get(refs.first()?)?;
+    let z = refs
+        .get(1)
+        .and_then(|id| directions.get(id).copied())
+        .unwrap_or([0.0, 0.0, 1.0]);
+    let ref_x = refs.get(2).and_then(|id| directions.get(id).copied());
+    Some(Axis2Placement3D::from_axes(origin, z, ref_x))
+}
+
+fn sample_curve_points(
+    curve: ResolvedCurve,
+    p_start: [f32; 3],
+    p_end: [f32; 3],
+    same_sense: bool,
+) -> Vec<[f32; 3]> {
+    let (placement, rx, ry) = match curve {
+        ResolvedCurve::Circle { placement, radius } => (placement, radius, radius),
+        ResolvedCurve::Ellipse {
+            placement,
+            semi_major,
+            semi_minor,
+        } => (placement, semi_major, semi_minor),
+    };
+    if rx <= 1e-6 || ry <= 1e-6 {
+        return Vec::new();
+    }
+    let ls = placement.to_local(p_start);
+    let le = placement.to_local(p_end);
+    let t0 = (ls[1] / ry).atan2(ls[0] / rx);
+    let t1 = (le[1] / ry).atan2(le[0] / rx);
+    let dist_sq = (p_end[0] - p_start[0]).powi(2)
+        + (p_end[1] - p_start[1]).powi(2)
+        + (p_end[2] - p_start[2]).powi(2);
+    let mut delta = if dist_sq < 1e-8 {
+        // Closed full circle/ellipse loop.
+        if same_sense {
+            std::f32::consts::TAU
+        } else {
+            -std::f32::consts::TAU
+        }
+    } else if same_sense {
+        let mut d = t1 - t0;
+        while d <= 0.0 {
+            d += std::f32::consts::TAU;
+        }
+        d
+    } else {
+        let mut d = t1 - t0;
+        while d >= 0.0 {
+            d -= std::f32::consts::TAU;
+        }
+        d
+    };
+    if delta.abs() < 1e-4 {
+        return Vec::new();
+    }
+    // Bound arc sweep to avoid blowing up triangle count on tiny fillets.
+    delta = delta.clamp(-std::f32::consts::TAU, std::f32::consts::TAU);
+    let segs = ((delta.abs() / (std::f32::consts::TAU / MAX_ARC_SEGMENTS as f32)).ceil() as usize)
+        .clamp(2, MAX_ARC_SEGMENTS);
+    let mut pts = Vec::with_capacity(segs - 1);
+    for i in 1..segs {
+        let frac = i as f32 / segs as f32;
+        let t = t0 + delta * frac;
+        let (st, ct) = t.sin_cos();
+        pts.push(placement.to_world(rx * ct, ry * st, 0.0));
+    }
+    pts
 }
 
 #[derive(Debug)]
@@ -189,6 +267,10 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
                     edge_refs,
                     &oriented_edges,
                     &edge_curves,
+                    &edge_same_sense,
+                    &analytic_curves,
+                    &placement_refs,
+                    &directions,
                     &vertex_to_point,
                     &points,
                 )
@@ -437,49 +519,65 @@ fn resolve_poly_loop_points(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn resolve_edge_loop_points(
     oriented_edge_refs: &[u32],
     oriented_edges: &HashMap<u32, u32>,
     edge_curves: &HashMap<u32, (u32, u32, u32)>,
+    edge_same_sense: &HashMap<u32, bool>,
+    analytic_curves: &HashMap<u32, (u32, f32, f32)>,
+    placement_refs: &HashMap<u32, Vec<u32>>,
+    directions: &HashMap<u32, [f32; 3]>,
     vertex_to_point: &HashMap<u32, u32>,
     points: &HashMap<u32, [f32; 3]>,
 ) -> Vec<[f32; 3]> {
-    let mut vertex_chain = Vec::<u32>::new();
+    let lookup_pt = |vid: u32| -> Option<[f32; 3]> {
+        let pid = vertex_to_point.get(&vid).copied().unwrap_or(vid);
+        points.get(&pid).copied()
+    };
+
+    let mut out = Vec::<[f32; 3]>::new();
+    let mut last_vid: Option<u32> = None;
 
     for oriented_edge_id in oriented_edge_refs {
         let Some(curve_id) = oriented_edges.get(oriented_edge_id).copied() else {
             continue;
         };
-        let Some((start, end, _curve_geom_id)) = edge_curves.get(&curve_id).copied() else {
+        let Some((start, end, curve_geom_id)) = edge_curves.get(&curve_id).copied() else {
             continue;
         };
-
-        if vertex_chain.is_empty() {
-            vertex_chain.push(start);
-            vertex_chain.push(end);
+        let same_sense = edge_same_sense.get(&curve_id).copied().unwrap_or(true);
+        let (v0, v1, forward) = match last_vid {
+            None => (start, end, same_sense),
+            Some(last) if last == start => (start, end, same_sense),
+            Some(last) if last == end => (end, start, !same_sense),
+            Some(_) => (start, end, same_sense),
+        };
+        let (Some(p0), Some(p1)) = (lookup_pt(v0), lookup_pt(v1)) else {
             continue;
+        };
+        if last_vid != Some(v0) {
+            out.push(p0);
         }
-
-        let last = *vertex_chain.last().unwrap_or(&start);
-        if last == start {
-            vertex_chain.push(end);
-        } else if last == end {
-            vertex_chain.push(start);
-        } else {
-            vertex_chain.push(start);
-            vertex_chain.push(end);
+        if let Some(&(axis_id, r1, r2)) = analytic_curves.get(&curve_geom_id)
+            && let Some(placement) = resolve_placement(axis_id, placement_refs, points, directions)
+        {
+            let curve = if (r1 - r2).abs() < 1e-6 {
+                ResolvedCurve::Circle {
+                    placement,
+                    radius: r1,
+                }
+            } else {
+                ResolvedCurve::Ellipse {
+                    placement,
+                    semi_major: r1,
+                    semi_minor: r2,
+                }
+            };
+            out.extend(sample_curve_points(curve, p0, p1, forward));
         }
-    }
-
-    let mut out = Vec::new();
-    for vertex_id in vertex_chain {
-        let point_id = vertex_to_point
-            .get(&vertex_id)
-            .copied()
-            .unwrap_or(vertex_id);
-        if let Some(point) = points.get(&point_id).copied() {
-            out.push(point);
-        }
+        out.push(p1);
+        last_vid = Some(v1);
     }
 
     out
