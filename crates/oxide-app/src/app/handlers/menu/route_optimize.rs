@@ -164,6 +164,67 @@ fn chain_connected_segments(mut segs: Vec<Segment>) -> Vec<Vec<Segment>> {
     chains
 }
 
+/// Re-apply updated design-rule track width across `net_filter` (or all nets
+/// when `None`). Returns the number of segments whose width changed.
+#[allow(dead_code)]
+pub(crate) fn retrace_segments_width(
+    board: &mut oxide_types::pcb::PcbBoard,
+    net_filter: Option<u32>,
+    width_mm: f64,
+) -> usize {
+    let clamped = width_mm.max(0.05);
+    let mut updated = 0usize;
+    for seg in &mut board.segments {
+        if net_filter.is_some_and(|n| seg.net != n) {
+            continue;
+        }
+        if (seg.width - clamped).abs() > 1e-6 {
+            seg.width = clamped;
+            updated += 1;
+        }
+    }
+    updated
+}
+
+/// Scalpel-split a single track segment at the closest projection of `click_pt`,
+/// preserving net, layer, and width. Rejects splits within `0.05 mm` of endpoints.
+#[allow(dead_code)]
+pub(crate) fn scalpel_split_segment(
+    board: &mut oxide_types::pcb::PcbBoard,
+    seg_id: Uuid,
+    click_pt: Point,
+) -> bool {
+    const MIN_END_DIST_MM: f64 = 0.05;
+    let Some(idx) = board.segments.iter().position(|s| s.uuid == seg_id) else {
+        return false;
+    };
+    let seg = board.segments[idx].clone();
+    let dx = seg.end.x - seg.start.x;
+    let dy = seg.end.y - seg.start.y;
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= 1e-9 {
+        return false;
+    }
+    let t = (((click_pt.x - seg.start.x) * dx + (click_pt.y - seg.start.y) * dy) / len_sq)
+        .clamp(0.0, 1.0);
+    let mid = Point::new(seg.start.x + dx * t, seg.start.y + dy * t);
+    let d0 = (mid.x - seg.start.x).hypot(mid.y - seg.start.y);
+    let d1 = (seg.end.x - mid.x).hypot(seg.end.y - mid.y);
+    if d0 < MIN_END_DIST_MM || d1 < MIN_END_DIST_MM {
+        return false;
+    }
+    board.segments[idx].end = mid;
+    board.segments.push(Segment {
+        uuid: Uuid::now_v7(),
+        start: mid,
+        end: seg.end,
+        width: seg.width,
+        layer: seg.layer,
+        net: seg.net,
+    });
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +246,54 @@ mod tests {
         ]);
         assert_eq!(chains.len(), 1);
         assert_eq!(chains[0].len(), 3);
+    }
+
+    #[test]
+    fn retrace_updates_only_matching_net_width() {
+        let mut board = oxide_types::pcb::PcbBoard::default();
+        board.segments.push(Segment {
+            uuid: Uuid::now_v7(),
+            start: Point::new(0.0, 0.0),
+            end: Point::new(5.0, 0.0),
+            width: 0.20,
+            layer: "F.Cu".into(),
+            net: 1,
+        });
+        board.segments.push(Segment {
+            uuid: Uuid::now_v7(),
+            start: Point::new(0.0, 2.0),
+            end: Point::new(5.0, 2.0),
+            width: 0.20,
+            layer: "F.Cu".into(),
+            net: 2,
+        });
+        assert_eq!(retrace_segments_width(&mut board, Some(1), 0.35), 1);
+        assert!((board.segments[0].width - 0.35).abs() < 1e-6);
+        assert!((board.segments[1].width - 0.20).abs() < 1e-6);
+    }
+
+    #[test]
+    fn scalpel_splits_interior_and_rejects_endpoint() {
+        let mut board = oxide_types::pcb::PcbBoard::default();
+        let id = Uuid::now_v7();
+        board.segments.push(Segment {
+            uuid: id,
+            start: Point::new(0.0, 0.0),
+            end: Point::new(10.0, 0.0),
+            width: 0.25,
+            layer: "F.Cu".into(),
+            net: 3,
+        });
+        assert!(!scalpel_split_segment(
+            &mut board,
+            id,
+            Point::new(0.01, 0.0)
+        ));
+        assert_eq!(board.segments.len(), 1);
+        assert!(scalpel_split_segment(&mut board, id, Point::new(4.0, 1.0)));
+        assert_eq!(board.segments.len(), 2);
+        assert!((board.segments[0].end.x - 4.0).abs() < 1e-6);
+        assert!((board.segments[1].start.x - 4.0).abs() < 1e-6);
+        assert_eq!(board.segments[1].net, 3);
     }
 }
