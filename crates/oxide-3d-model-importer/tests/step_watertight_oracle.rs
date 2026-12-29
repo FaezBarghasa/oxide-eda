@@ -1,7 +1,7 @@
 use oxide_3d_model_importer::step::nurbs::{
-    basis_and_derivatives, expand_step_knots, NurbsSurface, MAX_NURBS_DEGREE,
+    MAX_NURBS_DEGREE, NurbsSurface, basis_and_derivatives, expand_step_knots,
 };
-use oxide_3d_model_importer::step::p21::{inspect_step_report, MAX_STEP_BYTES, MAX_STEP_ENTITIES};
+use oxide_3d_model_importer::step::p21::{MAX_STEP_BYTES, MAX_STEP_ENTITIES, inspect_step_report};
 
 #[test]
 fn step_report_extracts_schema_units_and_products() {
@@ -18,10 +18,16 @@ ENDSEC;
 END-ISO-10303-21;
 "#;
     let report = inspect_step_report(step);
-    assert_eq!(report.schema, "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF");
+    assert_eq!(
+        report.schema,
+        "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF"
+    );
     assert!((report.unit_scale_mm - 1000.0).abs() < 1e-6);
     assert_eq!(report.products, vec!["PCB_Encl".to_string()]);
-    assert_eq!(report.skipped_faces.get("B_SPLINE_SURFACE_WITH_KNOTS"), Some(&1));
+    assert_eq!(
+        report.skipped_faces.get("B_SPLINE_SURFACE_WITH_KNOTS"),
+        Some(&1)
+    );
     assert!(!report.is_watertight);
     assert!(MAX_STEP_BYTES == 32 * 1024 * 1024);
     assert!(MAX_STEP_ENTITIES == 500_000);

@@ -42,9 +42,14 @@ pub fn inspect_step_report(source: &str) -> StepImportReport {
             if entity_count > MAX_STEP_ENTITIES {
                 break;
             }
-            if trimmed.contains("SI_UNIT") && trimmed.contains(".METRE.") && !trimmed.contains(".MILLI.") {
+            if trimmed.contains("SI_UNIT")
+                && trimmed.contains(".METRE.")
+                && !trimmed.contains(".MILLI.")
+            {
                 unit_scale_mm = 1000.0;
-            } else if trimmed.contains("CONVERSION_BASED_UNIT") && trimmed.to_ascii_uppercase().contains("'INCH'") {
+            } else if trimmed.contains("CONVERSION_BASED_UNIT")
+                && trimmed.to_ascii_uppercase().contains("'INCH'")
+            {
                 unit_scale_mm = 25.4;
             } else if trimmed.contains("=PRODUCT(") {
                 if let Some(start) = trimmed.find('\'') {
@@ -56,7 +61,9 @@ pub fn inspect_step_report(source: &str) -> StepImportReport {
                     }
                 }
             } else if trimmed.contains("=B_SPLINE_SURFACE_WITH_KNOTS(") {
-                *skipped_faces.entry("B_SPLINE_SURFACE_WITH_KNOTS".to_owned()).or_insert(0) += 1;
+                *skipped_faces
+                    .entry("B_SPLINE_SURFACE_WITH_KNOTS".to_owned())
+                    .or_insert(0) += 1;
             }
         }
     }

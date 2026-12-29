@@ -212,7 +212,13 @@ impl AnalyticalSolidBRepExporter {
         )?;
 
         // Solder-mask green AP242 presentation style on the solid body.
-        Self::write_rgb_style(writer, &mut reg, id_brep, "SolderMask_Green", [0.10, 0.42, 0.22])?;
+        Self::write_rgb_style(
+            writer,
+            &mut reg,
+            id_brep,
+            "SolderMask_Green",
+            [0.10, 0.42, 0.22],
+        )?;
 
         writeln!(writer, "ENDSEC;")?;
         writeln!(writer, "END-ISO-10303-21;")?;
@@ -258,12 +264,12 @@ impl AnalyticalSolidBRepExporter {
         let sss_id = reg.next_id();
         writeln!(writer, "#{sss_id}=SURFACE_SIDE_STYLE('',(#{ssfa_id}));")?;
         let ssu_id = reg.next_id();
+        writeln!(writer, "#{ssu_id}=SURFACE_STYLE_USAGE(.BOTH.,#{sss_id});")?;
+        let psa_id = reg.next_id();
         writeln!(
             writer,
-            "#{ssu_id}=SURFACE_STYLE_USAGE(.BOTH.,#{sss_id});"
+            "#{psa_id}=PRESENTATION_STYLE_ASSIGNMENT((#{ssu_id}));"
         )?;
-        let psa_id = reg.next_id();
-        writeln!(writer, "#{psa_id}=PRESENTATION_STYLE_ASSIGNMENT((#{ssu_id}));")?;
         let si_id = reg.next_id();
         writeln!(
             writer,
@@ -365,8 +371,12 @@ mod tests {
         assert!(step_str.contains("MANIFOLD_SOLID_BREP"));
         assert!(step_str.contains("COLOUR_RGB('SolderMask_Green'"));
         assert!(step_str.contains("END-ISO-10303-21;"));
-        assert!(AnalyticalSolidBRepExporter::validate_euler_poincare(8, 12, 6, 1, 0));
-        assert!(!AnalyticalSolidBRepExporter::validate_euler_poincare(8, 12, 5, 1, 0));
+        assert!(AnalyticalSolidBRepExporter::validate_euler_poincare(
+            8, 12, 6, 1, 0
+        ));
+        assert!(!AnalyticalSolidBRepExporter::validate_euler_poincare(
+            8, 12, 5, 1, 0
+        ));
     }
 
     #[test]

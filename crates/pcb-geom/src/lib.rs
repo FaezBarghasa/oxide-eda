@@ -1,6 +1,7 @@
 //! Pure 2D/3D PCB geometry, clearance queries, and LookAhead routing solver (zero iced dependency).
 
 pub mod constraint_matrix;
+pub mod continuity_curve;
 pub mod dirty_tile_drc;
 pub mod dirty_zones;
 pub mod flat_bvh;

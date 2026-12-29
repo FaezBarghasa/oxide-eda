@@ -12,7 +12,9 @@ pub const MAX_NURBS_DEGREE: usize = 25;
 /// Expand STEP `B_SPLINE_*_WITH_KNOTS` multiplicity + unique-knot arrays into a flat knot vector.
 pub fn expand_step_knots(mults: &[usize], unique_knots: &[f32]) -> Result<Vec<f32>, String> {
     if mults.len() != unique_knots.len() || mults.is_empty() {
-        return Err("STEP knot multiplicities and unique knots must be non-empty and same length".into());
+        return Err(
+            "STEP knot multiplicities and unique knots must be non-empty and same length".into(),
+        );
     }
     let mut out = Vec::new();
     for (&m, &k) in mults.iter().zip(unique_knots.iter()) {
@@ -89,11 +91,7 @@ pub fn basis_and_derivatives(
                 d = a[s2][0] * ndu[rk as usize][pk as usize];
             }
             let j1 = if rk >= -1 { 1 } else { (-rk) as usize };
-            let j2 = if (r as isize - 1) <= pk {
-                k - 1
-            } else {
-                p - r
-            };
+            let j2 = if (r as isize - 1) <= pk { k - 1 } else { p - r };
             for j in j1..=j2 {
                 let denom = ndu[pk as usize + 1][(rk + j as isize) as usize];
                 a[s2][j] = if denom.abs() > 1e-12 {
@@ -283,7 +281,10 @@ impl NurbsSurface {
             return Err("expanded STEP knot vector length mismatch".into());
         }
         if let Some(ref w) = weights {
-            if w.len() != nu || w.iter().any(|r| r.len() != nv || r.iter().any(|&x| !x.is_finite() || x <= 0.0)) {
+            if w.len() != nu
+                || w.iter()
+                    .any(|r| r.len() != nv || r.iter().any(|&x| !x.is_finite() || x <= 0.0))
+            {
                 return Err("NURBS weights must match control net and be strictly positive".into());
             }
         }

@@ -56,7 +56,12 @@ impl InstanceTrs {
             [(1.0 - (yy + zz)) * sx, (xy + wz) * sx, (xz - wy) * sx, 0.0],
             [(xy - wz) * sy, (1.0 - (xx + zz)) * sy, (yz + wx) * sy, 0.0],
             [(xz + wy) * sz, (yz - wx) * sz, (1.0 - (xx + yy)) * sz, 0.0],
-            [self.translation[0], self.translation[1], self.translation[2], 1.0],
+            [
+                self.translation[0],
+                self.translation[1],
+                self.translation[2],
+                1.0,
+            ],
         ]
     }
 }
@@ -122,13 +127,11 @@ pub fn deduplicate_meshes(meshes: &[(&[[f32; 3]], &[u32])]) -> Vec<InstanceGroup
         if let Some(gi) = matched_group {
             let (pv, _) = meshes[groups[gi].prototype_index];
             let pc = centroid(pv);
-            groups[gi]
-                .transforms
-                .push(InstanceTrs::from_translation([
-                    c[0] - pc[0],
-                    c[1] - pc[1],
-                    c[2] - pc[2],
-                ]));
+            groups[gi].transforms.push(InstanceTrs::from_translation([
+                c[0] - pc[0],
+                c[1] - pc[1],
+                c[2] - pc[2],
+            ]));
         } else {
             let gi = groups.len();
             groups.push(InstanceGroup {
@@ -187,28 +190,13 @@ mod tests {
 
     #[test]
     fn deduplicates_translated_copies_and_recovers_trs() {
-        let base_v = [
-            [0.0_f32, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-        ];
-        let shifted_v = [
-            [10.0_f32, 5.0, 1.6],
-            [11.0, 5.0, 1.6],
-            [10.0, 6.0, 1.6],
-        ];
-        let other_v = [
-            [0.0_f32, 0.0, 0.0],
-            [2.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-        ];
+        let base_v = [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let shifted_v = [[10.0_f32, 5.0, 1.6], [11.0, 5.0, 1.6], [10.0, 6.0, 1.6]];
+        let other_v = [[0.0_f32, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
         let tris = [0u32, 1, 2];
 
-        let groups = deduplicate_meshes(&[
-            (&base_v, &tris),
-            (&shifted_v, &tris),
-            (&other_v, &tris),
-        ]);
+        let groups =
+            deduplicate_meshes(&[(&base_v, &tris), (&shifted_v, &tris), (&other_v, &tris)]);
         assert_eq!(groups.len(), 2);
         assert_eq!(groups[0].transforms.len(), 2);
         let t = groups[0].transforms[1].translation;
