@@ -200,4 +200,17 @@ mod tests {
         assert!(compacted[0].pass);
         assert_eq!(filter_verified_improvements(&compacted).len(), 1);
     }
+
+    #[test]
+    fn squashes_gui_drag_bursts_and_drops_net_zero_roundtrips() {
+        let raw = vec![
+            sample("U1", "move_entity U1 x=10 y=10", "a", "b", false, false),
+            sample("U1", "move_entity U1 x=12 y=10", "b", "c", false, false),
+            sample("U1", "move_entity U1 x=10 y=10", "c", "a", false, true),
+        ];
+        let (compacted, stats) = compact_trajectories_with_stats(&raw);
+        assert!(compacted.is_empty());
+        assert_eq!(stats.dropped_roundtrips, 1);
+        assert_eq!(stats.squashed_edits, 1);
+    }
 }

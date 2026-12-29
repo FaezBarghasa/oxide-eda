@@ -858,6 +858,18 @@ mod tests {
         });
         assert!(fix.terminated);
         assert!(fix.reward.total > 0.9);
+
+        // Dynamic SID prefix masking + GBNF + JSON Schema exports.
+        let mask = env.valid_action_mask();
+        assert_eq!(mask.matching_sid_prefixes("module.buck.s"), vec!["module.buck.sw"]);
+        assert!(mask.matching_sid_prefixes("module.ghost").is_empty());
+        let gbnf = mask.to_gbnf_grammar();
+        assert!(gbnf.contains("\"module.buck.sw\""));
+        assert!(!gbnf.contains("module.ghost"));
+        let schema = mask.to_json_schema();
+        assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+        assert_eq!(fix.reward.token_overflow_penalty, 0.0);
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 
