@@ -399,7 +399,11 @@ pub fn apply_shard_delta(doc: &mut AedaDocument, delta: &ShardDelta) -> Result<S
             aspect.params.insert(key.clone(), value.clone());
         }
         ShardDeltaOp::MoveEntity { x, y, rot } => {
-            if let Some(pl) = next.placement.iter_mut().find(|l| l.id == delta.target_sid.0) {
+            if let Some(pl) = next
+                .placement
+                .iter_mut()
+                .find(|l| l.id == delta.target_sid.0)
+            {
                 pl.x = x.clone();
                 pl.y = y.clone();
                 if let Some(r) = rot {

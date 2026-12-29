@@ -51,7 +51,10 @@ pub use model::{
     PinRole, PlacementEntry, RouteEntry, Sid, SimEntry, SourceSpan, ZoneEntry,
 };
 pub use parser::{expand_stride_values, mmap_load_aeda, parse_aeda_bytes};
-pub use units::{DecimalVal, Dimension, Quantity, Tolerance, Unit, UnitDiagnostic, check_dimensions, parse_quantity};
+pub use units::{
+    DecimalVal, Dimension, Quantity, Tolerance, Unit, UnitDiagnostic, check_dimensions,
+    parse_quantity,
+};
 
 /// Atomically write an [`AedaDocument`] in canonical `#!aeda/2` format.
 ///

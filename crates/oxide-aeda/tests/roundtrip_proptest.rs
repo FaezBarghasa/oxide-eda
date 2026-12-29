@@ -313,7 +313,10 @@ fn aspect_block_roundtrip_expand_and_literal_patch() {
     let parsed = parse_aeda_bytes(emitted.as_bytes()).expect("parse aspect doc");
     assert_eq!(parsed.aspects.len(), 1);
     assert_eq!(parsed.aspects[0].target.0, "module.buck_5v.pcb");
-    assert_eq!(parsed.aspects[0].params.get("width").map(String::as_str), Some("0.2 mm"));
+    assert_eq!(
+        parsed.aspects[0].params.get("width").map(String::as_str),
+        Some("0.2 mm")
+    );
     assert_eq!(parsed.aspects[0].geometry.len(), 3);
     assert_eq!(parsed.aspects[0].rules.len(), 1);
 
@@ -323,13 +326,9 @@ fn aspect_block_roundtrip_expand_and_literal_patch() {
 
     // Comment-preserving in-place literal patch
     let with_comment = format!("# keep this comment\n{emitted}");
-    let patched = patch_param_literal_in_text(
-        &with_comment,
-        "module.buck_5v.pcb",
-        "width",
-        "0.45 mm",
-    )
-    .expect("patch param");
+    let patched =
+        patch_param_literal_in_text(&with_comment, "module.buck_5v.pcb", "width", "0.45 mm")
+            .expect("patch param");
     assert!(patched.starts_with("# keep this comment\n"));
     assert!(patched.contains("width = 0.45 mm"));
 

@@ -4,7 +4,7 @@ use std::path::Path;
 use memchr::memchr;
 
 use crate::model::{
-    AedaDocument, AedaError, AspectBlock, AspectKind, BoardHeader, ContractOp, ConstraintEntry,
+    AedaDocument, AedaError, AspectBlock, AspectKind, BoardHeader, ConstraintEntry, ContractOp,
     DrcDefaults, FootprintOntology, InvariantRule, MerkleDigests, ModuleDef, NetEntry,
     ParametricGeom, PartEntry, PinRole, PlacementEntry, RouteEntry, Sid, SimEntry, SourceSpan,
     ZoneEntry,
@@ -61,7 +61,9 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
             let s = std::str::from_utf8(line)?;
             let opens = s.bytes().filter(|&b| b == b'{').count();
             let closes = s.bytes().filter(|&b| b == b'}').count();
-            aspect_brace_depth = aspect_brace_depth.saturating_add(opens).saturating_sub(closes);
+            aspect_brace_depth = aspect_brace_depth
+                .saturating_add(opens)
+                .saturating_sub(closes);
             parse_aspect_body_line(s, &mut aspect)?;
             active_aspect = Some(aspect);
             continue;

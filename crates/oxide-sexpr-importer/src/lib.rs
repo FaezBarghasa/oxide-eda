@@ -3,10 +3,14 @@
 //! Written purely against public S-expression structural grammar without any
 //! third-party or copyleft code.
 
+pub mod dru;
+pub mod lib_table;
 pub mod pcb;
 pub mod sch;
 pub mod sexpr;
 
+pub use dru::{CustomDesignRule, parse_custom_rules};
+pub use lib_table::{LibTableEntry, parse_lib_table};
 pub use pcb::parse_sexpr_pcb;
 pub use sch::parse_sexpr_schematic;
 

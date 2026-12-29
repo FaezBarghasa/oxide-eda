@@ -113,7 +113,9 @@ impl Tier0Index {
         text: Option<&str>,
         aspect_filter: Option<AspectKind>,
     ) -> Vec<&ShardIndexEntry> {
-        let q = text.map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+        let q = text
+            .map(|s| s.trim().to_ascii_lowercase())
+            .unwrap_or_default();
         self.shards
             .values()
             .filter(|entry| {
@@ -126,7 +128,10 @@ impl Tier0Index {
                     return true;
                 }
                 entry.path.to_ascii_lowercase().contains(&q)
-                    || entry.sids.iter().any(|s| s.to_ascii_lowercase().contains(&q))
+                    || entry
+                        .sids
+                        .iter()
+                        .any(|s| s.to_ascii_lowercase().contains(&q))
             })
             .collect()
     }
@@ -168,7 +173,12 @@ fn index_single_shard(
 
     let (sids, refs, diags, status) = match parse_aeda_bytes(&raw) {
         Ok(doc) => collect_doc_summary(&doc, rel),
-        Err(AedaError::LegacyTomlFormat(_)) => (Vec::new(), Vec::new(), Vec::new(), "legacy_toml".to_string()),
+        Err(AedaError::LegacyTomlFormat(_)) => (
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            "legacy_toml".to_string(),
+        ),
         Err(_) => (Vec::new(), Vec::new(), Vec::new(), "unparsed".to_string()),
     };
 
@@ -277,7 +287,11 @@ fn rebuild_modules(index: &mut Tier0Index, project_dir: &Path) {
             .parent()
             .map(|p| p.to_string_lossy().replace('\\', "/"))
             .unwrap_or_default();
-        for a in doc.aspects.iter().filter(|a| a.kind == AspectKind::Interface) {
+        for a in doc
+            .aspects
+            .iter()
+            .filter(|a| a.kind == AspectKind::Interface)
+        {
             if !a.target.0.starts_with("module.") {
                 continue;
             }

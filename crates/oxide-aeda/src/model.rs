@@ -397,9 +397,9 @@ impl Sid {
         !self.0.is_empty()
             && self.0.split('.').all(|seg| {
                 !seg.is_empty()
-                    && seg
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'[' | b']' | b'-'))
+                    && seg.bytes().all(|b| {
+                        b.is_ascii_alphanumeric() || matches!(b, b'_' | b'[' | b']' | b'-')
+                    })
             })
     }
 

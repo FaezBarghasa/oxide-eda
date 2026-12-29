@@ -10,6 +10,7 @@ pub mod exporter;
 pub mod intlib_importer;
 pub mod pcb_importer;
 pub mod pcblib_importer;
+pub mod prj_importer;
 pub mod record;
 pub mod rule_importer;
 pub mod sch_importer;

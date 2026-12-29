@@ -91,7 +91,15 @@ pub fn compute_merkle_digests(doc: &AedaDocument) -> MerkleDigests {
     if !doc.aspects.is_empty() {
         let mut buf = String::new();
         for a in &doc.aspects {
-            let _ = writeln!(buf, "{}|{}|{:?}|{:?}|{:?}", a.kind.as_str(), a.target, a.params, a.geometry, a.rules);
+            let _ = writeln!(
+                buf,
+                "{}|{}|{:?}|{:?}|{:?}",
+                a.kind.as_str(),
+                a.target,
+                a.params,
+                a.geometry,
+                a.rules
+            );
         }
         groups.insert("ASP".to_string(), short_sha256_hex(buf.as_bytes()));
     }
@@ -300,8 +308,6 @@ fn emit_parametric_geom(g: &ParametricGeom) -> String {
             h_mm,
             thickness_mm,
             power_expr,
-        } => format!(
-            "die_region id={id} w={w_mm} h={h_mm} t={thickness_mm} power={power_expr}"
-        ),
+        } => format!("die_region id={id} w={w_mm} h={h_mm} t={thickness_mm} power={power_expr}"),
     }
 }

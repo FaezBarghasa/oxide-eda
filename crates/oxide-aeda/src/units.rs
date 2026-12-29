@@ -562,7 +562,11 @@ fn split_additive(expr: &str) -> Option<(&str, &str)> {
     let bytes = expr.as_bytes();
     for i in 1..bytes.len() {
         let b = bytes[i];
-        if (b == b'+' || b == b'-') && bytes[i - 1] != b'(' && bytes[i - 1] != b'e' && bytes[i - 1] != b'E' {
+        if (b == b'+' || b == b'-')
+            && bytes[i - 1] != b'('
+            && bytes[i - 1] != b'e'
+            && bytes[i - 1] != b'E'
+        {
             let lhs = expr[..i].trim();
             let rhs = expr[i + 1..].trim();
             if !lhs.is_empty() && !rhs.is_empty() {

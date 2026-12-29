@@ -6,11 +6,12 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use oxide_aeda::{
     AedaDocument, AspectKind, ContractDiagnostic, DiagnosticSeverity, EDA_STATE_DIR, RepairHint,
-    ShardIndexEntry, ShardLedger, Tier0Index, check_tier_a, emit_aeda,
-    extract_impedance_queries, extract_thermal_queries, full_sha256_hex, load_shard_ledger,
-    parse_aeda_bytes, patch_param_literal_in_text,
+    ShardIndexEntry, ShardLedger, StackupContext, Tier0Index, check_tier_a, emit_aeda,
+    extract_impedance_queries_with_stackup, extract_thermal_queries_with_stackup, full_sha256_hex,
+    load_shard_ledger, parse_aeda_bytes, patch_param_literal_in_text,
 };
 use oxide_erc::aeda_oracle::evaluate_aeda_oracle;
+use oxide_library::adapters::local_git::project::LocalGitProjectAdapter;
 use oxide_physics::analytical::{ipc2152_baseline_width_mm, microstrip_z0_and_diff};
 use serde::{Deserialize, Serialize};
 
@@ -174,6 +175,7 @@ pub struct VerifyReport {
     pub tier: char,
     pub pass: bool,
     pub reward: f64,
+    pub contracts_evaluated: usize,
     pub error_count: usize,
     pub warning_count: usize,
     pub elapsed_us: u64,
@@ -186,11 +188,12 @@ pub struct PatchOutcome {
     pub shard_path: String,
     pub base_hash: String,
     pub new_hash: String,
+    pub git_commit: Option<String>,
     pub est_tokens: usize,
     pub report: VerifyReport,
 }
 
-/// One append-only RL/SFT training trajectory record captured from native tool execution.
+/// One append-only RL/SFT/DPO training trajectory record captured from native tool execution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TrainingTrajectory {
     pub timestamp_unix_s: u64,
@@ -200,7 +203,12 @@ pub struct TrainingTrajectory {
     pub target_sid: String,
     pub base_hash: String,
     pub new_hash: String,
+    pub git_commit: Option<String>,
     pub compact_context_tokens: usize,
+    pub contracts_before: usize,
+    pub contracts_after: usize,
+    pub rolled_back: bool,
+    pub diff_snippet: String,
     pub reward: f64,
     pub pass: bool,
     pub elapsed_us: u64,
@@ -209,42 +217,87 @@ pub struct TrainingTrajectory {
 
 /// Native, MCP-free AI harness session operating directly on sharded `.ox*` projects.
 ///
-/// Reuses existing `oxide-physics` and `oxide-erc` solvers for Tier-A/B verification
-/// and logs structured RL/SFT training trajectories to `.oxide/eda/trajectories.jsonl`.
+/// Reuses existing `oxide-physics`, `oxide-erc`, and `oxide-library`'s `LocalGitProjectAdapter`
+/// for Tier-A/B verification, atomic `git2` commit tracking, and RL/SFT trajectory logging
+/// to `.oxide/eda/trajectories.jsonl`.
 #[derive(Debug, Clone)]
 pub struct ShardSession {
     pub project_dir: PathBuf,
+    pub canonical_root: PathBuf,
     pub index: Tier0Index,
     pub ledger: ShardLedger,
+    pub stackup: Option<StackupContext>,
+    pub auto_git_commit: bool,
 }
 
 impl ShardSession {
-    /// Open a sharded project directory, loading or building `.oxide/eda/index.json`.
+    /// Open a sharded project directory, loading or building `.oxide/eda/index.json`
+    /// and binding any `.oxmat` stackup context.
     pub fn open(project_dir: &Path) -> Result<Self, String> {
-        let index_path = project_dir.join(EDA_STATE_DIR).join("index.json");
+        let canonical_root = project_dir
+            .canonicalize()
+            .map_err(|e| format!("canonicalize project_dir `{}`: {e}", project_dir.display()))?;
+        let index_path = canonical_root.join(EDA_STATE_DIR).join("index.json");
         let (index, ledger) = if index_path.exists() {
-            let idx = Tier0Index::load(project_dir).map_err(|e| e.to_string())?;
-            let led = load_shard_ledger(&project_dir.join(EDA_STATE_DIR).join("ledger.json"))
+            let idx = Tier0Index::load(&canonical_root).map_err(|e| e.to_string())?;
+            let led = load_shard_ledger(&canonical_root.join(EDA_STATE_DIR).join("ledger.json"))
                 .map_err(|e| e.to_string())?;
             (idx, led)
         } else {
-            let (idx, led) = Tier0Index::build_cold(project_dir).map_err(|e| e.to_string())?;
-            idx.save(project_dir, &led).map_err(|e| e.to_string())?;
+            let (idx, led) = Tier0Index::build_cold(&canonical_root).map_err(|e| e.to_string())?;
+            idx.save(&canonical_root, &led).map_err(|e| e.to_string())?;
             (idx, led)
         };
+        let stackup = load_project_stackup(&canonical_root, &index);
         Ok(Self {
             project_dir: project_dir.to_path_buf(),
+            canonical_root,
             index,
             ledger,
+            stackup,
+            auto_git_commit: true,
         })
     }
 
-    /// Rebuild `.oxide/eda/index.json` cold from disk.
+    /// Resolve `rel_path` strictly inside `self.canonical_root` (F-01 path-traversal guard).
+    pub fn resolve_confined_path(&self, rel_path: &str) -> Result<PathBuf, String> {
+        let rel = Path::new(rel_path);
+        if rel.is_absolute()
+            || rel.components().any(|c| {
+                matches!(
+                    c,
+                    std::path::Component::ParentDir | std::path::Component::Prefix(_)
+                )
+            })
+        {
+            return Err(format!("path traversal rejected: `{rel_path}`"));
+        }
+        let joined = self.canonical_root.join(rel);
+        let canonical = joined
+            .canonicalize()
+            .map_err(|e| format!("resolve shard `{rel_path}`: {e}"))?;
+        if !canonical.starts_with(&self.canonical_root) {
+            return Err(format!("symlink escape rejected: `{rel_path}`"));
+        }
+        Ok(canonical)
+    }
+
+    /// Open (or initialize) the project's `git2` tracker with `.ox*` tracking rules.
+    pub fn git_adapter(&self) -> Result<LocalGitProjectAdapter, String> {
+        let git = LocalGitProjectAdapter::open_or_init(self.canonical_root.clone())
+            .map_err(|e| format!("git init/open: {e}"))?;
+        git.ensure_ox_tracking_files()
+            .map_err(|e| format!("git tracking files: {e}"))?;
+        Ok(git)
+    }
+
+    /// Rebuild `.oxide/eda/index.json` cold from disk and refresh `.oxmat` stackup binding.
     pub fn rebuild_index(&mut self) -> Result<usize, String> {
-        let (idx, led) = Tier0Index::build_cold(&self.project_dir).map_err(|e| e.to_string())?;
+        let (idx, led) = Tier0Index::build_cold(&self.canonical_root).map_err(|e| e.to_string())?;
         let tokens = idx.estimated_tokens();
-        idx.save(&self.project_dir, &led)
+        idx.save(&self.canonical_root, &led)
             .map_err(|e| e.to_string())?;
+        self.stackup = load_project_stackup(&self.canonical_root, &idx);
         self.index = idx;
         self.ledger = led;
         Ok(tokens)
@@ -258,24 +311,21 @@ impl ShardSession {
             self.index.shards.len()
         );
         for entry in self.index.shards.values() {
-            let kind = entry
-                .kind
-                .map(|k| k.as_str())
-                .unwrap_or("meta");
+            let kind = entry.kind.map(|k| k.as_str()).unwrap_or("meta");
             out.push_str(&format!(
                 "{} | {kind} | {} | {}L | ~{}t | {}\n",
-                entry.path,
-                entry.hash8,
-                entry.lines,
-                entry.est_tokens,
-                entry.status
+                entry.path, entry.hash8, entry.lines, entry.est_tokens, entry.status
             ));
         }
         out
     }
 
     /// Query `.oxide/eda/index.json` by text substring and optional aspect kind.
-    pub fn query(&self, text: Option<&str>, aspect_filter: Option<AspectKind>) -> Vec<ShardIndexEntry> {
+    pub fn query(
+        &self,
+        text: Option<&str>,
+        aspect_filter: Option<AspectKind>,
+    ) -> Vec<ShardIndexEntry> {
         self.index
             .query(text, aspect_filter)
             .into_iter()
@@ -285,7 +335,7 @@ impl ShardSession {
 
     /// Read a single shard file (optionally filtered to one `aspect` block by SID).
     pub fn read_shard(&self, rel_path: &str, sid_filter: Option<&str>) -> Result<String, String> {
-        let abs = self.project_dir.join(rel_path);
+        let abs = self.resolve_confined_path(rel_path)?;
         let text = std::fs::read_to_string(&abs)
             .map_err(|e| format!("read shard `{}`: {e}", abs.display()))?;
         let Some(target) = sid_filter else {
@@ -316,9 +366,10 @@ impl ShardSession {
         }
     }
 
-    /// Patch a single `key = value` literal in-place, run Tier-A/B verification,
-    /// roll back atomically on syntax/Tier-A failure, update `.oxide/eda/index.json`,
-    /// and append an RL/SFT trajectory entry to `.oxide/eda/trajectories.jsonl`.
+    /// Patch a single `key = value` literal in-place with path confinement (F-01),
+    /// optimistic concurrency check (F-04), Tier-A/B verification with stackup binding (F-03),
+    /// anti-reward-hacking contract counting (F-02), atomic `git2` commit (Phase B),
+    /// and RL/SFT/DPO trajectory logging.
     pub fn patch_shard_param(
         &mut self,
         rel_path: &str,
@@ -327,22 +378,55 @@ impl ShardSession {
         new_value: &str,
         actor: &str,
     ) -> Result<PatchOutcome, String> {
-        let abs = self.project_dir.join(rel_path);
+        self.patch_shard_param_checked(rel_path, target_sid, key, new_value, actor, None)
+    }
+
+    /// Concurrency-checked variant of [`Self::patch_shard_param`].
+    pub fn patch_shard_param_checked(
+        &mut self,
+        rel_path: &str,
+        target_sid: &str,
+        key: &str,
+        new_value: &str,
+        actor: &str,
+        expected_base_hash: Option<&str>,
+    ) -> Result<PatchOutcome, String> {
+        let abs = self.resolve_confined_path(rel_path)?;
         let original = std::fs::read_to_string(&abs)
             .map_err(|e| format!("read shard `{}`: {e}", abs.display()))?;
         let base_hash = full_sha256_hex(original.as_bytes())[..8].to_string();
+        if let Some(expected) = expected_base_hash
+            && !expected.is_empty()
+            && expected != base_hash
+        {
+            return Err(format!(
+                "stale base_hash for `{rel_path}`: expected `{expected}`, actual `{base_hash}`"
+            ));
+        }
+
         let ctx_tokens = self.compact_context().len() / 4;
+        let contracts_before = self.verify_tier_a_b(Some(rel_path))?.contracts_evaluated;
 
         let patched = patch_param_literal_in_text(&original, target_sid, key, new_value)
             .map_err(|e| e.to_string())?;
-        // Validate syntax before touching disk.
+        let diff_snippet =
+            format!("- {target_sid}.{key} (hash={base_hash})\n+ {target_sid}.{key} = {new_value}");
+
+        // Validate syntax and Tier-A invariants before touching disk.
         let parsed = parse_aeda_bytes(patched.as_bytes()).map_err(|e| e.to_string())?;
         let tier_a_diags = check_tier_a(&parsed, rel_path);
         if tier_a_diags
             .iter()
             .any(|d| d.severity == DiagnosticSeverity::Error)
         {
-            let report = build_verify_report(&base_hash, 'A', tier_a_diags, 0);
+            let report = build_verify_report(
+                &base_hash,
+                'A',
+                tier_a_diags,
+                contracts_before,
+                contracts_before,
+                0,
+            );
             self.append_trajectory(&TrainingTrajectory {
                 timestamp_unix_s: unix_now_s(),
                 actor: actor.to_string(),
@@ -351,7 +435,12 @@ impl ShardSession {
                 target_sid: target_sid.to_string(),
                 base_hash: base_hash.clone(),
                 new_hash: base_hash,
+                git_commit: None,
                 compact_context_tokens: ctx_tokens,
+                contracts_before,
+                contracts_after: contracts_before,
+                rolled_back: true,
+                diff_snippet,
                 reward: report.reward,
                 pass: false,
                 elapsed_us: report.elapsed_us,
@@ -364,44 +453,100 @@ impl ShardSession {
             .map_err(|e| format!("atomic write `{}`: {e}", abs.display()))?;
         let new_hash = full_sha256_hex(patched.as_bytes())[..8].to_string();
         self.index
-            .update_shard(&mut self.ledger, &self.project_dir, rel_path)
+            .update_shard(&mut self.ledger, &self.canonical_root, rel_path)
             .map_err(|e| e.to_string())?;
         self.index
-            .save(&self.project_dir, &self.ledger)
+            .save(&self.canonical_root, &self.ledger)
             .map_err(|e| e.to_string())?;
+        self.stackup = load_project_stackup(&self.canonical_root, &self.index);
 
-        let report = self.verify_tier_a_b(Some(rel_path))?;
+        let mut report = self.verify_tier_a_b(Some(rel_path))?;
+        if report.contracts_evaluated < contracts_before {
+            let dropped = contracts_before - report.contracts_evaluated;
+            report.reward = (report.reward - 0.5 * dropped as f64).clamp(-1.0, 1.0);
+            report.pass = false;
+        }
         let est_tokens = (patched.len() / 4).saturating_add(ctx_tokens);
-        self.append_trajectory(&TrainingTrajectory {
-            timestamp_unix_s: unix_now_s(),
-            actor: actor.to_string(),
-            action: format!("patch_param {target_sid}.{key}={new_value}"),
-            shard_path: rel_path.to_string(),
-            target_sid: target_sid.to_string(),
-            base_hash: base_hash.clone(),
-            new_hash: new_hash.clone(),
-            compact_context_tokens: ctx_tokens,
-            reward: report.reward,
-            pass: report.pass,
-            elapsed_us: report.elapsed_us,
-            diagnostics: report.diagnostics.clone(),
-        })?;
+        let git_commit = if self.auto_git_commit {
+            let git = self.git_adapter()?;
+            let ledger_rel = format!("{EDA_STATE_DIR}/ledger.json");
+            let traj_rel = format!("{EDA_STATE_DIR}/{TRAJECTORIES_FILE_NAME}");
+            let msg = format!(
+                "aeda({actor}): patch {target_sid}.{key}={new_value} [reward={:.2}]",
+                report.reward
+            );
+            // Append trajectory first with pending commit, then commit shard + ledger + trajectory together.
+            let pending = TrainingTrajectory {
+                timestamp_unix_s: unix_now_s(),
+                actor: actor.to_string(),
+                action: format!("patch_param {target_sid}.{key}={new_value}"),
+                shard_path: rel_path.to_string(),
+                target_sid: target_sid.to_string(),
+                base_hash: base_hash.clone(),
+                new_hash: new_hash.clone(),
+                git_commit: None,
+                compact_context_tokens: ctx_tokens,
+                contracts_before,
+                contracts_after: report.contracts_evaluated,
+                rolled_back: false,
+                diff_snippet,
+                reward: report.reward,
+                pass: report.pass,
+                elapsed_us: report.elapsed_us,
+                diagnostics: report.diagnostics.clone(),
+            };
+            self.append_trajectory(&pending)?;
+            let oid = git
+                .commit_paths(
+                    &[
+                        Path::new(rel_path),
+                        Path::new(&ledger_rel),
+                        Path::new(&traj_rel),
+                    ],
+                    &msg,
+                )
+                .map_err(|e| format!("git commit: {e}"))?;
+            Some(oid.to_string())
+        } else {
+            self.append_trajectory(&TrainingTrajectory {
+                timestamp_unix_s: unix_now_s(),
+                actor: actor.to_string(),
+                action: format!("patch_param {target_sid}.{key}={new_value}"),
+                shard_path: rel_path.to_string(),
+                target_sid: target_sid.to_string(),
+                base_hash: base_hash.clone(),
+                new_hash: new_hash.clone(),
+                git_commit: None,
+                compact_context_tokens: ctx_tokens,
+                contracts_before,
+                contracts_after: report.contracts_evaluated,
+                rolled_back: false,
+                diff_snippet,
+                reward: report.reward,
+                pass: report.pass,
+                elapsed_us: report.elapsed_us,
+                diagnostics: report.diagnostics.clone(),
+            })?;
+            None
+        };
 
         Ok(PatchOutcome {
             shard_path: rel_path.to_string(),
             base_hash,
             new_hash,
+            git_commit,
             est_tokens,
             report,
         })
     }
 
-    /// Run Tier-A (SID/units) + Tier-B (impedance via `oxide-physics`, IPC-2152 thermal
-    /// width via `oxide-physics`, 5-layer ERC via `oxide-erc`) across the whole project
-    /// or a single shard path.
+    /// Run Tier-A (SID/units/syntax) + Tier-B (impedance via `oxide-physics` with `.oxmat`
+    /// stackup binding, IPC-2152 thermal width via `oxide-physics`, 5-layer ERC via `oxide-erc`)
+    /// across the whole project or a single shard path.
     pub fn verify_tier_a_b(&self, scope_rel_path: Option<&str>) -> Result<VerifyReport, String> {
         let start = Instant::now();
         let mut diagnostics = Vec::new();
+        let mut contracts_evaluated = 0usize;
 
         for rel in self.index.shards.keys() {
             if let Some(scope) = scope_rel_path
@@ -409,12 +554,24 @@ impl ShardSession {
             {
                 continue;
             }
-            let abs = self.project_dir.join(rel);
-            let Ok(bytes) = std::fs::read(&abs) else {
-                continue;
-            };
-            let Ok(doc) = parse_aeda_bytes(&bytes) else {
-                continue;
+            let abs = self.resolve_confined_path(rel)?;
+            let bytes = std::fs::read(&abs).map_err(|e| format!("read `{rel}`: {e}"))?;
+            let doc = match parse_aeda_bytes(&bytes) {
+                Ok(d) => d,
+                Err(oxide_aeda::AedaError::LegacyTomlFormat(_)) => continue,
+                Err(err) => {
+                    diagnostics.push(ContractDiagnostic {
+                        tier: 'A',
+                        severity: DiagnosticSeverity::Error,
+                        file: rel.clone(),
+                        sid: "syntax".to_string(),
+                        contract: "syntax_error".to_string(),
+                        expected: "valid #!aeda/2 or aspect syntax".to_string(),
+                        actual: err.to_string(),
+                        repair_hint: None,
+                    });
+                    continue;
+                }
             };
 
             // Tier A: SID syntax/uniqueness + dimensional unit checking.
@@ -422,6 +579,7 @@ impl ShardSession {
 
             // Tier B: 5-layer ERC oracle (when parts/nets exist).
             if !doc.parts.is_empty() || !doc.nets.is_empty() {
+                contracts_evaluated += 1;
                 let erc = evaluate_aeda_oracle(&doc);
                 for finding in erc.findings {
                     diagnostics.push(ContractDiagnostic {
@@ -441,8 +599,10 @@ impl ShardSession {
                 }
             }
 
-            // Tier B: microstrip impedance via `oxide-physics::analytical::microstrip_z0_and_diff`.
-            for q in extract_impedance_queries(&doc, rel) {
+            // Tier B: microstrip impedance via `oxide-physics::analytical::microstrip_z0_and_diff`
+            // bound to the project's `.oxmat` StackupContext (F-03).
+            for q in extract_impedance_queries_with_stackup(&doc, rel, self.stackup.as_ref()) {
+                contracts_evaluated += 1;
                 let res = microstrip_z0_and_diff(
                     q.width_mm,
                     q.spacing_mm,
@@ -471,13 +631,11 @@ impl ShardSession {
                 }
             }
 
-            // Tier B: IPC-2152 trace width ampacity via `oxide-physics`.
-            for q in extract_thermal_queries(&doc, rel) {
-                let min_w = ipc2152_baseline_width_mm(
-                    q.current_a,
-                    q.max_temp_rise_c,
-                    q.thickness_mm,
-                );
+            // Tier B: IPC-2152 trace width ampacity via `oxide-physics` bound to `.oxmat`.
+            for q in extract_thermal_queries_with_stackup(&doc, rel, self.stackup.as_ref()) {
+                contracts_evaluated += 1;
+                let min_w =
+                    ipc2152_baseline_width_mm(q.current_a, q.max_temp_rise_c, q.thickness_mm);
                 if q.width_mm < min_w {
                     diagnostics.push(ContractDiagnostic {
                         tier: 'B',
@@ -503,12 +661,14 @@ impl ShardSession {
             &self.index.root_hash,
             'B',
             diagnostics,
+            contracts_evaluated,
+            0,
             elapsed_us,
         ))
     }
 
     fn append_trajectory(&self, rec: &TrainingTrajectory) -> Result<(), String> {
-        let dir = self.project_dir.join(EDA_STATE_DIR);
+        let dir = self.canonical_root.join(EDA_STATE_DIR);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(TRAJECTORIES_FILE_NAME);
         let mut file = OpenOptions::new()
@@ -522,10 +682,25 @@ impl ShardSession {
     }
 }
 
+fn load_project_stackup(root: &Path, index: &Tier0Index) -> Option<StackupContext> {
+    for (rel, entry) in &index.shards {
+        if entry.kind == Some(AspectKind::Stackup)
+            && let Ok(bytes) = std::fs::read(root.join(rel))
+            && let Ok(doc) = parse_aeda_bytes(&bytes)
+            && let Some(ctx) = StackupContext::from_document(&doc, rel)
+        {
+            return Some(ctx);
+        }
+    }
+    None
+}
+
 fn build_verify_report(
     root_hash: &str,
     tier: char,
     diagnostics: Vec<ContractDiagnostic>,
+    contracts_evaluated: usize,
+    contracts_baseline: usize,
     elapsed_us: u64,
 ) -> VerifyReport {
     let error_count = diagnostics
@@ -537,12 +712,23 @@ fn build_verify_report(
         .filter(|d| d.severity == DiagnosticSeverity::Warning)
         .count();
     let penalty = (error_count as f64) * 0.25 + (warning_count as f64) * 0.05;
-    let reward = (1.0 - penalty).clamp(-1.0, 1.0);
+    let base_reward = if contracts_evaluated == 0 && error_count == 0 {
+        0.0
+    } else {
+        1.0
+    };
+    let dropped_penalty = if contracts_evaluated < contracts_baseline {
+        0.5 * (contracts_baseline - contracts_evaluated) as f64
+    } else {
+        0.0
+    };
+    let reward = (base_reward - penalty - dropped_penalty).clamp(-1.0, 1.0);
     VerifyReport {
         root_hash: root_hash.to_string(),
         tier,
         pass: error_count == 0,
         reward,
+        contracts_evaluated,
         error_count,
         warning_count,
         elapsed_us,
@@ -623,6 +809,58 @@ mod shard_harness_tests {
         let traj = std::fs::read_to_string(dir.join(EDA_STATE_DIR).join(TRAJECTORIES_FILE_NAME))
             .expect("trajectory log");
         assert_eq!(traj.lines().count(), 1);
+        assert!(outcome.git_commit.is_some());
+
+        // Path traversal must fail closed (F-01).
+        assert!(session.read_shard("../outside.oxpcb", None).is_err());
+        assert!(
+            session
+                .patch_shard_param("/etc/passwd", "x", "y", "z", "evil")
+                .is_err()
+        );
+
+        // Stale base_hash must be rejected (F-04).
+        assert!(
+            session
+                .patch_shard_param_checked(
+                    "buck_5v.therm.oxsim",
+                    "module.buck_5v.sw",
+                    "width",
+                    "0.9 mm",
+                    "stale",
+                    Some("00000000"),
+                )
+                .is_err()
+        );
+
+        // Empty shard with zero contracts must NOT score 1.0 (F-02).
+        let empty_dir = std::env::temp_dir().join(format!(
+            "oxide_ai_empty_reward_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&empty_dir);
+        std::fs::create_dir_all(&empty_dir).unwrap();
+        std::fs::write(empty_dir.join("empty.oxmod"), "#!aeda/2 u=100um\n").unwrap();
+        let empty_sess = ShardSession::open(&empty_dir).unwrap();
+        let empty_rep = empty_sess.verify_tier_a_b(None).unwrap();
+        assert_eq!(empty_rep.contracts_evaluated, 0);
+        assert_eq!(empty_rep.reward, 0.0);
+        let _ = std::fs::remove_dir_all(&empty_dir);
+
+        // Corrupt syntax shard must fail with syntax_error (F-02).
+        std::fs::write(dir.join("broken.oxpcb"), "not valid syntax here\n").unwrap();
+        session.rebuild_index().unwrap();
+        let broken_rep = session.verify_tier_a_b(Some("broken.oxpcb")).unwrap();
+        assert!(!broken_rep.pass);
+        assert!(
+            broken_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.contract == "syntax_error")
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

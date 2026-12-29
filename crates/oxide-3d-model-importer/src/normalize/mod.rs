@@ -275,4 +275,30 @@ mod tests {
             1.0
         );
     }
+
+    #[test]
+    fn solid_boxes_produce_watertight_meshes_and_glb_roundtrip() {
+        let solids = vec![SolidBoxDescriptor {
+            id: "ic_die".into(),
+            center_x_mm: 1.0,
+            center_y_mm: 2.0,
+            z_min_mm: 0.1,
+            w_mm: 4.0,
+            h_mm: 2.0,
+            height_mm: 0.5,
+            color: [0.8, 0.2, 0.2, 1.0],
+        }];
+        let meshes = solid_boxes_to_vrml_meshes(&solids);
+        assert_eq!(meshes.len(), 1);
+        assert_eq!(meshes[0].positions.len(), 24);
+        assert_eq!(meshes[0].indices.len(), 36);
+        assert_eq!(meshes[0].color, [0.8, 0.2, 0.2, 1.0]);
+        let (min_p, max_p) = compute_min_max(&meshes[0].positions);
+        assert!((min_p[0] - (-1.0)).abs() < 1e-5);
+        assert!((max_p[0] - 3.0).abs() < 1e-5);
+        assert!((min_p[2] - 0.1).abs() < 1e-5);
+        assert!((max_p[2] - 0.6).abs() < 1e-5);
+        let (json, bin) = meshes_to_gltf(&meshes, "aeda", "ic_die", "1.5.0");
+        assert!(!json.is_empty() && !bin.is_empty());
+    }
 }

@@ -19,6 +19,7 @@ pub mod distributors;
 pub mod harvester;
 pub mod hash;
 pub mod identity;
+pub mod importers;
 pub mod ipc7351;
 pub mod library_file;
 pub mod lifecycle;

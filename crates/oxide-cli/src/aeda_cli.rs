@@ -80,6 +80,16 @@ pub enum AedaAction {
         #[arg(short, long)]
         out: PathBuf,
     },
+    /// Show `git2` working-tree status for a sharded project.
+    GitStatus { project_dir: PathBuf },
+    /// Show unified `git2` patch diff between two commit OIDs.
+    GitDiff {
+        project_dir: PathBuf,
+        from: String,
+        to: String,
+    },
+    /// Create/checkout a `git2` branch for isolated AI rollouts.
+    GitBranch { project_dir: PathBuf, name: String },
 }
 
 pub fn run_aeda_command(args: AedaArgs) -> Result<(), Box<dyn std::error::Error>> {
@@ -196,6 +206,31 @@ pub fn run_aeda_command(args: AedaArgs) -> Result<(), Box<dyn std::error::Error>
                     "aspects": merged.aspects.len()
                 })
             );
+            Ok(())
+        }
+        AedaAction::GitStatus { project_dir } => {
+            let session = ShardSession::open(&project_dir)?;
+            let git = session.git_adapter()?;
+            let status = git.repo_status()?;
+            println!("{}", serde_json::to_string_pretty(&status)?);
+            Ok(())
+        }
+        AedaAction::GitDiff {
+            project_dir,
+            from,
+            to,
+        } => {
+            let session = ShardSession::open(&project_dir)?;
+            let git = session.git_adapter()?;
+            let diff = git.diff_between(&from, &to)?;
+            print!("{diff}");
+            Ok(())
+        }
+        AedaAction::GitBranch { project_dir, name } => {
+            let session = ShardSession::open(&project_dir)?;
+            let git = session.git_adapter()?;
+            git.create_or_checkout_branch(&name)?;
+            println!("{}", serde_json::json!({ "branch": name }));
             Ok(())
         }
     }

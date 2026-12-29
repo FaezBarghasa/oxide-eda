@@ -158,6 +158,196 @@ impl LocalGitProjectAdapter {
         Ok(oid)
     }
 
+    /// Ensure `.gitattributes` (LF line endings for all 18 `.ox*` formats + ledger/trajectories)
+    /// and `.gitignore` (ignore regenerable `.oxide/eda/index.json` cache while tracking source
+    /// shards, `ledger.json`, and `trajectories.jsonl`).
+    pub fn ensure_ox_tracking_files(&self) -> Result<(), LibraryError> {
+        let ga_path = self.project_root.join(".gitattributes");
+        let ga_entry =
+            "*.ox* text eol=lf\n.oxide/eda/*.json text eol=lf\n.oxide/eda/*.jsonl text eol=lf\n";
+        let ga_existing = std::fs::read_to_string(&ga_path).unwrap_or_default();
+        if !ga_existing.contains("*.ox*") {
+            let mut next = ga_existing;
+            if !next.is_empty() && !next.ends_with('\n') {
+                next.push('\n');
+            }
+            next.push_str(ga_entry);
+            std::fs::write(&ga_path, next)
+                .map_err(|e| LibraryError::Backend(format!("write .gitattributes: {e}")))?;
+        }
+
+        let gi_path = self.project_root.join(".gitignore");
+        let gi_entry = ".oxide/eda/index.json\n";
+        let gi_existing = std::fs::read_to_string(&gi_path).unwrap_or_default();
+        if !gi_existing.contains(".oxide/eda/index.json") {
+            let mut next = gi_existing;
+            if !next.is_empty() && !next.ends_with('\n') {
+                next.push('\n');
+            }
+            next.push_str(gi_entry);
+            std::fs::write(&gi_path, next)
+                .map_err(|e| LibraryError::Backend(format!("write .gitignore: {e}")))?;
+        }
+        Ok(())
+    }
+
+    /// Atomically stage and commit multiple project-relative paths in one commit.
+    /// Rejects absolute paths and `..` components.
+    pub fn commit_paths(
+        &self,
+        rel_paths: &[&Path],
+        message: &str,
+    ) -> Result<git2::Oid, LibraryError> {
+        for p in rel_paths {
+            if p.is_absolute()
+                || p.components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir))
+            {
+                return Err(LibraryError::Backend(format!(
+                    "rel_path must be project-relative without `..`: {}",
+                    p.display()
+                )));
+            }
+        }
+        let _guard = self.git_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let repo = git2::Repository::open(&self.project_root)
+            .map_err(|e| LibraryError::Backend(format!("git open: {e}")))?;
+        let (sig_name, sig_email) = identity_for_repo(&repo)?;
+        let sig = git2::Signature::now(&sig_name, &sig_email)
+            .map_err(|e| LibraryError::Backend(format!("git signature: {e}")))?;
+
+        let mut index = repo
+            .index()
+            .map_err(|e| LibraryError::Backend(format!("git index: {e}")))?;
+        for p in rel_paths {
+            if self.project_root.join(p).exists() {
+                index
+                    .add_path(p)
+                    .map_err(|e| LibraryError::Backend(format!("git add {}: {e}", p.display())))?;
+            } else {
+                let _ = index.remove_path(p);
+            }
+        }
+        index
+            .write()
+            .map_err(|e| LibraryError::Backend(format!("git index write: {e}")))?;
+        let tree_oid = index
+            .write_tree()
+            .map_err(|e| LibraryError::Backend(format!("git write tree: {e}")))?;
+        let tree = repo
+            .find_tree(tree_oid)
+            .map_err(|e| LibraryError::Backend(format!("git find tree: {e}")))?;
+        let parent = match repo.head() {
+            Ok(h) => h
+                .peel_to_commit()
+                .map_err(|e| LibraryError::Backend(format!("git peel: {e}")))
+                .map(Some)?,
+            Err(e)
+                if matches!(
+                    e.code(),
+                    git2::ErrorCode::UnbornBranch | git2::ErrorCode::NotFound
+                ) =>
+            {
+                None
+            }
+            Err(e) => return Err(LibraryError::Backend(format!("git head: {e}"))),
+        };
+        let parents: Vec<&git2::Commit> = parent.as_ref().map(|c| vec![c]).unwrap_or_default();
+        let oid = repo
+            .commit(Some("HEAD"), &sig, &sig, message, &tree, &parents)
+            .map_err(|e| LibraryError::Backend(format!("git commit: {e}")))?;
+        Ok(oid)
+    }
+
+    /// Return unified patch diff text between two commit OIDs.
+    pub fn diff_between(&self, old_oid: &str, new_oid: &str) -> Result<String, LibraryError> {
+        let repo = git2::Repository::open(&self.project_root)
+            .map_err(|e| LibraryError::Backend(format!("git open: {e}")))?;
+        let old_tree = repo
+            .find_commit(
+                git2::Oid::from_str(old_oid)
+                    .map_err(|e| LibraryError::Backend(format!("invalid old oid: {e}")))?,
+            )
+            .map_err(|e| LibraryError::Backend(format!("find old commit: {e}")))?
+            .tree()
+            .map_err(|e| LibraryError::Backend(format!("old tree: {e}")))?;
+        let new_tree = repo
+            .find_commit(
+                git2::Oid::from_str(new_oid)
+                    .map_err(|e| LibraryError::Backend(format!("invalid new oid: {e}")))?,
+            )
+            .map_err(|e| LibraryError::Backend(format!("find new commit: {e}")))?
+            .tree()
+            .map_err(|e| LibraryError::Backend(format!("new tree: {e}")))?;
+        let diff = repo
+            .diff_tree_to_tree(Some(&old_tree), Some(&new_tree), None)
+            .map_err(|e| LibraryError::Backend(format!("git diff: {e}")))?;
+        let mut out = String::new();
+        diff.print(git2::DiffFormat::Patch, |_delta, _hunk, line| {
+            let origin = line.origin();
+            if matches!(origin, '+' | '-' | ' ') {
+                out.push(origin);
+            }
+            out.push_str(&String::from_utf8_lossy(line.content()));
+            true
+        })
+        .map_err(|e| LibraryError::Backend(format!("git diff print: {e}")))?;
+        Ok(out)
+    }
+
+    /// Create (if missing) and switch HEAD to `branch_name` for isolated AI rollouts.
+    pub fn create_or_checkout_branch(&self, branch_name: &str) -> Result<(), LibraryError> {
+        let _guard = self.git_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let repo = git2::Repository::open(&self.project_root)
+            .map_err(|e| LibraryError::Backend(format!("git open: {e}")))?;
+        let ref_name = format!("refs/heads/{branch_name}");
+        if repo
+            .find_branch(branch_name, git2::BranchType::Local)
+            .is_err()
+        {
+            let head = repo
+                .head()
+                .map_err(|e| LibraryError::Backend(format!("git head: {e}")))?
+                .peel_to_commit()
+                .map_err(|e| LibraryError::Backend(format!("git peel: {e}")))?;
+            repo.branch(branch_name, &head, false)
+                .map_err(|e| LibraryError::Backend(format!("git branch: {e}")))?;
+        }
+        repo.set_head(&ref_name)
+            .map_err(|e| LibraryError::Backend(format!("git set_head: {e}")))?;
+        repo.checkout_head(Some(git2::build::CheckoutBuilder::default().safe()))
+            .map_err(|e| LibraryError::Backend(format!("git checkout_head: {e}")))?;
+        Ok(())
+    }
+
+    /// List dirty/untracked paths relative to project root (`(status, path)`).
+    pub fn repo_status(&self) -> Result<Vec<(String, String)>, LibraryError> {
+        let repo = git2::Repository::open(&self.project_root)
+            .map_err(|e| LibraryError::Backend(format!("git open: {e}")))?;
+        let mut opts = git2::StatusOptions::new();
+        opts.include_untracked(true).recurse_untracked_dirs(true);
+        let statuses = repo
+            .statuses(Some(&mut opts))
+            .map_err(|e| LibraryError::Backend(format!("git status: {e}")))?;
+        let mut out = Vec::new();
+        for entry in statuses.iter() {
+            let st = entry.status();
+            let tag = if st.is_wt_new() {
+                "untracked"
+            } else if st.is_wt_modified() || st.is_index_modified() {
+                "modified"
+            } else if st.is_wt_deleted() || st.is_index_deleted() {
+                "deleted"
+            } else {
+                "changed"
+            };
+            if let Ok(p) = entry.path() {
+                out.push((tag.to_string(), p.to_string()));
+            }
+        }
+        Ok(out)
+    }
+
     /// Commit an externally-edited file (user opened the file in a
     /// text editor and saved). Wraps [`commit_path`] with a
     /// reasonable default message when the caller doesn't have

@@ -17,6 +17,7 @@ oxide-output = { workspace = true }
 oxide-bom = { workspace = true }
 oxide-router = { workspace = true }
 oxide-altium-importer = { workspace = true }
+oxide-library = { workspace = true, features = ["local-git"] }
 oxide-rf = { workspace = true }
 oxide-sim = { workspace = true }
 serde = { workspace = true }

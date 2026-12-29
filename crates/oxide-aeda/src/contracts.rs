@@ -136,10 +136,7 @@ pub fn check_tier_a(doc: &AedaDocument, source_file: &str) -> Vec<ContractDiagno
     if !known_sids.is_empty() {
         for aspect in &doc.aspects {
             for (k, v) in &aspect.params {
-                if k == "ref"
-                    && !v.is_empty()
-                    && !known_sids.contains(v.as_str())
-                {
+                if k == "ref" && !v.is_empty() && !known_sids.contains(v.as_str()) {
                     diags.push(ContractDiagnostic {
                         tier: 'A',
                         severity: DiagnosticSeverity::Warning,
@@ -172,10 +169,7 @@ pub struct StackupContext {
 impl StackupContext {
     /// Extract a [`StackupContext`] from any `AspectKind::Stackup` block in `doc`.
     pub fn from_document(doc: &AedaDocument, source_file: &str) -> Option<Self> {
-        let a = doc
-            .aspects
-            .iter()
-            .find(|a| a.kind == AspectKind::Stackup)?;
+        let a = doc.aspects.iter().find(|a| a.kind == AspectKind::Stackup)?;
         Some(Self {
             source_file: source_file.to_string(),
             prepreg_height_mm: a
