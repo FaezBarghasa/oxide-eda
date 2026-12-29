@@ -151,12 +151,8 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
             | "B_SPLINE_SURFACE_WITH_KNOTS"
             | "RATIONAL_B_SPLINE_CURVE"
             | "RATIONAL_B_SPLINE_SURFACE"
-            | "CIRCLE"
-            | "ELLIPSE"
             | "LINE"
-            | "DIRECTION"
-            | "VECTOR"
-            | "AXIS2_PLACEMENT_3D" => {
+            | "VECTOR" => {
                 // Handled by `surfaces`, `nurbs`, and structural framing modules.
             }
             other if super::materials::is_style_entity(other) => {
