@@ -1,0 +1,5 @@
+#!aeda/2 u=100um
+aspect contracts for board.rules {
+  require clearance >= 0.15 mm
+  ensure max_dt <= 20 degC
+}

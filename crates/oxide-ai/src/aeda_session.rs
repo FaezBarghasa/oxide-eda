@@ -432,10 +432,10 @@ impl ShardSession {
                             DiagnosticSeverity::Warning
                         },
                         file: rel.clone(),
-                        sid: "erc".to_string(),
-                        contract: "aeda_oracle_erc".to_string(),
+                        sid: finding.target,
+                        contract: format!("aeda_oracle_erc::{:?}", finding.code),
                         expected: "zero ERC findings".to_string(),
-                        actual: finding,
+                        actual: finding.message,
                         repair_hint: None,
                     });
                 }

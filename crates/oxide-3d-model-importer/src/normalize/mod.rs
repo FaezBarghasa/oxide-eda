@@ -161,6 +161,66 @@ pub fn meshes_to_gltf(
     (json.to_string().into_bytes(), bin)
 }
 
+/// Lightweight parametric box/extrusion solid ready to lower into [`VrmlMesh`].
+///
+/// Mirrors `oxide_aeda::expand::Solid3dDescriptor` so `oxide-3d-model-importer`
+/// needs no dependency on `oxide-aeda`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SolidBoxDescriptor {
+    pub id: String,
+    pub center_x_mm: f64,
+    pub center_y_mm: f64,
+    pub z_min_mm: f64,
+    pub w_mm: f64,
+    pub h_mm: f64,
+    pub height_mm: f64,
+    pub color: [f32; 3],
+}
+
+/// Convert parametric 3D box/extrusion solids into watertight [`VrmlMesh`] volumes
+/// compatible with [`meshes_to_gltf`] and the `.glb` cache pipeline.
+pub fn solid_boxes_to_vrml_meshes(solids: &[SolidBoxDescriptor]) -> Vec<VrmlMesh> {
+    let mut out = Vec::with_capacity(solids.len());
+    for s in solids {
+        let hx = (s.w_mm * 0.5) as f32;
+        let hy = (s.h_mm * 0.5) as f32;
+        let cx = s.center_x_mm as f32;
+        let cy = s.center_y_mm as f32;
+        let z0 = s.z_min_mm as f32;
+        let z1 = (s.z_min_mm + s.height_mm) as f32;
+
+        let corners = [
+            [cx - hx, cy - hy, z0], // 0
+            [cx + hx, cy - hy, z0], // 1
+            [cx + hx, cy + hy, z0], // 2
+            [cx - hx, cy + hy, z0], // 3
+            [cx - hx, cy - hy, z1], // 4
+            [cx + hx, cy - hy, z1], // 5
+            [cx + hx, cy + hy, z1], // 6
+            [cx - hx, cy + hy, z1], // 7
+        ];
+        let mut positions = Vec::with_capacity(24);
+        for c in corners {
+            positions.extend_from_slice(&c);
+        }
+        // Outward-facing CCW triangles for a closed, watertight hexahedron.
+        let indices: Vec<u32> = vec![
+            0, 2, 1, 0, 3, 2, // bottom (-Z)
+            4, 5, 6, 4, 6, 7, // top (+Z)
+            0, 1, 5, 0, 5, 4, // south (-Y)
+            2, 3, 7, 2, 7, 6, // north (+Y)
+            1, 2, 6, 1, 6, 5, // east (+X)
+            3, 0, 4, 3, 4, 7, // west (-X)
+        ];
+        out.push(VrmlMesh {
+            positions,
+            indices,
+            color: s.color,
+        });
+    }
+    out
+}
+
 fn compute_min_max(positions: &[f32]) -> ([f32; 3], [f32; 3]) {
     let mut min = [f32::MAX; 3];
     let mut max = [f32::MIN; 3];

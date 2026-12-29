@@ -1,0 +1,11 @@
+#!aeda/2 u=100um
+aspect stackup for board.stackup {
+  layers = 4
+  core_thickness = 1.2 mm
+  prepreg_height = 0.11 mm
+  copper_outer = 35 um
+  er = 4.2
+  tan_d = 0.02
+  k_xy = 1.2 W/(m*K)
+  k_z = 0.35 W/(m*K)
+}

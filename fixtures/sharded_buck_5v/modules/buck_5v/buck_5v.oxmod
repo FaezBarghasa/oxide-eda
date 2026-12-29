@@ -1,0 +1,7 @@
+#!aeda/2 u=100um
+aspect iface for module.buck_5v {
+  ports = VIN,VOUT,GND,EN
+  vin = [8.0 V .. 24.0 V]
+  vout = 5.0 V +- 2%
+  i_out_max = 3.0 A
+}

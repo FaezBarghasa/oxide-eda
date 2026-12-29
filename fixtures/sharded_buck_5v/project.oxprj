@@ -1,0 +1,7 @@
+#!aeda/2 u=100um
+aspect iface for project.sharded_buck_5v {
+  name = sharded_buck_5v
+  modules = modules/buck_5v
+  stackup = board/stackup.oxmat
+  rules = board/rules.oxrul
+}

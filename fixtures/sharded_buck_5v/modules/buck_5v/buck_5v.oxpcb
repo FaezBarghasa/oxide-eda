@@ -1,0 +1,14 @@
+#!aeda/2 u=100um
+aspect pcb for module.buck_5v.sw_node {
+  # Switching-node trace under 50 Ohm single-ended target
+  target_z0 = 50 Ohm
+  z0_tol_pct = 10
+  width = 0.21 mm
+  height = 0.11 mm
+  thickness = 0.035 mm
+  er = 4.2
+  via_array id=vth rows=2 cols=3 pitch=0.8 drill=0.3 pad=0.6
+  extrude id=ic_body w=4.0 h=4.0 height=1.2 offset_z=0.0 mat=emc
+  die_region id=ic_die w=1.2 h=1.0 t=0.2 power=0.8 W
+  require loop_area <= 12 mm2
+}

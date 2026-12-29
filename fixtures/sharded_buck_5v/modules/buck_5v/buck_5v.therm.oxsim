@@ -1,0 +1,7 @@
+#!aeda/2 u=100um
+aspect thermal for module.buck_5v.therm {
+  i_rms = 2.0 A
+  width = 1.0 mm
+  thickness = 0.035 mm
+  max_dt = 20.0
+}
