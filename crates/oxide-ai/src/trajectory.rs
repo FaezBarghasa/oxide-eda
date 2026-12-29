@@ -119,7 +119,23 @@ pub fn compact_jsonl_file(in_path: &Path, out_path: &Path) -> Result<CompactionS
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("create dir `{}`: {e}", parent.display()))?;
     }
-    let tmp_path = out_path.with_extension("jsonl.tmp");
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_name = format!(
+        ".{}.{}.{nonce}.tmp",
+        out_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("trajectories"),
+        std::process::id(),
+    );
+    let tmp_path = out_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .join(tmp_name);
     let tmp_file = std::fs::File::create(&tmp_path)
         .map_err(|e| format!("create temp trajectories `{}`: {e}", tmp_path.display()))?;
     {
@@ -131,6 +147,10 @@ pub fn compact_jsonl_file(in_path: &Path, out_path: &Path) -> Result<CompactionS
         writer
             .flush()
             .map_err(|e| format!("flush compacted trajectories: {e}"))?;
+        writer
+            .get_ref()
+            .sync_all()
+            .map_err(|e| format!("sync compacted trajectories: {e}"))?;
     }
     std::fs::rename(&tmp_path, out_path).map_err(|e| {
         format!(
@@ -305,5 +325,16 @@ mod tests {
         assert_eq!(fstats.output_records, 1);
         assert_eq!(fstats.squashed_edits, 1);
         let _ = std::fs::remove_dir_all(&dir);
+
+        // Cross-shard hash collision must NOT drop unrelated shard edits (F-03).
+        let a = sample("U1", "patch_param U1.w=1", "h0", "h1", false, true);
+        let mut b = sample("R1", "patch_param R1.w=2", "h0", "h1", false, true);
+        b.shard_path = "other.oxpcb".into();
+        let mut b_rev = sample("R1", "patch_param R1.w=0", "h1", "h0", false, true);
+        b_rev.shard_path = "other.oxpcb".into();
+        let (cross_compacted, cross_stats) = compact_trajectories_with_stats(&[a, b, b_rev]);
+        assert_eq!(cross_compacted.len(), 1);
+        assert_eq!(cross_compacted[0].shard_path, "buck.oxpcb");
+        assert_eq!(cross_stats.dropped_roundtrips, 1);
     }
 }

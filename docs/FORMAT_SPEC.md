@@ -88,11 +88,30 @@ Agents emit keyed deltas targeting the active Merkle root rather than rewriting 
 
 ---
 
-## 5. CLI Verification & Patch Loop
+## 5. CLI Verification, Sharding & Native AI-Training Harness
 
 ```bash
 oxide-cli aeda verify <file.aeda>
 oxide-cli aeda patch <file.aeda> --delta <delta.txt> [--actor agent] [--rationale "..."]
+
+# Sharded modular multiphysics workspace & git2 tracking (no MCP required)
+oxide-cli aeda index <project_dir>
+oxide-cli aeda query <project_dir> [--text <q>] [--aspect <kind>]
+oxide-cli aeda read <project_dir> <shard_rel_path> [--sid <SID>]
+oxide-cli aeda patch-param <project_dir> <shard_rel_path> --sid <SID> --key <k> --value <v> [--actor agent]
+oxide-cli aeda verify-project <project_dir> [--scope <shard_rel_path>]
+oxide-cli aeda shard <file> --out-dir <dir> [--threshold 80]
+oxide-cli aeda pack <module_dir> --out <file.oxmod>
+oxide-cli aeda git-status <project_dir>
+oxide-cli aeda git-diff <project_dir> <from_oid> <to_oid>
+oxide-cli aeda git-branch <project_dir> <name>
 ```
 
-Both commands expand `@M` modules, run the 5-layer schematic oracle (`oxide-erc::aeda_oracle`), 2.5D dirty-tile `i64` capsule DRC (`pcb-geom::dirty_tile_drc`), 6-equation analytical physics (`oxide-physics::analytical`), and `@S` SPICE/Tier-T4 check (`oxide-sim::aeda_spice`), emitting a single compact `VERDICT` line.
+### Declarative `aspect` Blocks & Modular Extensions (`oxide-aeda`)
+- Supports `aspect <kind> for <SID> { ... }` blocks alongside `#!aeda/2` pipe tables (`units.rs` SI dimensional analysis, `contracts.rs` Tier-A checks + `StackupContext` + Merkle-keyed `VerifyCache`, `expand.rs` `expand_parametric_primitives`, `index.rs` `.oxide/eda/index.json` Tier-0 index with populated `modules`, and `delta.rs` brace/comment-preserving `patch_param_literal_in_text`).
+- Legacy TOML assets (`assets/stock-library/footprints/*.oxfpt`, `assets/default.oxrul`) are detected cleanly via `AedaError::LegacyTomlFormat`.
+
+### Native In-Process RLVR Harness (`crates/oxide-ai`)
+- **`aeda_session::ShardSession`:** Path-confined shard access, `.oxmat` `StackupContext` binding, optimistic `expected_base_hash` concurrency, atomic `git2` commits via `LocalGitProjectAdapter`, and append-only `TrainingTrajectory` logging to `.oxide/eda/trajectories.jsonl`.
+- **`harness::OxideEnv`:** Zero-`fsync` in-memory rollout overlay (`shards_mem`), cached dynamic `ActionMask` (`matching_sid_prefixes` in O(log N + K), coupled `oneOf` JSON Schema, double-escaped standalone `root ::=` GBNF grammar), connectivity/contract/physical-bounds-gated `RewardVector` with free `token_budget`, Gymnasium `terminated`/`truncated` semantics with `seen_hashes` oscillation detection, and deterministic full-SHA-256 `merkle_hash`.
+- **`trajectory.rs`:** `compact_trajectories_with_stats`, shard-scoped interleaved cycle cancellation, GUI `move_entity` drag-burst coalescing, monotonic `filter_verified_improvements`, and crash-safe streaming `compact_jsonl_file` (`BufReader` + `BufWriter` + `sync_all` + unique temp rename).

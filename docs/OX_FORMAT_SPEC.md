@@ -1,10 +1,10 @@
-# Oxide EDA Canonical 15-File `.ox*` Format Specification (AEDA v2.0)
+# Oxide EDA Canonical 18-File `.ox*` Format Specification (AEDA v2.0)
 
-**Status:** Active (`S0.4` / `S4.1`) · **Header:** `#!aeda/2 kind=<ext> u=100um`
+**Status:** Active (`S0.4` / `S4.1` / `aspect` sharding) · **Header:** `#!aeda/2 kind=<ext> u=100um`
 
-All native Oxide EDA saves use exclusively the 15 plain-text, Git-diffable `.ox*` extensions below. Foreign formats (Altium `.PcbDoc`/`.SchDoc`/`.PrjPcb`, KiCad `.kicad_*`, Gerber X2, IPC-2581, ODB++, STEP) exist strictly at Import/Export boundaries.
+All native Oxide EDA saves use exclusively the 18 plain-text, Git-diffable `.ox*` extensions below (matching `crates/oxide-app/assets/icons/files/ox*.svg`). Foreign formats (Altium `.PcbDoc`/`.SchDoc`/`.PrjPcb`, S-expr libraries/rules, EasyEDA Std/Pro, Gerber X2, IPC-2581, ODB++, STEP) exist strictly at Import/Export boundaries.
 
-## 1. The 15 Native Extensions
+## 1. The 18 Native Extensions
 
 | # | Ext | Role | Primary Sections |
 | :-: | :--- | :--- | :--- |
@@ -18,11 +18,17 @@ All native Oxide EDA saves use exclusively the 15 plain-text, Git-diffable `.ox*
 | 8 | `.oxnet` | Compiled Netlist | Flat + hierarchical netlist, bus expansion, diff-pairs, xSignals, UUIDv5 IDs |
 | 9 | `.oxrul` | Design Rules | Constraint Manager v2 matrix (clearance, physical, electrical, Z-axis, query scopes) |
 | 10 | `.oxgbr` | Gerber / Fab Snapshot | Apertures, layers, drills, net-tagged copper for CAM verify & Gerber X2 export |
-| 11 | `.oxsim` | Electrical Sim | Inline `@S` SPICE macromodels, stimulus, `libngspice` config, `.meas` assertions |
-| 12 | `.oxthm` | Thermal Sim | Power dissipation, copper/via thermal conductivity, BCs, IPC-2152 assertions |
+| 11 | `.oxsim` | Multiphysics Sim | Inline `@S` SPICE macromodels, `*.spice.oxsim`, `*.therm.oxsim`, `*.em.oxsim` |
+| 12 | `.oxthm` | UI Theme | Reserved for editor UI themes (thermal sim lives in `*.therm.oxsim` & `.oxmat`) |
 | 13 | `.oxcam` | CAM / OutputJob | Panelization, v-score/mouse-bites, Gerber X2, IPC-2581 Rev C, ODB++, PnP, PDF |
 | 14 | `.oxtst` | Hardware Test | Testpoints, ICT/flying-probe coverage, electrical invariants, CI regression gates |
 | 15 | `.oxbom` | Bill of Materials | Multi-variant BOM, grouped MPNs, alternates, DNP/Fitted, lifecycle/cost |
+| 16 | `.oxmat` | Stackup & Materials | Z-stackup, copper thickness, `er`, `tan_d`, anisotropic thermal tensor (`k_xy`, `k_z`) |
+| 17 | `.oxmod` | Hardware Module | Tier-1 module interface (`iface`) + topology (`topo`): ports, budgets, sub-instances |
+| 18 | `.oxpkg` | Component Bundle | Content-addressed package bundle linking symbol/footprint/ratings/sim metadata |
+
+> **Coexistence with `.oxide/`:** `oxide-eda` stores its Tier-0 shard index, Merkle ledger, and AI-training trajectories under **`.oxide/eda/`** (`index.json`, `ledger.json`, `trajectories.jsonl`) so it never collides with `oxide-embed`'s top-level `.oxide/manifest.json` and `.oxide/ledger.json`.
+> **Git tracking (`git2`):** `LocalGitProjectAdapter::ensure_ox_tracking_files` configures LF endings for `*.ox*`, `.oxide/eda/*.json`, and `.oxide/eda/*.jsonl`, tracks source shards + `ledger.json` + `trajectories.jsonl`, and ignores the regenerable `.oxide/eda/index.json` cache.
 
 ## 2. Hierarchical Linked Sub-PCBs (`@SUBPCB`)
 

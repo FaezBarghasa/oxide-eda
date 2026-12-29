@@ -120,7 +120,7 @@ oxide/
 ├── README.md
 ├── LICENSE
 ├── crates/
-│   ├── oxide-aeda/                # AEDA v2.0 (#!aeda/2) canonical IR, SIMD parser, delta applier & ledger
+│   ├── oxide-aeda/                # AEDA v2.0 (#!aeda/2) + aspect IR, units, contracts/VerifyCache, Tier-0 index & ledger
 │   ├── oxide-app/                 # desktop application shell (apex)
 │   ├── oxide-types/               # shared domain types (foundation)
 │   ├── oxide-engine/              # command / patch / undo engine
@@ -130,7 +130,7 @@ oxide/
 │   ├── oxide-physics/             # Layer stackup, transmission lines, material physics
 │   ├── oxide-router/              # Interactive routing & topological autorouter (A*, Situs, Glossing)
 │   ├── oxide-compute/             # GPU-accelerated compute (wgpu WGSL & CPU Rayon for DRC, Thermal, FDTD, Congestion)
-│   ├── oxide-ai/                  # Signal AI copilot & LLM integration layer
+│   ├── oxide-ai/                  # Native AI harness (ShardSession, OxideEnv RLVR, ActionMask, trajectory compactor) & MCP
 │   ├── oxide-ml/                  # Embedded pure-Rust ONNX inference engine (tract-onnx, learned routing heuristics)
 │   ├── oxide-sim/                 # Native SPICE & transient/AC simulation engine
 │   ├── oxide-rf/                  # RF & Telecommunications S-parameters, modulations & eye diagrams
@@ -139,15 +139,15 @@ oxide/
 │   ├── oxide-proto/               # High-speed protocol analyzer models (PCIe, USB, DDR5, I2C, SPI, UART)
 │   ├── oxide-cli/                 # Headless Hardware-as-Code CI/CD runner and validator
 │   ├── oxide-cam-re/              # CAMtastic-grade Gerber/Excellon/ODB++/IPC-D-356 RE intake
-│   ├── oxide-altium-importer/     # Altium Designer .SchDoc/.PcbDoc/.IntLib importer
-│   ├── oxide-sexpr-importer/      # Clean-room S-expression format importer
+│   ├── oxide-altium-importer/     # Altium .PrjPcb/.SchDoc/.PcbDoc/.SchLib/.PcbLib/.IntLib importer
+│   ├── oxide-sexpr-importer/      # Clean-room S-expression importer (sch, pcb, lib_table, dru)
 │   ├── oxide-sketch/              # Newton-LM constraint solver + sketch schema
 │   ├── oxide-bake/                # sketch → footprint bake pipeline
 │   ├── oxide-output/              # PDF / netlist / BOM export (+ oxide-bom)
 │   ├── oxide-renderer/            # domain types → render primitives (+ oxide-gfx)
-│   ├── oxide-library/             # .snxlib library model (+ oxide-library-server)
+│   ├── oxide-library/             # .snxlib/.oxlib model, LocalGitProjectAdapter, ImportBundle & EasyEDA importer
 │   ├── oxide-widgets/             # reusable iced widgets
-│   ├── oxide-3d-model-importer/   # STEP / WRL importer
+│   ├── oxide-3d-model-importer/   # STEP / WRL / SolidBoxDescriptor → GLB cache importer
 │   ├── oxide-skills/              # verification examples & skill harness
 │   ├── pcb-geom/                  # pure 2D/3D PCB geometry, clearance, & routing kernels
 │   └── chrome-catalog/            # UI component catalog testbed

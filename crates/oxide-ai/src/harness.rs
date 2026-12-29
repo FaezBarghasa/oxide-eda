@@ -908,6 +908,10 @@ mod tests {
         assert!(gbnf.contains("module.buck.sw"));
         assert!(!gbnf.contains("module.ghost"));
         assert_eq!(escape_gbnf_literal("a\\b\"c\nd"), "a\\\\b\\\"c\\nd");
+        assert_eq!(
+            escape_json_in_gbnf("a\\b\"c\nd"),
+            "a\\\\\\\\b\\\\\\\"c\\\\nd"
+        );
         let schema = mask.to_json_schema();
         assert_eq!(schema["additionalProperties"], serde_json::json!(false));
         assert!(schema["oneOf"].as_array().is_some_and(|a| !a.is_empty()));
