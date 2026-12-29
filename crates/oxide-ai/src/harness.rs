@@ -861,7 +861,10 @@ mod tests {
 
         // Dynamic SID prefix masking + GBNF + JSON Schema exports.
         let mask = env.valid_action_mask();
-        assert_eq!(mask.matching_sid_prefixes("module.buck.s"), vec!["module.buck.sw"]);
+        assert_eq!(
+            mask.matching_sid_prefixes("module.buck.s"),
+            vec!["module.buck.sw"]
+        );
         assert!(mask.matching_sid_prefixes("module.ghost").is_empty());
         let gbnf = mask.to_gbnf_grammar();
         assert!(gbnf.contains("\"module.buck.sw\""));
