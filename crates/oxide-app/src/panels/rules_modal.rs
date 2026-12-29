@@ -13,17 +13,18 @@ use crate::panels::PanelMsg;
 pub const RULES_MODAL_WIDTH: f32 = 1040.0;
 pub const RULES_MODAL_HEIGHT: f32 = 680.0;
 
-const CATEGORIES: &[&str] = &[
-    "Electrical",
-    "Routing",
-    "High Speed",
-    "Manufacturing",
-    "Plane",
-    "Placement",
-    "Testpoint",
-    "Mask",
-    "SMT",
-    "Signal Integrity",
+const CATEGORIES: &[(Option<RuleCategory>, &str)] = &[
+    (None, "All Rules"),
+    (Some(RuleCategory::Electrical), "Electrical"),
+    (Some(RuleCategory::Routing), "Routing"),
+    (Some(RuleCategory::HighSpeed), "High Speed"),
+    (Some(RuleCategory::Manufacturing), "Manufacturing"),
+    (Some(RuleCategory::Plane), "Plane"),
+    (Some(RuleCategory::Placement), "Placement"),
+    (Some(RuleCategory::Testpoint), "Testpoint"),
+    (Some(RuleCategory::Mask), "Mask"),
+    (Some(RuleCategory::Smt), "SMT"),
+    (Some(RuleCategory::SignalIntegrity), "Signal Integrity"),
 ];
 
 fn category_label(cat: RuleCategory) -> &'static str {
@@ -112,7 +113,11 @@ pub fn default_design_rules() -> Vec<DesignRule> {
 }
 
 /// Renders the centered `1040×680` Altium-style Rules Matrix modal backed by live [`DesignRule`]s.
-pub fn view_rules_modal<'a>(tokens: &ThemeTokens, rules: &[DesignRule]) -> Element<'a, Message> {
+pub fn view_rules_modal<'a>(
+    tokens: &ThemeTokens,
+    rules: &[DesignRule],
+    selected_category: Option<RuleCategory>,
+) -> Element<'a, Message> {
     let bg = crate::styles::ti(tokens.bg);
     let panel_bg = crate::styles::ti(tokens.panel_bg);
     let border = crate::styles::ti(tokens.border);
@@ -185,38 +190,45 @@ pub fn view_rules_modal<'a>(tokens: &ThemeTokens, rules: &[DesignRule]) -> Eleme
         ..Default::default()
     });
 
-    // Left 10-category Altium tree.
+    // Left interactive category filter tree (`All` + 10 Altium categories).
     let mut tree = Column::new().spacing(2).padding(8);
     tree = tree.push(text("Design Rules").size(11).color(muted_c));
-    for (idx, cat) in CATEGORIES.iter().enumerate() {
-        let is_first = idx == 0;
+    for &(cat, label) in CATEGORIES {
+        let is_selected = selected_category == cat;
         tree = tree.push(
-            container(
-                text(*cat)
+            button(
+                text(label)
                     .size(11)
-                    .color(if is_first { accent_c } else { text_c }),
+                    .color(if is_selected { accent_c } else { text_c }),
             )
             .width(Length::Fill)
             .padding([5, 8])
-            .style(move |_: &iced::Theme| container::Style {
-                background: if is_first {
-                    Some(Background::Color(Color {
-                        a: 0.22,
-                        ..accent_c
-                    }))
-                } else {
-                    None
-                },
-                border: Border {
-                    color: if is_first {
-                        accent_c
+            .on_press(Message::Overlay(OverlayMsg::RulesModalSelectCategory(cat)))
+            .style(move |_: &iced::Theme, status: button::Status| {
+                let hovered = matches!(status, button::Status::Hovered);
+                button::Style {
+                    background: if is_selected {
+                        Some(Background::Color(Color {
+                            a: 0.22,
+                            ..accent_c
+                        }))
+                    } else if hovered {
+                        Some(Background::Color(hover_bg))
                     } else {
-                        Color::TRANSPARENT
+                        None
                     },
-                    width: if is_first { 1.0 } else { 0.0 },
-                    radius: 2.0.into(),
-                },
-                ..Default::default()
+                    text_color: if is_selected { accent_c } else { text_c },
+                    border: Border {
+                        color: if is_selected {
+                            accent_c
+                        } else {
+                            Color::TRANSPARENT
+                        },
+                        width: if is_selected { 1.0 } else { 0.0 },
+                        radius: 2.0.into(),
+                    },
+                    ..Default::default()
+                }
             }),
         );
     }
@@ -270,13 +282,108 @@ pub fn view_rules_modal<'a>(tokens: &ThemeTokens, rules: &[DesignRule]) -> Eleme
         }),
     );
 
-    for (i, r) in rules.iter().enumerate() {
+    let mut visible_idx = 0usize;
+    for (orig_idx, r) in rules.iter().enumerate() {
+        if let Some(filter) = selected_category
+            && r.category != filter
+        {
+            continue;
+        }
         let cell = |val: String, w: f32, c: Color| {
             container(text(val).size(11).color(c))
                 .width(Length::Fixed(w))
                 .padding([7, 8])
         };
-        let zebra = if i % 2 == 0 { bg } else { panel_bg };
+        let value_editor = container(
+            row![
+                button(text("−").size(11).color(text_c))
+                    .padding([1, 5])
+                    .on_press(Message::Overlay(OverlayMsg::RulesModalStepValue {
+                        index: orig_idx,
+                        delta_mm: -0.025,
+                    }))
+                    .style(
+                        move |_: &iced::Theme, status: button::Status| button::Style {
+                            background: Some(Background::Color(
+                                if matches!(status, button::Status::Hovered) {
+                                    hover_bg
+                                } else {
+                                    panel_bg
+                                }
+                            )),
+                            text_color: text_c,
+                            border: Border {
+                                color: border,
+                                width: 1.0,
+                                radius: 2.0.into(),
+                            },
+                            ..Default::default()
+                        }
+                    ),
+                text(format!("{:.3} mm", r.min_value_mm))
+                    .size(11)
+                    .color(accent_c),
+                button(text("+").size(11).color(text_c))
+                    .padding([1, 5])
+                    .on_press(Message::Overlay(OverlayMsg::RulesModalStepValue {
+                        index: orig_idx,
+                        delta_mm: 0.025,
+                    }))
+                    .style(
+                        move |_: &iced::Theme, status: button::Status| button::Style {
+                            background: Some(Background::Color(
+                                if matches!(status, button::Status::Hovered) {
+                                    hover_bg
+                                } else {
+                                    panel_bg
+                                }
+                            )),
+                            text_color: text_c,
+                            border: Border {
+                                color: border,
+                                width: 1.0,
+                                radius: 2.0.into(),
+                            },
+                            ..Default::default()
+                        }
+                    ),
+            ]
+            .spacing(6)
+            .align_y(Alignment::Center),
+        )
+        .width(Length::Fixed(160.0))
+        .padding([4, 8]);
+        let toggle = container(
+            button(
+                text(if r.enabled { "✓" } else { "—" })
+                    .size(11)
+                    .color(if r.enabled { accent_c } else { muted_c }),
+            )
+            .padding([2, 6])
+            .on_press(Message::Overlay(OverlayMsg::RulesModalToggleEnabled(
+                orig_idx,
+            )))
+            .style(
+                move |_: &iced::Theme, status: button::Status| button::Style {
+                    background: if matches!(status, button::Status::Hovered) {
+                        Some(Background::Color(hover_bg))
+                    } else {
+                        None
+                    },
+                    text_color: text_c,
+                    border: Border {
+                        color: border,
+                        width: 1.0,
+                        radius: 2.0.into(),
+                    },
+                    ..Default::default()
+                },
+            ),
+        )
+        .width(Length::Fixed(42.0))
+        .padding([4, 4]);
+        let zebra = if visible_idx % 2 == 0 { bg } else { panel_bg };
+        visible_idx += 1;
         table = table.push(
             container(
                 row![
@@ -284,12 +391,8 @@ pub fn view_rules_modal<'a>(tokens: &ThemeTokens, rules: &[DesignRule]) -> Eleme
                     cell(r.name.clone(), 160.0, text_c),
                     cell(r.scope_query.clone(), 140.0, muted_c),
                     cell(format!("Priority {}", r.priority), 160.0, text_c),
-                    cell(format!("{:.3} mm", r.min_value_mm), 160.0, accent_c),
-                    cell(
-                        (if r.enabled { "✓" } else { "—" }).to_string(),
-                        42.0,
-                        text_c
-                    ),
+                    value_editor,
+                    toggle,
                 ]
                 .align_y(Alignment::Center),
             )
