@@ -6,6 +6,7 @@ use crate::vrml::parser::VrmlMesh;
 /// Resolved analytic curve geometry for `CIRCLE` / `ELLIPSE` edge
 /// curves (P4): arc endpoints are sampled along these instead of
 /// connecting edge vertices with a single straight chord.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 enum ResolvedCurve {
     Circle {

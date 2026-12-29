@@ -12,65 +12,49 @@ use binary::{
     parse_binary_vias,
 };
 
-/// Import an Altium `.PcbDoc` file from raw binary bytes.
+/// Import an Altium `.PcbDoc` file from raw binary (CFB/OLE) or ASCII Protel v5.00 pipe-record bytes.
 pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> {
+    if bytes.starts_with(b"|RECORD=") || bytes.starts_with(b"|HEADER=") {
+        let text = String::from_utf8_lossy(bytes);
+        let records: Vec<AltiumRecord> = text
+            .lines()
+            .filter_map(|line| {
+                let trimmed = line.trim();
+                if trimmed.starts_with('|') {
+                    Some(AltiumRecord::from_pipe_str(trimmed))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let mut board = default_altium_board();
+        parse_board_metadata(&records, &mut board)?;
+        parse_polygons(&records, &mut board);
+        parse_all_pcb_records(&records, &mut board);
+        if board.outline.is_empty() {
+            for rec in &records {
+                if rec.get("KIND") == Some("Protel_Advanced_PCB") || rec.get("VX0").is_some() {
+                    let mut pts = Vec::new();
+                    let mut idx = 0usize;
+                    while let (Some(x), Some(y)) = (
+                        rec.get_coord_mm(&format!("VX{idx}")),
+                        rec.get_coord_mm(&format!("VY{idx}")),
+                    ) {
+                        pts.push(Point::new(x, y));
+                        idx += 1;
+                    }
+                    if pts.len() >= 3 && rec.get("POLYGONTYPE").is_none() {
+                        board.outline = pts;
+                        break;
+                    }
+                }
+            }
+        }
+        return Ok(board);
+    }
+
     let cfb = CfbContainer::parse(bytes)?;
-    let mut board = PcbBoard {
-        uuid: Uuid::now_v7(),
-        version: 1,
-        generator: "Oxide Altium Importer".to_string(),
-        thickness: 1.6,
-        outline: Vec::new(),
-        layers: vec![
-            LayerDef {
-                id: 0,
-                name: "Top Layer".to_string(),
-                layer_type: "signal".to_string(),
-            },
-            LayerDef {
-                id: 1,
-                name: "Bottom Layer".to_string(),
-                layer_type: "signal".to_string(),
-            },
-            LayerDef {
-                id: 2,
-                name: "Top Solder".to_string(),
-                layer_type: "mask".to_string(),
-            },
-            LayerDef {
-                id: 3,
-                name: "Bottom Solder".to_string(),
-                layer_type: "mask".to_string(),
-            },
-            LayerDef {
-                id: 4,
-                name: "Top Overlay".to_string(),
-                layer_type: "silkscreen".to_string(),
-            },
-            LayerDef {
-                id: 5,
-                name: "Bottom Overlay".to_string(),
-                layer_type: "silkscreen".to_string(),
-            },
-        ],
-        setup: None,
-        nets: Vec::new(),
-        footprints: Vec::new(),
-        segments: Vec::new(),
-        vias: Vec::new(),
-        zones: Vec::new(),
-        graphics: Vec::new(),
-        texts: Vec::new(),
-        // Flex import (substacks + fab notes) is a later slice — the
-        // spine-board import path carries neither today.
-        flex_substacks: Vec::new(),
-        flex_notes: Vec::new(),
-        rooms: Vec::new(),
-        xsignals: Vec::new(),
-        pad_via_templates: Vec::new(),
-        unions: Vec::new(),
-        board_insight: oxide_types::pcb::BoardInsightSettings::default(),
-    };
+    let mut board = default_altium_board();
 
     // 1. Process Board stream if available (outline, layers, nets)
     if let Ok(board_data) = cfb
@@ -197,6 +181,63 @@ pub fn import_pcbdoc_bytes(bytes: &[u8]) -> Result<PcbBoard, AltiumImportError> 
     }
 
     Ok(board)
+}
+
+fn default_altium_board() -> PcbBoard {
+    PcbBoard {
+        uuid: Uuid::now_v7(),
+        version: 1,
+        generator: "Oxide Altium Importer".to_string(),
+        thickness: 1.6,
+        outline: Vec::new(),
+        layers: vec![
+            LayerDef {
+                id: 0,
+                name: "Top Layer".to_string(),
+                layer_type: "signal".to_string(),
+            },
+            LayerDef {
+                id: 1,
+                name: "Bottom Layer".to_string(),
+                layer_type: "signal".to_string(),
+            },
+            LayerDef {
+                id: 2,
+                name: "Top Solder".to_string(),
+                layer_type: "mask".to_string(),
+            },
+            LayerDef {
+                id: 3,
+                name: "Bottom Solder".to_string(),
+                layer_type: "mask".to_string(),
+            },
+            LayerDef {
+                id: 4,
+                name: "Top Overlay".to_string(),
+                layer_type: "silkscreen".to_string(),
+            },
+            LayerDef {
+                id: 5,
+                name: "Bottom Overlay".to_string(),
+                layer_type: "silkscreen".to_string(),
+            },
+        ],
+        setup: None,
+        nets: Vec::new(),
+        footprints: Vec::new(),
+        segments: Vec::new(),
+        vias: Vec::new(),
+        zones: Vec::new(),
+        graphics: Vec::new(),
+        texts: Vec::new(),
+        flex_substacks: Vec::new(),
+        flex_notes: Vec::new(),
+        rooms: Vec::new(),
+        xsignals: Vec::new(),
+        pad_via_templates: Vec::new(),
+        unions: Vec::new(),
+        board_insight: oxide_types::pcb::BoardInsightSettings::default(),
+    }
 }
 
 fn parse_board_metadata(
