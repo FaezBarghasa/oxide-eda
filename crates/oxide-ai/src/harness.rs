@@ -362,9 +362,10 @@ impl OxideEnv {
         let (total, physics_bonus, contracts_passed) = if error_kind
             == Some(ErrorKind::InvalidAction)
             || error_kind == Some(ErrorKind::SyntaxError)
+            || !connectivity_preserved
+            || !tier_a_ok
+            || !contracts_kept
         {
-            (-1.0, 0.0, 0)
-        } else if !connectivity_preserved || !tier_a_ok || !contracts_kept {
             (-1.0, 0.0, 0)
         } else if error_count == 0 && contracts_evaluated > 0 {
             let bonus = 1.0;
