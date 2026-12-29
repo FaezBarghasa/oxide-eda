@@ -9298,6 +9298,7 @@ name = "oxide-output"
 version = "1.5.0"
 dependencies = [
  "chrono",
+ "oxide-3d-model-importer",
  "oxide-bom",
  "oxide-erc",
  "oxide-rules",
