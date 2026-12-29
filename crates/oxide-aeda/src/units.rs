@@ -502,32 +502,13 @@ pub struct UnitDiagnostic {
     pub message: String,
 }
 
-/// Verify dimensional compatibility of quantities in binary comparison/additive
-/// expressions across all `AspectBlock`s in `doc` (`< 2 ms`).
+/// Verify dimensional compatibility of quantities in binary additive/multiplicative
+/// expressions across all `AspectBlock`s and `InvariantRule`s in `doc` (`< 2 ms`).
 pub fn check_dimensions(doc: &AedaDocument) -> Vec<UnitDiagnostic> {
     let mut diags = Vec::new();
     for aspect in &doc.aspects {
         for (key, val) in &aspect.params {
-            // Check simple additive `a + b` or `a - b` expressions with explicit units.
-            for sep in [" + ", " - "] {
-                if let Some((lhs, rhs)) = val.split_once(sep)
-                    && let (Ok(lq), Ok(rq)) = (parse_quantity(lhs), parse_quantity(rhs))
-                    && !lq.unit.dimension().is_compatible(rq.unit.dimension())
-                {
-                    diags.push(UnitDiagnostic {
-                        sid: aspect.target.0.clone(),
-                        key: key.clone(),
-                        message: format!(
-                            "cannot combine `{}` ({:?}) with `{}` ({:?})",
-                            lhs.trim(),
-                            lq.unit.dimension(),
-                            rhs.trim(),
-                            rq.unit.dimension()
-                        ),
-                    });
-                }
-            }
-            // Validate interval & tolerance syntax/compatibility if literal parses as bracketed/tol.
+            check_expr_dims(&aspect.target.0, key, val, &mut diags);
             if (val.starts_with('[') || val.contains("+-"))
                 && let Err(err) = parse_quantity(val)
             {
@@ -538,8 +519,58 @@ pub fn check_dimensions(doc: &AedaDocument) -> Vec<UnitDiagnostic> {
                 });
             }
         }
+        for rule in &aspect.rules {
+            check_expr_dims(&aspect.target.0, rule.op.as_str(), &rule.expr, &mut diags);
+        }
     }
     diags
+}
+
+fn check_expr_dims(sid: &str, key: &str, expr: &str, diags: &mut Vec<UnitDiagnostic>) {
+    // Strip trailing inline comment before scanning operators.
+    let clean = expr
+        .split('#')
+        .next()
+        .unwrap_or(expr)
+        .split("//")
+        .next()
+        .unwrap_or(expr)
+        .trim();
+    if clean.is_empty() || clean.starts_with('[') || clean.contains("+-") {
+        return;
+    }
+    // Check additive/subtractive pairs even without surrounding spaces (e.g. `10mm+5V`).
+    if let Some((lhs, rhs)) = split_additive(clean)
+        && let (Ok(lq), Ok(rq)) = (parse_quantity(lhs), parse_quantity(rhs))
+        && !lq.unit.dimension().is_compatible(rq.unit.dimension())
+    {
+        diags.push(UnitDiagnostic {
+            sid: sid.to_string(),
+            key: key.to_string(),
+            message: format!(
+                "cannot combine `{}` ({:?}) with `{}` ({:?})",
+                lhs.trim(),
+                lq.unit.dimension(),
+                rhs.trim(),
+                rq.unit.dimension()
+            ),
+        });
+    }
+}
+
+fn split_additive(expr: &str) -> Option<(&str, &str)> {
+    let bytes = expr.as_bytes();
+    for i in 1..bytes.len() {
+        let b = bytes[i];
+        if (b == b'+' || b == b'-') && bytes[i - 1] != b'(' && bytes[i - 1] != b'e' && bytes[i - 1] != b'E' {
+            let lhs = expr[..i].trim();
+            let rhs = expr[i + 1..].trim();
+            if !lhs.is_empty() && !rhs.is_empty() {
+                return Some((lhs, rhs));
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

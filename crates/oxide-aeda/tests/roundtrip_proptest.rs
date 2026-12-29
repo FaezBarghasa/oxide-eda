@@ -412,3 +412,79 @@ fn sharded_index_cold_and_incremental_update() {
         .expect("incremental update");
     assert_ne!(idx.root_hash, old_root);
 }
+
+#[test]
+fn literal_patch_preserves_inline_comments_and_nested_braces() {
+    let src = "\
+#!aeda/2 u=100um
+aspect pcb for module.buck.sw {
+  meta {
+    note = keep
+  }
+  width = 0.20 mm # switching node
+}
+";
+    let patched = patch_param_literal_in_text(src, "module.buck.sw", "width", "0.45 mm")
+        .expect("patch with nested braces and comment");
+    assert!(patched.contains("width = 0.45 mm # switching node"));
+    assert!(patched.contains("note = keep"));
+}
+
+#[test]
+fn units_catch_compact_mismatch_without_spaces() {
+    let mut doc = AedaDocument::default();
+    doc.aspects.push(AspectBlock {
+        kind: AspectKind::Contracts,
+        target: Sid("module.bad.units".into()),
+        params: [("bad".into(), "10mm+5V".into())].into_iter().collect(),
+        geometry: Vec::new(),
+        rules: Vec::new(),
+        body_lines: Vec::new(),
+        span: Default::default(),
+    });
+    let diags = check_tier_a(&doc, "bad.oxrul");
+    assert!(diags.iter().any(|d| d.contract == "dimensional_units"));
+}
+
+#[test]
+fn tier0_index_populates_modules_from_interface_aspects() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixture_dir = manifest_dir
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("fixtures/sharded_buck_5v");
+    let (idx, _ledger) = Tier0Index::build_cold(&fixture_dir).expect("cold index fixture");
+    assert_eq!(idx.modules.len(), 1);
+    assert_eq!(idx.modules[0].sid, "module.buck_5v");
+    assert!(idx.modules[0].ports.contains(&"VIN".to_string()));
+    assert!(idx.modules[0].shard_paths.len() >= 3);
+}
+
+proptest! {
+    #[test]
+    fn aspect_quantity_param_roundtrip(
+        val in 1u32..500u32,
+        sid_suffix in "[a-z][a-z0-9_]{1,8}",
+    ) {
+        let mut doc = AedaDocument::default();
+        let sid = format!("module.{sid_suffix}.sw");
+        let w = format!("{val} um");
+        doc.aspects.push(AspectBlock {
+            kind: AspectKind::PcbGeometry,
+            target: Sid(sid.clone()),
+            params: [("width".into(), w.clone())].into_iter().collect(),
+            geometry: Vec::new(),
+            rules: Vec::new(),
+            body_lines: Vec::new(),
+            span: Default::default(),
+        });
+        canonicalize(&mut doc);
+        let text = emit_aeda(&doc);
+        let parsed = parse_aeda_bytes(text.as_bytes()).unwrap();
+        prop_assert_eq!(parsed.aspects.len(), 1);
+        prop_assert_eq!(&parsed.aspects[0].target.0, &sid);
+        prop_assert_eq!(parsed.aspects[0].params.get("width"), Some(&w));
+    }
+}

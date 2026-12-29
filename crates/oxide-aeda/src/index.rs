@@ -80,6 +80,7 @@ impl Tier0Index {
         }
 
         recompute_root_hash(&mut index);
+        rebuild_modules(&mut index, project_dir);
         Ok((index, ledger))
     }
 
@@ -97,10 +98,12 @@ impl Tier0Index {
             ledger.shard_hashes.remove(rel_path);
             ledger.sid_edges.remove(rel_path);
             recompute_root_hash(self);
+            rebuild_modules(self, project_dir);
             return Ok(());
         }
         index_single_shard(project_dir, &abs, rel_path, self, ledger)?;
         recompute_root_hash(self);
+        rebuild_modules(self, project_dir);
         Ok(())
     }
 
@@ -254,4 +257,59 @@ fn recompute_root_hash(index: &mut Tier0Index) {
         buf.push('\n');
     }
     index.root_hash = full_sha256_hex(buf.as_bytes())[..8].to_string();
+}
+
+/// Populate `index.modules` from `AspectKind::Interface` blocks and sibling shards (F-08).
+fn rebuild_modules(index: &mut Tier0Index, project_dir: &Path) {
+    let mut modules = Vec::new();
+    for (rel, entry) in &index.shards {
+        if entry.kind != Some(AspectKind::Interface) {
+            continue;
+        }
+        let abs = project_dir.join(rel);
+        let Ok(bytes) = std::fs::read(&abs) else {
+            continue;
+        };
+        let Ok(doc) = parse_aeda_bytes(&bytes) else {
+            continue;
+        };
+        let parent_dir = Path::new(rel)
+            .parent()
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        for a in doc.aspects.iter().filter(|a| a.kind == AspectKind::Interface) {
+            if !a.target.0.starts_with("module.") {
+                continue;
+            }
+            let ports = a
+                .params
+                .get("ports")
+                .map(|p| {
+                    p.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let shard_paths: Vec<String> = index
+                .shards
+                .keys()
+                .filter(|k| {
+                    if parent_dir.is_empty() {
+                        true
+                    } else {
+                        k.starts_with(&format!("{parent_dir}/"))
+                    }
+                })
+                .cloned()
+                .collect();
+            modules.push(ModuleIndexEntry {
+                sid: a.target.0.clone(),
+                ports,
+                shard_paths,
+            });
+        }
+    }
+    modules.sort_by(|a, b| a.sid.cmp(&b.sid));
+    index.modules = modules;
 }

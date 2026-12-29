@@ -445,7 +445,7 @@ pub fn apply_shard_delta(doc: &mut AedaDocument, delta: &ShardDelta) -> Result<S
 }
 
 /// Patch a single `key = value` literal inside raw shard text in-place, preserving
-/// surrounding comments, blank lines, and formatting.
+/// surrounding comments, inline trailing comments, blank lines, and nested braces.
 pub fn patch_param_literal_in_text(
     source: &str,
     target_sid: &str,
@@ -453,33 +453,54 @@ pub fn patch_param_literal_in_text(
     new_value: &str,
 ) -> Result<String, AedaError> {
     let mut in_target = false;
+    let mut brace_depth: usize = 0;
     let mut out = String::with_capacity(source.len() + new_value.len());
     let mut replaced = false;
 
     for segment in source.split_inclusive('\n') {
         let trimmed = segment.trim();
-        if let Some(rest) = trimmed.strip_prefix("aspect ")
-            && let Some((_, sid_part)) = rest.split_once(" for ")
-        {
-            let sid = sid_part.trim().trim_end_matches('{').trim();
-            in_target = sid == target_sid;
-        } else if in_target && trimmed == "}" {
-            in_target = false;
+        if !in_target {
+            if let Some(rest) = trimmed.strip_prefix("aspect ")
+                && let Some((_, sid_part)) = rest.split_once(" for ")
+            {
+                let sid = sid_part.trim().trim_end_matches('{').trim();
+                if sid == target_sid {
+                    in_target = true;
+                    brace_depth = 1;
+                }
+            }
+            out.push_str(segment);
+            continue;
         }
 
-        if in_target
+        // Only match top-level `key = value` assignments within the target aspect.
+        if brace_depth == 1
             && !replaced
-            && let Some((lhs, _)) = trimmed.split_once('=')
+            && let Some((lhs, rhs)) = trimmed.split_once('=')
             && lhs.trim() == key
+            && !lhs.trim().contains(' ')
         {
             let indent_len = segment.len() - segment.trim_start().len();
             let indent = &segment[..indent_len];
             let newline = if segment.ends_with('\n') { "\n" } else { "" };
-            out.push_str(&format!("{indent}{key} = {new_value}{newline}"));
+            let trailing_comment = extract_inline_comment(rhs);
+            if trailing_comment.is_empty() {
+                out.push_str(&format!("{indent}{key} = {new_value}{newline}"));
+            } else {
+                out.push_str(&format!(
+                    "{indent}{key} = {new_value} {trailing_comment}{newline}"
+                ));
+            }
             replaced = true;
             continue;
         }
 
+        let opens = trimmed.bytes().filter(|&b| b == b'{').count();
+        let closes = trimmed.bytes().filter(|&b| b == b'}').count();
+        brace_depth = brace_depth.saturating_add(opens).saturating_sub(closes);
+        if brace_depth == 0 {
+            in_target = false;
+        }
         out.push_str(segment);
     }
 
@@ -489,4 +510,13 @@ pub fn patch_param_literal_in_text(
         )));
     }
     Ok(out)
+}
+
+fn extract_inline_comment(rhs: &str) -> &str {
+    for marker in ["#", "//"] {
+        if let Some(pos) = rhs.find(marker) {
+            return rhs[pos..].trim_end();
+        }
+    }
+    ""
 }

@@ -24,7 +24,9 @@ pub use canonical::{
 };
 pub use contracts::{
     ContractDiagnostic, DiagnosticSeverity, ExtractedImpedanceQuery, ExtractedThermalQuery,
-    RepairHint, check_tier_a, extract_impedance_queries, extract_thermal_queries,
+    RepairHint, StackupContext, check_tier_a, extract_impedance_queries,
+    extract_impedance_queries_with_stackup, extract_thermal_queries,
+    extract_thermal_queries_with_stackup,
 };
 pub use delta::{
     DeltaBatch, DeltaOp, ShardDelta, ShardDeltaOp, apply_delta_batch, apply_shard_delta,

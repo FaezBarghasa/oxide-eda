@@ -158,10 +158,57 @@ pub fn check_tier_a(doc: &AedaDocument, source_file: &str) -> Vec<ContractDiagno
     diags
 }
 
+/// Cross-shard stackup defaults resolved from the project's `.oxmat` shard (F-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StackupContext {
+    pub source_file: String,
+    pub prepreg_height_mm: Option<f64>,
+    pub copper_outer_mm: Option<f64>,
+    pub er: Option<f64>,
+    pub k_xy: Option<f64>,
+    pub k_z: Option<f64>,
+}
+
+impl StackupContext {
+    /// Extract a [`StackupContext`] from any `AspectKind::Stackup` block in `doc`.
+    pub fn from_document(doc: &AedaDocument, source_file: &str) -> Option<Self> {
+        let a = doc
+            .aspects
+            .iter()
+            .find(|a| a.kind == AspectKind::Stackup)?;
+        Some(Self {
+            source_file: source_file.to_string(),
+            prepreg_height_mm: a
+                .params
+                .get("prepreg_height")
+                .or_else(|| a.params.get("height"))
+                .and_then(|v| parse_length_mm(v)),
+            copper_outer_mm: a
+                .params
+                .get("copper_outer")
+                .or_else(|| a.params.get("thickness"))
+                .and_then(|v| parse_length_mm(v)),
+            er: a.params.get("er").and_then(|v| parse_leading_f64(v)),
+            k_xy: a.params.get("k_xy").and_then(|v| parse_leading_f64(v)),
+            k_z: a.params.get("k_z").and_then(|v| parse_leading_f64(v)),
+        })
+    }
+}
+
 /// Extract Tier-B microstrip impedance queries declared via `target_z0` params.
+/// Inherits missing `height`, `thickness`, and `er` from `stackup` (`.oxmat`) when available.
 pub fn extract_impedance_queries(
     doc: &AedaDocument,
     source_file: &str,
+) -> Vec<ExtractedImpedanceQuery> {
+    extract_impedance_queries_with_stackup(doc, source_file, None)
+}
+
+/// Stackup-aware variant of [`extract_impedance_queries`] (resolves `.oxmat` tensors).
+pub fn extract_impedance_queries_with_stackup(
+    doc: &AedaDocument,
+    source_file: &str,
+    stackup: Option<&StackupContext>,
 ) -> Vec<ExtractedImpedanceQuery> {
     let mut out = Vec::new();
     for a in &doc.aspects {
@@ -185,16 +232,19 @@ pub fn extract_impedance_queries(
                     .params
                     .get("height")
                     .and_then(|v| parse_length_mm(v))
+                    .or_else(|| stackup.and_then(|s| s.prepreg_height_mm))
                     .unwrap_or(0.11),
                 thickness_mm: a
                     .params
                     .get("thickness")
                     .and_then(|v| parse_length_mm(v))
+                    .or_else(|| stackup.and_then(|s| s.copper_outer_mm))
                     .unwrap_or(0.035),
                 er: a
                     .params
                     .get("er")
                     .and_then(|v| parse_leading_f64(v))
+                    .or_else(|| stackup.and_then(|s| s.er))
                     .unwrap_or(4.2),
                 target_z0_ohm,
                 tolerance_pct: a
@@ -212,6 +262,15 @@ pub fn extract_impedance_queries(
 pub fn extract_thermal_queries(
     doc: &AedaDocument,
     source_file: &str,
+) -> Vec<ExtractedThermalQuery> {
+    extract_thermal_queries_with_stackup(doc, source_file, None)
+}
+
+/// Stackup-aware variant of [`extract_thermal_queries`] (resolves `.oxmat` copper thickness).
+pub fn extract_thermal_queries_with_stackup(
+    doc: &AedaDocument,
+    source_file: &str,
+    stackup: Option<&StackupContext>,
 ) -> Vec<ExtractedThermalQuery> {
     let mut out = Vec::new();
     for a in &doc.aspects {
@@ -231,6 +290,7 @@ pub fn extract_thermal_queries(
                     .params
                     .get("thickness")
                     .and_then(|v| parse_length_mm(v))
+                    .or_else(|| stackup.and_then(|s| s.copper_outer_mm))
                     .unwrap_or(0.035),
                 max_temp_rise_c: a
                     .params

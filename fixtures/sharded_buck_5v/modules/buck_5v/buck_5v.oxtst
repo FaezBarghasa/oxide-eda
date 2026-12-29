@@ -1,0 +1,5 @@
+#!aeda/2 u=100um
+aspect test for module.buck_5v.tests {
+  ensure vout_ripple <= 50 mV
+  ensure tj_max <= 105 degC
+}

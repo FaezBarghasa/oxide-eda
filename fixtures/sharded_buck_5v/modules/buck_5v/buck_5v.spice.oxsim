@@ -1,0 +1,8 @@
+#!aeda/2 u=100um
+aspect spice for module.buck_5v.spice {
+  subckt = TPS54302_SW
+  vin = 12 V
+  vout = 5 V
+  fsw = 400 kHz
+  inductance = 10 uH
+}

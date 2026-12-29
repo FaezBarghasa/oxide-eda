@@ -174,7 +174,7 @@ pub struct SolidBoxDescriptor {
     pub w_mm: f64,
     pub h_mm: f64,
     pub height_mm: f64,
-    pub color: [f32; 3],
+    pub color: [f32; 4],
 }
 
 /// Convert parametric 3D box/extrusion solids into watertight [`VrmlMesh`] volumes
