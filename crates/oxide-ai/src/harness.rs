@@ -44,6 +44,9 @@ pub struct ActionMask {
     pub valid_shards: Vec<String>,
     pub valid_sids: BTreeMap<String, Vec<String>>,
     pub valid_keys: BTreeMap<String, Vec<String>>,
+    /// Pre-sorted deduplicated SID list for O(log N + K) prefix masking (F-06).
+    #[serde(default)]
+    pub sorted_sids: Vec<String>,
 }
 
 impl ActionMask {
@@ -63,78 +66,97 @@ impl ActionMask {
             .is_some_and(|list| list.iter().any(|k| k == key))
     }
 
-    /// Return all valid SIDs matching a partial decoded prefix (trie-style token masking).
+    /// Return all valid SIDs matching a partial decoded prefix in O(log N + K) (F-06).
     pub fn matching_sid_prefixes(&self, partial: &str) -> Vec<&str> {
-        let mut out: Vec<&str> = self
-            .valid_sids
-            .values()
-            .flat_map(|v| v.iter().map(String::as_str))
-            .filter(|sid| sid.starts_with(partial))
-            .collect();
-        out.sort_unstable();
-        out.dedup();
-        out
+        let start = self
+            .sorted_sids
+            .partition_point(|sid| sid.as_str() < partial);
+        self.sorted_sids[start..]
+            .iter()
+            .take_while(|sid| sid.starts_with(partial))
+            .map(String::as_str)
+            .collect()
     }
 
-    /// Emit a constrained-decoding GBNF grammar (compatible with llama.cpp / local engines)
-    /// locking `shard`, `sid`, and `key` strictly to the live project state.
+    /// Emit a standalone constrained-decoding GBNF grammar (compatible with llama.cpp)
+    /// coupling `(shard, sid, key)` triples so cross-product hallucinations are impossible (F-01, F-02).
     pub fn to_gbnf_grammar(&self) -> String {
-        let quote_alt = |items: &[String]| -> String {
-            if items.is_empty() {
-                return "\"\"".to_string();
-            }
-            items
-                .iter()
-                .map(|s| format!("\"{}\"", s.replace('"', "\\\"")))
-                .collect::<Vec<_>>()
-                .join(" | ")
-        };
-        let mut all_sids: Vec<String> = self.valid_sids.values().flatten().cloned().collect();
-        all_sids.sort();
-        all_sids.dedup();
-        let mut all_keys: Vec<String> = self.valid_keys.values().flatten().cloned().collect();
-        all_keys.sort();
-        all_keys.dedup();
+        let mut pairs = Vec::new();
+        let mut pair_rules = String::new();
+        let mut idx = 0usize;
 
-        format!(
-            "shard ::= {shards}\nsid ::= {sids}\nkey ::= {keys}\n",
-            shards = quote_alt(&self.valid_shards),
-            sids = quote_alt(&all_sids),
-            keys = quote_alt(&all_keys),
-        )
+        for (shard, sids) in &self.valid_sids {
+            for sid in sids {
+                let keys = self.valid_keys.get(sid).map(Vec::as_slice).unwrap_or(&[]);
+                if keys.is_empty() {
+                    continue;
+                }
+                let key_alt = keys
+                    .iter()
+                    .map(|k| format!("\"{}\"", escape_gbnf_literal(k)))
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                let rule_name = format!("pair_{idx}");
+                pair_rules.push_str(&format!(
+                    "{rule_name} ::= \"{{\\\"shard\\\":\\\"{}\\\",\\\"sid\\\":\\\"{}\\\",\\\"key\\\":\\\"\" ( {key_alt} ) \"\\\",\\\"value\\\":\\\"\" [^\"\\\\]* \"\\\"}}\"\n",
+                    escape_gbnf_literal(shard),
+                    escape_gbnf_literal(sid),
+                ));
+                pairs.push(rule_name);
+                idx += 1;
+            }
+        }
+
+        if pairs.is_empty() {
+            return "root ::= \"{}\"\n".to_string();
+        }
+        format!("root ::= {}\n{pair_rules}", pairs.join(" | "))
     }
 
-    /// Emit a dynamic JSON Schema fragment enumerating live allowed `shard`, `sid`, and `key`.
+    /// Emit a dynamic JSON Schema using `oneOf` branches to couple exact `(shard, sid, key)` triples (F-01).
     pub fn to_json_schema(&self) -> serde_json::Value {
-        let mut all_sids: Vec<&str> = self
-            .valid_sids
-            .values()
-            .flatten()
-            .map(String::as_str)
-            .collect();
-        all_sids.sort_unstable();
-        all_sids.dedup();
-        let mut all_keys: Vec<&str> = self
-            .valid_keys
-            .values()
-            .flatten()
-            .map(String::as_str)
-            .collect();
-        all_keys.sort_unstable();
-        all_keys.dedup();
-
+        let mut branches = Vec::new();
+        for (shard, sids) in &self.valid_sids {
+            for sid in sids {
+                let keys = self.valid_keys.get(sid).map(Vec::as_slice).unwrap_or(&[]);
+                if keys.is_empty() {
+                    continue;
+                }
+                branches.push(serde_json::json!({
+                    "type": "object",
+                    "required": ["shard", "sid", "key", "value"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "shard": { "const": shard },
+                        "sid": { "const": sid },
+                        "key": { "enum": keys },
+                        "value": { "type": "string" }
+                    }
+                }));
+            }
+        }
         serde_json::json!({
             "type": "object",
             "required": ["shard", "sid", "key", "value"],
             "additionalProperties": false,
-            "properties": {
-                "shard": { "enum": self.valid_shards },
-                "sid": { "enum": all_sids },
-                "key": { "enum": all_keys },
-                "value": { "type": "string" }
-            }
+            "oneOf": branches
         })
     }
+}
+
+fn escape_gbnf_literal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// Action space accepted by [`OxideEnv::step`].
@@ -556,10 +578,15 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
         sids.dedup();
         valid_sids.insert(rel.clone(), sids);
     }
+    let mut sorted_sids: Vec<String> = valid_sids.values().flatten().cloned().collect();
+    sorted_sids.sort();
+    sorted_sids.dedup();
+
     ActionMask {
         valid_shards,
         valid_sids,
         valid_keys,
+        sorted_sids,
     }
 }
 
@@ -859,7 +886,7 @@ mod tests {
         assert!(fix.terminated);
         assert!(fix.reward.total > 0.9);
 
-        // Dynamic SID prefix masking + GBNF + JSON Schema exports.
+        // Dynamic coupled (shard, sid, key) masking + GBNF + JSON Schema `oneOf` + O(log N) prefix.
         let mask = env.valid_action_mask();
         assert_eq!(
             mask.matching_sid_prefixes("module.buck.s"),
@@ -867,10 +894,13 @@ mod tests {
         );
         assert!(mask.matching_sid_prefixes("module.ghost").is_empty());
         let gbnf = mask.to_gbnf_grammar();
-        assert!(gbnf.contains("\"module.buck.sw\""));
+        assert!(gbnf.starts_with("root ::= pair_0"));
+        assert!(gbnf.contains("module.buck.sw"));
         assert!(!gbnf.contains("module.ghost"));
+        assert_eq!(escape_gbnf_literal("a\\b\"c\nd"), "a\\\\b\\\"c\\nd");
         let schema = mask.to_json_schema();
         assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+        assert!(schema["oneOf"].as_array().is_some_and(|a| !a.is_empty()));
         assert_eq!(fix.reward.token_overflow_penalty, 0.0);
 
         let _ = std::fs::remove_dir_all(&dir);

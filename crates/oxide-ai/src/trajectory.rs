@@ -6,6 +6,7 @@
 //! `(shard_path, target_sid, param_or_drag_key)`, drops net-zero roundtrips, and
 //! strips all `rolled_back == true` records.
 
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,14 @@ pub fn compact_trajectories_with_stats(
             stats.dropped_rollbacks += 1;
             continue;
         }
+        // F-05: detect interleaved full-state roundtrip cycles (`A -> ... -> A`).
+        if !rec.new_hash.is_empty()
+            && let Some(pos) = out.iter().rposition(|p| p.base_hash == rec.new_hash)
+        {
+            out.truncate(pos);
+            stats.dropped_roundtrips += 1;
+            continue;
+        }
         // Coalesce consecutive edits targeting the same `(shard_path, target_sid, key)`
         // for both `patch_param` and noisy GUI `move_entity` drag bursts.
         if let Some(prev) = out.last_mut()
@@ -78,12 +87,14 @@ pub fn compact_trajectories_with_stats(
     (out, stats)
 }
 
-/// Compact an append-only `.jsonl` trajectory file into a clean SFT `.jsonl` file.
+/// Stream-compact an append-only `.jsonl` trajectory file into a clean SFT `.jsonl` file (F-04).
 pub fn compact_jsonl_file(in_path: &Path, out_path: &Path) -> Result<CompactionStats, String> {
-    let text = std::fs::read_to_string(in_path)
-        .map_err(|e| format!("read trajectories `{}`: {e}", in_path.display()))?;
+    let file = std::fs::File::open(in_path)
+        .map_err(|e| format!("open trajectories `{}`: {e}", in_path.display()))?;
+    let reader = BufReader::new(file);
     let mut raw = Vec::new();
-    for line in text.lines() {
+    for line in reader.lines() {
+        let line = line.map_err(|e| format!("read trajectory line: {e}"))?;
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
@@ -104,13 +115,22 @@ pub fn compact_jsonl_file(in_path: &Path, out_path: &Path) -> Result<CompactionS
     Ok(stats)
 }
 
-/// Filter compacted trajectories to verified reward-improving steps (for positive SFT).
+/// Filter compacted trajectories to verified, positive, non-regressing steps (F-03).
 pub fn filter_verified_improvements(records: &[TrainingTrajectory]) -> Vec<TrainingTrajectory> {
-    records
-        .iter()
-        .filter(|r| !r.rolled_back && r.pass && r.contracts_after >= r.contracts_before)
-        .cloned()
-        .collect()
+    let mut best_reward = 0.0_f64;
+    let mut out = Vec::new();
+    for r in records {
+        if !r.rolled_back
+            && r.pass
+            && r.contracts_after >= r.contracts_before
+            && r.reward > 0.0
+            && r.reward >= best_reward
+        {
+            best_reward = r.reward;
+            out.push(r.clone());
+        }
+    }
+    out
 }
 
 fn action_coalesce_key(action: &str) -> Option<&str> {
@@ -212,5 +232,52 @@ mod tests {
         assert!(compacted.is_empty());
         assert_eq!(stats.dropped_roundtrips, 1);
         assert_eq!(stats.squashed_edits, 1);
+    }
+
+    #[test]
+    fn interleaved_roundtrip_filter_monotonic_and_jsonl_compaction() {
+        // Interleaved A -> B -> C -> A cancels the full cycle (F-05).
+        let cycle = vec![
+            sample("U1", "move_entity U1 x=1 y=1", "A", "B", false, true),
+            sample("R1", "move_entity R1 x=2 y=2", "B", "C", false, true),
+            sample("U1", "move_entity U1 x=0 y=0", "C", "A", false, true),
+        ];
+        let (compacted, stats) = compact_trajectories_with_stats(&cycle);
+        assert!(compacted.is_empty());
+        assert_eq!(stats.dropped_roundtrips, 1);
+
+        // Regressing passing step (1.0 -> 0.5) must be dropped by filter_verified_improvements (F-03).
+        let mut r_hi = sample("U1", "patch_param U1.w=1", "h1", "h2", false, true);
+        r_hi.reward = 1.0;
+        let mut r_lo = sample("U1", "patch_param U1.w=2", "h2", "h3", false, true);
+        r_lo.reward = 0.5;
+        let kept = filter_verified_improvements(&[r_hi, r_lo]);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].reward, 1.0);
+
+        // Streaming JSONL compaction roundtrip test (F-04).
+        let dir = std::env::temp_dir().join(format!(
+            "oxide_traj_compact_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let in_p = dir.join("raw.jsonl");
+        let out_p = dir.join("clean.jsonl");
+        let raw_lines = format!(
+            "{}\n{}\n",
+            serde_json::to_string(&sample("U1", "patch_param U1.w=1", "a", "b", false, false))
+                .unwrap(),
+            serde_json::to_string(&sample("U1", "patch_param U1.w=2", "b", "c", false, true))
+                .unwrap(),
+        );
+        std::fs::write(&in_p, raw_lines).unwrap();
+        let fstats = compact_jsonl_file(&in_p, &out_p).expect("compact jsonl");
+        assert_eq!(fstats.input_records, 2);
+        assert_eq!(fstats.output_records, 1);
+        assert_eq!(fstats.squashed_edits, 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
