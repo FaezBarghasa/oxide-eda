@@ -71,14 +71,13 @@ pub fn parse_prjpcb(text: &str) -> AltiumProjectManifest {
                 "AnnotateEnabled" => current_annotate = val != "0",
                 _ => {}
             }
-        } else if section.starts_with("ProjectVariant") && key == "Description" {
-            if !val.is_empty() {
-                manifest.variants.push(val.to_string());
-            }
-        } else if section.starts_with("OutputGroup") && key.starts_with("OutputDocumentPath") {
-            if !val.is_empty() {
-                manifest.output_jobs.push(val.to_string());
-            }
+        } else if section.starts_with("ProjectVariant") && key == "Description" && !val.is_empty() {
+            manifest.variants.push(val.to_string());
+        } else if section.starts_with("OutputGroup")
+            && key.starts_with("OutputDocumentPath")
+            && !val.is_empty()
+        {
+            manifest.output_jobs.push(val.to_string());
         }
     }
     flush(

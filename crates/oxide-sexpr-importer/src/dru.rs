@@ -35,7 +35,11 @@ pub fn parse_custom_rules(source: &str) -> Result<Vec<CustomDesignRule>, String>
         let (constraint_kind, constraint_min) = item
             .find("constraint")
             .map(|c| {
-                let kind = c.items().get(1).and_then(SExpr::as_atom).map(ToString::to_string);
+                let kind = c
+                    .items()
+                    .get(1)
+                    .and_then(SExpr::as_atom)
+                    .map(ToString::to_string);
                 let min_v = c
                     .find("min")
                     .and_then(|sub| sub.items().get(1))

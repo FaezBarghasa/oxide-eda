@@ -24,7 +24,7 @@ pub use canonical::{
 };
 pub use contracts::{
     ContractDiagnostic, DiagnosticSeverity, ExtractedImpedanceQuery, ExtractedThermalQuery,
-    RepairHint, StackupContext, check_tier_a, extract_impedance_queries,
+    RepairHint, StackupContext, VerifyCache, check_tier_a, extract_impedance_queries,
     extract_impedance_queries_with_stackup, extract_thermal_queries,
     extract_thermal_queries_with_stackup,
 };

@@ -7,9 +7,11 @@
 pub mod aeda_session;
 pub mod altium_catalog;
 pub mod co_layout;
+pub mod harness;
 pub mod intent;
 pub mod mcp;
 pub mod prompt;
+pub mod trajectory;
 pub mod utcp;
 pub mod validator;
 

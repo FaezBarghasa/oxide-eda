@@ -319,3 +319,39 @@ fn sanitize_sid(raw: &str) -> String {
         })
         .collect()
 }
+
+/// Merkle-keyed cache for Tier-B verification diagnostics `(shard_hash, stackup_hash)`.
+/// Keeps unchanged modules at ~0 µs across parallel RL rollouts.
+#[derive(Debug, Default, Clone)]
+pub struct VerifyCache {
+    entries: BTreeMap<(String, String), Vec<ContractDiagnostic>>,
+}
+
+impl VerifyCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn get(&self, shard_hash: &str, stackup_hash: &str) -> Option<&[ContractDiagnostic]> {
+        self.entries
+            .get(&(shard_hash.to_string(), stackup_hash.to_string()))
+            .map(Vec::as_slice)
+    }
+
+    pub fn insert(
+        &mut self,
+        shard_hash: String,
+        stackup_hash: String,
+        diagnostics: Vec<ContractDiagnostic>,
+    ) {
+        self.entries.insert((shard_hash, stackup_hash), diagnostics);
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
