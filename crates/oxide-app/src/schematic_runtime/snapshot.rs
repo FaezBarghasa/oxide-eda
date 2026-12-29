@@ -386,19 +386,31 @@ pub(super) fn build_renderer_snapshot(
                     let dx = end.0 - tip.0;
                     let dy = end.1 - tip.1;
                     let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                    let nx = dx / len;
+                    let ny = dy / len;
+                    // Align pin names inward from the pin stub so dense ICs
+                    // (`U1`, `U2`, `U4`) do not collide across the body center.
+                    let (h_align, v_align) = if nx.abs() >= ny.abs() {
+                        if nx > 0.0 {
+                            (HAlign::Left, VAlign::Center)
+                        } else {
+                            (HAlign::Right, VAlign::Center)
+                        }
+                    } else if ny > 0.0 {
+                        (HAlign::Center, VAlign::Top)
+                    } else {
+                        (HAlign::Center, VAlign::Bottom)
+                    };
                     pin_texts.push(TextInput {
                         content: p.name.clone(),
-                        position: [
-                            (end.0 + dx / len * 0.6) as f32,
-                            (end.1 + dy / len * 0.6) as f32,
-                        ],
-                        size_mm: 0.78,
+                        position: [(end.0 + nx * 0.45) as f32, (end.1 + ny * 0.45) as f32],
+                        size_mm: 0.68,
                         color: body_rgba,
                         bold: false,
                         italic: false,
                         rotation_rad: 0.0,
-                        h_align: HAlign::Center,
-                        v_align: VAlign::Center,
+                        h_align,
+                        v_align,
                     });
                 }
             }

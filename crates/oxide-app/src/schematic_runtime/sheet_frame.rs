@@ -129,7 +129,7 @@ pub(crate) fn emit_sheet_frame(
     let y0 = ph - m_in - bh;
     polygons.push(PolygonInput {
         vertices: vec![[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]],
-        fill_color: fill_rgba,
+        fill_color: [fill_rgba[0], fill_rgba[1], fill_rgba[2], 0.0],
         stroke_color: Some(border_rgba),
         stroke_width_mm: frame_w,
     });

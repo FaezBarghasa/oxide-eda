@@ -745,13 +745,13 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
         scene.texts.push(TextItem {
             content: t.text.clone(),
             position: t.position,
-            size_mm: t.font_size_mm.clamp(0.4, 2.5),
+            size_mm: t.font_size_mm.clamp(0.35, 1.35),
             color: silkscreen_color,
             bold: false,
             italic: false,
             rotation: t.rotation_deg,
-            h_align: TextHAlign::Left,
-            v_align: TextVAlign::Bottom,
+            h_align: TextHAlign::Center,
+            v_align: TextVAlign::Center,
         });
     }
 
@@ -759,7 +759,7 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
     for pad in &snapshot.pads {
         let pad_w = pad.size_mm[0];
         let pad_h = pad.size_mm[1];
-        let font_size = (pad_w.min(pad_h) * 0.38).clamp(0.2, 1.2);
+        let font_size = (pad_w.min(pad_h) * 0.34).clamp(0.18, 0.72);
         let visible_net = pad
             .net_name
             .as_deref()
@@ -790,7 +790,7 @@ pub(super) fn emit_texts(snapshot: &PcbSnapshot, theme: &ResolvedTheme, scene: &
             scene.texts.push(TextItem {
                 content: net.to_string(),
                 position: [pad.center[0], pad.center[1] + font_size * 0.55],
-                size_mm: font_size * 0.8,
+                size_mm: font_size * 0.65,
                 color: net_text_color,
                 bold: false,
                 italic: false,

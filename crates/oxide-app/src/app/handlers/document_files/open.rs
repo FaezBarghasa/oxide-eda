@@ -152,6 +152,8 @@ impl Oxide {
     }
 
     fn open_document_path(&mut self, path: PathBuf) -> Result<iced::Task<Message>> {
+        // Never leave the onboarding card floating over an opened design.
+        self.ui_state.first_run_tour_open = false;
         let ext = path
             .extension()
             .and_then(|extension| extension.to_str())
