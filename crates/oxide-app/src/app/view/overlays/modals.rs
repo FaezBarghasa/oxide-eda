@@ -85,11 +85,11 @@ impl Oxide {
         if !self.ui_state.rules_modal_open {
             return None;
         }
-        let rules = crate::panels::rules_modal::default_design_rules();
         Some(iced::widget::opaque(
             crate::panels::rules_modal::view_rules_modal(
                 &self.document_state.panel_ctx.tokens,
-                &rules,
+                &self.ui_state.design_rules,
+                self.ui_state.rules_modal_category,
             ),
         ))
     }

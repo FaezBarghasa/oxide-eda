@@ -31,6 +31,22 @@ impl Oxide {
                 self.ui_state.rules_modal_open = false;
                 Task::none()
             }
+            OverlayMsg::RulesModalSelectCategory(cat) => {
+                self.ui_state.rules_modal_category = cat;
+                Task::none()
+            }
+            OverlayMsg::RulesModalToggleEnabled(index) => {
+                if let Some(rule) = self.ui_state.design_rules.get_mut(index) {
+                    rule.enabled = !rule.enabled;
+                }
+                Task::none()
+            }
+            OverlayMsg::RulesModalStepValue { index, delta_mm } => {
+                if let Some(rule) = self.ui_state.design_rules.get_mut(index) {
+                    rule.min_value_mm = (rule.min_value_mm + delta_mm).clamp(0.0, 25.0);
+                }
+                Task::none()
+            }
             // Tools > Passive Network Calculator. Deliberately an in-app
             // modal and not an OS window: Oxide runs borderless
             // (`bootstrap/new.rs` - `decorations: false`), so a default

@@ -156,6 +156,12 @@ pub enum OverlayMsg {
     CloseKeyboardShortcuts,
     /// Track 5 — dismiss the centered Altium-style Rules Matrix modal.
     CloseRulesModal,
+    /// Filter Rules Matrix modal rows to one category (`None` = All).
+    RulesModalSelectCategory(Option<oxide_types::rules_constraints::RuleCategory>),
+    /// Toggle a design rule's `enabled` state by index in `ui_state.design_rules`.
+    RulesModalToggleEnabled(usize),
+    /// Adjust a design rule's `min_value_mm` by `delta_mm` (clamped `>= 0.0`).
+    RulesModalStepValue { index: usize, delta_mm: f64 },
     /// Open the Tools > Passive Network Calculator modal — fired by the
     /// Tools menu entry. Re-invoking while it is already open is a no-op.
     OpenPassiveCalculator,

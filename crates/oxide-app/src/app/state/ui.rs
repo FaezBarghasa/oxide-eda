@@ -141,6 +141,11 @@ pub struct UiState {
     pub keyboard_shortcuts_open: bool,
     /// Track 5 — wide centered Altium-style Rules Matrix modal (`D, R`).
     pub rules_modal_open: bool,
+    /// Selected category filter in the Rules Matrix modal (`None` = All).
+    pub rules_modal_category: Option<oxide_types::rules_constraints::RuleCategory>,
+    /// Persistent live design rules edited by the Rules Matrix modal (avoids
+    /// per-frame allocation in `view()`).
+    pub design_rules: Vec<oxide_types::rules_constraints::DesignRule>,
     /// Phase 4.4 — the root menu opened by Alt+letter keyboard access
     /// (`Some("File")` after Alt+F). Altium's Windows-convention menu
     /// activation: the menu renders as a floating overlay under its
