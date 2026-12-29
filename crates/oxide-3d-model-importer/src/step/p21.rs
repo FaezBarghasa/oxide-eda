@@ -439,7 +439,7 @@ fn resolve_poly_loop_points(
 fn resolve_edge_loop_points(
     oriented_edge_refs: &[u32],
     oriented_edges: &HashMap<u32, u32>,
-    edge_curves: &HashMap<u32, (u32, u32)>,
+    edge_curves: &HashMap<u32, (u32, u32, u32)>,
     vertex_to_point: &HashMap<u32, u32>,
     points: &HashMap<u32, [f32; 3]>,
 ) -> Vec<[f32; 3]> {
@@ -449,7 +449,7 @@ fn resolve_edge_loop_points(
         let Some(curve_id) = oriented_edges.get(oriented_edge_id).copied() else {
             continue;
         };
-        let Some((start, end)) = edge_curves.get(&curve_id).copied() else {
+        let Some((start, end, _curve_geom_id)) = edge_curves.get(&curve_id).copied() else {
             continue;
         };
 
