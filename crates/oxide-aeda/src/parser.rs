@@ -4,8 +4,9 @@ use std::path::Path;
 use memchr::memchr;
 
 use crate::model::{
-    AedaDocument, AedaError, BoardHeader, ConstraintEntry, DrcDefaults, FootprintOntology,
-    MerkleDigests, ModuleDef, NetEntry, PartEntry, PinRole, PlacementEntry, RouteEntry, SimEntry,
+    AedaDocument, AedaError, AspectBlock, AspectKind, BoardHeader, ContractOp, ConstraintEntry,
+    DrcDefaults, FootprintOntology, InvariantRule, MerkleDigests, ModuleDef, NetEntry,
+    ParametricGeom, PartEntry, PinRole, PlacementEntry, RouteEntry, Sid, SimEntry, SourceSpan,
     ZoneEntry,
 };
 
@@ -24,8 +25,11 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
     let mut line_no = 0usize;
     let mut active_section: Option<char> = None;
     let mut active_module: Option<ModuleDef> = None;
+    let mut active_aspect: Option<AspectBlock> = None;
+    let mut aspect_brace_depth: usize = 0;
 
     while pos < bytes.len() {
+        let line_byte_start = pos;
         let next_nl = memchr(b'\n', &bytes[pos..]).map(|i| pos + i);
         let raw_line = match next_nl {
             Some(end) => {
@@ -43,6 +47,23 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
 
         let line = trim_ascii_bytes(raw_line);
         if line.is_empty() {
+            continue;
+        }
+
+        if let Some(mut aspect) = active_aspect.take() {
+            if line == b"}" && aspect_brace_depth == 1 {
+                aspect.span.line_end = line_no;
+                aspect.span.byte_end = pos;
+                doc.aspects.push(aspect);
+                aspect_brace_depth = 0;
+                continue;
+            }
+            let s = std::str::from_utf8(line)?;
+            let opens = s.bytes().filter(|&b| b == b'{').count();
+            let closes = s.bytes().filter(|&b| b == b'}').count();
+            aspect_brace_depth = aspect_brace_depth.saturating_add(opens).saturating_sub(closes);
+            parse_aspect_body_line(s, &mut aspect)?;
+            active_aspect = Some(aspect);
             continue;
         }
 
@@ -65,6 +86,27 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
 
         if line.starts_with(b"#") {
             continue;
+        }
+
+        if line.starts_with(b"aspect ") {
+            let s = std::str::from_utf8(line)?;
+            active_section = None;
+            let mut block = parse_aspect_header(s, line_no)?;
+            block.span.line_start = line_no;
+            block.span.byte_start = line_byte_start;
+            active_aspect = Some(block);
+            aspect_brace_depth = 1;
+            continue;
+        }
+
+        // Gracefully detect legacy TOML-formatted `.oxfpt` / `.oxrul` files.
+        if active_section.is_none()
+            && (line.starts_with(b"format =")
+                || line.starts_with(b"version =")
+                || line.starts_with(b"[["))
+        {
+            let s = std::str::from_utf8(line)?;
+            return Err(AedaError::LegacyTomlFormat(s.to_string()));
         }
 
         if line.starts_with(b"@") {
@@ -125,6 +167,12 @@ pub fn parse_aeda_bytes(bytes: &[u8]) -> Result<AedaDocument, AedaError> {
         return Err(AedaError::Parse {
             line: line_no,
             message: "unclosed `@M{` module block".to_string(),
+        });
+    }
+    if active_aspect.is_some() {
+        return Err(AedaError::Parse {
+            line: line_no,
+            message: "unclosed `aspect` block".to_string(),
         });
     }
 
@@ -400,4 +448,135 @@ pub fn expand_stride_values(expr: &str, count: usize) -> Vec<String> {
             .collect();
     }
     vec![expr.to_string(); count]
+}
+
+fn parse_aspect_header(s: &str, line: usize) -> Result<AspectBlock, AedaError> {
+    let inner = s
+        .strip_prefix("aspect ")
+        .and_then(|r| r.strip_suffix('{'))
+        .map(str::trim)
+        .ok_or_else(|| AedaError::Parse {
+            line,
+            message: format!("invalid aspect header `{s}` (expected `aspect <kind> for <SID> {{`)"),
+        })?;
+    let (kind_s, sid_s) = inner.split_once(" for ").ok_or_else(|| AedaError::Parse {
+        line,
+        message: format!("aspect header missing `for <SID>`: `{s}`"),
+    })?;
+    let kind = AspectKind::parse(kind_s).ok_or_else(|| AedaError::Parse {
+        line,
+        message: format!("unknown aspect kind `{}`", kind_s.trim()),
+    })?;
+    let target = Sid(sid_s.trim().to_string());
+    if !target.is_valid() {
+        return Err(AedaError::Parse {
+            line,
+            message: format!("invalid semantic ID `{target}`"),
+        });
+    }
+    Ok(AspectBlock {
+        kind,
+        target,
+        params: BTreeMap::new(),
+        geometry: Vec::new(),
+        rules: Vec::new(),
+        body_lines: Vec::new(),
+        span: SourceSpan::default(),
+    })
+}
+
+fn parse_aspect_body_line(s: &str, block: &mut AspectBlock) -> Result<(), AedaError> {
+    let trimmed = s.trim();
+    if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
+        return Ok(());
+    }
+    // Formal contracts: `require <expr>`, `ensure <expr>`, `couple <expr>`.
+    for op_name in ["require ", "ensure ", "couple "] {
+        if let Some(expr) = trimmed.strip_prefix(op_name)
+            && let Some(op) = ContractOp::parse(op_name)
+        {
+            block.rules.push(InvariantRule {
+                op,
+                expr: expr.trim().to_string(),
+            });
+            return Ok(());
+        }
+    }
+    // Parametric geometry directives.
+    if let Some(rest) = trimmed.strip_prefix("round_rect ") {
+        let kv = parse_inline_kv(rest);
+        block.geometry.push(ParametricGeom::RoundRect {
+            id: kv.get("id").cloned().unwrap_or_default(),
+            w_mm: kv.get("w").cloned().unwrap_or_else(|| "0".into()),
+            h_mm: kv.get("h").cloned().unwrap_or_else(|| "0".into()),
+            radius_mm: kv.get("r").cloned().unwrap_or_else(|| "0".into()),
+        });
+        return Ok(());
+    }
+    if let Some(rest) = trimmed.strip_prefix("chamfer_rect ") {
+        let kv = parse_inline_kv(rest);
+        block.geometry.push(ParametricGeom::ChamferRect {
+            id: kv.get("id").cloned().unwrap_or_default(),
+            w_mm: kv.get("w").cloned().unwrap_or_else(|| "0".into()),
+            h_mm: kv.get("h").cloned().unwrap_or_else(|| "0".into()),
+            chamfer_mm: kv.get("c").cloned().unwrap_or_else(|| "0".into()),
+        });
+        return Ok(());
+    }
+    if let Some(rest) = trimmed.strip_prefix("via_array ") {
+        let kv = parse_inline_kv(rest);
+        block.geometry.push(ParametricGeom::ViaArray {
+            id: kv.get("id").cloned().unwrap_or_default(),
+            rows: kv.get("rows").and_then(|v| v.parse().ok()).unwrap_or(1),
+            cols: kv.get("cols").and_then(|v| v.parse().ok()).unwrap_or(1),
+            pitch_mm: kv.get("pitch").cloned().unwrap_or_else(|| "0.8".into()),
+            drill_mm: kv.get("drill").cloned().unwrap_or_else(|| "0.3".into()),
+            pad_mm: kv.get("pad").cloned().unwrap_or_else(|| "0.6".into()),
+        });
+        return Ok(());
+    }
+    if let Some(rest) = trimmed.strip_prefix("extrude ") {
+        let kv = parse_inline_kv(rest);
+        block.geometry.push(ParametricGeom::Extrude {
+            id: kv.get("id").cloned().unwrap_or_default(),
+            w_mm: kv.get("w").cloned().unwrap_or_else(|| "1".into()),
+            h_mm: kv.get("h").cloned().unwrap_or_else(|| "1".into()),
+            height_mm: kv.get("height").cloned().unwrap_or_else(|| "1".into()),
+            offset_z_mm: kv.get("offset_z").cloned().unwrap_or_else(|| "0".into()),
+            material: kv.get("mat").cloned().unwrap_or_else(|| "fr4".into()),
+        });
+        return Ok(());
+    }
+    if let Some(rest) = trimmed.strip_prefix("die_region ") {
+        let kv = parse_inline_kv(rest);
+        block.geometry.push(ParametricGeom::DieRegion {
+            id: kv.get("id").cloned().unwrap_or_default(),
+            w_mm: kv.get("w").cloned().unwrap_or_else(|| "1".into()),
+            h_mm: kv.get("h").cloned().unwrap_or_else(|| "1".into()),
+            thickness_mm: kv.get("t").cloned().unwrap_or_else(|| "0.2".into()),
+            power_expr: kv.get("power").cloned().unwrap_or_else(|| "0 W".into()),
+        });
+        return Ok(());
+    }
+    // Simple `key = value` parameter assignment (skipping nested braces/comments).
+    if let Some((k, v)) = trimmed.split_once('=')
+        && !k.trim().contains(' ')
+    {
+        block
+            .params
+            .insert(k.trim().to_string(), v.trim().to_string());
+        return Ok(());
+    }
+    block.body_lines.push(trimmed.to_string());
+    Ok(())
+}
+
+fn parse_inline_kv(rest: &str) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for tok in rest.split_whitespace() {
+        if let Some((k, v)) = tok.split_once('=') {
+            map.insert(k.trim().to_string(), v.trim().to_string());
+        }
+    }
+    map
 }

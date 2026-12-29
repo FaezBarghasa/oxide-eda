@@ -1,9 +1,11 @@
 use oxide_aeda::{
-    AedaDocument, AedaError, BoardHeader, GridScalar, ModuleDef, NetEntry, OxideFileKind,
-    PartEntry, PinRole, PlacementEntry, ProvenanceEvent, RouteEntry, SimEntry, append_ledger_event,
-    apply_delta_batch, canonicalize, deterministic_uuid_v5, emit_aeda, expand_modules,
-    parse_aeda_bytes, parse_delta_text, read_ledger_events, render_design_log_md,
-    write_aeda_atomic,
+    AedaDocument, AedaError, AspectBlock, AspectKind, BoardHeader, ContractOp, GridScalar,
+    InvariantRule, ModuleDef, NetEntry, OxideFileKind, ParametricGeom, PartEntry, PinRole,
+    PlacementEntry, ProvenanceEvent, RouteEntry, ShardDelta, ShardDeltaOp, Sid, SimEntry,
+    Tier0Index, append_ledger_event, apply_delta_batch, apply_shard_delta, canonicalize,
+    check_tier_a, deterministic_uuid_v5, emit_aeda, expand_modules, expand_parametric_primitives,
+    parse_aeda_bytes, parse_delta_text, patch_param_literal_in_text, read_ledger_events,
+    render_design_log_md, shard_document, write_aeda_atomic,
 };
 use proptest::prelude::*;
 
@@ -262,4 +264,151 @@ proptest! {
 #[ignore]
 fn print_sample_emit_for_docs() {
     println!("{}", emit_aeda(&sample_board_doc()));
+}
+
+#[test]
+fn aspect_block_roundtrip_expand_and_literal_patch() {
+    let mut doc = AedaDocument::default();
+    let mut params = std::collections::BTreeMap::new();
+    params.insert("target_z0".to_string(), "50 Ohm".to_string());
+    params.insert("width".to_string(), "0.2 mm".to_string());
+    doc.aspects.push(AspectBlock {
+        kind: AspectKind::PcbGeometry,
+        target: Sid("module.buck_5v.pcb".into()),
+        params,
+        geometry: vec![
+            ParametricGeom::ViaArray {
+                id: "vth".into(),
+                rows: 2,
+                cols: 3,
+                pitch_mm: "0.8".into(),
+                drill_mm: "0.3".into(),
+                pad_mm: "0.6".into(),
+            },
+            ParametricGeom::Extrude {
+                id: "body".into(),
+                w_mm: "4.0".into(),
+                h_mm: "4.0".into(),
+                height_mm: "1.2".into(),
+                offset_z_mm: "0.0".into(),
+                material: "emc".into(),
+            },
+            ParametricGeom::DieRegion {
+                id: "die".into(),
+                w_mm: "1.2".into(),
+                h_mm: "1.0".into(),
+                thickness_mm: "0.2".into(),
+                power_expr: "0.8 W".into(),
+            },
+        ],
+        rules: vec![InvariantRule {
+            op: ContractOp::Require,
+            expr: "loop_area <= 12 mm2".into(),
+        }],
+        body_lines: Vec::new(),
+        span: Default::default(),
+    });
+    canonicalize(&mut doc);
+    let emitted = emit_aeda(&doc);
+    let parsed = parse_aeda_bytes(emitted.as_bytes()).expect("parse aspect doc");
+    assert_eq!(parsed.aspects.len(), 1);
+    assert_eq!(parsed.aspects[0].target.0, "module.buck_5v.pcb");
+    assert_eq!(parsed.aspects[0].params.get("width").map(String::as_str), Some("0.2 mm"));
+    assert_eq!(parsed.aspects[0].geometry.len(), 3);
+    assert_eq!(parsed.aspects[0].rules.len(), 1);
+
+    let expanded = expand_parametric_primitives(&parsed.aspects[0]);
+    assert_eq!(expanded.primitives_2d.len(), 6);
+    assert_eq!(expanded.solids_3d.len(), 2);
+
+    // Comment-preserving in-place literal patch
+    let with_comment = format!("# keep this comment\n{emitted}");
+    let patched = patch_param_literal_in_text(
+        &with_comment,
+        "module.buck_5v.pcb",
+        "width",
+        "0.45 mm",
+    )
+    .expect("patch param");
+    assert!(patched.starts_with("# keep this comment\n"));
+    assert!(patched.contains("width = 0.45 mm"));
+
+    // AST-level ShardDelta patch
+    let mut d = parsed.clone();
+    let delta = ShardDelta {
+        shard_path: "modules/buck_5v/buck_5v.oxpcb".into(),
+        base_hash: d.hashes.root.clone(),
+        target_sid: Sid("module.buck_5v.pcb".into()),
+        op: ShardDeltaOp::SetParam {
+            key: "width".into(),
+            value: "0.5 mm".into(),
+        },
+    };
+    let new_root = apply_shard_delta(&mut d, &delta).expect("shard delta");
+    assert_ne!(new_root, parsed.hashes.root);
+    assert!(check_tier_a(&d, "buck_5v.oxpcb").is_empty());
+}
+
+#[test]
+fn legacy_toml_fixtures_are_detected_cleanly() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = manifest_dir.parent().unwrap().parent().unwrap();
+    let r0805 = std::fs::read(root.join("assets/stock-library/footprints/R0805.oxfpt")).unwrap();
+    let err = parse_aeda_bytes(&r0805).unwrap_err();
+    assert!(matches!(err, AedaError::LegacyTomlFormat(_)));
+
+    let rules = std::fs::read(root.join("assets/default.oxrul")).unwrap();
+    let err = parse_aeda_bytes(&rules).unwrap_err();
+    assert!(matches!(err, AedaError::LegacyTomlFormat(_)));
+}
+
+#[test]
+fn sharded_index_cold_and_incremental_update() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut doc = AedaDocument {
+        board: BoardHeader {
+            name: "buck_5v".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    doc.aspects.push(AspectBlock {
+        kind: AspectKind::PcbGeometry,
+        target: Sid("module.buck_5v.pcb".into()),
+        params: [("width".into(), "0.35 mm".into())].into_iter().collect(),
+        geometry: Vec::new(),
+        rules: Vec::new(),
+        body_lines: Vec::new(),
+        span: Default::default(),
+    });
+    doc.aspects.push(AspectBlock {
+        kind: AspectKind::Thermal,
+        target: Sid("module.buck_5v.therm".into()),
+        params: [("i_rms".into(), "2.0 A".into())].into_iter().collect(),
+        geometry: Vec::new(),
+        rules: Vec::new(),
+        body_lines: Vec::new(),
+        span: Default::default(),
+    });
+    let written = shard_document(&doc, dir.path(), 0).expect("shard doc");
+    assert_eq!(written.len(), 2);
+
+    let (mut idx, mut ledger) = Tier0Index::build_cold(dir.path()).expect("cold index");
+    assert_eq!(idx.shards.len(), 2);
+    assert!(idx.estimated_tokens() < 600);
+    let idx_path = idx.save(dir.path(), &ledger).expect("save index");
+    assert!(idx_path.ends_with(".oxide/eda/index.json"));
+
+    let hits = idx.query(Some("buck_5v"), Some(AspectKind::Thermal));
+    assert_eq!(hits.len(), 1);
+
+    let old_root = idx.root_hash.clone();
+    std::fs::write(
+        dir.path().join("buck_5v.oxpcb"),
+        "#!aeda/2 u=100um\naspect pcb for module.buck_5v.pcb {\n  width = 0.6 mm\n}\n",
+    )
+    .unwrap();
+    idx.update_shard(&mut ledger, dir.path(), "buck_5v.oxpcb")
+        .expect("incremental update");
+    assert_ne!(idx.root_hash, old_root);
 }

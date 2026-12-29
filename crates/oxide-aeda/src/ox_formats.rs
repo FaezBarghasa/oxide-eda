@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-/// The 15 canonical native `.ox*` file extensions defined by AEDA v2.0 (v3.3).
+use crate::model::AspectKind;
+
+/// The 18 canonical native `.ox*` file extensions matching `assets/icons/files/ox*.svg`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OxExtension {
     OxPrj,
@@ -20,10 +22,13 @@ pub enum OxExtension {
     OxCam,
     OxTst,
     OxBom,
+    OxMat,
+    OxMod,
+    OxPkg,
 }
 
 impl OxExtension {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 18] = [
         Self::OxPrj,
         Self::OxSch,
         Self::OxPcb,
@@ -39,6 +44,9 @@ impl OxExtension {
         Self::OxCam,
         Self::OxTst,
         Self::OxBom,
+        Self::OxMat,
+        Self::OxMod,
+        Self::OxPkg,
     ];
 
     /// File extension without leading dot.
@@ -59,7 +67,54 @@ impl OxExtension {
             Self::OxCam => "oxcam",
             Self::OxTst => "oxtst",
             Self::OxBom => "oxbom",
+            Self::OxMat => "oxmat",
+            Self::OxMod => "oxmod",
+            Self::OxPkg => "oxpkg",
         }
+    }
+
+    /// Default orthogonal ECS aspect roles associated with this `.ox*` extension.
+    ///
+    /// Note: `.oxthm` is preserved for UI themes; thermal simulation aspects live in
+    /// `.oxsim` (`*.therm.oxsim`) and `.oxmat`.
+    pub const fn default_aspects(self) -> &'static [AspectKind] {
+        match self {
+            Self::OxMat => &[AspectKind::Stackup],
+            Self::OxMod => &[AspectKind::Interface, AspectKind::Topology],
+            Self::OxNet => &[AspectKind::Topology],
+            Self::OxSch => &[AspectKind::Schematic],
+            Self::OxPcb => &[AspectKind::PcbGeometry],
+            Self::OxFpt => &[AspectKind::Footprint],
+            Self::OxSym => &[AspectKind::Symbol],
+            Self::OxSim => &[AspectKind::Spice, AspectKind::Thermal, AspectKind::EmFea],
+            Self::OxRul => &[AspectKind::Contracts],
+            Self::OxTst => &[AspectKind::Test],
+            Self::OxPrj
+            | Self::OxLib
+            | Self::OxPkg
+            | Self::OxDoc
+            | Self::OxGbr
+            | Self::OxThm
+            | Self::OxCam
+            | Self::OxBom => &[],
+        }
+    }
+
+    /// Infer aspect role from a compound filename suffix such as `*.spice.oxsim`,
+    /// `*.therm.oxsim`, or `*.em.oxsim`.
+    pub fn aspect_from_filename(name: &str) -> Option<AspectKind> {
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(".spice.oxsim") {
+            return Some(AspectKind::Spice);
+        }
+        if lower.ends_with(".therm.oxsim") {
+            return Some(AspectKind::Thermal);
+        }
+        if lower.ends_with(".em.oxsim") {
+            return Some(AspectKind::EmFea);
+        }
+        let (_, ext) = lower.rsplit_once('.')?;
+        Self::from_ext(ext)?.default_aspects().first().copied()
     }
 
     pub fn from_ext(s: &str) -> Option<Self> {
@@ -247,11 +302,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_15_ox_extensions_round_trip() {
-        assert_eq!(OxExtension::ALL.len(), 15);
+    fn all_18_ox_extensions_round_trip() {
+        assert_eq!(OxExtension::ALL.len(), 18);
         for ext in OxExtension::ALL {
             assert_eq!(OxExtension::from_ext(ext.ext()), Some(ext));
         }
+        assert_eq!(
+            OxExtension::aspect_from_filename("buck_5v.therm.oxsim"),
+            Some(AspectKind::Thermal)
+        );
+        assert_eq!(
+            OxExtension::aspect_from_filename("buck_5v.spice.oxsim"),
+            Some(AspectKind::Spice)
+        );
+        assert_eq!(
+            OxExtension::aspect_from_filename("buck_5v.em.oxsim"),
+            Some(AspectKind::EmFea)
+        );
+        assert_eq!(OxExtension::OxThm.default_aspects(), &[]);
         assert_eq!(
             OxExtension::from_legacy_ext(".snxfpt"),
             Some(OxExtension::OxFpt)

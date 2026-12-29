@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use crate::canonical::canonicalize;
-use crate::model::{AedaDocument, ModuleDef, NetEntry, PartEntry, PlacementEntry, RouteEntry};
+use crate::model::{
+    AedaDocument, AspectBlock, ModuleDef, NetEntry, ParametricGeom, PartEntry, PlacementEntry,
+    RouteEntry,
+};
 use crate::parser::expand_stride_values;
 
 /// Expand all `@M` parameterized module instantiations (`L[0..N]|@M:name|...`)
@@ -139,4 +142,187 @@ pub fn parse_range_id(id: &str) -> Option<(&str, usize, usize)> {
     } else {
         None
     }
+}
+
+/// Concrete 2D drawing primitive lowered from parametric aspect geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Primitive2d {
+    RoundRectPad {
+        id: String,
+        x_mm: f64,
+        y_mm: f64,
+        w_mm: f64,
+        h_mm: f64,
+        radius_mm: f64,
+    },
+    Via {
+        id: String,
+        x_mm: f64,
+        y_mm: f64,
+        drill_mm: f64,
+        pad_mm: f64,
+    },
+    Segment {
+        id: String,
+        x1_mm: f64,
+        y1_mm: f64,
+        x2_mm: f64,
+        y2_mm: f64,
+        width_mm: f64,
+    },
+}
+
+/// Concrete 3D box/extrusion descriptor lowered for `oxide-3d-model-importer` & FEA meshers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Solid3dDescriptor {
+    pub id: String,
+    pub center_x_mm: f64,
+    pub center_y_mm: f64,
+    pub z_min_mm: f64,
+    pub w_mm: f64,
+    pub h_mm: f64,
+    pub height_mm: f64,
+    pub material: String,
+    pub is_die_heat_region: bool,
+    pub power_expr: Option<String>,
+}
+
+/// Combined 2D + 3D expanded geometry emitted from an [`AspectBlock`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ExpandedGeometry {
+    pub primitives_2d: Vec<Primitive2d>,
+    pub solids_3d: Vec<Solid3dDescriptor>,
+}
+
+/// Deterministically expand parametric geometry primitives inside an [`AspectBlock`].
+pub fn expand_parametric_primitives(aspect: &AspectBlock) -> ExpandedGeometry {
+    let mut out = ExpandedGeometry::default();
+    let parse_mm = |s: &str, default: f64| -> f64 {
+        s.trim()
+            .trim_end_matches("mm")
+            .trim()
+            .parse::<f64>()
+            .unwrap_or(default)
+    };
+
+    for g in &aspect.geometry {
+        match g {
+            ParametricGeom::RoundRect {
+                id,
+                w_mm,
+                h_mm,
+                radius_mm,
+            } => {
+                out.primitives_2d.push(Primitive2d::RoundRectPad {
+                    id: id.clone(),
+                    x_mm: 0.0,
+                    y_mm: 0.0,
+                    w_mm: parse_mm(w_mm, 0.0),
+                    h_mm: parse_mm(h_mm, 0.0),
+                    radius_mm: parse_mm(radius_mm, 0.0),
+                });
+            }
+            ParametricGeom::ChamferRect {
+                id,
+                w_mm,
+                h_mm,
+                chamfer_mm,
+            } => {
+                out.primitives_2d.push(Primitive2d::RoundRectPad {
+                    id: id.clone(),
+                    x_mm: 0.0,
+                    y_mm: 0.0,
+                    w_mm: parse_mm(w_mm, 0.0),
+                    h_mm: parse_mm(h_mm, 0.0),
+                    radius_mm: parse_mm(chamfer_mm, 0.0),
+                });
+            }
+            ParametricGeom::Polyline {
+                id,
+                width_mm,
+                points,
+            } => {
+                let w = parse_mm(width_mm, 0.15);
+                for (idx, win) in points.windows(2).enumerate() {
+                    out.primitives_2d.push(Primitive2d::Segment {
+                        id: format!("{id}_{idx}"),
+                        x1_mm: parse_mm(&win[0].0, 0.0),
+                        y1_mm: parse_mm(&win[0].1, 0.0),
+                        x2_mm: parse_mm(&win[1].0, 0.0),
+                        y2_mm: parse_mm(&win[1].1, 0.0),
+                        width_mm: w,
+                    });
+                }
+            }
+            ParametricGeom::ViaArray {
+                id,
+                rows,
+                cols,
+                pitch_mm,
+                drill_mm,
+                pad_mm,
+            } => {
+                let pitch = parse_mm(pitch_mm, 0.8);
+                let drill = parse_mm(drill_mm, 0.3);
+                let pad = parse_mm(pad_mm, 0.6);
+                let ox = -((*cols as f64 - 1.0) * pitch) / 2.0;
+                let oy = -((*rows as f64 - 1.0) * pitch) / 2.0;
+                for r in 0..*rows {
+                    for c in 0..*cols {
+                        out.primitives_2d.push(Primitive2d::Via {
+                            id: format!("{id}_{r}_{c}"),
+                            x_mm: ox + c as f64 * pitch,
+                            y_mm: oy + r as f64 * pitch,
+                            drill_mm: drill,
+                            pad_mm: pad,
+                        });
+                    }
+                }
+            }
+            ParametricGeom::Extrude {
+                id,
+                w_mm,
+                h_mm,
+                height_mm,
+                offset_z_mm,
+                material,
+            } => {
+                out.solids_3d.push(Solid3dDescriptor {
+                    id: id.clone(),
+                    center_x_mm: 0.0,
+                    center_y_mm: 0.0,
+                    z_min_mm: parse_mm(offset_z_mm, 0.0),
+                    w_mm: parse_mm(w_mm, 1.0),
+                    h_mm: parse_mm(h_mm, 1.0),
+                    height_mm: parse_mm(height_mm, 1.0),
+                    material: material.clone(),
+                    is_die_heat_region: false,
+                    power_expr: None,
+                });
+            }
+            ParametricGeom::DieRegion {
+                id,
+                w_mm,
+                h_mm,
+                thickness_mm,
+                power_expr,
+            } => {
+                out.solids_3d.push(Solid3dDescriptor {
+                    id: id.clone(),
+                    center_x_mm: 0.0,
+                    center_y_mm: 0.0,
+                    z_min_mm: 0.0,
+                    w_mm: parse_mm(w_mm, 1.0),
+                    h_mm: parse_mm(h_mm, 1.0),
+                    height_mm: parse_mm(thickness_mm, 0.2),
+                    material: "silicon".to_string(),
+                    is_die_heat_region: true,
+                    power_expr: Some(power_expr.clone()),
+                });
+            }
+            ParametricGeom::CsgOp { .. } => {}
+        }
+    }
+
+    out
 }

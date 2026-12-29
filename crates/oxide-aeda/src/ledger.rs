@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
@@ -6,6 +7,33 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::model::AedaError;
+
+/// Per-shard Merkle content hash & SID dependency ledger stored at `.oxide/eda/ledger.json`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShardLedger {
+    pub schema_version: u32,
+    pub shard_hashes: BTreeMap<String, String>,
+    pub sid_edges: BTreeMap<String, Vec<String>>,
+}
+
+/// Atomically persist a [`ShardLedger`] to JSON.
+pub fn save_shard_ledger(path: &Path, ledger: &ShardLedger) -> Result<(), AedaError> {
+    let bytes = serde_json::to_vec_pretty(ledger)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    oxide_types::atomic_io::atomic_write(path, &bytes)?;
+    Ok(())
+}
+
+/// Load a [`ShardLedger`] from disk (returns empty default if missing).
+pub fn load_shard_ledger(path: &Path) -> Result<ShardLedger, AedaError> {
+    if !path.exists() {
+        return Ok(ShardLedger::default());
+    }
+    let bytes = std::fs::read(path)?;
+    let ledger: ShardLedger = serde_json::from_slice(&bytes)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    Ok(ledger)
+}
 
 /// One append-only provenance event in the `.jsonl` hardware audit ledger.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -8,25 +8,48 @@
 //! keyed-delta patching, and `.jsonl` provenance ledgers.
 
 pub mod canonical;
+pub mod contracts;
 pub mod delta;
 pub mod expand;
+pub mod index;
 pub mod ledger;
 pub mod migration;
 pub mod model;
 pub mod ox_formats;
 pub mod parser;
+pub mod units;
 
-pub use canonical::{canonicalize, compute_merkle_digests, deterministic_uuid_v5, emit_aeda};
-pub use delta::{DeltaBatch, DeltaOp, apply_delta_batch, parse_delta_text};
-pub use expand::{expand_modules, parse_range_id};
-pub use ledger::{ProvenanceEvent, append_ledger_event, read_ledger_events, render_design_log_md};
-pub use migration::{aeda_to_board, aeda_to_sheet, board_to_aeda, sheet_to_aeda};
+pub use canonical::{
+    canonicalize, compute_merkle_digests, deterministic_uuid_v5, emit_aeda, full_sha256_hex,
+};
+pub use contracts::{
+    ContractDiagnostic, DiagnosticSeverity, ExtractedImpedanceQuery, ExtractedThermalQuery,
+    RepairHint, check_tier_a, extract_impedance_queries, extract_thermal_queries,
+};
+pub use delta::{
+    DeltaBatch, DeltaOp, ShardDelta, ShardDeltaOp, apply_delta_batch, apply_shard_delta,
+    parse_delta_text, patch_param_literal_in_text,
+};
+pub use expand::{
+    ExpandedGeometry, Primitive2d, Solid3dDescriptor, expand_modules, expand_parametric_primitives,
+    parse_range_id,
+};
+pub use index::{EDA_STATE_DIR, ModuleIndexEntry, ShardIndexEntry, Tier0Index};
+pub use ledger::{
+    ProvenanceEvent, ShardLedger, append_ledger_event, load_shard_ledger, read_ledger_events,
+    render_design_log_md, save_shard_ledger,
+};
+pub use migration::{
+    aeda_to_board, aeda_to_sheet, board_to_aeda, pack_module_inline, shard_document, sheet_to_aeda,
+};
 pub use model::{
-    AedaDocument, AedaError, BoardHeader, ConstraintEntry, DrcDefaults, FootprintOntology,
-    GridScalar, MerkleDigests, ModuleDef, NetEntry, OxideFileKind, PartEntry, PinRole,
-    PlacementEntry, RouteEntry, SimEntry, ZoneEntry,
+    AedaDocument, AedaError, AnisotropicTensor, AspectBlock, AspectKind, BoardHeader,
+    ConstraintEntry, ContractOp, DrcDefaults, FootprintOntology, FreqTable, GridScalar,
+    InvariantRule, MerkleDigests, ModuleDef, NetEntry, OxideFileKind, ParametricGeom, PartEntry,
+    PinRole, PlacementEntry, RouteEntry, Sid, SimEntry, SourceSpan, ZoneEntry,
 };
 pub use parser::{expand_stride_values, mmap_load_aeda, parse_aeda_bytes};
+pub use units::{DecimalVal, Dimension, Quantity, Tolerance, Unit, UnitDiagnostic, check_dimensions, parse_quantity};
 
 /// Atomically write an [`AedaDocument`] in canonical `#!aeda/2` format.
 ///

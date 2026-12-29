@@ -1,5 +1,12 @@
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
 use crate::canonical::canonicalize;
-use crate::model::{AedaDocument, AedaError, ModuleDef, PartEntry, PlacementEntry, RouteEntry};
+use crate::model::{
+    AedaDocument, AedaError, AspectBlock, AspectKind, ModuleDef, PartEntry, PlacementEntry,
+    RouteEntry, Sid,
+};
 
 /// Atomic keyed-delta operation targeting an AEDA v2.0 document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -340,4 +347,146 @@ pub fn apply_delta_batch(doc: &mut AedaDocument, batch: &DeltaBatch) -> Result<S
     let new_root = next.hashes.root.clone();
     *doc = next;
     Ok(new_root)
+}
+
+/// Shard-scoped AST delta targeting an exact `SID` inside a single `.ox*` shard.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShardDelta {
+    pub shard_path: PathBuf,
+    pub base_hash: String,
+    pub target_sid: Sid,
+    pub op: ShardDeltaOp,
+}
+
+/// Operations supported by [`ShardDelta`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ShardDeltaOp {
+    SetParam {
+        key: String,
+        value: String,
+    },
+    MoveEntity {
+        x: String,
+        y: String,
+        rot: Option<i32>,
+    },
+    UpsertAspect(AspectBlock),
+    RemoveAspect {
+        kind: AspectKind,
+    },
+}
+
+/// Apply a [`ShardDelta`] atomically against `doc`, validating `base_hash` when non-empty.
+pub fn apply_shard_delta(doc: &mut AedaDocument, delta: &ShardDelta) -> Result<String, AedaError> {
+    if !delta.base_hash.is_empty()
+        && !doc.hashes.root.is_empty()
+        && doc.hashes.root != delta.base_hash
+    {
+        return Err(AedaError::MerkleMismatch {
+            expected: delta.base_hash.clone(),
+            actual: doc.hashes.root.clone(),
+        });
+    }
+
+    let mut next = doc.clone();
+    match &delta.op {
+        ShardDeltaOp::SetParam { key, value } => {
+            let aspect = next
+                .aspects
+                .iter_mut()
+                .find(|a| a.target == delta.target_sid)
+                .ok_or_else(|| AedaError::DeltaTargetNotFound(delta.target_sid.0.clone()))?;
+            aspect.params.insert(key.clone(), value.clone());
+        }
+        ShardDeltaOp::MoveEntity { x, y, rot } => {
+            if let Some(pl) = next.placement.iter_mut().find(|l| l.id == delta.target_sid.0) {
+                pl.x = x.clone();
+                pl.y = y.clone();
+                if let Some(r) = rot {
+                    pl.rot = *r;
+                }
+            } else if let Some(aspect) = next
+                .aspects
+                .iter_mut()
+                .find(|a| a.target == delta.target_sid)
+            {
+                aspect.params.insert("x".into(), x.clone());
+                aspect.params.insert("y".into(), y.clone());
+                if let Some(r) = rot {
+                    aspect.params.insert("rot".into(), r.to_string());
+                }
+            } else {
+                return Err(AedaError::DeltaTargetNotFound(delta.target_sid.0.clone()));
+            }
+        }
+        ShardDeltaOp::UpsertAspect(block) => {
+            next.aspects
+                .retain(|a| !(a.kind == block.kind && a.target == block.target));
+            next.aspects.push(block.clone());
+        }
+        ShardDeltaOp::RemoveAspect { kind } => {
+            let before = next.aspects.len();
+            next.aspects
+                .retain(|a| !(a.kind == *kind && a.target == delta.target_sid));
+            if next.aspects.len() == before {
+                return Err(AedaError::DeltaTargetNotFound(format!(
+                    "{}:{}",
+                    kind.as_str(),
+                    delta.target_sid
+                )));
+            }
+        }
+    }
+
+    canonicalize(&mut next);
+    let new_root = next.hashes.root.clone();
+    *doc = next;
+    Ok(new_root)
+}
+
+/// Patch a single `key = value` literal inside raw shard text in-place, preserving
+/// surrounding comments, blank lines, and formatting.
+pub fn patch_param_literal_in_text(
+    source: &str,
+    target_sid: &str,
+    key: &str,
+    new_value: &str,
+) -> Result<String, AedaError> {
+    let mut in_target = false;
+    let mut out = String::with_capacity(source.len() + new_value.len());
+    let mut replaced = false;
+
+    for segment in source.split_inclusive('\n') {
+        let trimmed = segment.trim();
+        if let Some(rest) = trimmed.strip_prefix("aspect ")
+            && let Some((_, sid_part)) = rest.split_once(" for ")
+        {
+            let sid = sid_part.trim().trim_end_matches('{').trim();
+            in_target = sid == target_sid;
+        } else if in_target && trimmed == "}" {
+            in_target = false;
+        }
+
+        if in_target
+            && !replaced
+            && let Some((lhs, _)) = trimmed.split_once('=')
+            && lhs.trim() == key
+        {
+            let indent_len = segment.len() - segment.trim_start().len();
+            let indent = &segment[..indent_len];
+            let newline = if segment.ends_with('\n') { "\n" } else { "" };
+            out.push_str(&format!("{indent}{key} = {new_value}{newline}"));
+            replaced = true;
+            continue;
+        }
+
+        out.push_str(segment);
+    }
+
+    if !replaced {
+        return Err(AedaError::DeltaTargetNotFound(format!(
+            "{target_sid}.{key}"
+        )));
+    }
+    Ok(out)
 }

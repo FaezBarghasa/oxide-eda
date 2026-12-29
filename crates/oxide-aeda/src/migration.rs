@@ -1,10 +1,15 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
 use oxide_types::pcb::{Footprint, NetDef, PcbBoard, Point as PcbPoint, Segment};
 use oxide_types::schematic::{Label, LabelType, Point, SchematicSheet, Symbol, Wire};
 
-use crate::canonical::canonicalize;
+use crate::canonical::{canonicalize, emit_aeda};
 use crate::model::{
-    AedaDocument, BoardHeader, GridScalar, NetEntry, PartEntry, PlacementEntry, RouteEntry,
+    AedaDocument, AedaError, AspectKind, BoardHeader, GridScalar, NetEntry, PartEntry,
+    PlacementEntry, RouteEntry,
 };
+use crate::parser::parse_aeda_bytes;
 
 /// Convert an `oxide_types::schematic::SchematicSheet` (`.snxsch` / in-memory)
 /// into a canonical [`AedaDocument`] (`#!aeda/2 u=100um`).
@@ -362,6 +367,92 @@ pub fn aeda_to_board(doc: &AedaDocument) -> PcbBoard {
     }
 
     board
+}
+
+/// Split an [`AedaDocument`] into orthogonal `.ox*` aspect shards under `root_dir`,
+/// keeping compact documents inline when total aspect count is small (`<= split_threshold_lines`).
+pub fn shard_document(
+    doc: &AedaDocument,
+    root_dir: &Path,
+    split_threshold_lines: usize,
+) -> Result<Vec<PathBuf>, AedaError> {
+    let mut canonical = doc.clone();
+    canonicalize(&mut canonical);
+    let rendered = emit_aeda(&canonical);
+    let line_count = rendered.lines().count();
+    let name = if canonical.board.name.is_empty() {
+        "module"
+    } else {
+        canonical.board.name.as_str()
+    };
+
+    if line_count <= split_threshold_lines || canonical.aspects.is_empty() {
+        let out_path = root_dir.join(format!("{name}.oxmod"));
+        oxide_types::atomic_io::atomic_write(&out_path, rendered.as_bytes())?;
+        return Ok(vec![out_path]);
+    }
+
+    let mut by_ext: BTreeMap<&'static str, AedaDocument> = BTreeMap::new();
+    for aspect in &canonical.aspects {
+        let ext = match aspect.kind {
+            AspectKind::Stackup => "oxmat",
+            AspectKind::Interface | AspectKind::Topology => "oxmod",
+            AspectKind::Schematic => "oxsch",
+            AspectKind::PcbGeometry => "oxpcb",
+            AspectKind::Footprint => "oxfpt",
+            AspectKind::Symbol => "oxsym",
+            AspectKind::Spice => "spice.oxsim",
+            AspectKind::Thermal => "therm.oxsim",
+            AspectKind::EmFea => "em.oxsim",
+            AspectKind::Contracts => "oxrul",
+            AspectKind::Test => "oxtst",
+        };
+        let entry = by_ext.entry(ext).or_insert_with(|| AedaDocument {
+            version: canonical.version,
+            unit_um: canonical.unit_um,
+            ..Default::default()
+        });
+        entry.aspects.push(aspect.clone());
+    }
+
+    let mut written = Vec::new();
+    for (ext, mut shard) in by_ext {
+        canonicalize(&mut shard);
+        let text = emit_aeda(&shard);
+        let path = root_dir.join(format!("{name}.{ext}"));
+        oxide_types::atomic_io::atomic_write(&path, text.as_bytes())?;
+        written.push(path);
+    }
+    Ok(written)
+}
+
+/// Pack all `.ox*` aspect shards in `module_dir` inline into a single `.oxmod` bundle.
+pub fn pack_module_inline(module_dir: &Path, out_path: &Path) -> Result<AedaDocument, AedaError> {
+    let mut merged = AedaDocument::default();
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(module_dir)?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    entries.sort();
+
+    for path in entries {
+        let bytes = std::fs::read(&path)?;
+        if let Ok(doc) = parse_aeda_bytes(&bytes) {
+            merged.aspects.extend(doc.aspects);
+            merged.parts.extend(doc.parts);
+            merged.nets.extend(doc.nets);
+            merged.placement.extend(doc.placement);
+            merged.routes.extend(doc.routes);
+            merged.zones.extend(doc.zones);
+            merged.constraints.extend(doc.constraints);
+            merged.sim.extend(doc.sim);
+        }
+    }
+    canonicalize(&mut merged);
+    let text = emit_aeda(&merged);
+    oxide_types::atomic_io::atomic_write(out_path, text.as_bytes())?;
+    Ok(merged)
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::model::{AedaDocument, MerkleDigests};
+use crate::model::{AedaDocument, MerkleDigests, ParametricGeom};
 
 /// Fixed UUIDv5 namespace for deterministic Oxide-EDA / AEDA entity IDs (zero diff churn).
 const OXIDE_UUID_NAMESPACE: Uuid = Uuid::from_bytes([
@@ -19,13 +19,20 @@ pub fn deterministic_uuid_v5(board_name: &str, entity_type: &str, canonical_id: 
 
 /// Truncated 8-hex SHA-256 digest matching AEDA v2.0 `@H` specification.
 pub fn short_sha256_hex(data: &[u8]) -> String {
+    let full = full_sha256_hex(data);
+    full[..8].to_string()
+}
+
+/// Full lowercase 64-hex SHA-256 digest for per-shard Merkle ledger entries.
+pub fn full_sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
     let digest = hasher.finalize();
-    format!(
-        "{:02x}{:02x}{:02x}{:02x}",
-        digest[0], digest[1], digest[2], digest[3]
-    )
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
 }
 
 /// Sort all sections canonically (`@F` by id, `@P`/`@L` by refdes, `@N`/`@T` by net)
@@ -42,6 +49,8 @@ pub fn canonicalize(doc: &mut AedaDocument) {
     doc.routes.sort_by(|a, b| a.net.cmp(&b.net));
     doc.zones
         .sort_by(|a, b| a.layer.cmp(&b.layer).then_with(|| a.net.cmp(&b.net)));
+    doc.aspects
+        .sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.target.cmp(&b.target)));
     doc.hashes = compute_merkle_digests(doc);
 }
 
@@ -77,6 +86,14 @@ pub fn compute_merkle_digests(doc: &AedaDocument) -> MerkleDigests {
             let _ = writeln!(buf, "{}|{}|{}", s.kind, s.target, s.expr);
         }
         groups.insert("SIM".to_string(), short_sha256_hex(buf.as_bytes()));
+    }
+
+    if !doc.aspects.is_empty() {
+        let mut buf = String::new();
+        for a in &doc.aspects {
+            let _ = writeln!(buf, "{}|{}|{:?}|{:?}|{:?}", a.kind.as_str(), a.target, a.params, a.geometry, a.rules);
+        }
+        groups.insert("ASP".to_string(), short_sha256_hex(buf.as_bytes()));
     }
 
     let mut root_buf = String::new();
@@ -206,6 +223,23 @@ pub fn emit_aeda(doc: &AedaDocument) -> String {
         }
     }
 
+    for a in &doc.aspects {
+        let _ = writeln!(out, "aspect {} for {} {{", a.kind.as_str(), a.target);
+        for (k, v) in &a.params {
+            let _ = writeln!(out, "  {k} = {v}");
+        }
+        for g in &a.geometry {
+            let _ = writeln!(out, "  {}", emit_parametric_geom(g));
+        }
+        for r in &a.rules {
+            let _ = writeln!(out, "  {} {}", r.op.as_str(), r.expr);
+        }
+        for line in &a.body_lines {
+            let _ = writeln!(out, "  {line}");
+        }
+        let _ = writeln!(out, "}}");
+    }
+
     if !doc.hashes.root.is_empty() {
         let mut h = format!("@H root={}", doc.hashes.root);
         for (k, v) in &doc.hashes.groups {
@@ -215,4 +249,59 @@ pub fn emit_aeda(doc: &AedaDocument) -> String {
     }
 
     out
+}
+
+fn emit_parametric_geom(g: &ParametricGeom) -> String {
+    match g {
+        ParametricGeom::RoundRect {
+            id,
+            w_mm,
+            h_mm,
+            radius_mm,
+        } => format!("round_rect id={id} w={w_mm} h={h_mm} r={radius_mm}"),
+        ParametricGeom::ChamferRect {
+            id,
+            w_mm,
+            h_mm,
+            chamfer_mm,
+        } => format!("chamfer_rect id={id} w={w_mm} h={h_mm} c={chamfer_mm}"),
+        ParametricGeom::Polyline {
+            id,
+            width_mm,
+            points,
+        } => {
+            let pts: Vec<String> = points.iter().map(|(x, y)| format!("{x},{y}")).collect();
+            format!("polyline id={id} w={width_mm} pts={}", pts.join(";"))
+        }
+        ParametricGeom::ViaArray {
+            id,
+            rows,
+            cols,
+            pitch_mm,
+            drill_mm,
+            pad_mm,
+        } => format!(
+            "via_array id={id} rows={rows} cols={cols} pitch={pitch_mm} drill={drill_mm} pad={pad_mm}"
+        ),
+        ParametricGeom::Extrude {
+            id,
+            w_mm,
+            h_mm,
+            height_mm,
+            offset_z_mm,
+            material,
+        } => format!(
+            "extrude id={id} w={w_mm} h={h_mm} height={height_mm} offset_z={offset_z_mm} mat={material}"
+        ),
+        ParametricGeom::CsgOp { op, lhs, rhs } => format!("csg op={op} lhs={lhs} rhs={rhs}"),
+        ParametricGeom::DieRegion {
+            id,
+            w_mm,
+            h_mm,
+            thickness_mm,
+            power_expr,
+        } => format!(
+            "die_region id={id} w={w_mm} h={h_mm} t={thickness_mm} power={power_expr}"
+        ),
+    }
 }
