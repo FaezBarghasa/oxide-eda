@@ -1,6 +1,23 @@
 use std::collections::HashMap;
 
+use super::surfaces::Axis2Placement3D;
 use crate::vrml::parser::VrmlMesh;
+
+/// Resolved analytic curve geometry for `CIRCLE` / `ELLIPSE` edge
+/// curves (P4): arc endpoints are sampled along these instead of
+/// connecting edge vertices with a single straight chord.
+#[derive(Debug, Clone, Copy)]
+enum ResolvedCurve {
+    Circle {
+        placement: Axis2Placement3D,
+        radius: f32,
+    },
+    Ellipse {
+        placement: Axis2Placement3D,
+        semi_major: f32,
+        semi_minor: f32,
+    },
+}
 
 #[derive(Debug)]
 pub struct StepMeshResult {
@@ -42,7 +59,12 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
     let mut poly_loops: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut edge_loops: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut oriented_edges: HashMap<u32, u32> = HashMap::new();
-    let mut edge_curves: HashMap<u32, (u32, u32)> = HashMap::new();
+    let mut edge_curves: HashMap<u32, (u32, u32, u32)> = HashMap::new();
+    let mut edge_same_sense: HashMap<u32, bool> = HashMap::new();
+    let mut directions: HashMap<u32, [f32; 3]> = HashMap::new();
+    let mut placement_refs: HashMap<u32, Vec<u32>> = HashMap::new();
+    // geometry id -> (placement ref, semi-axis-1, semi-axis-2 as stored)
+    let mut analytic_curves: HashMap<u32, (u32, f32, f32)> = HashMap::new();
     let mut face_bounds: HashMap<u32, u32> = HashMap::new();
     let mut advanced_faces: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut unsupported_entities: Vec<String> = Vec::new();
@@ -71,8 +93,39 @@ pub fn parse_to_meshes(source: &str) -> Result<StepMeshResult, ParseError> {
             }
             "EDGE_CURVE" => {
                 let refs = parse_refs(&entity.params);
-                if refs.len() >= 2 {
-                    edge_curves.insert(id, (refs[0], refs[1]));
+                if refs.len() >= 3 {
+                    edge_curves.insert(id, (refs[0], refs[1], refs[2]));
+                    // Last token is the same_sense flag (.T./.F.).
+                    edge_same_sense.insert(id, !entity.params.contains(".F."));
+                }
+            }
+            "DIRECTION" => {
+                if let Ok(nums) = parse_numbers(&entity.params, entity.line)
+                    && nums.len() >= 3
+                {
+                    let v = [nums[0], nums[1], nums[2]];
+                    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+                    if len > f32::EPSILON {
+                        directions.insert(id, [v[0] / len, v[1] / len, v[2] / len]);
+                    }
+                }
+            }
+            "AXIS2_PLACEMENT_3D" => {
+                placement_refs.insert(id, parse_refs(&entity.params));
+            }
+            "CIRCLE" => {
+                if let (Some(axis), Ok(nums)) = (first_ref(&entity.params), parse_numbers(&entity.params, entity.line))
+                    && let Some(radius) = nums.last().copied()
+                {
+                    analytic_curves.insert(id, (axis, radius, radius));
+                }
+            }
+            "ELLIPSE" => {
+                if let (Some(axis), Ok(nums)) = (first_ref(&entity.params), parse_numbers(&entity.params, entity.line))
+                    && nums.len() >= 2
+                {
+                    let n = nums.len();
+                    analytic_curves.insert(id, (axis, nums[n - 2], nums[n - 1]));
                 }
             }
             "FACE_OUTER_BOUND" | "FACE_BOUND" => {
