@@ -45,7 +45,7 @@ impl Oxide {
         let text_c = crate::styles::ti(tokens.text);
         let text_muted = crate::styles::ti(tokens.text_secondary);
         let border_c = crate::styles::ti(tokens.border);
-        let error_c = Color::from_rgb(0.90, 0.35, 0.30);
+        let error_c = crate::styles::dna::SEVERITY_ERROR;
 
         let theme_id = self.ui_state.theme_id;
         let title = if st.is_project_rename {
@@ -350,7 +350,7 @@ impl Oxide {
             body_col = body_col.push(
                 text(err.clone())
                     .size(11)
-                    .color(iced::Color::from_rgb(0.85, 0.3, 0.3)),
+                    .color(crate::styles::dna::SEVERITY_ERROR),
             );
         }
 
@@ -473,9 +473,9 @@ impl Oxide {
                 let seg =
                     move |label: &'static str, target: Gd, active: bool| -> Element<'_, Message> {
                         let bg = if active {
-                            iced::Color::from_rgba(0.40, 0.70, 1.00, 0.20)
+                            crate::styles::dna::HIGHLIGHT_BLUE_TINT
                         } else {
-                            iced::Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+                            crate::styles::dna::SURFACE_TINT_SM
                         };
                         iced::widget::button(text(label).size(10).color(text_c))
                             .padding([3, 10])
@@ -505,9 +505,9 @@ impl Oxide {
             let seg =
                 move |label: &'static str, target: u32, active: bool| -> Element<'_, Message> {
                     let bg = if active {
-                        iced::Color::from_rgba(0.40, 0.70, 1.00, 0.20)
+                        crate::styles::dna::HIGHLIGHT_BLUE_TINT
                     } else {
-                        iced::Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+                        crate::styles::dna::SURFACE_TINT_SM
                     };
                     iced::widget::button(text(label).size(10).color(text_c))
                         .padding([3, 10])
@@ -691,7 +691,7 @@ impl Oxide {
             .style(move |_: &iced::Theme, status| iced::widget::button::Style {
                 background: match status {
                     iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                        iced::Color::from_rgba(1.0, 1.0, 1.0, 0.04),
+                        crate::styles::dna::SURFACE_TINT_SM,
                     )),
                     _ => Some(iced::Background::Color(iced::Color::TRANSPARENT)),
                 },

@@ -270,9 +270,9 @@ impl Oxide {
         for (visible_idx, &row_idx) in row_order.iter().enumerate() {
             let r = &preview.table.rows[row_idx];
             let alt_bg = if visible_idx % 2 == 0 {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.0)
+                Color::TRANSPARENT
             } else {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.025)
+                crate::styles::dna::SURFACE_TINT_SUBTLE
             };
             // Single-line cell: rely on `wrapping(None)` +
             // `clip(true)` to cut overflow at the right edge.

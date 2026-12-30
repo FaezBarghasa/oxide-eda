@@ -89,7 +89,7 @@ impl Oxide {
             .style(move |_: &iced::Theme, status| iced::widget::button::Style {
                 background: match status {
                     iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                        iced::Color::from_rgba(1.0, 1.0, 1.0, 0.06),
+                        crate::styles::dna::SURFACE_TINT_MD,
                     )),
                     _ => Some(iced::Background::Color(iced::Color::TRANSPARENT)),
                 },

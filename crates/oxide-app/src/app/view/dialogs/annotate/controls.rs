@@ -34,9 +34,9 @@ pub(super) fn check_pip(on: bool, border: Color) -> Element<'static, Message> {
             .into()
     };
     let bg = if on {
-        Color::from_rgb(0.00, 0.47, 0.84)
+        crate::styles::dna::SELECTION_BLUE
     } else {
-        Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+        crate::styles::dna::SURFACE_TINT_SM
     };
     container(inner)
         .width(12)
@@ -95,7 +95,7 @@ pub(super) fn order_preview(
             .align_x(iced::alignment::Horizontal::Center)
             .align_y(iced::alignment::Vertical::Center)
             .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.04))),
+                background: Some(Background::Color(crate::styles::dna::SURFACE_TINT_SM)),
                 border: Border {
                     width: 1.0,
                     radius: 2.0.into(),
@@ -140,7 +140,7 @@ pub(super) fn bordered_style(border: Color) -> impl Fn(&Theme) -> container::Sty
             radius: 3.0.into(),
             color: border,
         },
-        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.02))),
+        background: Some(Background::Color(crate::styles::dna::SURFACE_TINT_SUBTLE)),
         ..container::Style::default()
     }
 }
@@ -154,9 +154,9 @@ pub(super) fn order_radio(
 ) -> Element<'_, Message> {
     let selected = value == current;
     let bg = if selected {
-        Color::from_rgb(0.00, 0.47, 0.84)
+        crate::styles::dna::SELECTION_BLUE
     } else {
-        Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+        crate::styles::dna::SURFACE_TINT_SM
     };
     let fg = if selected { Color::WHITE } else { text_c };
     button(container(text(label.to_string()).size(11).color(fg)).padding([4, 10]))

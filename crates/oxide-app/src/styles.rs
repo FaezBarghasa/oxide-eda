@@ -113,6 +113,30 @@ pub mod dna {
     pub const PCB_HOLE_TEAL: Color = Color::from_rgb(0.0, 0x91 as f32 / 255.0, 0x90 as f32 / 255.0);
     pub const PCB_DRC_VIOLATION: Color = Color::from_rgb(0.0, 1.0, 0.0);
 
+    // Semantic overlay, tint, and status tokens (eliminates raw literals in views).
+    pub const MODAL_BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
+    pub const MODAL_SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
+    pub const DROP_SHADOW: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.35);
+    pub const CLOSE_HOVER_RED: Color = Color::from_rgba(0.78, 0.22, 0.22, 1.0);
+    pub const SELECTION_BLUE: Color = Color::from_rgb(0.00, 0.47, 0.84);
+    pub const SURFACE_TINT_SUBTLE: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.025);
+    pub const SURFACE_TINT_XS: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.03);
+    pub const SURFACE_TINT_SM: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.04);
+    pub const SURFACE_TINT_MD: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.06);
+    pub const SURFACE_TINT_LG: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.10);
+    pub const SURFACE_TINT_STRONG: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.12);
+    pub const BORDER_TINT_LIGHT: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.40);
+    pub const SEVERITY_ERROR: Color = Color::from_rgb(0.85, 0.25, 0.25);
+    pub const SEVERITY_WARNING: Color = Color::from_rgb(0.95, 0.70, 0.15);
+    pub const SEVERITY_INFO: Color = Color::from_rgb(0.30, 0.60, 0.95);
+    pub const SEVERITY_OFF: Color = Color::from_rgb(0.35, 0.36, 0.42);
+    pub const BADGE_ERROR_BG: Color = Color::from_rgba(0.85, 0.25, 0.25, 0.55);
+    pub const BADGE_WARNING_BG: Color = Color::from_rgba(0.95, 0.70, 0.15, 0.55);
+    pub const BADGE_INFO_BG: Color = Color::from_rgba(0.30, 0.55, 0.85, 0.55);
+    pub const BADGE_OFF_BG: Color = Color::from_rgba(0.25, 0.70, 0.30, 0.35);
+    pub const STATUS_OK_GREEN: Color = Color::from_rgb(0.25, 0.75, 0.35);
+    pub const HIGHLIGHT_BLUE_TINT: Color = Color::from_rgba(0.40, 0.70, 1.00, 0.20);
+
     pub fn svg_check() -> iced::widget::svg::Handle {
         iced::widget::svg::Handle::from_memory(
             br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><polyline points="3,8.5 6.5,12 13,4.5" fill="none" stroke="#739155" stroke-width="2"/></svg>"##.as_slice(),

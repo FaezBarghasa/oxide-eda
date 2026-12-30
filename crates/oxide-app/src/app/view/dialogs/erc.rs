@@ -186,7 +186,7 @@ fn severity_segmented(
         let bg = if selected {
             color
         } else {
-            Color::from_rgba(1.0, 1.0, 1.0, 0.03)
+            crate::styles::dna::SURFACE_TINT_XS
         };
         let fg = if selected { Color::WHITE } else { text_muted };
         button(container(text(label.to_string()).size(10).color(fg)).padding([3, 8]))
@@ -207,22 +207,22 @@ fn severity_segmented(
         seg(
             "E",
             oxide_erc::Severity::Error,
-            Color::from_rgb(0.85, 0.25, 0.25)
+            crate::styles::dna::SEVERITY_ERROR
         ),
         seg(
             "W",
             oxide_erc::Severity::Warning,
-            Color::from_rgb(0.95, 0.70, 0.15)
+            crate::styles::dna::SEVERITY_WARNING
         ),
         seg(
             "I",
             oxide_erc::Severity::Info,
-            Color::from_rgb(0.30, 0.60, 0.95)
+            crate::styles::dna::SEVERITY_INFO
         ),
         seg(
             "Off",
             oxide_erc::Severity::Off,
-            Color::from_rgb(0.35, 0.36, 0.42)
+            crate::styles::dna::SEVERITY_OFF
         ),
     ]
     .spacing(2)
@@ -276,10 +276,10 @@ fn pin_matrix_view(
 
     let cell = |r: u8, c: u8, sev: Severity| -> Element<'static, Message> {
         let (bg, ch) = match sev {
-            Severity::Error => (Color::from_rgba(0.85, 0.25, 0.25, 0.55), "E"),
-            Severity::Warning => (Color::from_rgba(0.95, 0.70, 0.15, 0.55), "W"),
-            Severity::Info => (Color::from_rgba(0.30, 0.55, 0.85, 0.55), "I"),
-            Severity::Off => (Color::from_rgba(0.25, 0.70, 0.30, 0.35), "\u{00B7}"),
+            Severity::Error => (crate::styles::dna::BADGE_ERROR_BG, "E"),
+            Severity::Warning => (crate::styles::dna::BADGE_WARNING_BG, "W"),
+            Severity::Info => (crate::styles::dna::BADGE_INFO_BG, "I"),
+            Severity::Off => (crate::styles::dna::BADGE_OFF_BG, "\u{00B7}"),
         };
         button(
             container(text(ch.to_string()).size(12).color(text_c))

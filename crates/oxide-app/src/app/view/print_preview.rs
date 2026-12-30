@@ -21,7 +21,7 @@ impl Oxide {
         let panel_bg = crate::styles::ti(tokens.panel_bg);
         let text_c = crate::styles::ti(tokens.text);
         let border_c = crate::styles::ti(tokens.border);
-        let err_red = iced::Color::from_rgb(0.85, 0.25, 0.25);
+        let err_red = crate::styles::dna::SEVERITY_ERROR;
 
         let ok_btn = button(text("OK").size(12).color(iced::Color::WHITE))
             .padding([6, 20])
@@ -64,7 +64,7 @@ impl Oxide {
                     radius: iced::border::Radius::from(8.0),
                 },
                 shadow: iced::Shadow {
-                    color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+                    color: crate::styles::dna::DROP_SHADOW,
                     offset: iced::Vector::new(0.0, 4.0),
                     blur_radius: 16.0,
                 },
@@ -100,7 +100,7 @@ impl Oxide {
         let border_c = crate::styles::ti(tokens.border);
         // The sibling export-error modal's severity cue — reused verbatim so
         // the netlist-incomplete prompt reads as the same modal family.
-        let warn = iced::Color::from_rgb(0.85, 0.25, 0.25);
+        let warn = crate::styles::dna::SEVERITY_ERROR;
 
         // Loud, deliberate action — mirrors the export-error OK button's red.
         let export_anyway = button(
@@ -185,7 +185,7 @@ impl Oxide {
                     radius: iced::border::Radius::from(8.0),
                 },
                 shadow: iced::Shadow {
-                    color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+                    color: crate::styles::dna::DROP_SHADOW,
                     offset: iced::Vector::new(0.0, 4.0),
                     blur_radius: 16.0,
                 },

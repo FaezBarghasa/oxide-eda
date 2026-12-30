@@ -11,7 +11,7 @@ use iced::{Background, Border, Color, Element, Length, Theme};
 
 use super::{MODAL_CLOSE_X_HIT_H, MODAL_CLOSE_X_HIT_W, MODAL_CLOSE_X_HOVER, MODAL_CLOSE_X_ICON};
 
-const BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
+const BACKDROP: Color = crate::styles::dna::MODAL_BACKDROP;
 
 pub(in crate::app::view) fn wrap_modal<'a>(
     inner: Element<'a, Message>,
@@ -158,7 +158,7 @@ fn close_button(
     button(container(text(label.to_string()).size(11).color(text_color)).padding([3, 10]))
         .on_press(message)
         .style(move |_: &Theme, _| button::Style {
-            background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.03))),
+            background: Some(Background::Color(crate::styles::dna::SURFACE_TINT_XS)),
             border: Border {
                 width: 1.0,
                 radius: 3.0.into(),
@@ -187,7 +187,7 @@ pub(super) fn section_header(title: &str, muted: Color) -> Element<'_, Message> 
     .padding([6, 12])
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.025))),
+        background: Some(Background::Color(crate::styles::dna::SURFACE_TINT_SUBTLE)),
         ..container::Style::default()
     })
     .into()
@@ -202,7 +202,7 @@ pub(super) fn secondary_button(
     button(container(text(label.to_string()).size(11).color(text_color)).padding([5, 14]))
         .on_press(message)
         .style(move |_: &Theme, _| button::Style {
-            background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.04))),
+            background: Some(Background::Color(crate::styles::dna::SURFACE_TINT_SM)),
             border: Border {
                 width: 1.0,
                 radius: 4.0.into(),
@@ -233,16 +233,16 @@ pub(super) fn primary_button_themed(
     accent: Option<Color>,
 ) -> Element<'_, Message> {
     let enabled = message.is_some();
-    let active_bg = accent.unwrap_or(Color::from_rgb(0.00, 0.47, 0.84));
+    let active_bg = accent.unwrap_or(crate::styles::dna::SELECTION_BLUE);
     let bg = if enabled {
         active_bg
     } else {
-        Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+        crate::styles::dna::SURFACE_TINT_SM
     };
     let fg = if enabled {
         Color::WHITE
     } else {
-        Color::from_rgba(1.0, 1.0, 1.0, 0.4)
+        crate::styles::dna::BORDER_TINT_LIGHT
     };
     let mut b = button(container(text(label.to_string()).size(11).color(fg)).padding([5, 14]))
         .style(move |_: &Theme, _| button::Style {

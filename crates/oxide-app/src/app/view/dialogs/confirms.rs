@@ -82,9 +82,9 @@ impl Oxide {
                 .style(move |_: &Theme, status: button::Status| {
                     let bg = match status {
                         button::Status::Hovered | button::Status::Pressed => {
-                            Color::from_rgba(1.0, 1.0, 1.0, 0.06)
+                            crate::styles::dna::SURFACE_TINT_MD
                         }
-                        _ => Color::from_rgba(1.0, 1.0, 1.0, 0.02),
+                        _ => crate::styles::dna::SURFACE_TINT_SUBTLE,
                     };
                     button::Style {
                         background: Some(Background::Color(bg)),

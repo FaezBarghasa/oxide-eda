@@ -72,14 +72,14 @@ impl Oxide {
 
         let ok_enabled = selection_count > 0;
         let ok_bg = if ok_enabled {
-            iced::Color::from_rgb(0.00, 0.47, 0.84)
+            crate::styles::dna::SELECTION_BLUE
         } else {
-            iced::Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+            crate::styles::dna::SURFACE_TINT_SM
         };
         let ok_fg = if ok_enabled {
             iced::Color::WHITE
         } else {
-            iced::Color::from_rgba(1.0, 1.0, 1.0, 0.4)
+            crate::styles::dna::BORDER_TINT_LIGHT
         };
         let mut ok_btn = button(container(text("Apply").size(11).color(ok_fg)).padding([4, 14]))
             .style(move |_: &iced::Theme, _| iced::widget::button::Style {
@@ -147,7 +147,7 @@ impl Oxide {
             move |_: &iced::Theme, status: iced::widget::button::Status| {
                 let bg = match status {
                     iced::widget::button::Status::Hovered => Some(iced::Background::Color(
-                        iced::Color::from_rgba(1.0, 1.0, 1.0, 0.1),
+                        crate::styles::dna::SURFACE_TINT_LG,
                     )),
                     _ => Some(iced::Background::Color(iced::Color::from_rgba(
                         1.0, 1.0, 1.0, 0.03,

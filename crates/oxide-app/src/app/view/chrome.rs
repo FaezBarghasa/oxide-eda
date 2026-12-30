@@ -44,7 +44,7 @@ impl Oxide {
         let search_border = crate::styles::ti(tokens.border);
         // Windows-native destructive red for the close hover — overrides
         // the theme hover so close reads as destructive at a glance.
-        let close_hover = Color::from_rgba(0.78, 0.22, 0.22, 1.0);
+        let close_hover = crate::styles::dna::CLOSE_HOVER_RED;
         let btn_h = crate::menu_bar::MENU_BAR_HEIGHT;
 
         let chrome_btn = |handle: svg::Handle,

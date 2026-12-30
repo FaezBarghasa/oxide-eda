@@ -41,9 +41,9 @@ impl Oxide {
                             ..accent_c
                         },
                         (false, button::Status::Hovered | button::Status::Pressed) => {
-                            Color::from_rgba(1.0, 1.0, 1.0, 0.10)
+                            crate::styles::dna::SURFACE_TINT_LG
                         }
-                        _ => Color::from_rgba(1.0, 1.0, 1.0, 0.04),
+                        _ => crate::styles::dna::SURFACE_TINT_SM,
                     };
                     let border_color = if on { accent_c } else { border_c };
                     button::Style {
@@ -192,7 +192,7 @@ impl Oxide {
                             ..accent_c
                         },
                         (false, button::Status::Hovered) => {
-                            iced::Color::from_rgba(1.0, 1.0, 1.0, 0.06)
+                            crate::styles::dna::SURFACE_TINT_MD
                         }
                         _ => iced::Color::TRANSPARENT,
                     };
@@ -242,9 +242,9 @@ impl Oxide {
         let mut list_items: Column<'_, Message> = Column::new().spacing(0);
         let render_col_row = |col: BomColumn, label: String, on: bool| -> Element<'_, Message> {
             let pip_bg = if on {
-                Color::from_rgb(0.00, 0.47, 0.84)
+                crate::styles::dna::SELECTION_BLUE
             } else {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.04)
+                crate::styles::dna::SURFACE_TINT_SM
             };
             let inner: Element<'_, Message> = if on {
                 svg(crate::styles::glyph::check(Color::WHITE))
@@ -283,7 +283,7 @@ impl Oxide {
             .style(move |_: &Theme, status: button::Status| {
                 let bg = match status {
                     button::Status::Hovered | button::Status::Pressed => {
-                        Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.04)))
+                        Some(Background::Color(crate::styles::dna::SURFACE_TINT_SM))
                     }
                     _ => None,
                 };

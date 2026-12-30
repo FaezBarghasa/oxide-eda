@@ -119,9 +119,7 @@ impl Oxide {
             .height(24)
             .padding([0, 10])
             .style(move |_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    1.0, 1.0, 1.0, 0.04,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::SURFACE_TINT_SM)),
                 border: iced::Border {
                     width: 1.0,
                     radius: 3.0.into(),

@@ -301,9 +301,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())
@@ -370,9 +368,7 @@ impl Oxide {
                     .center_x(Length::Fill)
                     .center_y(Length::Fill)
                     .style(|_: &iced::Theme| iced::widget::container::Style {
-                        background: Some(iced::Background::Color(iced::Color::from_rgba(
-                            0.0, 0.0, 0.0, 0.45,
-                        ))),
+                        background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                         ..Default::default()
                     });
                 out.push(backdrop.into());
@@ -400,9 +396,7 @@ impl Oxide {
                     .center_x(Length::Fill)
                     .center_y(Length::Fill)
                     .style(|_: &iced::Theme| iced::widget::container::Style {
-                        background: Some(iced::Background::Color(iced::Color::from_rgba(
-                            0.0, 0.0, 0.0, 0.45,
-                        ))),
+                        background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                         ..Default::default()
                     });
                 return Some(backdrop.into());
@@ -427,9 +421,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())
@@ -447,9 +439,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())
@@ -469,9 +459,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())
@@ -492,9 +480,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())
@@ -514,9 +500,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())
@@ -550,9 +534,7 @@ impl Oxide {
             .center_x(Length::Fill)
             .center_y(Length::Fill)
             .style(|_: &iced::Theme| iced::widget::container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgba(
-                    0.0, 0.0, 0.0, 0.45,
-                ))),
+                background: Some(iced::Background::Color(crate::styles::dna::MODAL_SCRIM)),
                 ..Default::default()
             });
         Some(backdrop.into())

@@ -422,7 +422,7 @@ impl Oxide {
                 let new_color = if is_locked {
                     text_muted
                 } else if changing {
-                    Color::from_rgb(0.25, 0.75, 0.35)
+                    crate::styles::dna::STATUS_OK_GREEN
                 } else {
                     text_muted
                 };
@@ -451,9 +451,9 @@ impl Oxide {
                 .padding(0)
                 .style(move |_: &Theme, _| button::Style {
                     background: Some(Background::Color(if is_locked {
-                        Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+                        crate::styles::dna::SURFACE_TINT_STRONG
                     } else {
-                        Color::from_rgba(1.0, 1.0, 1.0, 0.03)
+                        crate::styles::dna::SURFACE_TINT_XS
                     })),
                     border: Border {
                         width: 1.0,
