@@ -3,10 +3,9 @@
 //! ear-clipping triangulation — zero duplicated geometry code).
 
 use ocs_geom::geom2d::{
-    area_within, area_without, joined_areas, offset_polyline, signed_area, triangulate_rings,
-    Curve, Line, Polyline, PolylineVertex, Tolerance,
+    area_within, area_without, fit_arc_chain, joined_areas, offset_polyline, signed_area,
+    triangulate_rings, ArcFitVertex, Curve, Line, Polyline, PolylineVertex, Tolerance,
 };
-use ocs_geom::geom2d::arc_fit::{ArcFitVertex, fit_arc_chain};
 use ocs_geom::geom2d::arrangement::{bounded_faces, gap_bridges};
 use ocs_geom::geom2d::curve_offset::offset_curve;
 use ocs_geom::geom2d::shrink_wrap::{WrapMode, WrapPath, shrink_wrap};
@@ -113,9 +112,15 @@ pub fn shrink_wrap_outline_mm(rings: &[RingMm], gap_mm: f64) -> Result<Vec<RingM
     let paths: Vec<WrapPath> = rings
         .iter()
         .filter(|r| r.len() >= 2)
-        .map(|r| WrapPath {
-            points: r.iter().map(|&[x, y]| [x, y, 0.0]).collect(),
-            arcs: Vec::new(),
+        .map(|r| {
+            let mut pts: Vec<[f64; 3]> = r.iter().map(|&[x, y]| [x, y, 0.0]).collect();
+            if pts.len() >= 3 && pts.first() != pts.last() {
+                pts.push(pts[0]);
+            }
+            WrapPath {
+                points: pts,
+                arcs: Vec::new(),
+            }
         })
         .collect();
     let wrapped = shrink_wrap(&paths, gap_mm.max(1e-3), &WrapMode::Outside, 0.0)
@@ -123,7 +128,7 @@ pub fn shrink_wrap_outline_mm(rings: &[RingMm], gap_mm: f64) -> Result<Vec<RingM
     Ok(wrapped
         .outlines
         .into_iter()
-        .map(|poly| poly.vertices.into_iter().map(|v| v.position).collect())
+        .map(|outline| outline.corners.into_iter().map(|(p, _bulge)| [p[0], p[1]]).collect())
         .filter(|r: &RingMm| r.len() >= 3)
         .collect())
 }

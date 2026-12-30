@@ -116,7 +116,8 @@ pub fn solve_static_enclosure_fem(
         max_grid_cells: 16,
         min_grid_cells: 2,
         scale_to_mm: 1.0,
-        min_safety_factor: 2.0,
+        target_safety_factor: 2.0,
+        displacement_limit_mm: None,
     };
     sculta_fem::solve_static_fem(mesh, &opts).map_err(|e| e.to_string())
 }
