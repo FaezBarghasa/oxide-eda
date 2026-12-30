@@ -186,7 +186,7 @@ impl Oxide {
         let muted_c = crate::styles::ti(tokens.text_secondary);
         let panel_bg = crate::styles::ti(tokens.panel_bg);
         let border_c = crate::styles::ti(tokens.border);
-        let accent_c = crate::styles::ti(tokens.accent);
+        let _accent_c = crate::styles::ti(tokens.accent);
         let hover_c = crate::styles::ti(tokens.hover);
 
         let catalog = build_catalog(self);

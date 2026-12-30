@@ -7,7 +7,7 @@
 
 use super::*;
 use iced::widget::{Space, button, column, container, row, scrollable, svg, text};
-use iced::{Background, Border, Color, Element, Length, Theme};
+use iced::{Background, Border, Element, Length, Theme};
 
 use super::widgets::{
     close_x_button, draggable_header, primary_button, secondary_button, wrap_modal,

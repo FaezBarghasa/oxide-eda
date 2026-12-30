@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use iced::widget::{Column, Row, button, container, row, text};
+use iced::widget::{Column, Row, button, container, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Theme};
 use oxide_types::theme::ThemeTokens;
 
