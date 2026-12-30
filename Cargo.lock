@@ -9470,6 +9470,7 @@ dependencies = [
  "oxide-rules",
  "oxide-sexpr-importer",
  "oxide-types",
+ "pcb-geom",
  "rayon",
  "rstar 0.12.2",
  "rustfft",
