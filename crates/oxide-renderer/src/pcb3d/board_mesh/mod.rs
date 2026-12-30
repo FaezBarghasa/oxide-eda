@@ -39,7 +39,6 @@ mod tests;
 const DEFAULT_FR4_HEX: u32 = 0x1B4332;
 const DEFAULT_COPPER_HEX: u32 = 0xC87D3B;
 const DEFAULT_PAD_HEX: u32 = 0xE5C158;
-const DEFAULT_BODY_HEX: u32 = 0x262930;
 const COLLISION_TINT_HEX: u32 = 0xE64738;
 
 const fn rgba_from_hex(rgb: u32) -> [f32; 4] {
@@ -536,9 +535,6 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     //    0.85 mm. Top bodies sit 0.04 mm proud of the slab's +Z face,
     //    bottom bodies flush under −Z — the CPU 3D path's conventions.
     if options.include_bodies {
-        // Neutral package colour (the CPU 3D viewport's cap colour),
-        // used when the footprint carries no library body.
-        const BODY_COLOR: [f32; 4] = rgba_from_hex(DEFAULT_BODY_HEX);
         // 3D MID DRC collision tint (Altium `3DMID_DRC1..3_AD26`):
         // bodies whose reference is in `options.colliding` paint this
         // instead of their library colour.
@@ -689,12 +685,19 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 continue;
             }
             let (proc_top, proc_side, proc_shape) = procedural_body_style(fp);
+            let body_is_generic = body.is_some_and(|b| {
+                let [r, g, bl, _] = b.top_color;
+                let spread = r.max(g).max(bl) - r.min(g).min(bl);
+                spread < 0.04 && r < 0.45
+            });
             let height = body
                 .map(|b| (b.height_mm as f64).clamp(0.2, 18.0))
                 .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
             let (top_color, side_color) = if colliding {
                 (COLLISION_COLOR, COLLISION_COLOR)
-            } else if let Some(b) = body {
+            } else if let Some(b) = body
+                && !body_is_generic
+            {
                 (b.top_color, b.side_color)
             } else {
                 (proc_top, proc_side)
@@ -704,7 +707,10 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             } else {
                 (t / 2.0 + 0.04, t / 2.0 + 0.04 + height)
             };
-            let shape = body.map(|b| b.shape).unwrap_or(proc_shape);
+            let shape = match body {
+                Some(b) if !body_is_generic => b.shape,
+                _ => proc_shape,
+            };
             match shape {
                 BodyShape::Cylinder => {
                     // Cylinder radius: the smaller pad-bbox half-axis —

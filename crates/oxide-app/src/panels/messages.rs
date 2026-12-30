@@ -1160,10 +1160,8 @@ pub enum PanelMsg {
     /// S4.7 — MultiBoard panel: probe cross-board connections through
     /// the system's links.
     MultiBoardProbe,
-    /// S4.8 — Testpoint Manager: focus a testpoint candidate pad in
-    /// the canvas.
+    /// S4.8 — Testpoint Manager: focus a testpoint candidate pad.
     TestpointFocus(uuid::Uuid),
-    /// ActiveBOM panel: toggle/switch sort column.
     ActiveBomSort(usize),
     /// No-op placeholder for unimplemented UI controls.
     Noop,
