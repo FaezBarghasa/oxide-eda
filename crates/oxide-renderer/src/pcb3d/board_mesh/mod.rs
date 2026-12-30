@@ -681,6 +681,12 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     continue;
                 }
             }
+            // Skip fallback proxy boxes on mounting holes, NPTH/single-drill pads,
+            // open tube sockets, testpoints, fiducials, and USB edge fingers so
+            // open drills and gold fingers stay visible instead of occluded by grey bricks.
+            if body.is_none() && should_skip_fallback_proxy(fp) {
+                continue;
+            }
             let height = body
                 .map(|b| (b.height_mm as f64).clamp(0.2, 18.0))
                 .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
@@ -741,7 +747,140 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         }
     }
 
+    // ── 3D Silkscreen designators via embedded `lff_font` (`standard.lff`) ──
+    let lff = crate::lff_font::standard_font();
+    let silk_color = [0.95_f32, 0.95, 0.92, 1.0];
+    for fp in &board.footprints {
+        let ref_text = fp.reference.trim();
+        if ref_text.is_empty() {
+            continue;
+        }
+        let is_bottom = fp.layer.starts_with('B') || fp.layer.eq_ignore_ascii_case("bottom");
+        let z_silk = if is_bottom {
+            (-t / 2.0 - 0.045) as f32
+        } else {
+            (t / 2.0 + 0.045) as f32
+        };
+        let char_h = 1.0_f32;
+        let text_w = ref_text.len() as f32 * char_h * 0.65;
+        let ox = fp.position.x as f32 - text_w * 0.5;
+        let oy = fp.position.y as f32 - char_h * 0.5;
+        let strokes = crate::lff_font::tessellate_text_run(lff, [ox, oy], char_h, 0.0, 1.0, ref_text);
+        for stroke in strokes {
+            for pair in stroke.windows(2) {
+                let p0 = pair[0];
+                let p1 = pair[1];
+                let dx = p1[0] - p0[0];
+                let dy = p1[1] - p0[1];
+                let len = (dx * dx + dy * dy).sqrt();
+                if len < 0.02 {
+                    continue;
+                }
+                let cx = 0.5 * (p0[0] + p1[0]);
+                let cy = 0.5 * (p0[1] + p1[1]);
+                let ang = dy.atan2(dx);
+                push_rotated_box(
+                    &mut mesh,
+                    [cx, cy],
+                    (z_silk - 0.015, z_silk + 0.015),
+                    [len * 0.5, 0.07],
+                    ang,
+                    silk_color,
+                    silk_color,
+                );
+            }
+        }
+    }
+
     mesh
+}
+
+/// True when a footprint without a STEP model or library body should NOT emit a
+/// solid dark-grey fallback brick (mounting holes, lone THT/NPTH pads, sockets,
+/// fiducials, testpoints, and edge-connector fingers).
+pub(crate) fn should_skip_fallback_proxy(fp: &oxide_types::pcb::Footprint) -> bool {
+    let pkg = fp.footprint.to_ascii_lowercase();
+    for pat in [
+        "mountinghole",
+        "mounting_hole",
+        "fiducial",
+        "testpoint",
+        "test_point",
+        "tube",
+        "socket",
+        "usb_a_plug",
+        "edge_connector",
+        "edgeconnector",
+        "gold_finger",
+    ] {
+        if pkg.contains(pat) {
+            return true;
+        }
+    }
+    if fp.pads.len() == 1 {
+        let p = &fp.pads[0];
+        if p.pad_type == oxide_types::pcb::PadType::Npth
+            || p.pad_type == oxide_types::pcb::PadType::ThroughHole
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod r4_tests {
+    use super::should_skip_fallback_proxy;
+    use oxide_types::pcb::{Footprint, Pad, PadShape, PadType};
+    use oxide_types::schematic::Point;
+    use uuid::Uuid;
+
+    fn mk_fp(reference: &str, footprint: &str, pads: Vec<Pad>) -> Footprint {
+        Footprint {
+            uuid: Uuid::new_v4(),
+            reference: reference.to_string(),
+            value: String::new(),
+            footprint: footprint.to_string(),
+            position: Point::new(0.0, 0.0),
+            rotation: 0.0,
+            layer: "F.Cu".to_string(),
+            pads,
+            graphics: Vec::new(),
+            models_3d: Vec::new(),
+            bodies: Vec::new(),
+            locked: false,
+        }
+    }
+
+    #[test]
+    fn skips_proxy_box_for_mounting_holes_sockets_and_single_tht_pad() {
+        let mh = mk_fp("P5", "MountingHole_3.2mm_M3", Vec::new());
+        assert!(should_skip_fallback_proxy(&mh));
+        let sock = mk_fp("U1", "Valve_ECC83_Socket", Vec::new());
+        assert!(should_skip_fallback_proxy(&sock));
+        let single_tht = mk_fp(
+            "P6",
+            "Pin_Custom",
+            vec![Pad {
+                uuid: Uuid::new_v4(),
+                number: "1".into(),
+                pad_type: PadType::ThroughHole,
+                shape: PadShape::Circle,
+                position: Point::new(0.0, 0.0),
+                size: Point::new(3.0, 3.0),
+                drill: Some(1.6),
+                layers: vec!["F.Cu".into(), "B.Cu".into()],
+                net_id: None,
+                net_name: None,
+                roundrect_rratio: 0.0,
+                rotation: 0.0,
+                oval_drill: None,
+            }],
+        );
+        assert!(should_skip_fallback_proxy(&single_tht));
+        let ic = mk_fp("U2", "QFN-24", Vec::new());
+        assert!(!should_skip_fallback_proxy(&ic));
+    }
 }
 
 /// Emit a top/bottom perforated slab + outer skirt + inner hole barrel walls

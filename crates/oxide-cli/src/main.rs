@@ -1309,60 +1309,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             out,
         } => {
             let pcb = load_board(&board)?;
-            // Outline bounding box -> board length/width + origin.
             let (min_x, min_y, max_x, max_y) = outline_bounds(&pcb)?;
-            let length_mm = max_x - min_x;
-            let width_mm = max_y - min_y;
-            let mut flex = oxide_renderer::rigid_flex::RigidFlexViewerEngine::new(
-                length_mm as f32,
-                width_mm as f32,
-            );
-            // One bend zone per flex substack, length divided evenly
-            // (substacks carry no x-extent — documented interpretation).
-            let n = pcb.flex_substacks.len().max(1) as f32;
-            let length_f32 = length_mm as f32;
-            for (i, sub) in pcb.flex_substacks.iter().enumerate() {
-                flex.add_bend_zone(oxide_renderer::rigid_flex::FlexBendZone {
-                    name: sub.name.clone(),
-                    x_start_mm: (i as f32) * length_f32 / n,
-                    x_end_mm: ((i + 1) as f32) * length_f32 / n,
-                    width_mm: width_mm as f32,
-                    thickness_um: pcb.thickness as f32 * 1000.0,
-                    min_bend_radius_mm: sub.min_bend_radius_mm as f32,
-                    is_dynamic: sub.is_dynamic,
-                });
-            }
-            let profile = flex.generate_deformed_mesh(angle_deg);
-            // Ribbon mesh: two vertices per profile point (y = 0 /
-            // y = width), quad strip between consecutive points.
-            let mut mesh = oxide_gfx::pipeline::mesh::MeshData {
-                vertices: Vec::new(),
-                indices: Vec::new(),
-            };
-            for (i, v) in profile.iter().enumerate() {
-                let x = v.position[0] + min_x as f32;
-                let z = v.position[2];
-                for y in [0.0, width_mm as f32] {
-                    mesh.vertices.push(oxide_gfx::pipeline::mesh::MeshVertex {
-                        position: [x, y, z],
-                        normal: v.normal,
-                        color: [0.16, 0.24, 0.18, 1.0],
-                    });
-                }
-                if i > 0 {
-                    let base = ((i - 1) * 2) as u32;
-                    mesh.indices.extend_from_slice(&[
-                        base,
-                        base + 1,
-                        base + 2,
-                        base + 1,
-                        base + 3,
-                        base + 2,
-                    ]);
-                }
-            }
-            let glb =
-                oxide_renderer::pcb3d::write_glb(&mesh).map_err(|e| format!("GLB export: {e}"))?;
+            let glb = mcad_cli::build_flex_preview_glb(&pcb, min_x, min_y, max_x, max_y, angle_deg)?;
             oxide_types::atomic_io::atomic_write(&out, &glb)?;
             println!(
                 "Exported flex preview @ {angle_deg}°: {} ({} bend zones)",

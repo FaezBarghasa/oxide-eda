@@ -412,8 +412,10 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
             }
         }
         let margin = 1.05;
-        let half_w = ((max_x - min_x) / 2.0 * margin).max(0.5);
-        let half_h = ((max_y - min_y) / 2.0 * margin).max(0.5);
+        let raw_half_w = ((max_x - min_x) / 2.0 * margin).max(0.5);
+        let raw_half_h = ((max_y - min_y) / 2.0 * margin).max(0.5);
+        let (half_w, half_h) =
+            fit_ortho_half_extents(raw_half_w, raw_half_h, args.width, args.height);
         let mid_x = (min_x + max_x) / 2.0;
         let mid_y = (min_y + max_y) / 2.0;
         if std::env::var("OXIDE_RENDER_DEBUG").is_ok() {

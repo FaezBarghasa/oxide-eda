@@ -350,3 +350,55 @@ pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Erro
     }
     Ok(())
 }
+
+/// Build a deformed rigid-flex ribbon GLB preview (extracted from `main.rs` for god-file cap).
+pub fn build_flex_preview_glb(
+    pcb: &oxide_types::pcb::PcbBoard,
+    min_x: f64,
+    _min_y: f64,
+    max_x: f64,
+    max_y: f64,
+    angle_deg: f32,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let length_mm = max_x - min_x;
+    let width_mm = max_y - _min_y;
+    let mut flex = oxide_renderer::rigid_flex::RigidFlexViewerEngine::new(
+        length_mm as f32,
+        width_mm as f32,
+    );
+    let n = pcb.flex_substacks.len().max(1) as f32;
+    let length_f32 = length_mm as f32;
+    for (i, sub) in pcb.flex_substacks.iter().enumerate() {
+        flex.add_bend_zone(oxide_renderer::rigid_flex::FlexBendZone {
+            name: sub.name.clone(),
+            x_start_mm: (i as f32) * length_f32 / n,
+            x_end_mm: ((i + 1) as f32) * length_f32 / n,
+            width_mm: width_mm as f32,
+            thickness_um: pcb.thickness as f32 * 1000.0,
+            min_bend_radius_mm: sub.min_bend_radius_mm as f32,
+            is_dynamic: sub.is_dynamic,
+        });
+    }
+    let profile = flex.generate_deformed_mesh(angle_deg);
+    let mut mesh = oxide_gfx::pipeline::mesh::MeshData {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+    };
+    for (i, v) in profile.iter().enumerate() {
+        let x = v.position[0] + min_x as f32;
+        let z = v.position[2];
+        for y in [0.0, width_mm as f32] {
+            mesh.vertices.push(oxide_gfx::pipeline::mesh::MeshVertex {
+                position: [x, y, z],
+                normal: v.normal,
+                color: [0.16, 0.24, 0.18, 1.0],
+            });
+        }
+        if i > 0 {
+            let base = ((i - 1) * 2) as u32;
+            mesh.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base + 1, base + 3, base + 2]);
+        }
+    }
+    Ok(oxide_renderer::pcb3d::write_glb(&mesh).map_err(|e| format!("GLB export: {e}"))?)
+}
