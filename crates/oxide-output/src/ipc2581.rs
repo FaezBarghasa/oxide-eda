@@ -217,8 +217,7 @@ pub fn import_ipc2581_packages(xml: &str) -> Vec<Ipc2581PackageRecord> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxide_types::geom::Point;
-    use oxide_types::pcb::{Footprint, Pad};
+    use oxide_types::pcb::{Footprint, Pad, Point};
 
     #[test]
     fn ipc2581_roundtrip_preserves_package_outlines_and_3d_heights() {
