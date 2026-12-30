@@ -1196,20 +1196,39 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Commands::Draftsman { board, out } => {
-            println!("Oxide EDA Draftsman Export (ASME Y14.5)");
+            println!("Oxide EDA Draftsman Export (ASME Y14.5 / ISO 128)");
             let pcb = load_board(&board)?;
-            let mut draftsman = oxide_output::draftsman::DraftsmanDocument::new("Oxide EDA");
+            let name = board
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("Oxide EDA");
+            let mut draftsman = oxide_output::draftsman::DraftsmanDocument::new(name);
             draftsman.sync_with_board(&pcb);
             let svg = draftsman
                 .generate_sheet_svg(0, &pcb)
                 .map_err(|e| format!("draftsman svg: {e}"))?;
             oxide_types::atomic_io::atomic_write(&out, svg.as_bytes())?;
+            let asm_path = out.with_extension("assembly.svg");
+            if let Ok(asm_svg) = draftsman.generate_sheet_svg(1, &pcb) {
+                let _ = oxide_types::atomic_io::atomic_write(&asm_path, asm_svg.as_bytes());
+            }
+            let report = oxide_output::draftsman::audit_draftsman_document(&draftsman, &pcb);
+            let audit_path = out.with_extension("audit.json");
+            if let Ok(json) = serde_json::to_string_pretty(&report) {
+                let _ = oxide_types::atomic_io::atomic_write(&audit_path, json.as_bytes());
+            }
             println!(
                 "  sheet 0: {} ({} bytes, {} GD&T frame(s))",
                 out.display(),
                 svg.len(),
                 draftsman.sheets[0].gdt_frames.len()
             );
+            println!("  sheet 1: {}", asm_path.display());
+            println!("  audit  : {} ({})", audit_path.display(), report.summary);
+            for g in &report.gates {
+                let tag = if g.passed { "PASS" } else { "FAIL" };
+                println!("    [{tag}] {:02} {:22} {}", g.id, g.name, g.message);
+            }
         }
         Commands::Stats { board } => {
             let pcb = load_board(&board)?;

@@ -29,6 +29,37 @@ pub enum GeometricCharacteristic {
     TotalRunout,
 }
 
+impl GeometricCharacteristic {
+    /// Official ASME Y14.5-2018 / ISO 1101 geometric characteristic glyph.
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Straightness => "—",
+            Self::Flatness => "▱",
+            Self::Circularity => "○",
+            Self::Cylindricity => "⌭",
+            Self::ProfileOfLine => "⌒",
+            Self::ProfileOfSurface => "⌓",
+            Self::Perpendicularity => "⊥",
+            Self::Parallelism => "∥",
+            Self::Angularity => "∠",
+            Self::Position => "⌖",
+            Self::Concentricity => "◎",
+            Self::Symmetry => "⌯",
+            Self::CircularRunout => "↗",
+            Self::TotalRunout => "⌰",
+        }
+    }
+}
+
+/// Escape text for safe SVG XML embedding.
+pub fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
 /// Material Condition Modifiers per ASME Y14.5.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MaterialCondition {
@@ -72,46 +103,71 @@ impl FeatureControlFrame {
         }
     }
 
-    /// Generates a standardized textual representation e.g. "| [Position] | Ø0.05 (M) | A | B (M) | C |"
-    pub fn to_standard_string(&self) -> String {
-        let diam = if self.is_diameter_zone { "Ø" } else { "" };
-        let mat = match self.material_condition {
-            Some(MaterialCondition::MaximumMaterialCondition) => " Ⓓ",
+    fn format_modifier(modifier: Option<MaterialCondition>) -> &'static str {
+        match modifier {
+            Some(MaterialCondition::MaximumMaterialCondition) => " Ⓜ",
             Some(MaterialCondition::LeastMaterialCondition) => " Ⓛ",
             _ => "",
-        };
+        }
+    }
 
+    /// Generates an ASME Y14.5 / ISO 1101 symbolic string e.g. "| ⌖ | Ø0.050 Ⓜ | A | B Ⓜ | C |"
+    pub fn to_standard_string(&self) -> String {
+        let diam = if self.is_diameter_zone { "Ø" } else { "" };
         let mut parts = vec![
-            format!("{:?}", self.characteristic),
-            format!("{}{:.3}{}", diam, self.tolerance_value_mm, mat),
+            self.characteristic.symbol().to_string(),
+            format!(
+                "{}{:.3}{}",
+                diam,
+                self.tolerance_value_mm,
+                Self::format_modifier(self.material_condition)
+            ),
         ];
-
-        if let Some(ref d) = self.primary_datum {
-            let d_mod = match d.modifier {
-                Some(MaterialCondition::MaximumMaterialCondition) => " Ⓓ",
-                Some(MaterialCondition::LeastMaterialCondition) => " Ⓛ",
-                _ => "",
-            };
-            parts.push(format!("{}{}", d.label, d_mod));
+        for d in [&self.primary_datum, &self.secondary_datum, &self.tertiary_datum]
+            .into_iter()
+            .flatten()
+        {
+            parts.push(format!("{}{}", d.label, Self::format_modifier(d.modifier)));
         }
-        if let Some(ref d) = self.secondary_datum {
-            let d_mod = match d.modifier {
-                Some(MaterialCondition::MaximumMaterialCondition) => " Ⓓ",
-                Some(MaterialCondition::LeastMaterialCondition) => " Ⓛ",
-                _ => "",
-            };
-            parts.push(format!("{}{}", d.label, d_mod));
-        }
-        if let Some(ref d) = self.tertiary_datum {
-            let d_mod = match d.modifier {
-                Some(MaterialCondition::MaximumMaterialCondition) => " Ⓓ",
-                Some(MaterialCondition::LeastMaterialCondition) => " Ⓛ",
-                _ => "",
-            };
-            parts.push(format!("{}{}", d.label, d_mod));
-        }
-
         format!("| {} |", parts.join(" | "))
+    }
+
+    /// Render this Feature Control Frame as a crisp ASME Y14.5 boxed SVG cell group.
+    pub fn to_svg_box(&self, x: f64, y: f64, h: f64) -> String {
+        let diam = if self.is_diameter_zone { "Ø" } else { "" };
+        let tol_text = format!(
+            "{}{:.3}{}",
+            diam,
+            self.tolerance_value_mm,
+            Self::format_modifier(self.material_condition)
+        );
+        let mut cells: Vec<(String, f64)> = vec![
+            (self.characteristic.symbol().to_string(), h * 1.4),
+            (tol_text, h * 3.2),
+        ];
+        for d in [&self.primary_datum, &self.secondary_datum, &self.tertiary_datum]
+            .into_iter()
+            .flatten()
+        {
+            let lbl = format!("{}{}", d.label, Self::format_modifier(d.modifier));
+            let w = if d.modifier.is_some() { h * 1.8 } else { h * 1.2 };
+            cells.push((lbl, w));
+        }
+        let mut out = String::new();
+        let mut cx = x;
+        for (txt, cw) in &cells {
+            out.push_str(&format!(
+                "  <rect x=\"{cx:.2}\" y=\"{y:.2}\" width=\"{cw:.2}\" height=\"{h:.2}\" class=\"fcf-box\" />\n"
+            ));
+            out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" class=\"fcf-text\">{}</text>\n",
+                cx + cw * 0.5,
+                y + h * 0.68,
+                xml_escape(txt)
+            ));
+            cx += cw;
+        }
+        out
     }
 }
 
@@ -166,9 +222,14 @@ mod tests {
         });
 
         let formatted = fcf.to_standard_string();
-        assert!(formatted.contains("Position"));
+        assert!(formatted.contains('⌖'), "expected position glyph: {formatted}");
+        assert!(formatted.contains('Ⓜ'), "expected MMC glyph: {formatted}");
+        assert!(!formatted.contains('Ⓓ'), "must not emit invalid Ⓓ glyph");
         assert!(formatted.contains("Ø0.050"));
         assert!(formatted.contains("A"));
         assert!(formatted.contains("B"));
+
+        let svg = fcf.to_svg_box(10.0, 20.0, 6.0);
+        assert!(svg.contains("<rect") && svg.contains("fcf-box") && svg.contains('⌖'));
     }
 }
