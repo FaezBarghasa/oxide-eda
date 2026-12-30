@@ -15,6 +15,11 @@ pub struct NativeStepSummary {
     pub defect_summary: Option<String>,
 }
 
+/// Export any watertight `sculta_core::PolyMesh` as an ISO 10303-21 analytic B-Rep STEP payload.
+pub fn export_mesh_step(mesh: &sculta_core::PolyMesh) -> Result<Vec<u8>, String> {
+    write_step_bytes(mesh)
+}
+
 /// Export a rectangular PCB substrate as an ISO 10303-21 analytic B-Rep STEP payload.
 pub fn export_pcb_substrate_step(
     width_mm: f64,
@@ -22,7 +27,7 @@ pub fn export_pcb_substrate_step(
     thickness_mm: f64,
 ) -> Result<Vec<u8>, String> {
     let mesh = make_box(width_mm, length_mm, thickness_mm, 1);
-    write_step_bytes(&mesh)
+    export_mesh_step(&mesh)
 }
 
 /// Import STEP bytes and return both the full reconstructed scene and a typed summary.
