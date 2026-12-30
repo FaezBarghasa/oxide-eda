@@ -140,3 +140,67 @@ fn parses_realworld_easyduino_esp32() {
         );
     }
 }
+
+#[test]
+fn parses_rounded_rect_edge_cuts_with_gr_arc() {
+    // 10 x 10 mm rounded rectangle built from 4 gr_line + 4 gr_arc segments.
+    // Prior to R0, hitting the first gr_arc broke the line chain and left outline empty.
+    let src = r#"(kicad_pcb (version 20240108) (generator "test")
+  (general (thickness 1.6))
+  (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+  (gr_line (start 1 0) (end 9 0) (layer "Edge.Cuts"))
+  (gr_arc (start 9 0) (mid 9.7071 0.2929) (end 10 1) (layer "Edge.Cuts"))
+  (gr_line (start 10 1) (end 10 9) (layer "Edge.Cuts"))
+  (gr_arc (start 10 9) (mid 9.7071 9.7071) (end 9 10) (layer "Edge.Cuts"))
+  (gr_line (start 9 10) (end 1 10) (layer "Edge.Cuts"))
+  (gr_arc (start 1 10) (mid 0.2929 9.7071) (end 0 9) (layer "Edge.Cuts"))
+  (gr_line (start 0 9) (end 0 1) (layer "Edge.Cuts"))
+  (gr_arc (start 0 1) (mid 0.2929 0.2929) (end 1 0) (layer "Edge.Cuts"))
+)"#;
+    let board = parse_sexpr_pcb(src).expect("parse rounded-rect Edge.Cuts");
+    assert!(
+        board.outline.len() >= 16,
+        "expected tessellated arc points in outline, got {}",
+        board.outline.len()
+    );
+    let min_x = board.outline.iter().map(|p| p.x).fold(f64::MAX, f64::min);
+    let max_x = board.outline.iter().map(|p| p.x).fold(f64::MIN, f64::max);
+    let min_y = board.outline.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+    let max_y = board.outline.iter().map(|p| p.y).fold(f64::MIN, f64::max);
+    assert!(((max_x - min_x) - 10.0).abs() < 0.05, "w={}", max_x - min_x);
+    assert!(((max_y - min_y) - 10.0).abs() < 0.05, "h={}", max_y - min_y);
+}
+
+#[test]
+fn parses_corpus_stickhub_and_royalblue54l_outlines() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cases = [
+        (
+            "examples/corpus/downloads/03_smd_4layer_mcu_rf/stickhub/StickHub.kicad_pcb",
+            16.50_f64,
+            40.00_f64,
+        ),
+        (
+            "examples/corpus/downloads/03_smd_4layer_mcu_rf/royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
+            58.42_f64,
+            22.86_f64,
+        ),
+    ];
+    for (rel, exp_w, exp_h) in cases {
+        let p = root.join(rel);
+        let Ok(src) = std::fs::read_to_string(&p) else {
+            eprintln!("corpus absent at {} — skipping", p.display());
+            continue;
+        };
+        let board = parse_sexpr_pcb(&src).expect("parse corpus pcb");
+        let min_x = board.outline.iter().map(|pt| pt.x).fold(f64::MAX, f64::min);
+        let max_x = board.outline.iter().map(|pt| pt.x).fold(f64::MIN, f64::max);
+        let min_y = board.outline.iter().map(|pt| pt.y).fold(f64::MAX, f64::min);
+        let max_y = board.outline.iter().map(|pt| pt.y).fold(f64::MIN, f64::max);
+        let (w, h) = (max_x - min_x, max_y - min_y);
+        assert!(
+            (w - exp_w).abs() < 0.2 && (h - exp_h).abs() < 0.2,
+            "{rel}: expected {exp_w}x{exp_h} mm, got {w:.2}x{h:.2} mm"
+        );
+    }
+}

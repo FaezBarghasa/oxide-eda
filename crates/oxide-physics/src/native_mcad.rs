@@ -51,6 +51,27 @@ pub fn audit_mesh_printability(
     ))
 }
 
+/// Look up a standard metric fastener (e.g. `"M2"`, `"M2.5"`, `"M3"`) via `sculta_cad::fits`.
+pub fn lookup_metric_fastener_spec(name: &str) -> Option<sculta_cad::fits::MetricFastenerSpec> {
+    sculta_cad::fits::lookup_metric_fastener(name)
+}
+
+/// Compute an ISO 286 shaft/hole fit (e.g. mounting boss + screw) via `sculta_cad::fits`.
+pub fn iso_mounting_hole_fit(
+    nominal_mm: f64,
+    fit_class: &str,
+) -> Result<sculta_cad::fits::IsoFitResult, String> {
+    sculta_cad::fits::compute_iso_fit(nominal_mm, fit_class).map_err(|e| e.to_string())
+}
+
+/// Audit a 3D enclosure mesh for 3-axis CNC machinability via `sculta_cad::cnc_dfm`.
+pub fn audit_enclosure_cnc(
+    mesh: &sculta_core::PolyMesh,
+    opts: &sculta_cad::cnc_dfm::CncOptions,
+) -> sculta_cad::cnc_dfm::CncReport {
+    sculta_cad::cnc_dfm::audit_cnc_mesh(mesh, opts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,5 +87,13 @@ mod tests {
         let res = rf_shield_bend_allowance(1.0, 1.0, 90.0, 0.4).expect("valid bend");
         let expected_ba = std::f64::consts::FRAC_PI_2 * (1.0 + 0.4 * 1.0);
         assert!((res.bend_allowance_mm - expected_ba).abs() < 1e-6);
+    }
+
+    #[test]
+    fn m3_fastener_and_iso_fit_use_sculta_cad() {
+        let m3 = lookup_metric_fastener_spec("M3").expect("M3 spec present");
+        assert!(m3.nominal_dia_mm > 2.9 && m3.nominal_dia_mm < 3.1);
+        let fit = iso_mounting_hole_fit(3.0, "H7/g6").expect("valid ISO fit");
+        assert!(fit.min_clearance_mm >= 0.0);
     }
 }

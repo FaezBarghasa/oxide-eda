@@ -9392,6 +9392,7 @@ name = "oxide-physics"
 version = "1.5.0"
 dependencies = [
  "oxide-types",
+ "sculta-cad",
  "sculta-core",
  "sculta-fem",
  "sculta-print",
