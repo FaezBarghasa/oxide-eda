@@ -97,3 +97,63 @@ fn oval_pad_follows_footprint_rotation() {
         }
     }
 }
+
+#[test]
+fn body_3d_centroid_matches_rotated_pads_midpoint() {
+    use oxide_renderer::pcb3d::{BoardMeshOptions, build_board_mesh};
+    for rot_deg in [45.0_f64, 90.0_f64] {
+        let board: PcbBoard = serde_json::from_str(&format!(
+            r#"{{
+              "uuid": "8d15b2f9-8f86-41d7-9ec4-0f54a4f3a651", "version": 1,
+              "generator": "test", "thickness": 1.6, "outline": [],
+              "layers": [{{ "id": 0, "name": "F.Cu", "layer_type": "signal" }}],
+              "setup": null, "nets": [],
+              "footprints": [{{
+                "uuid": "8e98ba95-1d0f-4d9f-84e0-27ddf90e10b5",
+                "position": {{ "x": 10.0, "y": 20.0 }},
+                "rotation": {rot_deg}, "layer": "F.Cu",
+                "pads": [
+                  {{
+                    "uuid": "47ceef20-d496-4e62-b8d8-7c34195c6818",
+                    "pad_type": "smd", "shape": "rect",
+                    "position": {{ "x": 0.0, "y": 2.0 }},
+                    "size": {{ "x": 1.0, "y": 1.0 }},
+                    "drill": null, "layers": ["F.Cu"], "net": null
+                  }},
+                  {{
+                    "uuid": "57ceef20-d496-4e62-b8d8-7c34195c6819",
+                    "pad_type": "smd", "shape": "rect",
+                    "position": {{ "x": 0.0, "y": 6.0 }},
+                    "size": {{ "x": 1.0, "y": 1.0 }},
+                    "drill": null, "layers": ["F.Cu"], "net": null
+                  }}
+                ]
+              }}],
+              "segments": [], "vias": [], "zones": []
+            }}"#
+        ))
+        .expect("valid board");
+        let mesh = build_board_mesh(&board, &BoardMeshOptions::default());
+        let max_z = mesh
+            .vertices
+            .iter()
+            .map(|v| v.position[2])
+            .fold(f32::MIN, f32::max);
+        let top_pts: Vec<[f32; 3]> = mesh
+            .vertices
+            .iter()
+            .map(|v| v.position)
+            .filter(|p| (p[2] - max_z).abs() < 1e-3)
+            .collect();
+        assert!(!top_pts.is_empty(), "body top face must exist");
+        let cx = top_pts.iter().map(|p| p[0]).sum::<f32>() / top_pts.len() as f32;
+        let cy = top_pts.iter().map(|p| p[1]).sum::<f32>() / top_pts.len() as f32;
+        let a = rot_deg.to_radians();
+        let exp_x = (10.0 - 4.0 * a.sin()) as f32;
+        let exp_y = (20.0 + 4.0 * a.cos()) as f32;
+        assert!(
+            (cx - exp_x).abs() < 1e-2 && (cy - exp_y).abs() < 1e-2,
+            "rot={rot_deg}: expected body centroid ({exp_x:.3}, {exp_y:.3}), got ({cx:.3}, {cy:.3})"
+        );
+    }
+}

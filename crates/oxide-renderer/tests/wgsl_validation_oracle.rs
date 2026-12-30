@@ -41,3 +41,24 @@ fn wire_storage_segment_is_exact_64_bytes_6x_vram_cut() {
     assert_eq!(storage_bytes_per_seg, 64);
     assert_eq!(legacy_bytes_per_seg / storage_bytes_per_seg, 6);
 }
+
+#[test]
+fn pcb_slab_wgsl_fits_within_two_bind_groups_for_gl_compat() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../oxide-gfx/src/shader/pcb_slab.wgsl");
+    let source = fs::read_to_string(&path).expect("read pcb_slab.wgsl");
+    for forbidden in ["@group(2)", "@group(3)"] {
+        assert!(
+            !source.contains(forbidden),
+            "{} uses {forbidden}, exceeding GL/GLES max_bind_groups = 2",
+            path.display()
+        );
+    }
+    let module = naga::front::wgsl::parse_str(&source).expect("parse pcb_slab.wgsl");
+    let mut validator = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    );
+    validator
+        .validate(&module)
+        .expect("validate pcb_slab.wgsl with naga");
+}
