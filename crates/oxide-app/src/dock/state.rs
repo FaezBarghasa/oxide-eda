@@ -446,15 +446,16 @@ mod tests {
     #[test]
     fn show_panel_docks_a_new_kind_at_its_home_region_and_focuses_it() {
         let mut dock = DockArea::new();
-        dock.add_panel(PanelPosition::Left, PanelKind::Projects);
+        let home = PanelPosition::default_for(PanelKind::Signal);
+        dock.add_panel(home, PanelKind::Projects);
 
         dock.show_panel(PanelKind::Signal);
 
         assert_eq!(
-            dock.panel_kinds(PanelPosition::Left),
+            dock.panel_kinds(home),
             [PanelKind::Projects, PanelKind::Signal]
         );
-        assert_eq!(dock.active_tab(PanelPosition::Left), 1);
+        assert_eq!(dock.active_tab(home), 1);
     }
 
     /// The papercut behind the "open X did nothing" half of #641:
@@ -532,11 +533,12 @@ mod tests {
     #[test]
     fn re_docking_a_floating_panel_sends_it_to_its_home_region() {
         let mut dock = DockArea::new();
+        let home = PanelPosition::default_for(PanelKind::Signal);
         dock.floating.push(floating(PanelKind::Signal));
 
         dock.update(DockMessage::DockFloating(0));
 
-        assert_eq!(dock.panel_kinds(PanelPosition::Left), [PanelKind::Signal]);
+        assert_eq!(dock.panel_kinds(home), [PanelKind::Signal]);
         assert!(dock.floating.is_empty());
     }
 

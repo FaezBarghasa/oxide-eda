@@ -107,12 +107,12 @@ pub fn generate_teardrop_polygon(
     ];
     let mut poly = Vec::with_capacity(14);
     poly.push(tip_l);
-    // Tangent arc around the back of the pad from +90° to -90°.
+    // Tangent arc around the back of the pad from +90° through 180° to +270°.
     let base_angle = uy.atan2(ux);
     let arc_segs = 10usize;
     for i in 0..=arc_segs {
         let a = base_angle + std::f64::consts::FRAC_PI_2
-            - std::f64::consts::PI * (i as f64 / arc_segs as f64);
+            + std::f64::consts::PI * (i as f64 / arc_segs as f64);
         poly.push([pad_center[0] + r * a.cos(), pad_center[1] + r * a.sin()]);
     }
     poly.push(tip_r);

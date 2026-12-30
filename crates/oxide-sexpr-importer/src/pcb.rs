@@ -593,3 +593,13 @@ fn parse_zone(node: &SExpr) -> Option<Zone> {
         min_thickness: 0.2,
     })
 }
+
+/// Locate and read an optional sibling `<board>.kicad_dru` custom DRC rule file.
+pub fn load_sibling_kicad_dru(pcb_path: &std::path::Path) -> Option<String> {
+    let dru_path = pcb_path.with_extension("kicad_dru");
+    if dru_path.is_file() {
+        std::fs::read_to_string(dru_path).ok()
+    } else {
+        None
+    }
+}
