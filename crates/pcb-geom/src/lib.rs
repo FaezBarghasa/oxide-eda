@@ -6,6 +6,7 @@ pub mod continuity_curve;
 pub mod csg_partition;
 pub mod dirty_tile_drc;
 pub mod dirty_zones;
+pub mod expr_eval;
 pub mod flat_bvh;
 pub mod gloss;
 pub mod incremental_drc;

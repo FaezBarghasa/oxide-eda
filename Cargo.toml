@@ -45,6 +45,7 @@ members = [
     "crates/sculta-sheet",
     "crates/sculta-fem",
     "crates/ocs_constraints",
+    "crates/ocs_expr",
     "crates/ocs_geom",
     "xtask",
 ]
@@ -105,6 +106,7 @@ sculta-print = { path = "crates/sculta-print" }
 sculta-sheet = { path = "crates/sculta-sheet" }
 sculta-fem = { path = "crates/sculta-fem" }
 ocs_constraints = { path = "crates/ocs_constraints" }
+ocs_expr = { path = "crates/ocs_expr" }
 ocs_geom = { path = "crates/ocs_geom" }
 smallvec = "2.0.0"
 

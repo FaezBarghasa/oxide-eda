@@ -8792,6 +8792,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ocs_expr"
+version = "0.1.0"
+
+[[package]]
 name = "ocs_geom"
 version = "0.1.0"
 dependencies = [
@@ -9716,6 +9720,7 @@ name = "pcb-geom"
 version = "1.5.0"
 dependencies = [
  "ocs_constraints",
+ "ocs_expr",
  "ocs_geom",
  "oxide-types",
  "proptest",
