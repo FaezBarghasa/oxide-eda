@@ -345,6 +345,58 @@ fn parse_err(line: usize, message: &str) -> LegacyError {
     }
 }
 
+/// Parsed PADS ASCII `*PCBDECAL*` / `*PARTTYPE*` library decal entry.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PadsLibraryDecal {
+    pub name: String,
+    pub units: String,
+    pub pins: Vec<(String, f64, f64)>,
+}
+
+/// Extract `*PCBDECAL*` footprint decal definitions from a PADS ASCII library file.
+pub fn parse_pads_ascii_decals(text: &str) -> Vec<PadsLibraryDecal> {
+    let mut decals = Vec::new();
+    let mut in_section = false;
+    let mut cur: Option<PadsLibraryDecal> = None;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('!') {
+            continue;
+        }
+        if line.starts_with("*PCBDECAL*") {
+            in_section = true;
+            continue;
+        }
+        if line.starts_with('*') {
+            if let Some(d) = cur.take() {
+                decals.push(d);
+            }
+            in_section = false;
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        let toks: Vec<&str> = line.split_whitespace().collect();
+        if cur.is_none() && toks.len() >= 2 {
+            cur = Some(PadsLibraryDecal {
+                name: toks[0].to_string(),
+                units: toks[1].to_string(),
+                pins: Vec::new(),
+            });
+        } else if let Some(d) = cur.as_mut()
+            && toks.len() >= 3
+            && let (Ok(x), Ok(y)) = (toks[0].trim_start_matches('T').parse::<f64>(), toks[1].parse::<f64>())
+        {
+            d.pins.push((toks[2].to_string(), x, y));
+        }
+    }
+    if let Some(d) = cur.take() {
+        decals.push(d);
+    }
+    decals
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -406,5 +458,15 @@ PIN R1 1 -0.8 0.0 0.6
             Some(LegacyKind::Xpedition)
         );
         assert_eq!(LegacyKind::from_extension("nope"), None);
+    }
+
+    #[test]
+    fn parses_pads_ascii_pcbdecal_library_blocks() {
+        let src = "*PCBDECAL*\nSOIC8 M\n-2.7 -1.9 1\n-2.7 -0.6 2\n*END*\n";
+        let decals = parse_pads_ascii_decals(src);
+        assert_eq!(decals.len(), 1);
+        assert_eq!(decals[0].name, "SOIC8");
+        assert_eq!(decals[0].units, "M");
+        assert_eq!(decals[0].pins.len(), 2);
     }
 }
