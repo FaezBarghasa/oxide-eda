@@ -685,3 +685,35 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
 fn load_render_board(path: &PathBuf) -> Result<PcbBoard, String> {
     crate::load_board(path).map_err(|e| format!("load {}: {e}", path.display()))
 }
+
+/// Expand orthographic half-extents to match the viewport aspect ratio so boards
+/// always render with true `1:1` mm proportions instead of stretching.
+pub(crate) fn fit_ortho_half_extents(
+    half_w: f32,
+    half_h: f32,
+    width: u32,
+    height: u32,
+) -> (f32, f32) {
+    let aspect = (width as f32 / height.max(1) as f32).max(1e-3);
+    if half_w / half_h < aspect {
+        (half_h * aspect, half_h)
+    } else {
+        (half_w, half_w / aspect)
+    }
+}
+
+#[cfg(test)]
+mod r4_tests {
+    use super::fit_ortho_half_extents;
+
+    #[test]
+    fn preserves_one_to_one_aspect_for_portrait_and_landscape() {
+        let (hw, hh) = fit_ortho_half_extents(8.25, 20.0, 1280, 800);
+        assert!(((hw / hh) - (1280.0 / 800.0)).abs() < 1e-4);
+        assert!(hw >= 8.25 && hh >= 20.0);
+
+        let (hw2, hh2) = fit_ortho_half_extents(30.0, 11.5, 1280, 800);
+        assert!(((hw2 / hh2) - (1280.0 / 800.0)).abs() < 1e-4);
+        assert!(hw2 >= 30.0 && hh2 >= 11.5);
+    }
+}

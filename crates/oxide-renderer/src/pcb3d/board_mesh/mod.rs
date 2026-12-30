@@ -764,7 +764,20 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         let char_h = 1.0_f32;
         let text_w = ref_text.len() as f32 * char_h * 0.65;
         let ox = fp.position.x as f32 - text_w * 0.5;
-        let oy = fp.position.y as f32 - char_h * 0.5;
+        let top_edge_y = if fp.pads.is_empty() {
+            fp.position.y
+        } else {
+            let a = (-fp.rotation).to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
+            fp.pads
+                .iter()
+                .map(|p| {
+                    let wy = fp.position.y + p.position.x * sin_a + p.position.y * cos_a;
+                    wy + p.size.x.max(p.size.y) * 0.5
+                })
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        let oy = top_edge_y as f32 + 0.55;
         let strokes = crate::lff_font::tessellate_text_run(lff, [ox, oy], char_h, 0.0, 1.0, ref_text);
         for stroke in strokes {
             for pair in stroke.windows(2) {
@@ -799,7 +812,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
 /// solid dark-grey fallback brick (mounting holes, lone THT/NPTH pads, sockets,
 /// fiducials, testpoints, and edge-connector fingers).
 pub(crate) fn should_skip_fallback_proxy(fp: &oxide_types::pcb::Footprint) -> bool {
-    let pkg = fp.footprint.to_ascii_lowercase();
+    let pkg = fp.footprint_id.to_ascii_lowercase();
     for pat in [
         "mountinghole",
         "mounting_hole",
@@ -807,6 +820,7 @@ pub(crate) fn should_skip_fallback_proxy(fp: &oxide_types::pcb::Footprint) -> bo
         "testpoint",
         "test_point",
         "tube",
+        "valve",
         "socket",
         "usb_a_plug",
         "edge_connector",
@@ -819,8 +833,8 @@ pub(crate) fn should_skip_fallback_proxy(fp: &oxide_types::pcb::Footprint) -> bo
     }
     if fp.pads.len() == 1 {
         let p = &fp.pads[0];
-        if p.pad_type == oxide_types::pcb::PadType::Npth
-            || p.pad_type == oxide_types::pcb::PadType::ThroughHole
+        if p.pad_type == oxide_types::pcb::PadType::NpThru
+            || p.pad_type == oxide_types::pcb::PadType::Thru
         {
             return true;
         }
@@ -831,23 +845,24 @@ pub(crate) fn should_skip_fallback_proxy(fp: &oxide_types::pcb::Footprint) -> bo
 #[cfg(test)]
 mod r4_tests {
     use super::should_skip_fallback_proxy;
-    use oxide_types::pcb::{Footprint, Pad, PadShape, PadType};
+    use oxide_types::pcb::{DrillDef, Footprint, Pad, PadShape, PadType};
     use oxide_types::schematic::Point;
     use uuid::Uuid;
 
-    fn mk_fp(reference: &str, footprint: &str, pads: Vec<Pad>) -> Footprint {
+    fn mk_fp(reference: &str, footprint_id: &str, pads: Vec<Pad>) -> Footprint {
         Footprint {
             uuid: Uuid::new_v4(),
             reference: reference.to_string(),
             value: String::new(),
-            footprint: footprint.to_string(),
+            footprint_id: footprint_id.to_string(),
             position: Point::new(0.0, 0.0),
             rotation: 0.0,
             layer: "F.Cu".to_string(),
             pads,
             graphics: Vec::new(),
-            models_3d: Vec::new(),
             bodies: Vec::new(),
+            properties: Vec::new(),
+            cavity: None,
             locked: false,
         }
     }
@@ -864,17 +879,18 @@ mod r4_tests {
             vec![Pad {
                 uuid: Uuid::new_v4(),
                 number: "1".into(),
-                pad_type: PadType::ThroughHole,
+                pad_type: PadType::Thru,
                 shape: PadShape::Circle,
                 position: Point::new(0.0, 0.0),
                 size: Point::new(3.0, 3.0),
-                drill: Some(1.6),
+                drill: Some(DrillDef {
+                    diameter: 1.6,
+                    shape: String::new(),
+                }),
                 layers: vec!["F.Cu".into(), "B.Cu".into()],
-                net_id: None,
-                net_name: None,
-                roundrect_rratio: 0.0,
-                rotation: 0.0,
-                oval_drill: None,
+                net: None,
+                roundrect_ratio: 0.0,
+                testpoint: Default::default(),
             }],
         );
         assert!(should_skip_fallback_proxy(&single_tht));
