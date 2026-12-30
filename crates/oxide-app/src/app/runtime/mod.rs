@@ -94,6 +94,26 @@ impl Oxide {
         self.interaction_state
             .active_canvas_mut()
             .clear_overlay_cache();
+        // Auto-focus DRC on PCB tabs and ERC on schematic tabs (Altium
+        // parity: validation panel follows the active document kind).
+        match self
+            .document_state
+            .tabs
+            .get(self.document_state.active_tab)
+            .map(|t| &t.kind)
+        {
+            Some(crate::app::TabKind::Pcb) => {
+                self.document_state
+                    .dock
+                    .show_panel(crate::panels::PanelKind::Drc);
+            }
+            Some(crate::app::TabKind::Schematic) => {
+                self.document_state
+                    .dock
+                    .show_panel(crate::panels::PanelKind::Erc);
+            }
+            _ => {}
+        }
         // Always rebuild the panel context so the active-row highlight
         // and active-project accent track the focused tab even when
         // sync_visible_document_from_active_tab took the empty-doc
@@ -270,7 +290,7 @@ impl Oxide {
             oxide_types::theme::canvas_colors(self.ui_state.theme_id)
         };
         self.interaction_state.pcb_canvas.set_theme_colors(
-            crate::render_config::to_iced(&colors.background),
+            crate::styles::dna::PCB_CANVAS_BG,
             crate::render_config::to_iced(&colors.grid),
         );
         self.interaction_state.pcb_canvas.canvas_colors = colors;

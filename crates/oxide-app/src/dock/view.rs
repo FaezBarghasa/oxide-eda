@@ -46,18 +46,6 @@ impl DockArea {
 
         let mut tab_row = row![].spacing(0.0).align_y(iced::Alignment::End);
 
-        // Left scroll arrow (only when tabs are scrolled)
-        if has_overflow {
-            let arrow = button(text("<").size(10))
-                .padding([4, 4])
-                .style(button::text);
-            tab_row = tab_row.push(if can_scroll_left {
-                arrow.on_press(DockMessage::TabScroll(position, -1))
-            } else {
-                arrow
-            });
-        }
-
         // Last visible panel index drives the `is_last` flag so
         // adjacent tabs share their L/R borders and the rightmost
         // tab actually closes off with a right edge.
@@ -139,18 +127,6 @@ impl DockArea {
             tab_row = tab_row.push(tab);
         }
 
-        // Right scroll arrow (only when more tabs are hidden)
-        if has_overflow {
-            let arrow = button(text(">").size(10))
-                .padding([4, 4])
-                .style(button::text);
-            tab_row = tab_row.push(if can_scroll_right {
-                arrow.on_press(DockMessage::TabScroll(position, 1))
-            } else {
-                arrow
-            });
-        }
-
         // Collapse button (SVG icon)
         let tid = ctx.theme_id;
         let collapse_icon = match position {
@@ -199,13 +175,38 @@ impl DockArea {
         .align_y(iced::Alignment::Center)
         .width(Length::Fill);
 
-        // Bottom tab strip — just the tab buttons + overflow arrows.
-        // Collapse / close moved up to the title bar so they're always
-        // visible alongside the active panel name.
-        let tab_strip = row![tab_row, Space::new().width(Length::Fill),]
+        // Bottom tab strip — keep overflow chevrons OUTSIDE the clipped
+        // tab container so the right chevron stays visible and clickable
+        // instead of getting clipped past the panel edge (e.g. "Signal" → "Sig").
+        let mut tab_strip = row![]
             .spacing(0)
             .align_y(iced::Alignment::End)
             .width(Length::Fill);
+        if has_overflow {
+            let left_arrow = button(text("<").size(10))
+                .padding([4, 4])
+                .style(button::text);
+            tab_strip = tab_strip.push(if can_scroll_left {
+                left_arrow.on_press(DockMessage::TabScroll(position, -1))
+            } else {
+                left_arrow
+            });
+        }
+        tab_strip = tab_strip.push(
+            container(row![tab_row, Space::new().width(Length::Fill)])
+                .width(Length::Fill)
+                .clip(true),
+        );
+        if has_overflow {
+            let right_arrow = button(text(">").size(10))
+                .padding([4, 4])
+                .style(button::text);
+            tab_strip = tab_strip.push(if can_scroll_right {
+                right_arrow.on_press(DockMessage::TabScroll(position, 1))
+            } else {
+                right_arrow
+            });
+        }
 
         // Panel content
         let content: Element<'_, DockMessage> =

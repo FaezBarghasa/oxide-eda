@@ -217,7 +217,7 @@ impl PcbCanvas {
             gpu_render: false,
             negative_view: false,
             translucent: false,
-            theme_bg: crate::render_config::to_iced(&colors.background),
+            theme_bg: crate::styles::dna::PCB_CANVAS_BG,
             theme_grid: crate::render_config::to_iced(&colors.grid),
             canvas_colors: colors,
             renderer_snapshot: None,

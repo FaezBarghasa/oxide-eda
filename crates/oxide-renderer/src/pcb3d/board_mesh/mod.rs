@@ -82,6 +82,9 @@ pub struct BoardMeshOptions {
     /// `COLLISION_COLOR` in the mesh instead of their library colour.
     /// Empty = no collisions (all bodies keep library/neutral colour).
     pub colliding: HashSet<String>,
+    /// Optional project directory used to resolve relative / `${KIPRJMOD}`
+    /// 3D model paths (`sculta_cad::step_import` / `sculta_core::import`).
+    pub project_dir: Option<std::path::PathBuf>,
 }
 
 impl Default for BoardMeshOptions {
@@ -97,6 +100,7 @@ impl Default for BoardMeshOptions {
             floor: false,
             include_bodies: true,
             colliding: HashSet::new(),
+            project_dir: None,
         }
     }
 }
@@ -303,6 +307,25 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         .map(|i| {
                             let ang = -std::f64::consts::TAU * (i as f64) / (hole_segs as f64);
                             [wx + r * ang.cos(), wy + r * ang.sin()]
+                        })
+                        .collect();
+                    rings.push(hole_ring);
+                }
+            }
+        }
+        // Collect free via drills too (capped to keep ear-clipping snappy on
+        // very dense boards; larger holes always win).
+        if options.include_vias && rings.len() < 129 {
+            for via in &board.vias {
+                if rings.len() >= 129 {
+                    break;
+                }
+                if via.drill > 0.05 {
+                    let r = via.drill * 0.5;
+                    let hole_ring: pcb_geom::ocs_ops::RingMm = (0..hole_segs)
+                        .map(|i| {
+                            let ang = -std::f64::consts::TAU * (i as f64) / (hole_segs as f64);
+                            [via.position.x + r * ang.cos(), via.position.y + r * ang.sin()]
                         })
                         .collect();
                     rings.push(hole_ring);
@@ -520,10 +543,70 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         // bodies whose reference is in `options.colliding` paint this
         // instead of their library colour.
         const COLLISION_COLOR: [f32; 4] = rgba_from_hex(COLLISION_TINT_HEX);
+        let mut model_cache: HashMap<
+            std::path::PathBuf,
+            Vec<oxide_3d_model_importer::native_step::TriangulatedPart>,
+        > = HashMap::new();
         for fp in &board.footprints {
             let colliding = options.colliding.contains(fp.reference.as_str());
             let is_bottom = fp.layer.to_ascii_lowercase().contains("bottom")
                 || fp.layer.eq_ignore_ascii_case("b.cu");
+            // Prefer real `.step`/`.glb`/`.stl`/`.obj` 3D bodies via M1
+            // (`sculta_cad::step_import` / `sculta_core::import`) when present.
+            if let Some(model_path) = fp
+                .bodies
+                .first()
+                .and_then(|b| b.model_path.as_deref())
+                && !model_path.is_empty()
+                && let Ok(parts) =
+                    oxide_3d_model_importer::native_step::load_model_triangles_cached(
+                        model_path,
+                        options.project_dir.as_deref(),
+                        &mut model_cache,
+                    )
+                && !parts.is_empty()
+            {
+                let a = (-fp.rotation).to_radians() as f32;
+                let (cos_a, sin_a) = (a.cos(), a.sin());
+                let z_sign = if is_bottom { -1.0_f32 } else { 1.0_f32 };
+                let z_base = z_sign * (t as f32 * 0.5);
+                let (tx, ty) = (fp.position.x as f32, fp.position.y as f32);
+                for part in parts {
+                    let base = mesh.vertices.len() as u32;
+                    let color = if colliding {
+                        COLLISION_COLOR
+                    } else {
+                        part.base_color
+                    };
+                    for (&pos, &nrm) in part.positions.iter().zip(part.normals.iter()) {
+                        let rx = pos[0] * cos_a - pos[1] * sin_a;
+                        let ry = pos[0] * sin_a + pos[1] * cos_a;
+                        let rz = pos[2] * z_sign;
+                        let nx = nrm[0] * cos_a - nrm[1] * sin_a;
+                        let ny = nrm[0] * sin_a + nrm[1] * cos_a;
+                        let nz = nrm[2] * z_sign;
+                        mesh.vertices.push(oxide_gfx::pipeline::mesh::MeshVertex {
+                            position: [tx + rx, ty + ry, z_base + rz],
+                            normal: [nx, ny, nz],
+                            color,
+                        });
+                    }
+                    if is_bottom {
+                        for tri in part.indices.chunks_exact(3) {
+                            mesh.indices.extend_from_slice(&[
+                                base + tri[0],
+                                base + tri[2],
+                                base + tri[1],
+                            ]);
+                        }
+                    } else {
+                        for &idx in &part.indices {
+                            mesh.indices.push(base + idx);
+                        }
+                    }
+                }
+                continue;
+            }
             // Compute body extents strictly in footprint-local coordinates
             // so rotated footprints never get double-rotated or inflated
             // into world-space AABB monoliths; then transform the local

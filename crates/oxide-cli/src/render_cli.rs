@@ -296,6 +296,7 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
         } else {
             std::collections::HashSet::new()
         },
+        project_dir: args.board.parent().map(|p| p.to_path_buf()),
         ..BoardMeshOptions::default()
     };
 

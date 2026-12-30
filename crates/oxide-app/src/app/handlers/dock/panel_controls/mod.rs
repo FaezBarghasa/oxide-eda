@@ -441,8 +441,10 @@ impl Oxide {
                     .insert(*field_id, text.clone());
                 // Emit the engine update only when the string parses
                 // cleanly — empty / partial input stays in the buffer
-                // so the user can keep typing.
-                if let Ok(v) = text.trim().parse::<f64>() {
+                // so the user can keep typing. Length fields accept
+                // unit-aware infix expressions (`"2.54mm + 10mil"`,
+                // `"1.6mm + 2*35um"`) via `pcb_geom::expr_eval`.
+                if let Some(v) = parse_drawing_field_value(*field_id, text) {
                     use crate::app::contracts::DrawingFieldEdit as E;
                     use crate::panels::DrawingFieldId as F;
                     let edit = match field_id {
@@ -2005,5 +2007,43 @@ impl Oxide {
         }
 
         Some(follow)
+    }
+}
+
+/// Parse a Properties drawing numeric field. Angle fields parse as plain
+/// degrees (`f64`); length fields accept unit-aware infix expressions
+/// (`"2.54mm + 10mil"`, `"1.6mm + 2*35um"`, `"1in"`) evaluated to mm via
+/// `pcb_geom::expr_eval::eval_length_mm` (backed by `ocs_expr`).
+pub(crate) fn parse_drawing_field_value(
+    field_id: crate::panels::DrawingFieldId,
+    text: &str,
+) -> Option<f64> {
+    use crate::panels::DrawingFieldId as F;
+    match field_id {
+        F::ArcStartAngle | F::ArcEndAngle => text.trim().parse::<f64>().ok(),
+        _ => pcb_geom::expr_eval::eval_length_mm(text).ok(),
+    }
+}
+
+#[cfg(test)]
+mod t3_tests {
+    use super::parse_drawing_field_value;
+    use crate::panels::DrawingFieldId as F;
+
+    #[test]
+    fn length_fields_evaluate_unit_expressions() {
+        let v = parse_drawing_field_value(F::RectWidth, "2.54mm + 10mil").unwrap();
+        assert!((v - 2.794).abs() < 1e-9);
+        let v2 = parse_drawing_field_value(F::LineWidth, "1.6mm + 2*35um").unwrap();
+        assert!((v2 - 1.67).abs() < 1e-9);
+        let v3 = parse_drawing_field_value(F::CircleRadius, "5").unwrap();
+        assert!((v3 - 5.0).abs() < 1e-9);
+        assert!(parse_drawing_field_value(F::RectHeight, "45deg").is_none());
+    }
+
+    #[test]
+    fn angle_fields_parse_plain_degrees() {
+        assert_eq!(parse_drawing_field_value(F::ArcStartAngle, "90"), Some(90.0));
+        assert_eq!(parse_drawing_field_value(F::ArcEndAngle, " 270.5 "), Some(270.5));
     }
 }
