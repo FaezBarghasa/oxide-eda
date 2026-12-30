@@ -141,7 +141,7 @@ impl<'a> Refiner<'a> {
     /// Cuts leave vertices on the flat facets of a curved tool, slightly off its true surface.
     /// Move them onto the surfaces that meet there.
     fn snap_vertices(&mut self) {
-        let mut incident: Vec<SmallVec<[u32; 4]>> = vec![SmallVec::new(); self.verts.len()];
+        let mut incident: Vec<SmallVec<u32, 4>> = vec![SmallVec::new(); self.verts.len()];
         let mut fixed = vec![false; self.verts.len()];
         for t in &self.tris {
             for v in t.v {
@@ -155,7 +155,7 @@ impl<'a> Refiner<'a> {
         let mut moved = vec![false; self.verts.len()];
         for (v, ids) in incident.iter().enumerate() {
             let seed = self.verts[v];
-            let surfaces: SmallVec<[&AnalyticSurface; 4]> = ids
+            let surfaces: SmallVec<&AnalyticSurface, 4> = ids
                 .iter()
                 .map(|&id| &self.mesh.surfaces[id as usize])
                 .collect();
@@ -243,7 +243,7 @@ impl<'a> Refiner<'a> {
     /// Split every edge that strays too far. Returns false once there is nothing left to do.
     fn split_round(&mut self) -> bool {
         // Both sides of every edge; an edge without exactly two is left alone.
-        let mut sides: FastMap<Edge, SmallVec<[Option<SurfaceRef>; 2]>> =
+        let mut sides: FastMap<Edge, SmallVec<Option<SurfaceRef>, 2>> =
             map_with_capacity(self.tris.len() * 3 / 2);
         for t in &self.tris {
             for k in 0..3 {
@@ -266,7 +266,7 @@ impl<'a> Refiner<'a> {
 
         // Pinning an edge changes how its other neighbour splits, so repeat until all agree.
         loop {
-            let mut folded: SmallVec<[Edge; 8]> = SmallVec::new();
+            let mut folded: SmallVec<Edge, 8> = SmallVec::new();
             for t in &self.tris {
                 let edges = [0, 1, 2].map(|k| edge(t.v[k], t.v[(k + 1) % 3]));
                 let middles = edges.map(|e| points.get(&e).copied());
@@ -342,7 +342,7 @@ impl<'a> Refiner<'a> {
         t: &Tri,
         at: impl Fn(usize) -> Vec3,
         split: [bool; 3],
-    ) -> SmallVec<[[usize; 3]; 4]> {
+    ) -> SmallVec<[usize; 3], 4> {
         let count = split.iter().filter(|&&s| s).count();
         let mut out = SmallVec::new();
         match count {
@@ -393,7 +393,7 @@ impl<'a> Refiner<'a> {
             .map(|t| {
                 let source = &self.mesh.faces[t.face];
                 Face {
-                    verts: SmallVec::from_slice(&t.v),
+                    verts: SmallVec::from_slice_copy(&t.v),
                     lineage: source.lineage,
                     tags: source.tags.clone(),
                     op_id: source.op_id,

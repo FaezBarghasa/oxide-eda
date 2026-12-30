@@ -133,7 +133,7 @@ impl Frame {
                 let has_colors = face.colors.len() == face.verts.len();
                 for tri in mesh.triangulate_face_corners(i) {
                     let mut colors = Vec::new();
-                    let mut clipped = smallvec::SmallVec::<[usize; 4]>::new();
+                    let mut clipped = smallvec::SmallVec::<usize, 4>::new();
                     for (u, v) in tri.into_iter().zip([tri[1], tri[2], tri[0]]) {
                         let (a, b) = (face.verts[u], face.verts[v]);
                         let (p, q) = (mesh.verts[a], mesh.verts[b]);

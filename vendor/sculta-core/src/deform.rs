@@ -18,7 +18,7 @@ fn triangulate_for_deform(mesh: &PolyMesh, op_id: u32) -> PolyMesh {
     cur.pivot = mesh.pivot;
     for (fi, f) in mesh.faces.iter().enumerate() {
         for tri in mesh.triangulate_face(fi) {
-            let nf = cur.add_face(SmallVec::from_slice(&tri), op_id, None);
+            let nf = cur.add_face(SmallVec::from_slice_copy(&tri), op_id, None);
             cur.faces[nf].mat_id = f.mat_id;
             cur.faces[nf].tags = f.tags.clone();
         }
@@ -85,7 +85,7 @@ pub fn subdivide_for_deform(mesh: &PolyMesh, axis: char, steps: usize, op_id: u3
             let bc = get_mid(b, c, &mut next.verts);
             let ca = get_mid(c, a, &mut next.verts);
             for t in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]] {
-                let nf = next.add_face(SmallVec::from_slice(&t), op_id, None);
+                let nf = next.add_face(SmallVec::from_slice_copy(&t), op_id, None);
                 next.faces[nf].mat_id = f.mat_id;
                 next.faces[nf].tags = f.tags.clone();
             }
@@ -244,7 +244,7 @@ fn subdivide_triangulated_at_planes(
             }
         }
         for t in &tris {
-            let nf = out.add_face(SmallVec::from_slice(t), op_id, None);
+            let nf = out.add_face(SmallVec::from_slice_copy(t), op_id, None);
             out.faces[nf].mat_id = f.mat_id;
             out.faces[nf].tags = f.tags.clone();
         }
@@ -302,7 +302,7 @@ pub fn solidify_mesh(
     // Compute angle-weighted vertex pseudonormals & even-thickness miter scale factor
     let nv = mesh.verts.len();
     let mut v_norm = vec![Vec3::ZERO; nv];
-    let mut v_face_normals: Vec<SmallVec<[Vec3; 6]>> = vec![SmallVec::new(); nv];
+    let mut v_face_normals: Vec<SmallVec<Vec3, 6>> = vec![SmallVec::new(); nv];
     let mut keep_normals: Vec<Vec3> = Vec::with_capacity(keep_faces.len());
 
     for &fi in &keep_faces {
@@ -407,8 +407,8 @@ pub fn solidify_mesh(
         let f = &mesh.faces[fi];
         let k = f.verts.len();
         // Outer shell face (original winding)
-        let mut ov: SmallVec<[usize; 4]> = SmallVec::with_capacity(k);
-        let mut iv: SmallVec<[usize; 4]> = SmallVec::with_capacity(k);
+        let mut ov: SmallVec<usize, 4> = SmallVec::with_capacity(k);
+        let mut iv: SmallVec<usize, 4> = SmallVec::with_capacity(k);
         for &vi in &f.verts {
             ov.push(outer_map[vi].expect("kept-face vertex mapped to outer shell"));
             iv.push(inner_map[vi].expect("kept-face vertex mapped to inner shell"));
@@ -1123,7 +1123,7 @@ fn solidify_trimmed_z_caps(
     for &fi in keep_faces {
         let f = &mesh.faces[fi];
         let k = f.verts.len();
-        let mut ov: SmallVec<[usize; 4]> = SmallVec::with_capacity(k);
+        let mut ov: SmallVec<usize, 4> = SmallVec::with_capacity(k);
         for &vi in &f.verts {
             let oid = match outer_map[vi] {
                 Some(id) => id,
@@ -1157,7 +1157,7 @@ fn solidify_trimmed_z_caps(
         out.add_vert(v);
     }
     for f in &wall.faces {
-        let mut iv: SmallVec<[usize; 4]> = f.verts.iter().map(|&vi| inner_base + vi).collect();
+        let mut iv: SmallVec<usize, 4> = f.verts.iter().map(|&vi| inner_base + vi).collect();
         iv.reverse();
         let ifi = out.add_face(iv, op_id, Some("cavity"));
         out.faces[ifi].mat_id = f.mat_id;
@@ -2082,7 +2082,7 @@ impl SurfaceQuery {
     fn build(mesh: &PolyMesh) -> Result<Self, String> {
         use crate::math::Aabb;
         let mut raw_tris: Vec<([usize; 3], Vec3, f64)> = Vec::with_capacity(mesh.faces.len() * 2);
-        let mut vert_tris: Vec<SmallVec<[usize; 8]>> = vec![SmallVec::new(); mesh.verts.len()];
+        let mut vert_tris: Vec<SmallVec<usize, 8>> = vec![SmallVec::new(); mesh.verts.len()];
         for fi in 0..mesh.faces.len() {
             for tri in mesh.triangulate_face(fi) {
                 let a = mesh.verts[tri[0]];
@@ -2328,7 +2328,7 @@ fn subdivide_for_surface_map(
             let bc = get_mid(b, c, &mut next.verts);
             let ca = get_mid(c, a, &mut next.verts);
             for t in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]] {
-                let nf = next.add_face(SmallVec::from_slice(&t), op_id, None);
+                let nf = next.add_face(SmallVec::from_slice_copy(&t), op_id, None);
                 next.faces[nf].mat_id = f.mat_id;
                 next.faces[nf].tags = f.tags.clone();
             }

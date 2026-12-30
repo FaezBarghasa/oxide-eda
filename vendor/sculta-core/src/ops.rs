@@ -250,7 +250,7 @@ fn pocket_cutter(mesh: &PolyMesh, selected: &[usize], offset: Vec3, op_id: u32) 
     let mut lid_vert: HashMap<usize, usize> = HashMap::new();
     let mut half_edges = std::collections::BTreeSet::new();
     for &fi in selected {
-        let mut lid: SmallVec<[usize; 4]> = SmallVec::new();
+        let mut lid: SmallVec<usize, 4> = SmallVec::new();
         for &v in &mesh.faces[fi].verts {
             let next = cutter.verts.len();
             let id = *lid_vert.entry(v).or_insert(next);
@@ -261,7 +261,7 @@ fn pocket_cutter(mesh: &PolyMesh, selected: &[usize], offset: Vec3, op_id: u32) 
         }
         let following = lid.iter().cycle().skip(1);
         half_edges.extend(lid.iter().copied().zip(following.copied()));
-        let floor: SmallVec<[usize; 4]> = lid.iter().rev().map(|&v| v + 1).collect();
+        let floor: SmallVec<usize, 4> = lid.iter().rev().map(|&v| v + 1).collect();
         cutter.add_face(lid, op_id, None);
         cutter.add_face(floor, op_id, None);
     }
@@ -324,7 +324,7 @@ pub fn inset_faces(
     // triangulated and bisected caps inset as one uniform surface instead of per-triangle pockets (#799).
     let bb = mesh.aabb();
     let plane_eps = 1e-5 * bb.size().len().max(1e-6);
-    let mut he_to_faces: std::collections::BTreeMap<(usize, usize), SmallVec<[usize; 2]>> =
+    let mut he_to_faces: std::collections::BTreeMap<(usize, usize), SmallVec<usize, 2>> =
         std::collections::BTreeMap::new();
     for &fi in &selected {
         let fv = &mesh.faces[fi].verts;
@@ -455,7 +455,7 @@ pub fn inset_individual_faces(
 
 /// How far each corner of a closed loop moves for a border one unit wide. `edge_dir[i]` is the unit
 /// direction of the edge that leaves corner `i`. `None` when a corner folds back on itself.
-fn corner_miters(nrm: Vec3, edge_dir: &[Vec3]) -> Option<SmallVec<[Vec3; 4]>> {
+fn corner_miters(nrm: Vec3, edge_dir: &[Vec3]) -> Option<SmallVec<Vec3, 4>> {
     let mut arriving = edge_dir.last().map_or(Vec3::ZERO, |&dir| nrm.cross(dir));
     edge_dir
         .iter()
@@ -505,8 +505,8 @@ fn inset_single_face(
     let nrm = mesh.face_normal(fi);
     let n = f.verts.len();
     // In-plane direction and length of every edge (faces may be slightly non-planar).
-    let mut edge_dir: SmallVec<[Vec3; 4]> = SmallVec::with_capacity(n);
-    let mut edge_len: SmallVec<[f64; 4]> = SmallVec::with_capacity(n);
+    let mut edge_dir: SmallVec<Vec3, 4> = SmallVec::with_capacity(n);
+    let mut edge_len: SmallVec<f64, 4> = SmallVec::with_capacity(n);
     for i in 0..n {
         let next = if i + 1 < n { i + 1 } else { 0 };
         let e = mesh.verts[f.verts[next]] - mesh.verts[f.verts[i]];
@@ -531,7 +531,7 @@ fn inset_single_face(
     }
 
     let depth_off = nrm * depth;
-    let mut inner_verts: SmallVec<[usize; 4]> = SmallVec::with_capacity(n);
+    let mut inner_verts: SmallVec<usize, 4> = SmallVec::with_capacity(n);
     for (i, &vi) in f.verts.iter().enumerate() {
         let p = mesh.verts[vi];
         let np = p + corner[i] * amount + depth_off;
@@ -891,7 +891,7 @@ fn inset_coplanar_region(
         let nc = ol.chains.len();
         for ci in 0..nc {
             let next_ci = (ci + 1) % nc;
-            let mut poly: SmallVec<[usize; 4]> = SmallVec::with_capacity(ol.chains[ci].len() + 2);
+            let mut poly: SmallVec<usize, 4> = SmallVec::with_capacity(ol.chains[ci].len() + 2);
             poly.push(ol.inner_verts[ci]);
             poly.extend_from_slice(&ol.chains[ci]);
             poly.push(ol.inner_verts[next_ci]);
@@ -916,7 +916,7 @@ fn inset_coplanar_region(
     for (o, h_indices) in outers.iter().zip(assigned_holes) {
         if h_indices.is_empty() && is_strictly_convex_ccw_2d(&o.inner_2d) {
             let inner_fi = out.add_face_with_tags(
-                SmallVec::from_slice(&o.inner_verts),
+                SmallVec::from_slice_copy(&o.inner_verts),
                 op_id,
                 Some(lineage),
                 &inner_tags,
@@ -2370,7 +2370,7 @@ fn try_bevel_z_rims(
     }
 
     // Bottom cap
-    let bot_rev: SmallVec<[usize; 4]> = rings[0].iter().rev().copied().collect();
+    let bot_rev: SmallVec<usize, 4> = rings[0].iter().rev().copied().collect();
     m.add_face(bot_rev, op_id, Some("bottom"));
     // Side & bevel quad strips
     for i in 0..(rings.len() - 1) {
@@ -2385,7 +2385,7 @@ fn try_bevel_z_rims(
         }
     }
     // Top cap
-    let top_f: SmallVec<[usize; 4]> = rings
+    let top_f: SmallVec<usize, 4> = rings
         .last()
         .expect("prism bevel produces at least two rings")
         .iter()
@@ -2638,9 +2638,9 @@ fn try_bevel_z_rims_footprint(
     // Bottom & top caps (supporting both solid and holed footprints cleanly)
     let top_ring = rings.last()?;
     if holes.is_empty() {
-        let bot_rev: SmallVec<[usize; 4]> = rings[0].iter().rev().copied().collect();
+        let bot_rev: SmallVec<usize, 4> = rings[0].iter().rev().copied().collect();
         m.add_face(bot_rev, op_id, Some("bottom"));
-        let top_f: SmallVec<[usize; 4]> = top_ring.iter().copied().collect();
+        let top_f: SmallVec<usize, 4> = top_ring.iter().copied().collect();
         m.add_face(top_f, op_id, Some("top"));
     } else {
         let bot_tris = triangulate_polygon_with_holes_2d(&clean_rings[0].0, &rings[0], &bot_holes);
@@ -2784,7 +2784,7 @@ impl FilletRails {
         let (r12, p12, w12) = self.rail(c1, c2, &mut out.verts, sec_nrms);
         let (r20, p20, w20) = self.rail(c2, c0, &mut out.verts, sec_nrms);
         if r01.len() != segments + 1 || r12.len() != segments + 1 || r20.len() != segments + 1 {
-            let mut tri: SmallVec<[usize; 4]> = smallvec![c0, c1, c2];
+            let mut tri: SmallVec<usize, 4> = smallvec![c0, c1, c2];
             tri.dedup();
             if tri.len() >= 3 && tri.first() != tri.last() {
                 let cfi = out.add_face(tri, op_id, Some("bevel_corner"));
@@ -2990,14 +2990,14 @@ fn bevel_general_polyhedron(
     let v_inc_slice = |vi: usize| &v_inc_buf[v_ptr[vi] as usize..v_ptr[vi + 1] as usize];
 
     // Track output vertex pair for every face corner (0, 1, or 2 vertices; `NO_CORNER_V` sentinel)
-    // in 8 B/corner instead of 32 B/corner `SmallVec<[usize; 2]>`.
+    // in 8 B/corner instead of 32 B/corner `SmallVec<usize, 2>`.
     const NO_CORNER_V: u32 = u32::MAX;
     let mut face_corners: Vec<[u32; 2]> = vec![[NO_CORNER_V, NO_CORNER_V]; total_corners];
     let mut out_orig_pos: Vec<Vec3> = Vec::with_capacity(mesh.verts.len() * 2);
     let mut out_disp: Vec<Vec3> = Vec::with_capacity(mesh.verts.len() * 2);
     let mut out_sec_nrm: Vec<Vec3> = Vec::with_capacity(mesh.verts.len() * 2);
     let mut linear_rails: HashSet<(usize, usize)> = HashSet::new();
-    let mut corner_polys: Vec<(SmallVec<[usize; 4]>, u16)> = Vec::new();
+    let mut corner_polys: Vec<(SmallVec<usize, 4>, u16)> = Vec::new();
     let mut min_clamped_w: Option<f64> = None;
 
     let mut add_out_vert = |orig: Vec3, disp: Vec3, sec_nrm: Vec3| -> usize {
@@ -3023,7 +3023,7 @@ fn bevel_general_polyhedron(
         }
 
         // Walk the cyclic face fan around `vi` using half-edge pairing (next_v of F_k == prev_v of F_{k+1}).
-        let mut fan: SmallVec<[(usize, usize, usize, usize); 8]> =
+        let mut fan: SmallVec<(usize, usize, usize, usize), 8> =
             SmallVec::with_capacity(inc.len());
         let mut fan_valid = true;
         if inc.len() <= 16 {
@@ -3103,7 +3103,7 @@ fn bevel_general_polyhedron(
         }
 
         let d = fan.len();
-        let sel_pos: SmallVec<[usize; 6]> =
+        let sel_pos: SmallVec<usize, 6> =
             (0..d).filter(|&k| is_selected_edge(vi, fan[k].2)).collect();
 
         if sel_pos.is_empty() {
@@ -3200,11 +3200,11 @@ fn bevel_general_polyhedron(
         }
 
         let m = sel_pos.len();
-        let mut sector_verts: SmallVec<[usize; 6]> = SmallVec::with_capacity(m);
+        let mut sector_verts: SmallVec<usize, 6> = SmallVec::with_capacity(m);
         for s in 0..m {
             let start_k = (sel_pos[s] + 1) % d;
             let end_k = sel_pos[(s + 1) % m];
-            let mut sec_indices: SmallVec<[usize; 8]> = SmallVec::new();
+            let mut sec_indices: SmallVec<usize, 8> = SmallVec::new();
             let mut k = start_k;
             loop {
                 sec_indices.push(k);
@@ -3322,7 +3322,7 @@ fn bevel_general_polyhedron(
 
         if m >= 3 {
             // Reverse fan sector order so every corner polygon edge opposes its incident bevel quad.
-            let poly: SmallVec<[usize; 4]> = sector_verts.into_iter().rev().collect();
+            let poly: SmallVec<usize, 4> = sector_verts.into_iter().rev().collect();
             corner_polys.push((poly, mesh.faces[fan[0].0].mat_id));
         }
     }
@@ -3442,7 +3442,7 @@ fn bevel_general_polyhedron(
     // along `rails.rail` when `segments > 1` so flat caps stay T-junction-free).
     for (fi, f) in mesh.faces.iter().enumerate() {
         let base = face_offsets[fi];
-        let mut new_fv: SmallVec<[usize; 4]> = SmallVec::with_capacity(f.verts.len() + segments);
+        let mut new_fv: SmallVec<usize, 4> = SmallVec::with_capacity(f.verts.len() + segments);
         for ci in 0..f.verts.len() {
             let nvs = face_corners[base + ci];
             if nvs[0] != NO_CORNER_V {
@@ -3484,7 +3484,7 @@ fn bevel_general_polyhedron(
     let mut strips_emitted = 0usize;
     for &(u, v) in &sorted_sel {
         // `v_inc_slice(u)` was populated in ascending `fi` order, matching `build_adjacency`.
-        let mut inc_faces: SmallVec<[(usize, bool); 2]> = SmallVec::new();
+        let mut inc_faces: SmallVec<(usize, bool), 2> = SmallVec::new();
         for &(fi, prev_v, next_v, _) in v_inc_slice(u) {
             if next_v == v {
                 inc_faces.push((fi, true));
@@ -3508,7 +3508,7 @@ fn bevel_general_polyhedron(
         let a1 = lookup_corner(f1, a).map(first_v);
         if let (Some(a0), Some(b0), Some(b1), Some(a1)) = (a0, b0, b1, a1) {
             if segments == 1 {
-                let mut quad: SmallVec<[usize; 4]> = SmallVec::new();
+                let mut quad: SmallVec<usize, 4> = SmallVec::new();
                 for x in [a0, a1, b1, b0] {
                     if quad.last().copied() != Some(x) {
                         quad.push(x);
@@ -3527,7 +3527,7 @@ fn bevel_general_polyhedron(
                 let (rail_b, _, _) = rails.rail(b0, b1, &mut out.verts, &mut out_sec_nrm);
                 let s_cnt = rail_a.len().min(rail_b.len()).saturating_sub(1);
                 for s in 0..s_cnt {
-                    let mut quad: SmallVec<[usize; 4]> = SmallVec::new();
+                    let mut quad: SmallVec<usize, 4> = SmallVec::new();
                     for x in [rail_a[s], rail_a[s + 1], rail_b[s + 1], rail_b[s]] {
                         if quad.last().copied() != Some(x) {
                             quad.push(x);
@@ -4342,7 +4342,7 @@ pub fn shell_solid(
         if !offset_cyls.is_empty() {
             // Collect per-vertex incident vertical side-face normals on `cavity`.
             let nv = cavity.verts.len();
-            let mut v_side_normals: Vec<SmallVec<[Vec3; 2]>> = vec![SmallVec::new(); nv];
+            let mut v_side_normals: Vec<SmallVec<Vec3, 2>> = vec![SmallVec::new(); nv];
             for fi in 0..cavity.faces.len() {
                 let n = cavity.face_normal(fi);
                 if n.len_sq() > 0.5 && n.z.abs() < 0.25 {
@@ -4678,7 +4678,7 @@ pub fn decimate_mesh(
 }
 
 /// Working triangle of the decimator: vertex indices, material and tags.
-type DecimationTri = ([usize; 3], u16, SmallVec<[Tag; 2]>);
+type DecimationTri = ([usize; 3], u16, SmallVec<Tag, 2>);
 
 /// Triangulate every face, dropping triangles that repeat a vertex.
 fn decimation_triangles(mesh: &PolyMesh) -> Vec<DecimationTri> {
@@ -4774,7 +4774,7 @@ fn decimate_to_goal(
     }
 
     let mut quadrics = vec![Quadric::default(); verts.len()];
-    let mut v_tris: Vec<SmallVec<[u32; 8]>> = vec![SmallVec::new(); verts.len()];
+    let mut v_tris: Vec<SmallVec<u32, 8>> = vec![SmallVec::new(); verts.len()];
     let mut alive_tri = vec![true; tris.len()];
     let mut alive_vert = vec![true; verts.len()];
 
@@ -5092,7 +5092,7 @@ fn decimate_to_goal(
         if !alive_tri[ti] {
             continue;
         }
-        let mut nv = SmallVec::<[usize; 4]>::new();
+        let mut nv = SmallVec::<usize, 4>::new();
         for vi in t {
             let mapped = match remap[vi] {
                 Some(id) => id,
@@ -5624,7 +5624,7 @@ pub fn imprint_curves_on_faces(
             }
             let k = f.verts.len();
             let mut changed = false;
-            let mut new_verts: SmallVec<[usize; 4]> = SmallVec::with_capacity(k);
+            let mut new_verts: SmallVec<usize, 4> = SmallVec::with_capacity(k);
             let mut new_uvs: Vec<[f32; 2]> = Vec::new();
             let mut new_colors: Vec<[f32; 4]> = Vec::new();
             let has_uvs = f.uvs.len() == k;
@@ -6813,7 +6813,7 @@ pub fn convex_hull_points(points: &[Vec3], op_id: u32) -> Result<PolyMesh, Strin
     let mut mesh = PolyMesh::new();
     let mut vmap: HashMap<usize, usize> = HashMap::new();
     for &(tri, _, _) in &faces {
-        let mut fv = smallvec::SmallVec::<[usize; 4]>::with_capacity(3);
+        let mut fv = smallvec::SmallVec::<usize, 4>::with_capacity(3);
         for &vi in &tri {
             let ni = *vmap.entry(vi).or_insert_with(|| mesh.add_vert(pts[vi]));
             fv.push(ni);

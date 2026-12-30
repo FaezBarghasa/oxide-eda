@@ -195,7 +195,7 @@ pub fn write_dae_bytes_with_unit(
 struct DaeGeometry {
     name: String,
     positions: Vec<Vec3>,
-    faces: Vec<SmallVec<[usize; 4]>>,
+    faces: Vec<SmallVec<usize, 4>>,
     material_symbol: Option<String>,
 }
 
@@ -238,7 +238,7 @@ pub fn read_dae_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
     let mut prim_max_offset: usize = 0;
     let mut prim_vcounts: Vec<usize> = Vec::new();
     let mut prim_p_chunks: Vec<Vec<usize>> = Vec::new();
-    let mut cur_faces: Vec<SmallVec<[usize; 4]>> = Vec::new();
+    let mut cur_faces: Vec<SmallVec<usize, 4>> = Vec::new();
     let mut cur_pos_source: Option<String> = None;
 
     // Scene node hierarchy
@@ -346,7 +346,7 @@ pub fn read_dae_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
                                                     "DAE exceeds max face budget ({MAX_IMPORT_FACES})"
                                                 ));
                                             }
-                                            cur_faces.push(SmallVec::from_slice(&[
+                                            cur_faces.push(SmallVec::from_slice_copy(&[
                                                 chunk[prim_vertex_offset],
                                                 chunk[stride + prim_vertex_offset],
                                                 chunk[2 * stride + prim_vertex_offset],
@@ -366,7 +366,7 @@ pub fn read_dae_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
                                                         "DAE exceeds max face budget ({MAX_IMPORT_FACES})"
                                                     ));
                                                 }
-                                                let mut ring: SmallVec<[usize; 4]> =
+                                                let mut ring: SmallVec<usize, 4> =
                                                     SmallVec::new();
                                                 for k in 0..vc {
                                                     ring.push(
@@ -389,7 +389,7 @@ pub fn read_dae_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
                                                     "DAE exceeds max face budget ({MAX_IMPORT_FACES})"
                                                 ));
                                             }
-                                            let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+                                            let mut ring: SmallVec<usize, 4> = SmallVec::new();
                                             for k in 0..vc {
                                                 ring.push(p_vals[k * stride + prim_vertex_offset]);
                                             }
@@ -704,7 +704,7 @@ pub fn read_dae_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
         let mut welder = PositionWelder::default();
         let imported_tag = [crate::mesh::Tag::from("imported")];
         for f in &geo.faces {
-            let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+            let mut ring: SmallVec<usize, 4> = SmallVec::new();
             for &raw_vi in f {
                 let Some(&p0) = geo.positions.get(raw_vi) else {
                     return Err("DAE face vertex index out of bounds".into());
@@ -1040,7 +1040,7 @@ pub fn read_amf_parts(bytes: &[u8]) -> Result<(Unit, Vec<(String, PolyMesh)>), S
                                 let c = welder.vertex(&mut mesh, p2);
                                 if a != b && b != c && c != a {
                                     mesh.add_face_with_tags(
-                                        SmallVec::from_slice(&[a, b, c]),
+                                        SmallVec::from_slice_copy(&[a, b, c]),
                                         0,
                                         None,
                                         &imported_tag,
@@ -1287,9 +1287,9 @@ pub fn read_x3d_parts(bytes: &[u8], convert_yup: bool) -> Result<Vec<(String, Po
         if pts.is_empty() {
             return Ok(());
         }
-        let mut faces: Vec<SmallVec<[usize; 4]>> = Vec::new();
+        let mut faces: Vec<SmallVec<usize, 4>> = Vec::new();
         if let Some(cidx) = coord_idx {
-            let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+            let mut ring: SmallVec<usize, 4> = SmallVec::new();
             for &idx in cidx {
                 if idx < 0 {
                     if ring.len() >= 3 {
@@ -1306,7 +1306,7 @@ pub fn read_x3d_parts(bytes: &[u8], convert_yup: bool) -> Result<Vec<(String, Po
             }
         } else if let Some(tidx) = tri_idx {
             for c in tidx.chunks_exact(3) {
-                faces.push(SmallVec::from_slice(c));
+                faces.push(SmallVec::from_slice_copy(c));
             }
         }
         if faces.is_empty() {
@@ -1331,7 +1331,7 @@ pub fn read_x3d_parts(bytes: &[u8], convert_yup: bool) -> Result<Vec<(String, Po
             if *total_faces >= MAX_IMPORT_FACES {
                 return Err(format!("X3D exceeds max face budget ({MAX_IMPORT_FACES})"));
             }
-            let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+            let mut ring: SmallVec<usize, 4> = SmallVec::new();
             for raw_vi in f {
                 let Some(&p0) = pts.get(raw_vi) else {
                     return Err("X3D coordinate index out of bounds".into());

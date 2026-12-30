@@ -610,9 +610,9 @@ impl Material {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Face {
-    pub verts: SmallVec<[usize; 4]>,
+    pub verts: SmallVec<usize, 4>,
     pub lineage: LineageId,
-    pub tags: SmallVec<[Tag; 2]>,
+    pub tags: SmallVec<Tag, 2>,
     pub op_id: u32,
     #[serde(default)]
     pub mat_id: u16,
@@ -630,7 +630,7 @@ impl Clone for Face {
     #[inline]
     fn clone(&self) -> Self {
         Self {
-            verts: SmallVec::from_slice(&self.verts),
+            verts: SmallVec::from_slice_copy(&self.verts),
             lineage: self.lineage,
             tags: if self.tags.is_empty() {
                 SmallVec::new()
@@ -655,7 +655,7 @@ impl Clone for Face {
 }
 
 impl Face {
-    pub fn new(verts: impl Into<SmallVec<[usize; 4]>>, lineage: LineageId, op_id: u32) -> Self {
+    pub fn new(verts: impl Into<SmallVec<usize, 4>>, lineage: LineageId, op_id: u32) -> Self {
         Self {
             verts: verts.into(),
             lineage,
@@ -702,7 +702,7 @@ pub fn edge_key(a: usize, b: usize) -> (usize, usize) {
 #[derive(Debug, Clone)]
 pub struct EdgeAdjacency {
     /// Undirected edge -> list of incident face indices.
-    pub edge_faces: HashMap<(usize, usize), SmallVec<[usize; 2]>>,
+    pub edge_faces: HashMap<(usize, usize), SmallVec<usize, 2>>,
     /// Directed half-edge (u, v) -> count of faces using it in that direction.
     pub directed_counts: HashMap<(usize, usize), usize>,
 }
@@ -727,7 +727,7 @@ impl EdgeAdjacency {
     ///
     /// Consecutive equal vertex indices are skipped, matching [`PolyMesh::build_adjacency`].
     pub fn from_loops<'a>(loops: impl IntoIterator<Item = &'a [usize]>) -> Self {
-        let mut edge_faces: HashMap<(usize, usize), SmallVec<[usize; 2]>> = HashMap::new();
+        let mut edge_faces: HashMap<(usize, usize), SmallVec<usize, 2>> = HashMap::new();
         let mut directed_counts: HashMap<(usize, usize), usize> = HashMap::new();
         for (fi, ring) in loops.into_iter().enumerate() {
             let n = ring.len();
@@ -805,10 +805,10 @@ fn count_groups(links: &[(usize, usize, usize)]) -> usize {
         }
         i
     }
-    let mut faces: SmallVec<[usize; 16]> = links.iter().flat_map(|l| [l.1, l.2]).collect();
+    let mut faces: SmallVec<usize, 16> = links.iter().flat_map(|l| [l.1, l.2]).collect();
     faces.sort_unstable();
     faces.dedup();
-    let mut parent: SmallVec<[usize; 16]> = (0..faces.len()).collect();
+    let mut parent: SmallVec<usize, 16> = (0..faces.len()).collect();
     let mut groups = faces.len();
     for &(_, a, b) in links {
         // Every face of `links` is in `faces`, so both searches succeed.
@@ -833,7 +833,7 @@ fn count_groups(links: &[(usize, usize, usize)]) -> usize {
 pub struct DirectedFaceIndex {
     /// Rotated loop -> source face and the corner its smallest vertex had there. `None` marks a
     /// loop that is ambiguous or already handed out.
-    slots: HashMap<SmallVec<[usize; 4]>, Option<(usize, usize)>>,
+    slots: HashMap<SmallVec<usize, 4>, Option<(usize, usize)>>,
 }
 
 impl DirectedFaceIndex {
@@ -864,7 +864,7 @@ impl DirectedFaceIndex {
     }
 
     /// The loop rotated to start at its smallest vertex, and where that vertex was.
-    fn rotated(ring: &[usize]) -> Option<(SmallVec<[usize; 4]>, usize)> {
+    fn rotated(ring: &[usize]) -> Option<(SmallVec<usize, 4>, usize)> {
         if ring.len() < 3 || has_repeat(ring) {
             return None;
         }
@@ -878,7 +878,7 @@ impl DirectedFaceIndex {
 
 /// True if any index occurs twice.
 fn has_repeat(ring: &[usize]) -> bool {
-    let mut sorted: SmallVec<[usize; 8]> = SmallVec::from_slice(ring);
+    let mut sorted: SmallVec<usize, 8> = SmallVec::from_slice_copy(ring);
     sorted.sort_unstable();
     sorted.windows(2).any(|w| w[0] == w[1])
 }
@@ -2690,7 +2690,7 @@ impl PolyMesh {
 
     /// Triangulate face `fi` returning local corner index triples `[ci0, ci1, ci2]` into `faces[fi].verts`
     /// with zero heap allocations for triangles and quads and zero HashMaps for n-gons.
-    pub fn triangulate_face_corners(&self, fi: usize) -> SmallVec<[[usize; 3]; 2]> {
+    pub fn triangulate_face_corners(&self, fi: usize) -> SmallVec<[usize; 3], 2> {
         let fv = &self.faces[fi].verts;
         let n = fv.len();
         let mut out = SmallVec::new();
@@ -2759,7 +2759,7 @@ impl PolyMesh {
         };
         let v_axis = normal.cross(u_axis).normalized();
         let origin = self.verts[fv[0]];
-        let mut pts2d: SmallVec<[(f64, f64); 32]> = SmallVec::with_capacity(n);
+        let mut pts2d: SmallVec<(f64, f64), 32> = SmallVec::with_capacity(n);
         for &vi in fv {
             let d = self.verts[vi] - origin;
             pts2d.push((d.dot(u_axis), d.dot(v_axis)));
@@ -2839,7 +2839,7 @@ impl PolyMesh {
             out.push([first, first + 1, first + 2]);
             return out;
         }
-        let mut poly: SmallVec<[usize; 32]> = (first..n).collect();
+        let mut poly: SmallVec<usize, 32> = (first..n).collect();
         let mut guard = n * n + 10;
         while poly.len() > 3 && guard > 0 {
             guard -= 1;
@@ -2967,7 +2967,7 @@ impl PolyMesh {
 
     pub fn add_face(
         &mut self,
-        verts: impl Into<SmallVec<[usize; 4]>>,
+        verts: impl Into<SmallVec<usize, 4>>,
         op_id: u32,
         tag: Option<&str>,
     ) -> usize {
@@ -2986,7 +2986,7 @@ impl PolyMesh {
     #[inline(always)]
     pub(crate) fn push_face_fast(
         &mut self,
-        verts: SmallVec<[usize; 4]>,
+        verts: SmallVec<usize, 4>,
         op_id: u32,
         tag: Tag,
         surface: Option<SurfaceRef>,
@@ -3011,7 +3011,7 @@ impl PolyMesh {
     #[inline]
     pub fn add_face_with_tag(
         &mut self,
-        verts: impl Into<SmallVec<[usize; 4]>>,
+        verts: impl Into<SmallVec<usize, 4>>,
         op_id: u32,
         tag: Option<&Tag>,
     ) -> usize {
@@ -3027,7 +3027,7 @@ impl PolyMesh {
 
     pub fn add_face_with_tags(
         &mut self,
-        verts: impl Into<SmallVec<[usize; 4]>>,
+        verts: impl Into<SmallVec<usize, 4>>,
         op_id: u32,
         lineage: Option<LineageId>,
         tags: &[Tag],
@@ -3130,9 +3130,9 @@ impl PolyMesh {
         &self,
         corners: usize,
         mut visit_directed: impl FnMut(usize, usize),
-    ) -> HashMap<(usize, usize), SmallVec<[usize; 2]>> {
+    ) -> HashMap<(usize, usize), SmallVec<usize, 2>> {
         // Each edge of a closed manifold is shared by two faces.
-        let mut edge_faces: HashMap<_, SmallVec<[usize; 2]>> = HashMap::with_capacity(corners / 2);
+        let mut edge_faces: HashMap<_, SmallVec<usize, 2>> = HashMap::with_capacity(corners / 2);
         for (fi, f) in self.faces.iter().enumerate() {
             let n = f.verts.len();
             for i in 0..n {
@@ -3157,7 +3157,7 @@ impl PolyMesh {
     }
 
     /// Triangulate a single face using fan (for convex) or ear-clipping (for concave n-gons).
-    pub fn triangulate_face(&self, fi: usize) -> SmallVec<[[usize; 3]; 2]> {
+    pub fn triangulate_face(&self, fi: usize) -> SmallVec<[usize; 3], 2> {
         let fv = &self.faces[fi].verts;
         let n = fv.len();
         let mut out = SmallVec::new();
@@ -3234,7 +3234,7 @@ impl PolyMesh {
             if has_uvs || has_colors {
                 for [ca, cb, cc] in self.triangulate_face_corners(fi) {
                     let tri = [f.verts[ca], f.verts[cb], f.verts[cc]];
-                    let mut nf = Face::new(SmallVec::from_slice(&tri), f.lineage, f.op_id);
+                    let mut nf = Face::new(SmallVec::from_slice_copy(&tri), f.lineage, f.op_id);
                     nf.tags = f.tags.clone();
                     nf.mat_id = f.mat_id;
                     if has_uvs {
@@ -3248,7 +3248,7 @@ impl PolyMesh {
                 }
             } else {
                 for tri in self.triangulate_face(fi) {
-                    let mut nf = Face::new(SmallVec::from_slice(&tri), f.lineage, f.op_id);
+                    let mut nf = Face::new(SmallVec::from_slice_copy(&tri), f.lineage, f.op_id);
                     nf.tags = f.tags.clone();
                     nf.mat_id = f.mat_id;
                     nf.surface = f.surface;
@@ -5103,7 +5103,7 @@ impl PolyMesh {
         // pointer comparisons); dynamic tags fall back to a pointer cache before merging by name.
         const PTR_SLOTS: usize = 32;
         let mut static_counts = [0usize; STATIC_TAGS.len()];
-        let mut by_ptr: SmallVec<[(&str, usize); PTR_SLOTS]> = SmallVec::new();
+        let mut by_ptr: SmallVec<(&str, usize), PTR_SLOTS> = SmallVec::new();
         let mut by_name: BTreeMap<String, usize> = BTreeMap::new();
         fn add(map: &mut BTreeMap<String, usize>, s: &str, count: usize) {
             if let Some(c) = map.get_mut(s) {
@@ -6080,7 +6080,7 @@ mod triangulation_tests {
         deg.weighted_normals = true;
         let v0 = deg.faces[0].verts[0];
         let v1 = deg.faces[0].verts[1];
-        deg.add_face(SmallVec::from_slice(&[v0, v1, v0]), 5, None);
+        deg.add_face(SmallVec::from_slice_copy(&[v0, v1, v0]), 5, None);
         let (dns, doffs) = deg.compute_corner_normals_flat();
         assert_eq!(doffs.len(), deg.faces.len() + 1);
         assert!(dns.iter().all(|n| (n.len() - 1.0).abs() < 1e-12));

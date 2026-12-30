@@ -133,7 +133,7 @@ pub struct VertexCapCharts {
     verts: Vec<Vec3>,
     faces: Vec<FaceData>,
     charts: Vec<FaceChart>,
-    edge_faces: HashMap<(usize, usize), SmallVec<[usize; 2]>>,
+    edge_faces: HashMap<(usize, usize), SmallVec<usize, 2>>,
     face_islands: Vec<usize>,
     has_uvs: bool,
     has_colors: bool,
@@ -142,7 +142,7 @@ pub struct VertexCapCharts {
 
 #[derive(Debug, Clone)]
 struct FaceData {
-    verts: SmallVec<[usize; 4]>,
+    verts: SmallVec<usize, 4>,
     uvs: Vec<[f32; 2]>,
     colors: Vec<[f32; 4]>,
 }
@@ -159,7 +159,7 @@ impl VertexCapCharts {
 
         let mut faces = Vec::with_capacity(mesh.faces.len());
         let mut charts = Vec::with_capacity(mesh.faces.len());
-        let mut edge_faces: HashMap<(usize, usize), SmallVec<[usize; 2]>> = HashMap::new();
+        let mut edge_faces: HashMap<(usize, usize), SmallVec<usize, 2>> = HashMap::new();
 
         for (fi, f) in mesh.faces.iter().enumerate() {
             if f.verts.len() < 3 {
@@ -219,7 +219,7 @@ impl VertexCapCharts {
 
     fn compute_uv_islands(&mut self) {
         let nf = self.faces.len();
-        let mut adj: Vec<SmallVec<[usize; 4]>> = vec![SmallVec::new(); nf];
+        let mut adj: Vec<SmallVec<usize, 4>> = vec![SmallVec::new(); nf];
         for (&(u, v), fs) in &self.edge_faces {
             if fs.len() == 2 && self.edge_is_uv_continuous(u, v) {
                 adj[fs[0]].push(fs[1]);
@@ -1295,10 +1295,10 @@ pub fn bevel_edge_pairs_profiled(
     let mut corner_orig: Vec<Vec3> = Vec::new();
     let mut corner_rate: Vec<Vec3> = Vec::new();
     let mut corner_nrm: Vec<Vec3> = Vec::new();
-    let mut face_corner_map: HashMap<(usize, usize), SmallVec<[usize; 2]>> = HashMap::new();
+    let mut face_corner_map: HashMap<(usize, usize), SmallVec<usize, 2>> = HashMap::new();
     let mut linear_rails: HashSet<(usize, usize)> = HashSet::new();
     let mut junctions: Vec<JunctionSpec> = Vec::new();
-    let mut cap_corner_polys: Vec<(SmallVec<[usize; 4]>, u16)> = Vec::new();
+    let mut cap_corner_polys: Vec<(SmallVec<usize, 4>, u16)> = Vec::new();
 
     let mut add_corner = |orig: Vec3, rate: Vec3, nrm: Vec3| -> usize {
         let id = corner_orig.len();
@@ -1679,7 +1679,7 @@ pub fn bevel_edge_pairs_profiled(
 
     // 1. Emit trimmed original faces (preserving original indices 0..mesh.faces.len()).
     for (fi, f) in mesh.faces.iter().enumerate() {
-        let mut new_fv: SmallVec<[usize; 4]> = SmallVec::with_capacity(f.verts.len() + segments);
+        let mut new_fv: SmallVec<usize, 4> = SmallVec::with_capacity(f.verts.len() + segments);
         for &v in &f.verts {
             if let Some(nvs) = face_corner_map.get(&(fi, v)) {
                 if segments > 1 && nvs.len() == 2 && nvs[0] != nvs[1] {
@@ -1763,7 +1763,7 @@ pub fn bevel_edge_pairs_profiled(
         }
 
         if segments == 1 {
-            let mut poly: SmallVec<[usize; 4]> = sector_cids.iter().copied().rev().collect();
+            let mut poly: SmallVec<usize, 4> = sector_cids.iter().copied().rev().collect();
             orient_poly_outward(&mut poly, &out.verts, n_ref);
             let donor = charts
                 .as_ref()
@@ -2125,7 +2125,7 @@ pub fn bevel_vertices_profile(
 
     // 1. Emit trimmed original faces with interpolated UVs & colors from each face's own chart.
     for (fi, f) in mesh.faces.iter().enumerate() {
-        let mut new_fv: SmallVec<[usize; 4]> = SmallVec::with_capacity(f.verts.len() + segments);
+        let mut new_fv: SmallVec<usize, 4> = SmallVec::with_capacity(f.verts.len() + segments);
         for &v in &f.verts {
             if let Some(chain) = face_vert_chain.get(&(fi, v)) {
                 for &nvi in chain {
@@ -2170,7 +2170,7 @@ pub fn bevel_vertices_profile(
         let sector_faces: Vec<usize> = vf.sectors.iter().map(|s| s.0).collect();
 
         if segments == 1 {
-            let mut poly: SmallVec<[usize; 4]> = rails.iter().map(|r| r[0]).collect();
+            let mut poly: SmallVec<usize, 4> = rails.iter().map(|r| r[0]).collect();
             orient_poly_outward(&mut poly, &out.verts, vf.n_avg);
             let cfi = out.add_face(poly.clone(), op_id, Some("bevel_corner"));
             out.faces[cfi].mat_id = mesh.faces[vf.rep_face].mat_id;
@@ -2310,14 +2310,14 @@ impl CornerPatch<'_> {
         vertex_of.extend(first_new..first_new + interior.len());
         out.verts.extend(interior);
         // All polygons share one winding, so the loop of sector corners decides for all of them.
-        let corners: SmallVec<[usize; 4]> = self.rails.iter().map(|r| r[0]).collect();
+        let corners: SmallVec<usize, 4> = self.rails.iter().map(|r| r[0]).collect();
         let mut oriented = corners.clone();
         orient_poly_outward(&mut oriented, &out.verts, self.outward);
         let flip = oriented != corners;
 
         let mut donors = Vec::with_capacity(layout.polygons.len());
         for (nodes, donor) in layout.polygons {
-            let mut polygon: SmallVec<[usize; 4]> = nodes.iter().map(|&n| vertex_of[n]).collect();
+            let mut polygon: SmallVec<usize, 4> = nodes.iter().map(|&n| vertex_of[n]).collect();
             if flip {
                 polygon.reverse();
             }
@@ -2343,9 +2343,9 @@ struct PatchLayout {
     boundary: Vec<usize>,
     interior_count: usize,
     /// Every polygon as a list of nodes, all wound along the boundary loop, with its source face.
-    polygons: Vec<(SmallVec<[usize; 4]>, usize)>,
+    polygons: Vec<(SmallVec<usize, 4>, usize)>,
     /// Edge neighbours of every interior node.
-    neighbours: Vec<SmallVec<[usize; 4]>>,
+    neighbours: Vec<SmallVec<usize, 4>>,
     segments: usize,
 }
 
@@ -2384,7 +2384,7 @@ impl PatchLayout {
             }
         };
 
-        let mut polygons: Vec<(SmallVec<[usize; 4]>, usize)> = Vec::new();
+        let mut polygons: Vec<(SmallVec<usize, 4>, usize)> = Vec::new();
         for (k, &own) in sector_faces.iter().enumerate() {
             for i in 0..h {
                 for j in 0..h {
@@ -2564,7 +2564,7 @@ impl TripleFrame {
 }
 
 /// Ensure polygon `poly` has positive Newell normal alignment with outward reference `n_ref`.
-fn orient_poly_outward(poly: &mut SmallVec<[usize; 4]>, verts: &[Vec3], n_ref: Vec3) {
+fn orient_poly_outward(poly: &mut SmallVec<usize, 4>, verts: &[Vec3], n_ref: Vec3) {
     if poly.len() < 3 || n_ref.len_sq() < 1e-12 {
         return;
     }

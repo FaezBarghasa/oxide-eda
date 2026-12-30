@@ -291,10 +291,10 @@ pub fn read_obj_parts_with_opts(
         .unwrap_or(false);
 
     let mut raw_verts: Vec<Vec3> = Vec::new();
-    let mut parts_raw: Vec<(String, Vec<SmallVec<[usize; 4]>>)> = Vec::new();
+    let mut parts_raw: Vec<(String, Vec<SmallVec<usize, 4>>)> = Vec::new();
     let mut current_name: Option<String> = None;
     let mut saw_o_tag = false;
-    let mut current_faces: Vec<SmallVec<[usize; 4]>> = Vec::new();
+    let mut current_faces: Vec<SmallVec<usize, 4>> = Vec::new();
     let mut total_faces = 0usize;
 
     for record in crate::import::obj_records(text, obj_line_strip_comment) {
@@ -362,7 +362,7 @@ pub fn read_obj_parts_with_opts(
                 if total_faces >= MAX_IMPORT_FACES {
                     return Err(format!("OBJ exceeds max face budget ({MAX_IMPORT_FACES})"));
                 }
-                let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+                let mut ring: SmallVec<usize, 4> = SmallVec::new();
                 for tok in tokens {
                     let idx_str = tok.split('/').next().unwrap_or("");
                     if idx_str.is_empty() {
@@ -413,7 +413,7 @@ pub fn read_obj_parts_with_opts(
         let mut mesh = PolyMesh::new();
         let mut welder = PositionWelder::default();
         for ring in faces {
-            let mut mapped: SmallVec<[usize; 4]> = SmallVec::new();
+            let mut mapped: SmallVec<usize, 4> = SmallVec::new();
             for raw_vi in ring {
                 let p = raw_verts[raw_vi];
                 let vi = welder.vertex(&mut mesh, p);
@@ -1107,7 +1107,7 @@ impl<'a> ThreeMfEmitter<'a> {
                 continue;
             }
             let fi = self.out.add_face_with_tags(
-                SmallVec::from_slice(&[a, b, c]),
+                SmallVec::from_slice_copy(&[a, b, c]),
                 0,
                 None,
                 &self.imported_tag,
@@ -1528,7 +1528,7 @@ pub fn read_ply_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
     let mut raw_verts: Vec<Vec3> = Vec::new();
     let mut vert_colors: Vec<[f32; 4]> = Vec::new();
     let mut has_vert_colors = false;
-    type RawPlyFace = (SmallVec<[usize; 4]>, Option<[f32; 4]>);
+    type RawPlyFace = (SmallVec<usize, 4>, Option<[f32; 4]>);
     let mut raw_faces: Vec<RawPlyFace> = Vec::new();
 
     match fmt {
@@ -1607,7 +1607,7 @@ pub fn read_ply_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
                     for _ in 0..elem.count {
                         let line = body_lines.next().ok_or("truncated ASCII PLY face data")?;
                         let mut toks = line.split_whitespace();
-                        let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+                        let mut ring: SmallVec<usize, 4> = SmallVec::new();
                         let mut fcol = [1.0f32; 4];
                         for prop in &elem.props {
                             match prop.kind {
@@ -1727,7 +1727,7 @@ pub fn read_ply_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
                     });
                     raw_faces.reserve(elem.count);
                     for _ in 0..elem.count {
-                        let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+                        let mut ring: SmallVec<usize, 4> = SmallVec::new();
                         let mut fcol = [1.0f32; 4];
                         for prop in &elem.props {
                             match prop.kind {
@@ -1796,7 +1796,7 @@ pub fn read_ply_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
     let mut welder = PositionWelder::default();
     let imported_tag = [crate::mesh::Tag::from("imported")];
     for (ring, fcol) in raw_faces {
-        let mut mapped: SmallVec<[usize; 4]> = SmallVec::new();
+        let mut mapped: SmallVec<usize, 4> = SmallVec::new();
         let mut corner_cols: Vec<[f32; 4]> = Vec::new();
         for raw_vi in ring {
             let p = raw_verts[raw_vi];
@@ -1873,14 +1873,14 @@ fn collect_export_vertex_colors(mesh: &PolyMesh) -> Option<Vec<[u8; 4]>> {
     Some(out)
 }
 
-fn collect_ply_faces(mesh: &PolyMesh) -> Vec<SmallVec<[u32; 4]>> {
+fn collect_ply_faces(mesh: &PolyMesh) -> Vec<SmallVec<u32, 4>> {
     let mut faces = Vec::with_capacity(mesh.faces.len());
     for (fi, f) in mesh.faces.iter().enumerate() {
         if f.verts.len() <= 255 {
             faces.push(f.verts.iter().map(|&v| v as u32).collect());
         } else {
             for [a, b, c] in mesh.triangulate_face(fi) {
-                faces.push(SmallVec::from_slice(&[a as u32, b as u32, c as u32]));
+                faces.push(SmallVec::from_slice_copy(&[a as u32, b as u32, c as u32]));
             }
         }
     }
@@ -2135,7 +2135,7 @@ pub fn read_off_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
         } else {
             None
         };
-        let mut mapped: SmallVec<[usize; 4]> = SmallVec::new();
+        let mut mapped: SmallVec<usize, 4> = SmallVec::new();
         let mut corner_cols: Vec<[f32; 4]> = Vec::new();
         for tok in &toks[1..1 + k] {
             let raw_vi: usize = tok.parse().map_err(|e| format!("OFF face index: {e}"))?;

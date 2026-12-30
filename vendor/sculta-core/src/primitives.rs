@@ -260,7 +260,7 @@ fn make_cone_impl(
                 tag_planar_face(&mut m, fi);
             }
         }
-        let bot_rev: smallvec::SmallVec<[usize; 4]> = (0..segs).rev().map(|i| 1 + i).collect();
+        let bot_rev: smallvec::SmallVec<usize, 4> = (0..segs).rev().map(|i| 1 + i).collect();
         let fb = m.add_face(bot_rev, op_id, Some("bottom"));
         let sb = m.add_surface(AnalyticSurface::plane(Vec3::new(0.0, 0.0, -hz), -Vec3::Z));
         m.faces[fb].surface = Some(SurfaceRef::new(sb, true));
@@ -302,7 +302,7 @@ fn make_cone_impl(
                 tag_planar_face(&mut m, fi);
             }
         }
-        let top_f: smallvec::SmallVec<[usize; 4]> = (0..segs).map(|i| 1 + i).collect();
+        let top_f: smallvec::SmallVec<usize, 4> = (0..segs).map(|i| 1 + i).collect();
         let ft = m.add_face(top_f, op_id, Some("top"));
         let st = m.add_surface(AnalyticSurface::plane(Vec3::new(0.0, 0.0, hz), Vec3::Z));
         m.faces[ft].surface = Some(SurfaceRef::new(st, true));
@@ -365,7 +365,7 @@ fn make_cone_impl(
             tag_planar_face(&mut m, fi);
         }
     }
-    let bot_rev: smallvec::SmallVec<[usize; 4]> = (0..segs).rev().map(|i| 2 * i).collect();
+    let bot_rev: smallvec::SmallVec<usize, 4> = (0..segs).rev().map(|i| 2 * i).collect();
     let sb = m.add_surface(AnalyticSurface::plane(Vec3::new(0.0, 0.0, -hz), -Vec3::Z));
     m.push_face_fast(
         bot_rev,
@@ -373,7 +373,7 @@ fn make_cone_impl(
         crate::mesh::Tag::STATIC_BOTTOM,
         Some(SurfaceRef::new(sb, true)),
     );
-    let top_f: smallvec::SmallVec<[usize; 4]> = (0..segs).map(|i| 2 * i + 1).collect();
+    let top_f: smallvec::SmallVec<usize, 4> = (0..segs).map(|i| 2 * i + 1).collect();
     let st = m.add_surface(AnalyticSurface::plane(Vec3::new(0.0, 0.0, hz), Vec3::Z));
     m.push_face_fast(
         top_f,
@@ -536,7 +536,7 @@ pub fn make_icosphere(radius: f64, subdiv: usize, op_id: u32) -> PolyMesh {
     }
     for t in tris {
         m.add_face_with_tag(
-            smallvec::SmallVec::from_slice(&t),
+            smallvec::SmallVec::from_slice_copy(&t),
             op_id,
             Some(&crate::mesh::Tag::STATIC_SURFACE),
         );
@@ -1385,9 +1385,9 @@ pub fn make_tube(
     let cap_start_fi = if !closed {
         // Wall faces traverse rings[0] in reverse (nj -> j) and rings[n-1] forward (j -> nj),
         // so start_cap must traverse forward (j -> nj) and end_cap reverse (nj -> j) for consistent manifold winding.
-        let start_cap: smallvec::SmallVec<[usize; 4]> = rings[0].iter().copied().collect();
+        let start_cap: smallvec::SmallVec<usize, 4> = rings[0].iter().copied().collect();
         let fs = m.add_face(start_cap, op_id, Some("cap_start"));
-        let end_cap: smallvec::SmallVec<[usize; 4]> = rings[n - 1].iter().rev().copied().collect();
+        let end_cap: smallvec::SmallVec<usize, 4> = rings[n - 1].iter().rev().copied().collect();
         let fe = m.add_face(end_cap, op_id, Some("cap_end"));
         Some((fs, fe))
     } else {
@@ -1492,9 +1492,9 @@ pub fn make_arc_tube(
             }
         }
         let wall_end = m.faces.len();
-        let start_cap: smallvec::SmallVec<[usize; 4]> = rings[0].iter().copied().collect();
+        let start_cap: smallvec::SmallVec<usize, 4> = rings[0].iter().copied().collect();
         let fs = m.add_face(start_cap, op_id, Some("cap_start"));
-        let end_cap: smallvec::SmallVec<[usize; 4]> =
+        let end_cap: smallvec::SmallVec<usize, 4> =
             rings[arc_segs].iter().rev().copied().collect();
         let fe = m.add_face(end_cap, op_id, Some("cap_end"));
         m.ensure_outward_winding();
@@ -1576,9 +1576,9 @@ pub fn make_extrude_2d(
             Some(&side_tag),
         );
     }
-    let bot_rev: smallvec::SmallVec<[usize; 4]> = bot.iter().rev().copied().collect();
+    let bot_rev: smallvec::SmallVec<usize, 4> = bot.iter().rev().copied().collect();
     m.add_face(bot_rev, op_id, Some("bottom"));
-    let top_f: smallvec::SmallVec<[usize; 4]> = top.iter().copied().collect();
+    let top_f: smallvec::SmallVec<usize, 4> = top.iter().copied().collect();
     m.add_face(top_f, op_id, Some("top"));
     m.ensure_outward_winding();
     let (z_lo, z_hi) = if z0 <= z1 { (z0, z1) } else { (z1, z0) };
@@ -2090,9 +2090,9 @@ pub fn make_loft_interp(
             );
         }
     }
-    let bot_rev: smallvec::SmallVec<[usize; 4]> = rings[0].iter().rev().copied().collect();
+    let bot_rev: smallvec::SmallVec<usize, 4> = rings[0].iter().rev().copied().collect();
     m.add_face(bot_rev, op_id, Some("bottom"));
-    let top_f: smallvec::SmallVec<[usize; 4]> = rings
+    let top_f: smallvec::SmallVec<usize, 4> = rings
         .last()
         .expect("loft produces at least two rings")
         .iter()
@@ -2497,7 +2497,7 @@ pub fn make_sheet_open(grid: &[Vec<Vec3>], wrap_u: bool, op_id: u32) -> Result<P
         for c in 0..n_u {
             let cn = (c + 1) % cols;
             let quad = [idx[r][c], idx[r][cn], idx[r + 1][cn], idx[r + 1][c]];
-            let mut dedup: smallvec::SmallVec<[usize; 4]> = smallvec::SmallVec::new();
+            let mut dedup: smallvec::SmallVec<usize, 4> = smallvec::SmallVec::new();
             for &vi in &quad {
                 let p = m.verts[vi];
                 let dup = dedup
@@ -2609,9 +2609,9 @@ pub fn make_thread(
             );
         }
     }
-    let bot_rev: smallvec::SmallVec<[usize; 4]> = rings[0].iter().rev().copied().collect();
+    let bot_rev: smallvec::SmallVec<usize, 4> = rings[0].iter().rev().copied().collect();
     m.add_face(bot_rev, op_id, Some("bottom"));
-    let top_f: smallvec::SmallVec<[usize; 4]> = rings
+    let top_f: smallvec::SmallVec<usize, 4> = rings
         .last()
         .expect("loft produces at least two rings")
         .iter()
@@ -2706,9 +2706,9 @@ pub fn make_sweep_with_up(
         }
     }
     if !closed {
-        let start_cap: smallvec::SmallVec<[usize; 4]> = rings[0].iter().copied().collect();
+        let start_cap: smallvec::SmallVec<usize, 4> = rings[0].iter().copied().collect();
         m.add_face(start_cap, op_id, Some("cap_start"));
-        let end_cap: smallvec::SmallVec<[usize; 4]> = rings[n - 1].iter().rev().copied().collect();
+        let end_cap: smallvec::SmallVec<usize, 4> = rings[n - 1].iter().rev().copied().collect();
         m.add_face(end_cap, op_id, Some("cap_end"));
     }
     m.ensure_outward_winding();
@@ -3886,7 +3886,7 @@ pub fn make_facets(
         let mut m = PolyMesh::new();
         let mut vmap: Vec<Option<usize>> = vec![None; nv];
         for (fi, fv) in faces.iter().enumerate() {
-            let mut mapped = smallvec::SmallVec::<[usize; 4]>::with_capacity(fv.len());
+            let mut mapped = smallvec::SmallVec::<usize, 4>::with_capacity(fv.len());
             for &vi in fv {
                 let idx = *vmap[vi].get_or_insert_with(|| m.add_vert(points[vi]));
                 mapped.push(idx);
@@ -3941,8 +3941,8 @@ pub fn make_facets(
     }
 
     for (fi, fv) in faces.iter().enumerate() {
-        let mut ov = smallvec::SmallVec::<[usize; 4]>::with_capacity(fv.len());
-        let mut iv = smallvec::SmallVec::<[usize; 4]>::with_capacity(fv.len());
+        let mut ov = smallvec::SmallVec::<usize, 4>::with_capacity(fv.len());
+        let mut iv = smallvec::SmallVec::<usize, 4>::with_capacity(fv.len());
         for &vi in fv {
             ov.push(outer_map[vi].expect("facet vertex mapped to outer shell"));
             iv.push(inner_map[vi].expect("facet vertex mapped to inner shell"));

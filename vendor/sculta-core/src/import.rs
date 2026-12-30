@@ -150,7 +150,7 @@ impl PosWeldTable {
 
 /// Corners read so far for the current `facet` of an ASCII STL file; `None` between facets.
 #[derive(Default)]
-struct OpenFacet(Option<SmallVec<[Vec3; 3]>>);
+struct OpenFacet(Option<SmallVec<Vec3, 3>>);
 
 impl OpenFacet {
     fn expect_closed(&self) -> Result<(), &'static str> {
@@ -167,7 +167,7 @@ impl OpenFacet {
     }
 
     /// The corner list, provided that it can take one more.
-    fn with_room(&mut self) -> Result<&mut SmallVec<[Vec3; 3]>, &'static str> {
+    fn with_room(&mut self) -> Result<&mut SmallVec<Vec3, 3>, &'static str> {
         match &mut self.0 {
             None => Err("ASCII STL vertex outside facet"),
             Some(corners) if corners.len() < 3 => Ok(corners),
@@ -521,7 +521,7 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
                 if face_count >= max_faces {
                     return Err(format!("OBJ exceeds max face budget ({max_faces})"));
                 }
-                let mut raw_face: SmallVec<[usize; 4]> = SmallVec::new();
+                let mut raw_face: SmallVec<usize, 4> = SmallVec::new();
                 for tok in parts {
                     let idx_str = match tok.as_bytes().iter().position(|&b| b == b'/') {
                         Some(p) => &tok[..p],
@@ -553,7 +553,7 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
                     continue;
                 }
                 face_count += 1;
-                let mut face_verts: SmallVec<[usize; 4]> = SmallVec::with_capacity(raw_face.len());
+                let mut face_verts: SmallVec<usize, 4> = SmallVec::with_capacity(raw_face.len());
                 for vi in raw_face {
                     let cached = raw_to_welded[vi];
                     let mapped = if cached != u32::MAX {
@@ -609,7 +609,7 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
             if face_count >= max_faces {
                 return Err(format!("OBJ exceeds max face budget ({max_faces})"));
             }
-            let mut raw_face: SmallVec<[usize; 4]> = SmallVec::new();
+            let mut raw_face: SmallVec<usize, 4> = SmallVec::new();
             for tok in parts {
                 let idx_str = tok.split('/').next().unwrap_or("");
                 if idx_str.is_empty() {
@@ -638,7 +638,7 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
                 continue;
             }
             face_count += 1;
-            let mut face_verts: SmallVec<[usize; 4]> = SmallVec::with_capacity(raw_face.len());
+            let mut face_verts: SmallVec<usize, 4> = SmallVec::with_capacity(raw_face.len());
             for vi in raw_face {
                 let cached = raw_to_welded[vi];
                 let mapped = if cached != u32::MAX {
@@ -764,7 +764,7 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
                     }
                 }
                 if tri[0] != tri[1] && tri[1] != tri[2] && tri[2] != tri[0] {
-                    mesh.add_face_with_tag(SmallVec::from_slice(&tri), 0, Some(&imported_tag));
+                    mesh.add_face_with_tag(SmallVec::from_slice_copy(&tri), 0, Some(&imported_tag));
                 }
             }
             if mesh.faces.is_empty() {
@@ -891,7 +891,7 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
             recent.1 as usize
         });
         if tri[0] != tri[1] && tri[1] != tri[2] && tri[2] != tri[0] {
-            mesh.add_face_with_tag(SmallVec::from_slice(&tri), 0, Some(&imported_tag));
+            mesh.add_face_with_tag(SmallVec::from_slice_copy(&tri), 0, Some(&imported_tag));
         }
         Ok(())
     };
@@ -2926,7 +2926,7 @@ fn read_gltf_document(
                         };
                         face_count += 1;
                         let fi = out.add_face_with_tag(
-                            SmallVec::from_slice(&ordered),
+                            SmallVec::from_slice_copy(&ordered),
                             0,
                             Some(&imported_tag),
                         );
@@ -3000,7 +3000,7 @@ fn read_gltf_document(
                                     consumed[partner] = true;
                                     face_count += 1;
                                     let fi = out.add_face_with_tag(
-                                        SmallVec::from_slice(&qv),
+                                        SmallVec::from_slice_copy(&qv),
                                         0,
                                         Some(&imported_tag),
                                     );
@@ -3027,7 +3027,7 @@ fn read_gltf_document(
                     }
                     face_count += 1;
                     let fi =
-                        out.add_face_with_tag(SmallVec::from_slice(&t0), 0, Some(&imported_tag));
+                        out.add_face_with_tag(SmallVec::from_slice_copy(&t0), 0, Some(&imported_tag));
                     if let Some(slot) = mat_slot {
                         out.faces[fi].mat_id = slot;
                     }
@@ -3159,7 +3159,7 @@ pub fn union_glb_parts(parts: Vec<(String, PolyMesh)>) -> Result<PolyMesh, Strin
                                     .entry(v)
                                     .or_insert_with(|| shell.add_vert(mesh.verts[v]))
                             })
-                            .collect::<SmallVec<[usize; 4]>>();
+                            .collect::<SmallVec<usize, 4>>();
                         let fi = shell.add_face_with_tags(ring, src.op_id, None, &imported_tag);
                         shell.faces[fi].mat_id = src.mat_id;
                     }

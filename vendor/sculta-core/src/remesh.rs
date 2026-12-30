@@ -89,10 +89,10 @@ fn remesh_voxel_once(mesh: &PolyMesh, requested_h: f64, op_id: u32) -> Result<Po
 
     // Collect triangles and project onto `(y, z)`, `(x, z)`, and `(x, y)` scanlines with tiny
     // deterministic jitter so rays never graze exact vertices or edges (SoS parity guarantee!).
-    // SmallVec<[_; 4]> keeps nearly all scanline buckets inline (zero per-scanline heap allocs).
-    let mut scanlines: Vec<SmallVec<[(f64, i32); 4]>> = vec![SmallVec::new(); ny * nz];
-    let mut scan_y: Vec<SmallVec<[f64; 4]>> = vec![SmallVec::new(); nx * nz];
-    let mut scan_z: Vec<SmallVec<[f64; 4]>> = vec![SmallVec::new(); nx * ny];
+    // SmallVec<_, 4> keeps nearly all scanline buckets inline (zero per-scanline heap allocs).
+    let mut scanlines: Vec<SmallVec<(f64, i32), 4>> = vec![SmallVec::new(); ny * nz];
+    let mut scan_y: Vec<SmallVec<f64, 4>> = vec![SmallVec::new(); nx * nz];
+    let mut scan_z: Vec<SmallVec<f64, 4>> = vec![SmallVec::new(); nx * ny];
     let eps_x = 1.793e-7 * h;
     let eps_y = 1.137e-7 * h;
     let eps_z = 2.713e-7 * h;
@@ -601,7 +601,7 @@ fn remesh_voxel_once(mesh: &PolyMesh, requested_h: f64, op_id: u32) -> Result<Po
     let taubin_mu: f64 = -0.3008;
     let taubin_passes: usize = 2;
     let nv = out.verts.len();
-    let mut nbrs: Vec<SmallVec<[usize; 6]>> = vec![SmallVec::new(); nv];
+    let mut nbrs: Vec<SmallVec<usize, 6>> = vec![SmallVec::new(); nv];
     for f in &out.faces {
         let k = f.verts.len();
         for i in 0..k {

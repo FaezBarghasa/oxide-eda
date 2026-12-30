@@ -599,7 +599,7 @@ fn parse_usda_block(
                     if ctx.total_faces >= MAX_IMPORT_FACES {
                         return Err(format!("USDA exceeds max face budget ({MAX_IMPORT_FACES})"));
                     }
-                    let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+                    let mut ring: SmallVec<usize, 4> = SmallVec::new();
                     for &idx_f in &inums[cursor..cursor + cnt] {
                         if idx_f < 0.0 {
                             return Err("USDA negative face vertex index".into());

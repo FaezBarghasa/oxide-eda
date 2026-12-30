@@ -210,7 +210,7 @@ pub fn read_vox_parts(bytes: &[u8]) -> Result<Vec<(String, PolyMesh)>, String> {
                 if total_faces >= MAX_IMPORT_FACES {
                     return Err(format!("VOX exceeds max face budget ({MAX_IMPORT_FACES})"));
                 }
-                let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+                let mut ring: SmallVec<usize, 4> = SmallVec::new();
                 for c in corners {
                     let p = Vec3::new(
                         f64::from(x) + c[0],

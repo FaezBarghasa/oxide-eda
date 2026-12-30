@@ -235,11 +235,11 @@ pub fn box_frame(mesh: &PolyMesh, width: f64, op_id: u32) -> Result<BoxFrame, St
             let o0 = open_vids[k];
             let o1 = open_vids[kn];
 
-            let fo = out.add_face(SmallVec::from_slice(&[r_out0, r_out1, o1, o0]), op_id, None);
+            let fo = out.add_face(SmallVec::from_slice_copy(&[r_out0, r_out1, o1, o0]), op_id, None);
             out.faces[fo].mat_id = f.mat_id;
             source_faces.push(fi);
 
-            let fi_in = out.add_face(SmallVec::from_slice(&[o0, o1, r_in1, r_in0]), op_id, None);
+            let fi_in = out.add_face(SmallVec::from_slice_copy(&[o0, o1, r_in1, r_in0]), op_id, None);
             out.faces[fi_in].mat_id = f.mat_id;
             source_faces.push(fi);
         }
@@ -360,7 +360,7 @@ pub fn sharp_box_grid(
             ),
         ];
         let src_fi = vbox.panel_source[panel_id];
-        let fi = out.add_face(SmallVec::from_slice(&q), op_id, None);
+        let fi = out.add_face(SmallVec::from_slice_copy(&q), op_id, None);
         out.faces[fi].mat_id = mesh.faces[src_fi].mat_id;
         source_faces.push(src_fi);
     };

@@ -843,7 +843,7 @@ pub fn read_fbx_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
             }
             let mut welder = PositionWelder::default();
             let imported_tag = [crate::mesh::Tag::from("imported")];
-            let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+            let mut ring: SmallVec<usize, 4> = SmallVec::new();
 
             for &raw_idx in pvi {
                 let is_end = raw_idx < 0;

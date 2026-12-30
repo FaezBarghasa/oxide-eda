@@ -4405,7 +4405,7 @@ fn append_step_solids(
         vp_ids.push(vpid);
     }
 
-    let mut planar_faces: Vec<(usize, SmallVec<[usize; 4]>, u16)> =
+    let mut planar_faces: Vec<(usize, SmallVec<usize, 4>, u16)> =
         Vec::with_capacity(mesh.faces.len());
     for (shell_id, shell) in shells.iter().enumerate() {
         for &fi in &shell.faces {
@@ -4415,7 +4415,7 @@ fn append_step_solids(
                 continue;
             }
             if n == 3 {
-                planar_faces.push((shell_id, SmallVec::from_slice(&f.verts), f.mat_id));
+                planar_faces.push((shell_id, SmallVec::from_slice_copy(&f.verts), f.mat_id));
                 continue;
             }
             let fnrm = mesh.face_normal(fi);
@@ -4425,7 +4425,7 @@ fn append_step_solids(
                 .map(|&vi| (mesh.verts[vi] - p0).dot(fnrm).abs())
                 .fold(0.0_f64, f64::max);
             if fnrm.len_sq() >= 0.5 && max_dev <= 1e-6 {
-                planar_faces.push((shell_id, SmallVec::from_slice(&f.verts), f.mat_id));
+                planar_faces.push((shell_id, SmallVec::from_slice_copy(&f.verts), f.mat_id));
             } else {
                 for [a, b, c] in mesh.triangulate_face(fi) {
                     planar_faces.push((shell_id, smallvec![a, b, c], f.mat_id));
@@ -4512,7 +4512,7 @@ fn append_step_solids(
 
     let mut face_ids = vec![Vec::new(); shells.len()];
     let mut shell_face_mats: Vec<Vec<(usize, u16)>> = vec![Vec::new(); shells.len()];
-    let mut oe_ids: SmallVec<[usize; 4]> = SmallVec::new();
+    let mut oe_ids: SmallVec<usize, 4> = SmallVec::new();
     for (shell_id, fv, mat_id) in &mut planar_faces {
         // STEP voids reference an outward closed shell with reversed orientation.
         if shells[*shell_id].volume < 0.0 {
@@ -4733,8 +4733,8 @@ fn emit_step_presentation_styles(
         id
     };
     type StepStyleEntry = (String, i32, i32, i32, usize);
-    let mut style_cache: SmallVec<[StepStyleEntry; 8]> = SmallVec::new();
-    let mut styled_items: SmallVec<[usize; 32]> = SmallVec::new();
+    let mut style_cache: SmallVec<StepStyleEntry, 8> = SmallVec::new();
+    let mut styled_items: SmallVec<usize, 32> = SmallVec::new();
 
     let mut get_psa =
         |esc: &str, rgb: [f32; 3], s: &mut String, alloc: &mut dyn FnMut() -> usize| -> usize {

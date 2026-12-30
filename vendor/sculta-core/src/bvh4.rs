@@ -2218,7 +2218,7 @@ impl Bvh4 {
             return true;
         }
 
-        let mut stack: SmallVec<[u32; 64]> = SmallVec::new();
+        let mut stack: SmallVec<u32, 64> = SmallVec::new();
         if !self.f32_dist_safe
             || !coords_fit_f32(origin)
             || !pad.is_finite()
@@ -2589,7 +2589,7 @@ impl Bvh4 {
         let qmin_z = F32x4::splat(f64_to_f32_down(query.min.z));
         let qmax_z = F32x4::splat(f64_to_f32_up(query.max.z));
 
-        let mut stack: SmallVec<[(u32, f64); 64]> = SmallVec::new();
+        let mut stack: SmallVec<(u32, f64), 64> = SmallVec::new();
         stack.push((0, root_d2));
         while let Some((ni, node_d2)) = stack.pop() {
             if if allow_equal {
@@ -2616,7 +2616,7 @@ impl Bvh4 {
                 [0.0; 4]
             };
 
-            let mut internal: SmallVec<[(u32, f64); 4]> = SmallVec::new();
+            let mut internal: SmallVec<(u32, f64), 4> = SmallVec::new();
             for (lane, &lb) in d2_lanes.iter().enumerate() {
                 let c = node.child[lane];
                 if c == EMPTY_CHILD {
@@ -2881,7 +2881,7 @@ impl Bvh4 {
             RayAxisPrep::new(origin.z, dir.z, pad),
         ];
 
-        let mut stack: SmallVec<[(u32, f64); 64]> = SmallVec::new();
+        let mut stack: SmallVec<(u32, f64), 64> = SmallVec::new();
         stack.push((0, root_tmin));
         while let Some((ni, node_tmin)) = stack.pop() {
             if node_tmin > *best_t {
@@ -2957,7 +2957,7 @@ impl Bvh4 {
                 continue;
             }
             let tmin_lanes = tmin.to_array();
-            let mut internal: SmallVec<[(u32, f64); 4]> = SmallVec::new();
+            let mut internal: SmallVec<(u32, f64), 4> = SmallVec::new();
             while mask != 0 {
                 let lane = mask.trailing_zeros() as usize;
                 mask &= mask - 1;

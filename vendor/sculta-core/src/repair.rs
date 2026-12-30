@@ -100,14 +100,14 @@ fn face_area_vec(verts: &[Vec3], ring: &[usize]) -> Vec3 {
     sum * 0.5
 }
 
-fn canonical_face_key(ring: &[usize]) -> SmallVec<[usize; 4]> {
-    let mut k: SmallVec<[usize; 4]> = SmallVec::from_slice(ring);
+fn canonical_face_key(ring: &[usize]) -> SmallVec<usize, 4> {
+    let mut k: SmallVec<usize, 4> = SmallVec::from_slice_copy(ring);
     k.sort_unstable();
     k
 }
 
-fn clean_ring(ring: &[usize]) -> SmallVec<[usize; 4]> {
-    let mut out: SmallVec<[usize; 4]> = SmallVec::with_capacity(ring.len());
+fn clean_ring(ring: &[usize]) -> SmallVec<usize, 4> {
+    let mut out: SmallVec<usize, 4> = SmallVec::with_capacity(ring.len());
     for &v in ring {
         if out.last().copied() != Some(v) {
             out.push(v);
@@ -197,10 +197,10 @@ pub fn repair_mesh(mesh: &PolyMesh, opts: &RepairOptions) -> (PolyMesh, RepairRe
     out.weighted_normals = mesh.weighted_normals;
 
     let area_eps = (diag * diag * 1e-14).max(1e-18);
-    let mut seen_faces: HashSet<SmallVec<[usize; 4]>> = HashSet::new();
+    let mut seen_faces: HashSet<SmallVec<usize, 4>> = HashSet::new();
 
     for f in &mesh.faces {
-        let mut mapped: SmallVec<[usize; 4]> = SmallVec::with_capacity(f.verts.len());
+        let mut mapped: SmallVec<usize, 4> = SmallVec::with_capacity(f.verts.len());
         let mut valid = true;
         for &vi in &f.verts {
             if let Some(nv) = v_remap.get(vi).copied().flatten() {
@@ -258,7 +258,7 @@ pub fn repair_mesh(mesh: &PolyMesh, opts: &RepairOptions) -> (PolyMesh, RepairRe
     if !bnd_verts.is_empty() {
         for f in &mut out.faces {
             let n = f.verts.len();
-            let mut updated: SmallVec<[usize; 4]> = SmallVec::with_capacity(n);
+            let mut updated: SmallVec<usize, 4> = SmallVec::with_capacity(n);
             let mut changed = false;
             for i in 0..n {
                 let a = f.verts[i];
@@ -482,7 +482,7 @@ pub fn repair_mesh(mesh: &PolyMesh, opts: &RepairOptions) -> (PolyMesh, RepairRe
                             blocked_edges.insert(undir_edge(a, b));
                             blocked_edges.insert(undir_edge(b, c));
                             blocked_edges.insert(undir_edge(c, a));
-                            out.add_face(SmallVec::from_slice(&[a, b, c]), 0, Some("repaired"));
+                            out.add_face(SmallVec::from_slice_copy(&[a, b, c]), 0, Some("repaired"));
                         }
                     }
                 }

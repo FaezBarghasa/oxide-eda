@@ -1533,7 +1533,7 @@ fn tessellate_nurbs_face(
         let v_off = mesh.verts.len();
         mesh.verts.extend_from_slice(&patch.verts);
         for f in patch.faces {
-            let mut verts: SmallVec<[usize; 4]> = f.verts.into_iter().map(|v| v + v_off).collect();
+            let mut verts: SmallVec<usize, 4> = f.verts.into_iter().map(|v| v + v_off).collect();
             if !same_sense {
                 verts.reverse();
             }
@@ -1743,9 +1743,9 @@ fn tessellate_nurbs_face(
 
     for [a, b, c] in tris {
         let verts = if flip {
-            SmallVec::from_slice(&[all_vid[a], all_vid[c], all_vid[b]])
+            SmallVec::from_slice_copy(&[all_vid[a], all_vid[c], all_vid[b]])
         } else {
-            SmallVec::from_slice(&[all_vid[a], all_vid[b], all_vid[c]])
+            SmallVec::from_slice_copy(&[all_vid[a], all_vid[b], all_vid[c]])
         };
         let fi = mesh.add_face(verts, op_id, Some("nurbs"));
         mesh.faces[fi].mat_id = mat_id;
@@ -1803,7 +1803,7 @@ fn tessellate_planar_face(
 
     if loops.len() == 1 {
         for tri in ear_clip_simple(&outer_2d, &outer_vids) {
-            let fi = mesh.add_face(SmallVec::from_slice(&tri), op_id, Some("step_plane"));
+            let fi = mesh.add_face(SmallVec::from_slice_copy(&tri), op_id, Some("step_plane"));
             mesh.faces[fi].surface = Some(sr);
             mesh.faces[fi].mat_id = mat_id;
         }
@@ -1827,7 +1827,7 @@ fn tessellate_planar_face(
     let (stitched_2d, stitched_v) = stitch_holes_into_polygon(outer_2d, outer_vids, holes);
 
     for tri in ear_clip_simple(&stitched_2d, &stitched_v) {
-        let fi = mesh.add_face(SmallVec::from_slice(&tri), op_id, Some("step_plane"));
+        let fi = mesh.add_face(SmallVec::from_slice_copy(&tri), op_id, Some("step_plane"));
         mesh.faces[fi].surface = Some(sr);
         mesh.faces[fi].mat_id = mat_id;
     }
@@ -2135,7 +2135,7 @@ fn tessellate_linear_extrusion_face(
         if indices.len() < 3 {
             return;
         }
-        let fi = mesh.add_face(SmallVec::from_slice(indices), op_id, Some("step_extrude"));
+        let fi = mesh.add_face(SmallVec::from_slice_copy(indices), op_id, Some("step_extrude"));
         mesh.faces[fi].mat_id = mat_id;
     };
 
@@ -2446,7 +2446,7 @@ struct StepBand {
 
 impl StepBand {
     fn face(&self, mesh: &mut PolyMesh, indices: &[usize]) {
-        let mut verts = SmallVec::<[usize; 4]>::from_slice(indices);
+        let mut verts = SmallVec::<usize, 4>::from_slice_copy(indices);
         if !self.sr.same_sense {
             verts.reverse();
         }
@@ -2745,9 +2745,9 @@ fn triangulate_uv_trimmed(
             continue;
         }
         let verts = if inp.flip_winding {
-            SmallVec::from_slice(&[va, vc, vb])
+            SmallVec::from_slice_copy(&[va, vc, vb])
         } else {
-            SmallVec::from_slice(&[va, vb, vc])
+            SmallVec::from_slice_copy(&[va, vb, vc])
         };
         let fi = mesh.add_face(verts, inp.op_id, Some(inp.tag));
         mesh.faces[fi].surface = inp.sr;
@@ -3608,9 +3608,9 @@ fn tessellate_torus_face(
         for j in 0..v_segs {
             let nj = if v_full { (j + 1) % v_segs } else { j + 1 };
             let quad = if same_sense {
-                SmallVec::from_slice(&[rings[i][j], rings[ni][j], rings[ni][nj], rings[i][nj]])
+                SmallVec::from_slice_copy(&[rings[i][j], rings[ni][j], rings[ni][nj], rings[i][nj]])
             } else {
-                SmallVec::from_slice(&[rings[i][j], rings[i][nj], rings[ni][nj], rings[ni][j]])
+                SmallVec::from_slice_copy(&[rings[i][j], rings[i][nj], rings[ni][nj], rings[ni][j]])
             };
             let fi = mesh.add_face(quad, op_id, Some("step_torus"));
             mesh.faces[fi].surface = Some(sr);

@@ -404,7 +404,7 @@ impl MeshInvariants {
         let mut cursor = corner_count;
         let total = bucket_starts(&mut cursor);
         let mut corners = vec![(0u32, 0u32); total];
-        let mut dedup_buf: SmallVec<[usize; 8]> = SmallVec::new();
+        let mut dedup_buf: SmallVec<usize, 8> = SmallVec::new();
         for f in &mesh.faces {
             let fv = &f.verts;
             let n = fv.len();
@@ -1005,7 +1005,7 @@ impl MeshInvariants {
                 let mut cursor = corner_count;
                 let total = bucket_starts(&mut cursor);
                 let mut corners = vec![(0u32, 0u32); total];
-                let mut dedup_buf: SmallVec<[usize; 8]> = SmallVec::new();
+                let mut dedup_buf: SmallVec<usize, 8> = SmallVec::new();
                 for f in &mesh.faces {
                     let fv = &f.verts;
                     let n = fv.len();
@@ -1377,7 +1377,7 @@ impl MeshInvariants {
             let mut cursor = corner_count;
             let total = bucket_starts(&mut cursor);
             let mut corners = vec![(0u32, 0u32); total];
-            let mut dedup_buf: SmallVec<[usize; 8]> = SmallVec::new();
+            let mut dedup_buf: SmallVec<usize, 8> = SmallVec::new();
             for f in &mesh.faces {
                 let fv = &f.verts;
                 let n = fv.len();
@@ -2089,7 +2089,7 @@ mod tests {
             }
         }
         for f in &b2.faces {
-            let fv: smallvec::SmallVec<[usize; 4]> = f
+            let fv: smallvec::SmallVec<usize, 4> = f
                 .verts
                 .iter()
                 .map(|&vi| if vi == 0 { 0 } else { off + vi - 1 })

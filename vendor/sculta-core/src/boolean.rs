@@ -12,7 +12,7 @@
 //! 5. Split ONLY each triangle `ta` in A_hit against ONLY the ~2-8 triangles `tb` of B
 //!    that actually overlap `ta`'s AABB (and vice versa for B_hit): a constrained Delaunay
 //!    triangulation of the exact intersection segments (`split_tri_arrangement`), or, for
-//!    what that cannot prove, plane splitting into stack-inline `SmallVec<[Vec3; 8]>` polygons.
+//!    what that cannot prove, plane splitting into stack-inline `SmallVec<Vec3, 8>` polygons.
 //! 6. Classify each region (or plane-split fragment) once via BVH winding number (with
 //!    coplanar normal tie-breaking when a fragment lies on a face of the opposing mesh).
 //! 7. Sort-based spatial vertex welding + deterministic opposing-tri cancellation +
@@ -654,7 +654,7 @@ fn coplanar_tris_overlap(ta: &Tri, tb: &Tri) -> bool {
     true
 }
 
-type PolyVerts = SmallVec<[Vec3; 8]>;
+type PolyVerts = SmallVec<Vec3, 8>;
 
 /// Compact 28-byte conservative `f32` AABB + pool index for streaming plane-clip rejection
 /// without moving 208-byte `PolyVerts` across cuts that do not touch the polygon.
@@ -715,7 +715,7 @@ fn split_poly_slot_guarded(
     let len = poly.len();
     let mut has_pos = false;
     let mut has_neg = false;
-    let mut dists: SmallVec<[f64; 8]> = SmallVec::with_capacity(len);
+    let mut dists: SmallVec<f64, 8> = SmallVec::with_capacity(len);
     for &v in poly {
         let d = cut.n.dot(v) - cut.w;
         dists.push(d);
@@ -733,7 +733,7 @@ fn split_poly_slot_guarded(
     // Fast pre-check: compute the cut interval [p_lo, p_hi] AND cache crossing points so we never divide/lerp twice!
     let mut p_lo = f64::INFINITY;
     let mut p_hi = f64::NEG_INFINITY;
-    let mut crossings: SmallVec<[(usize, Vec3); 2]> = SmallVec::new();
+    let mut crossings: SmallVec<(usize, Vec3), 2> = SmallVec::new();
     for i in 0..len {
         let di = dists[i];
         if di.abs() <= PLANE_EPS {
@@ -1098,7 +1098,7 @@ struct ColorSrc {
     /// The face's entry in the tag table.
     tag_idx: u32,
     /// The face's triangles and their corner colors.
-    tris: SmallVec<[([Vec3; 3], crate::spatial::CornerColors); 2]>,
+    tris: SmallVec<([Vec3; 3], crate::spatial::CornerColors), 2>,
 }
 
 impl ColorSrc {
@@ -1299,10 +1299,10 @@ fn emit_poly_tris(
 }
 
 fn intern_tags(
-    tags: &SmallVec<[Tag; 2]>,
+    tags: &SmallVec<Tag, 2>,
     extra_tag: Option<&str>,
     face_op_id: u32,
-    tag_table: &mut Vec<(SmallVec<[Tag; 2]>, u32)>,
+    tag_table: &mut Vec<(SmallVec<Tag, 2>, u32)>,
 ) -> u32 {
     // Fast-path lookup against existing unique (tag-set, op_id) pairs (typically only 4-10 per mesh!)
     let Some(et) = extra_tag else {
@@ -1413,7 +1413,7 @@ fn extract_tris(
     mat_remap: &[u16],
     surf_offset: u32,
     override_op_id: Option<u32>,
-    tag_table: &mut Vec<(SmallVec<[Tag; 2]>, u32)>,
+    tag_table: &mut Vec<(SmallVec<Tag, 2>, u32)>,
     color_srcs: &mut Vec<ColorSrc>,
 ) -> (Vec<Tri>, Vec<TriMeta>) {
     let nf = mesh.faces.len();
@@ -1572,7 +1572,7 @@ fn long_edge_points(
     split_len: f64,
     near: &Aabb,
     fz: &Frozen,
-    out: &mut SmallVec<[Vec3; 16]>,
+    out: &mut SmallVec<Vec3, 16>,
 ) {
     out.clear();
     // The box diagonal bounds all three edges. Compare lengths just as the
@@ -1811,7 +1811,7 @@ fn arrangement_cdt(
         if segs.len().saturating_add(steiner.len()) >= ARR_MAX_POINTS {
             let mut unique_cnt = 3usize;
             let merge_sq_pre = ARR_MERGE * ARR_MERGE;
-            let mut pre_grid: FastMap<(i64, i64, i64), SmallVec<[usize; 2]>> =
+            let mut pre_grid: FastMap<(i64, i64, i64), SmallVec<usize, 2>> =
                 crate::fasthash::map_with_capacity(ARR_MAX_POINTS);
             for (idx, &(v, _)) in ends.iter().enumerate() {
                 if let Some(c) = cell_of(v) {
@@ -1882,8 +1882,8 @@ fn arrangement_cdt(
         }
         0
     };
-    let mut grid: FastMap<(i64, i64, i64), SmallVec<[usize; 2]>> = if use_grid {
-        let mut g: FastMap<(i64, i64, i64), SmallVec<[usize; 2]>> =
+    let mut grid: FastMap<(i64, i64, i64), SmallVec<usize, 2>> = if use_grid {
+        let mut g: FastMap<(i64, i64, i64), SmallVec<usize, 2>> =
             crate::fasthash::map_with_capacity(total_inputs.min(ARR_MAX_POINTS));
         for (idx, &(v, _)) in ends.iter().enumerate() {
             if let Some(c) = cell_of(v) {
@@ -2251,7 +2251,7 @@ struct SplitScratch {
     cuts: Vec<CutPlane>,
     coplanar_cands: Vec<u32>,
     segs: Vec<(Vec3, Vec3)>,
-    steiner: SmallVec<[Vec3; 16]>,
+    steiner: SmallVec<Vec3, 16>,
     cdt_scratch: crate::cdt::CdtScratch,
 }
 
@@ -2431,7 +2431,7 @@ struct PreparedCsgA<'a> {
     /// Split triangles exactly along their intersection segments ([`split_tri_arrangement`]);
     /// off, every cut triangle goes to the plane splitter.
     arrangement: bool,
-    tag_table: Vec<(SmallVec<[Tag; 2]>, u32)>,
+    tag_table: Vec<(SmallVec<Tag, 2>, u32)>,
     tag_table_a_len: usize,
     color_srcs: Vec<ColorSrc>,
     color_srcs_a_len: usize,
@@ -2515,7 +2515,7 @@ impl<'a> PreparedCsgA<'a> {
             }
         }
 
-        let mut tag_table: Vec<(SmallVec<[Tag; 2]>, u32)> = Vec::with_capacity(16);
+        let mut tag_table: Vec<(SmallVec<Tag, 2>, u32)> = Vec::with_capacity(16);
         let mut color_srcs: Vec<ColorSrc> = Vec::new();
         let (tris_a, meta_a, n_src_a, frozen) = match local {
             None => {
@@ -2656,7 +2656,7 @@ impl<'a> PreparedCsgA<'a> {
             && !tris_b.is_empty()
             && color_srcs_a_len + b_colors.len() < COLOR_SRC_BIT as usize
         {
-            let mut tag_remap: SmallVec<[u32; 8]> = SmallVec::with_capacity(b_tags.len());
+            let mut tag_remap: SmallVec<u32, 8> = SmallVec::with_capacity(b_tags.len());
             for (tags, oid) in b_tags {
                 if let Some(pos) = tag_table.iter().position(|(existing, eoid)| {
                     *eoid == oid && existing.as_slice() == tags.as_slice()
@@ -3632,7 +3632,7 @@ impl LocalPatch {
             } else {
                 fb_w
             };
-            let near: SmallVec<[&Aabb; 4]> =
+            let near: SmallVec<&Aabb, 4> =
                 padded.iter().filter(|w| w.overlaps(&fb, 0.0)).collect();
             if near.is_empty() {
                 continue;
@@ -4435,7 +4435,7 @@ fn extract_tris_of(
     mesh: &PolyMesh,
     faces: &[usize],
     nf_frame: &NormFrame,
-    tag_table: &mut Vec<(SmallVec<[Tag; 2]>, u32)>,
+    tag_table: &mut Vec<(SmallVec<Tag, 2>, u32)>,
     color_srcs: &mut Vec<ColorSrc>,
 ) -> (Vec<Tri>, Vec<TriMeta>) {
     let cap = faces.len() * 2;
@@ -4588,7 +4588,7 @@ fn conform_touching_edges_with_edges(
                     continue;
                 }
                 let tol_sq = 1e-18 * len_sq;
-                let mut hits: SmallVec<[(f64, usize); 4]> = SmallVec::new();
+                let mut hits: SmallVec<(f64, usize), 4> = SmallVec::new();
                 for &w in &cand {
                     if w == a_id || w == b_id || w == c_id {
                         continue;
@@ -4612,11 +4612,11 @@ fn conform_touching_edges_with_edges(
                 let mut prev = a_id;
                 for &(_, w) in &hits {
                     let mut nf = f.clone();
-                    nf.verts = SmallVec::from_slice(&[prev, w, c_id]);
+                    nf.verts = SmallVec::from_slice_copy(&[prev, w, c_id]);
                     mesh.faces.push(nf);
                     prev = w;
                 }
-                mesh.faces[fi].verts = SmallVec::from_slice(&[prev, b_id, c_id]);
+                mesh.faces[fi].verts = SmallVec::from_slice_copy(&[prev, b_id, c_id]);
                 did_split = true;
                 break;
             }
@@ -4756,7 +4756,7 @@ fn split_touching_solids_impl(
     let blocked = &mut split_scratch.blocked;
     // Non-manifold edges: half-edges sorted by angle around the edge, starting with one that has
     // solid on its positive-angle side, so pairs (0,1),(2,3).. bound solid and (1,2)..(m-1,0) gaps.
-    let mut nm_fans: Vec<SmallVec<[u32; 8]>> = Vec::new();
+    let mut nm_fans: Vec<SmallVec<u32, 8>> = Vec::new();
     let mut normals: Vec<Option<Vec3>> = Vec::new();
     let fmask = fz.mask(&mesh.verts);
     let mut bad = 0;
@@ -4797,7 +4797,7 @@ fn split_touching_solids_impl(
             continue;
         }
         // (angle around the edge, solid on the positive-angle side, half-edge)
-        let mut fan: SmallVec<[(f64, bool, u32); 8]> = SmallVec::new();
+        let mut fan: SmallVec<(f64, bool, u32), 8> = SmallVec::new();
         if normals.is_empty() {
             normals.resize(mesh.faces.len(), None);
         }
@@ -4890,7 +4890,7 @@ fn split_touching_solids_impl(
         // faces), the copies of the edge would share both endpoints: pair the empty wedges instead.
         let mut changed = false;
         for (fi, fan) in nm_fans.iter().enumerate() {
-            let mut ends: SmallVec<[(u32, u32); 4]> = SmallVec::new();
+            let mut ends: SmallVec<(u32, u32), 4> = SmallVec::new();
             for t in (0..fan.len()).step_by(2) {
                 let h = fan[t];
                 let (ra, rb) = (
@@ -5138,7 +5138,7 @@ fn assemble_triangles(out_tris: &[OutTri]) -> PolyMesh {
     m.faces.reserve(entries.len());
     emit_uncancelled(&mut entries, |source, verts| {
         let ot = &out_tris[source];
-        let mut f = Face::new(SmallVec::from_slice(&verts), ot.lineage, ot.tag_idx);
+        let mut f = Face::new(SmallVec::from_slice_copy(&verts), ot.lineage, ot.tag_idx);
         f.mat_id = ot.mat_id;
         f.surface = ot.surface;
         m.faces.push(f);
@@ -5205,7 +5205,7 @@ fn coincident_vertex_mask(mesh: &PolyMesh) -> Vec<bool> {
 
 fn assemble_clean_mesh(
     out_tris: Vec<OutTri>,
-    tag_table: &[(SmallVec<[Tag; 2]>, u32)],
+    tag_table: &[(SmallVec<Tag, 2>, u32)],
     color_srcs: &[ColorSrc],
     fallback_op_id: u32,
     fz: &Frozen,
@@ -5365,7 +5365,7 @@ fn simplify_assembled_mesh(
             m.faces.clear();
             m.faces.extend(saved_faces.into_iter().map(
                 |(tri, lineage, op_id, mat_id, surface)| {
-                    let verts = SmallVec::from_slice(&tri.map(|i| i as usize));
+                    let verts = SmallVec::from_slice_copy(&tri.map(|i| i as usize));
                     let mut face = Face::new(verts, lineage, op_id);
                     face.mat_id = mat_id;
                     face.surface = surface;
@@ -5472,7 +5472,7 @@ fn seal_micro_tri_holes(mesh: &mut PolyMesh, fz: &Frozen) -> bool {
                 f2 as usize
             };
             let src = &mesh.faces[src_fi];
-            let mut nf_face = Face::new(SmallVec::from_slice(&[a, c, b]), src.lineage, src.op_id);
+            let mut nf_face = Face::new(SmallVec::from_slice_copy(&[a, c, b]), src.lineage, src.op_id);
             nf_face.mat_id = src.mat_id;
             nf_face.surface = src.surface;
             mesh.faces.push(nf_face);
@@ -5605,7 +5605,7 @@ fn fix_isolated_flipped_faces(mesh: &mut PolyMesh) {
     }
 }
 
-type FaceVertsUndo = Vec<(usize, SmallVec<[usize; 4]>)>;
+type FaceVertsUndo = Vec<(usize, SmallVec<usize, 4>)>;
 
 // Retain up to 65,536 corners (~1 MiB temp edges + counts) on the calling thread so dense
 // meshes (e.g. 48x32 spheres at ~18k corners) reuse warm buffers without `madvise` churn.
@@ -5849,19 +5849,19 @@ fn unfold_coplanar_slivers(
                                                 ever_saved[f1] = true;
                                                 log.push((
                                                     f1,
-                                                    SmallVec::from_slice(&mesh.faces[f1].verts),
+                                                    SmallVec::from_slice_copy(&mesh.faces[f1].verts),
                                                 ));
                                             }
                                             if !ever_saved[f2] {
                                                 ever_saved[f2] = true;
                                                 log.push((
                                                     f2,
-                                                    SmallVec::from_slice(&mesh.faces[f2].verts),
+                                                    SmallVec::from_slice_copy(&mesh.faces[f2].verts),
                                                 ));
                                             }
                                         }
-                                        mesh.faces[f1].verts = SmallVec::from_slice(&[a, d, c]);
-                                        mesh.faces[f2].verts = SmallVec::from_slice(&[d, b, c]);
+                                        mesh.faces[f1].verts = SmallVec::from_slice_copy(&[a, d, c]);
+                                        mesh.faces[f2].verts = SmallVec::from_slice_copy(&[d, b, c]);
                                         if flipped_face.is_empty() {
                                             flipped_face.resize(nf, false);
                                         }
@@ -6130,8 +6130,8 @@ fn delaunay_flip_coplanar(
             let tw_ad = twin[3 * f2 + (e2 + 1) % 3];
             let tw_db = twin[3 * f2 + (e2 + 2) % 3];
 
-            mesh.faces[f1].verts = SmallVec::from_slice(&[a, d, c]);
-            mesh.faces[f2].verts = SmallVec::from_slice(&[d, b, c]);
+            mesh.faces[f1].verts = SmallVec::from_slice_copy(&[a, d, c]);
+            mesh.faces[f2].verts = SmallVec::from_slice_copy(&[d, b, c]);
 
             let h_ad = (3 * f1) as u32;
             let h_dc = (3 * f1 + 1) as u32;
@@ -6396,7 +6396,7 @@ fn simplify_coplanar_mesh_with(
     }
 
     let mut alive = vec![true; nf];
-    let mut v_faces: Vec<SmallVec<[u32; 8]>> = vec![SmallVec::new(); nv];
+    let mut v_faces: Vec<SmallVec<u32, 8>> = vec![SmallVec::new(); nv];
     for (fi, t) in triangles.iter().enumerate() {
         if has_non_tri && mesh.faces[fi].verts.len() != 3 {
             alive[fi] = false;
@@ -6408,7 +6408,7 @@ fn simplify_coplanar_mesh_with(
     }
 
     let mut total_collapsed = 0usize;
-    let mut nbrs_u: SmallVec<[usize; 16]> = SmallVec::new();
+    let mut nbrs_u: SmallVec<usize, 16> = SmallVec::new();
     // A fresh stamp distinguishes each neighbor collection and each link test.
     let mut neighbor_stamp = vec![0u32; nv];
     let mut stamp = 0u32;
@@ -6915,7 +6915,7 @@ fn cancel_opposing_and_dup_tris(mesh: &mut PolyMesh) {
     mesh.faces.reserve(entries.len());
     emit_uncancelled(&mut entries, |source, verts| {
         let mut face = std::mem::replace(&mut old_faces[source], Face::new(SmallVec::new(), 0, 0));
-        face.verts = SmallVec::from_slice(&verts);
+        face.verts = SmallVec::from_slice_copy(&verts);
         mesh.faces.push(face);
     });
 }
@@ -7540,7 +7540,7 @@ fn eliminate_t_junctions_with_edges(
         // When scanning interior (`count == 2`) edges in the `!bad_edges_only` fallback, collect
         // proposals first and only split a non-bad edge if BOTH incident triangles split it at the
         // exact same vertex list. Half-splitting a manifold edge always breaks topology.
-        type DeferredSplit = (usize, SmallVec<[usize; 4]>, bool);
+        type DeferredSplit = (usize, SmallVec<usize, 4>, bool);
         let mut deferred_splits: Vec<Option<DeferredSplit>> = if !bad_edges_only {
             vec![None; mesh.faces.len()]
         } else {
@@ -7552,7 +7552,7 @@ fn eliminate_t_junctions_with_edges(
 
         // Shared edge-split evaluator used in parallel for both `bad_edges_only` pre-scanning and
         // the `!bad_edges_only` full-mesh fallback.
-        type EdgeSplitProposal = (usize, SmallVec<[(f64, usize); 4]>);
+        type EdgeSplitProposal = (usize, SmallVec<(f64, usize), 4>);
         let eval_face = |tri: [usize; 3],
                          edge_bad_flags: [bool; 3],
                          bad_edge_cnt: usize,
@@ -7605,7 +7605,7 @@ fn eliminate_t_junctions_with_edges(
                 let e_max = a.max(b) + Vec3::splat(pad);
                 let mut inv_ab_len_sq = 0.0f64;
                 let mut t_eps = 0.0f64;
-                let mut hits: SmallVec<[(f64, usize); 4]> = SmallVec::new();
+                let mut hits: SmallVec<(f64, usize), 4> = SmallVec::new();
                 if fused_single_edge {
                     if let Some(bvh) = active_bvh {
                         let edge_bb = Aabb {
@@ -7718,7 +7718,7 @@ fn eliminate_t_junctions_with_edges(
                     let c_pt = mesh.verts[c_id];
                     hits.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
                     // Deduplicate hits that are too close together along the edge
-                    let mut filtered: SmallVec<[(f64, usize); 4]> = SmallVec::new();
+                    let mut filtered: SmallVec<(f64, usize), 4> = SmallVec::new();
                     for &(t, bv) in &hits {
                         if filtered.last().is_none_or(|&(_, prev_bv)| {
                             (mesh.verts[bv] - mesh.verts[prev_bv]).len_sq() > end_tol_sq
@@ -7918,14 +7918,14 @@ fn eliminate_t_junctions_with_edges(
                     for &(_, bv) in &hits {
                         pass_new_dir.insert(((prev as u64) << 32) | (bv as u64));
                         let mut nf = f.clone();
-                        nf.verts = SmallVec::from_slice(&[prev, bv, c]);
+                        nf.verts = SmallVec::from_slice_copy(&[prev, bv, c]);
                         new_faces.push(nf);
                         next_is_new.push(true);
                         prev = bv;
                     }
                     pass_new_dir.insert(((prev as u64) << 32) | (b as u64));
                     let mut last_f = f;
-                    last_f.verts = SmallVec::from_slice(&[prev, b, c]);
+                    last_f.verts = SmallVec::from_slice_copy(&[prev, b, c]);
                     new_faces.push(last_f);
                     next_is_new.push(true);
                 } else {
@@ -7953,7 +7953,7 @@ fn eliminate_t_junctions_with_edges(
                         let u = tri[ei];
                         let v = tri[(ei + 1) % 3];
                         let is_bad = is_bad_edge(u, v);
-                        let hit_ids: SmallVec<[usize; 4]> =
+                        let hit_ids: SmallVec<usize, 4> =
                             hits.iter().map(|&(_, bv)| bv).collect();
                         *slot = Some((ei, hit_ids, is_bad));
                     }
@@ -7983,7 +7983,7 @@ fn eliminate_t_junctions_with_edges(
         if !bad_edges_only {
             // Pair-match proposed splits on interior (`!is_bad`) edges: only commit if BOTH
             // incident faces propose splitting the same edge at the exact same vertices.
-            let mut interior_props: Vec<(u64, usize, SmallVec<[usize; 4]>)> = Vec::new();
+            let mut interior_props: Vec<(u64, usize, SmallVec<usize, 4>)> = Vec::new();
             for (fi, prop) in deferred_splits.iter().enumerate() {
                 if let Some((ei, hit_ids, false)) = prop {
                     let fv = &mesh.faces[fi].verts;
@@ -8027,13 +8027,13 @@ fn eliminate_t_junctions_with_edges(
                         let mut prev = a;
                         for &bv in hit_ids {
                             let mut nf = f.clone();
-                            nf.verts = SmallVec::from_slice(&[prev, bv, c]);
+                            nf.verts = SmallVec::from_slice_copy(&[prev, bv, c]);
                             new_faces.push(nf);
                             next_is_new.push(true);
                             prev = bv;
                         }
                         let mut last_f = f;
-                        last_f.verts = SmallVec::from_slice(&[prev, b, c]);
+                        last_f.verts = SmallVec::from_slice_copy(&[prev, b, c]);
                         new_faces.push(last_f);
                         next_is_new.push(true);
                         continue;
@@ -8218,8 +8218,8 @@ fn prune_folded_flaps(mesh: &mut PolyMesh, fz: &Frozen) {
             // Generalized path: flood-fill small connected sliver-flap component (up to 16 tris)
             // across internal count==2 edges. Valid to remove iff EVERY outer perimeter edge of
             // the component has mesh count == 1 or >= 3 (leaves zero new host boundary edges!).
-            let mut comp: SmallVec<[usize; 16]> = SmallVec::new();
-            let mut queue: SmallVec<[usize; 16]> = SmallVec::new();
+            let mut comp: SmallVec<usize, 16> = SmallVec::new();
+            let mut queue: SmallVec<usize, 16> = SmallVec::new();
             visited[seed] = true;
             queue.push(seed);
             let mut valid_comp = true;
@@ -8263,7 +8263,7 @@ fn prune_folded_flaps(mesh: &mut PolyMesh, fz: &Frozen) {
             }
             // Verify external boundary of `comp`: must touch at least one count==1 and one count>=3 edge,
             // and ZERO count==2 edges leaving `comp`.
-            let mut comp_edges: SmallVec<[u64; 32]> = SmallVec::new();
+            let mut comp_edges: SmallVec<u64, 32> = SmallVec::new();
             for &fi in &comp {
                 let cf = &mesh.faces[fi];
                 for e_idx in 0..3 {
@@ -8869,7 +8869,7 @@ fn restore_untouched_base_quads(
     sources: &mut Vec<BooleanSource>,
     pos_tol: f64,
 ) -> Vec<bool> {
-    let mut base_buckets: Vec<SmallVec<[usize; 2]>> = vec![SmallVec::new(); base.faces.len()];
+    let mut base_buckets: Vec<SmallVec<usize, 2>> = vec![SmallVec::new(); base.faces.len()];
     for (fi, &src) in sources.iter().enumerate() {
         if let BooleanSource::Base(bi) = src {
             if base_buckets[bi].len() <= 2 {
@@ -8950,7 +8950,7 @@ fn restore_untouched_base_quads(
             qv[(rot + 2) % 4],
             qv[(rot + 3) % 4],
         ];
-        out.faces[fi0].verts = SmallVec::from_slice(&oriented);
+        out.faces[fi0].verts = SmallVec::from_slice_copy(&oriented);
         restored_flags[fi0] = true;
         removed[fi1] = true;
     }
@@ -9423,7 +9423,7 @@ fn subdivide_outer_cylinder_surface(
                     let top: Vec<usize> = top_rev.into_iter().rev().collect();
                     for s in 0..mult {
                         let fi = out.add_face_with_tags(
-                            SmallVec::from_slice(&[bot[s], bot[s + 1], top[s + 1], top[s]]),
+                            SmallVec::from_slice_copy(&[bot[s], bot[s + 1], top[s + 1], top[s]]),
                             f.op_id,
                             Some(f.lineage),
                             &f.tags,
@@ -9441,7 +9441,7 @@ fn subdivide_outer_cylinder_surface(
                     let top: Vec<usize> = top_rev.into_iter().rev().collect();
                     for s in 0..mult {
                         let fi = out.add_face_with_tags(
-                            SmallVec::from_slice(&[bot[s], bot[s + 1], top[s + 1], top[s]]),
+                            SmallVec::from_slice_copy(&[bot[s], bot[s + 1], top[s + 1], top[s]]),
                             f.op_id,
                             Some(f.lineage),
                             &f.tags,
@@ -9454,7 +9454,7 @@ fn subdivide_outer_cylinder_surface(
             }
         }
         // Any other face (caps, or triangulated cylinder sides): splice split edges cleanly.
-        let mut new_verts: SmallVec<[usize; 4]> = SmallVec::with_capacity(f.verts.len());
+        let mut new_verts: SmallVec<usize, 4> = SmallVec::with_capacity(f.verts.len());
         let n = f.verts.len();
         for i in 0..n {
             let u = f.verts[i];
@@ -10889,8 +10889,8 @@ fn clip_poly_2d_halfplane(
     poly: &[(f64, f64)],
     a: (f64, f64),
     b: (f64, f64),
-) -> SmallVec<[(f64, f64); 8]> {
-    let mut out: SmallVec<[(f64, f64); 8]> = SmallVec::new();
+) -> SmallVec<(f64, f64), 8> {
+    let mut out: SmallVec<(f64, f64), 8> = SmallVec::new();
     let n = poly.len();
     if n == 0 {
         return out;
@@ -10981,14 +10981,14 @@ fn coplanar_tris_overlap_area(a: &[Vec3; 3], b: &[Vec3; 3], n: Vec3) -> f64 {
     if separated_2d(&pb, &pa) {
         return 0.0;
     }
-    let mut poly: SmallVec<[(f64, f64); 8]> = SmallVec::from_slice(&pa);
+    let mut poly: SmallVec<(f64, f64), 8> = SmallVec::from_slice_copy(&pa);
     for i in 0..3 {
         poly = clip_poly_2d_halfplane(&poly, pb[i], pb[(i + 1) % 3]);
         if poly.len() < 3 {
             return 0.0;
         }
     }
-    let mut area2 = 0.0;
+    let mut area2 = 0.0_f64;
     for i in 0..poly.len() {
         let p0 = poly[i];
         let p1 = poly[(i + 1) % poly.len()];
@@ -11515,7 +11515,7 @@ pub fn check_overlapping_components(mesh: &PolyMesh) -> OverlapCheck {
         let c_orig = comp_bb.min;
         let c_inv = 1.0 / c_ext;
         let mut vol6 = 0.0;
-        let mut area2 = 0.0;
+        let mut area2 = 0.0_f64;
         for &fi in c_faces {
             for [a, b, c] in mesh.triangulate_face(fi) {
                 let va = (mesh.verts[a] - c_orig) * c_inv;
@@ -11890,7 +11890,7 @@ pub fn has_inverted_outer_shell(mesh: &PolyMesh) -> bool {
         let c_orig = comp_bb.min;
         let c_inv = 1.0 / c_ext;
         let mut vol6 = 0.0;
-        let mut area2 = 0.0;
+        let mut area2 = 0.0_f64;
         for &fi in c_faces {
             for [a, b, c] in mesh.triangulate_face(fi) {
                 let va = (mesh.verts[a] - c_orig) * c_inv;
@@ -14158,7 +14158,7 @@ mod tests {
             Vec3::new(0.3, 0.19, 0.75),
         ]);
         mesh.faces
-            .insert(0, Face::new(SmallVec::from_slice(&[a, a + 1, a + 2]), 0, 0));
+            .insert(0, Face::new(SmallVec::from_slice_copy(&[a, a + 1, a + 2]), 0, 0));
         let hit = self_intersection_pass(&mesh, None, u64::MAX, true);
         assert_eq!(hit.0, OverlapCheck::Overlap);
         assert!(hit.1.is_some());
@@ -14196,7 +14196,7 @@ mod tests {
             let a = mesh.verts.len();
             mesh.verts.extend([p, p + Vec3::X, p + Vec3::Y]);
             mesh.faces
-                .push(Face::new(SmallVec::from_slice(&[a, a + 1, a + 2]), 0, 0));
+                .push(Face::new(SmallVec::from_slice_copy(&[a, a + 1, a + 2]), 0, 0));
         }
         // Five queries, five self hits and two hits from the two-triangle leaf.
         assert_eq!(
@@ -14830,7 +14830,7 @@ mod tests {
         for i in 0..96 {
             let v = 2 + i * 17 % 30;
             let ids = if i % 2 == 0 { [1, 0, v] } else { [0, 1, v] };
-            mesh.faces.push(Face::new(SmallVec::from_slice(&ids), 0, 0));
+            mesh.faces.push(Face::new(SmallVec::from_slice_copy(&ids), 0, 0));
         }
         // Skipped and degenerate faces must not renumber later corners.
         mesh.faces[3].verts.push(5);
@@ -15270,7 +15270,7 @@ mod tests {
             for tri in sphere.triangulate_face(fi) {
                 tri_sphere
                     .faces
-                    .push(Face::new(SmallVec::from_slice(&tri), 1, 1));
+                    .push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
             }
         }
         assert_eq!(
@@ -15298,7 +15298,7 @@ mod tests {
             [0, 5, 6],
             [4, 6, 5],
         ] {
-            bow.faces.push(Face::new(SmallVec::from_slice(&tri), 1, 1));
+            bow.faces.push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
         }
         assert_eq!(pinched_vertex_count_tris(&bow), 1);
         assert_eq!(
@@ -15309,7 +15309,7 @@ mod tests {
         let mut dup = PolyMesh::new();
         dup.verts.extend([Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z]);
         for tri in [[0, 1, 2], [0, 2, 1], [0, 3, 1]] {
-            dup.faces.push(Face::new(SmallVec::from_slice(&tri), 1, 1));
+            dup.faces.push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
         }
         assert_eq!(
             pinched_vertex_count_tris(&dup),
@@ -15412,7 +15412,7 @@ mod tests {
             for tri in raw.triangulate_face(fi) {
                 sphere
                     .faces
-                    .push(Face::new(SmallVec::from_slice(&tri), 1, 1));
+                    .push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
             }
         }
         let orig_v = sphere.verts.clone();
@@ -16161,13 +16161,13 @@ mod tests {
         let v3 = skew.add_vert(Vec3::new(2.0, -0.4, 0.0));
         let v4 = skew.add_vert(Vec3::new(2.0, 0.0, -2.0));
         // Long diagonal `(v0, v1)` across narrow diamond should flip to short diagonal `(v3, v2)`.
-        let f0 = skew.add_face(SmallVec::from_slice(&[v0, v1, v2]), 1, None);
-        let f1 = skew.add_face(SmallVec::from_slice(&[v0, v3, v1]), 1, None);
+        let f0 = skew.add_face(SmallVec::from_slice_copy(&[v0, v1, v2]), 1, None);
+        let f1 = skew.add_face(SmallVec::from_slice_copy(&[v0, v3, v1]), 1, None);
         skew.faces[f1].lineage = skew.faces[f0].lineage;
-        skew.add_face(SmallVec::from_slice(&[v0, v2, v4]), 2, None);
-        skew.add_face(SmallVec::from_slice(&[v2, v1, v4]), 2, None);
-        skew.add_face(SmallVec::from_slice(&[v1, v3, v4]), 2, None);
-        skew.add_face(SmallVec::from_slice(&[v3, v0, v4]), 2, None);
+        skew.add_face(SmallVec::from_slice_copy(&[v0, v2, v4]), 2, None);
+        skew.add_face(SmallVec::from_slice_copy(&[v2, v1, v4]), 2, None);
+        skew.add_face(SmallVec::from_slice_copy(&[v1, v3, v4]), 2, None);
+        skew.add_face(SmallVec::from_slice_copy(&[v3, v0, v4]), 2, None);
         assert!(delaunay_flip_coplanar(&mut skew, None, &[]));
         assert!(crate::invariants::MeshInvariants::check_manifold_closure(&skew).0);
     }

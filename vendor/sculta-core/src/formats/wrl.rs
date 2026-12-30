@@ -542,7 +542,7 @@ impl WrlParser {
         }
         let mut welder = PositionWelder::default();
         let imported_tag = [crate::mesh::Tag::from("imported")];
-        let mut ring: SmallVec<[usize; 4]> = SmallVec::new();
+        let mut ring: SmallVec<usize, 4> = SmallVec::new();
         for idx in coord_idx.into_iter().chain(std::iter::once(-1)) {
             if idx < 0 {
                 if ring.len() >= 3 {

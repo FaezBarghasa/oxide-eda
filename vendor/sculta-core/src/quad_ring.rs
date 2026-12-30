@@ -276,7 +276,7 @@ pub fn cut_quad_ring(
             let (v3, _) = right_chain[band];
 
             let mut nf = f.clone();
-            nf.verts = SmallVec::from_slice(&[v0, v1, v2, v3]);
+            nf.verts = SmallVec::from_slice_copy(&[v0, v1, v2, v3]);
             nf.op_id = op_id;
             if !f.uvs.is_empty() {
                 let u_a = f.uvs[ci_a];

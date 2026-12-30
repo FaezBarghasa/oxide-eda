@@ -82,7 +82,7 @@ type OrientedChain = (usize, bool, usize, usize);
 /// Closed sequence of oriented B-Rep edge indices forming one face bound.
 struct BRepLoop {
     /// `(edge_idx, same_sense_vs_canonical_edge)`
-    edges: SmallVec<[(usize, bool); 4]>,
+    edges: SmallVec<(usize, bool), 4>,
     /// Range in `StepScratch::loop_pts` holding representative snapped vertices for outer-vs-hole check.
     pts_start: u32,
     pts_len: u32,
@@ -323,7 +323,7 @@ impl<'a> StepWriter<'a> {
         mults: &[usize],
         closed: bool,
     ) -> usize {
-        let mut cp_ids: SmallVec<[usize; 16]> = SmallVec::with_capacity(ctrl_pts.len());
+        let mut cp_ids: SmallVec<usize, 16> = SmallVec::with_capacity(ctrl_pts.len());
         for &p in ctrl_pts {
             cp_ids.push(self.point(p));
         }
@@ -583,7 +583,7 @@ struct StepScratch {
     boundary_hes: Vec<BoundaryHe>,
     bhe_sorted: Vec<BoundaryHe>,
     bhe_counts: Vec<u32>,
-    vert_regions: Vec<SmallVec<[u32; 4]>>,
+    vert_regions: Vec<SmallVec<u32, 4>>,
     vert_undir_deg: Vec<u32>,
     vert_nbrs: Vec<[u32; 2]>,
     is_brep_vert: Vec<bool>,
@@ -600,9 +600,9 @@ struct StepScratch {
     canon_surfs: Vec<AnalyticSurface>,
     surf_tols: Vec<(f64, f64)>,
     regions: Vec<BRepRegion>,
-    reg_dir_chains: Vec<SmallVec<[DirChain; 4]>>,
+    reg_dir_chains: Vec<SmallVec<DirChain, 4>>,
     brep_edges: Vec<BRepEdge>,
-    reg_oriented_chains: Vec<SmallVec<[OrientedChain; 4]>>,
+    reg_oriented_chains: Vec<SmallVec<OrientedChain, 4>>,
     canon_surf_step_id: Vec<Option<usize>>,
     face_ids: Vec<usize>,
     loops_buf: Vec<BRepLoop>,
@@ -1081,7 +1081,7 @@ pub(crate) fn tri_normal_aligned(
 }
 
 #[inline]
-fn insert_sorted_pair_u32(v: &mut SmallVec<[u32; 4]>, a: u32, b: u32) {
+fn insert_sorted_pair_u32(v: &mut SmallVec<u32, 4>, a: u32, b: u32) {
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
     let len = v.len();
     if len == 0 {
@@ -1097,7 +1097,7 @@ fn insert_sorted_pair_u32(v: &mut SmallVec<[u32; 4]>, a: u32, b: u32) {
 }
 
 #[inline]
-fn insert_sorted_u32(v: &mut SmallVec<[u32; 4]>, x: u32) {
+fn insert_sorted_u32(v: &mut SmallVec<u32, 4>, x: u32) {
     let mut i = 0usize;
     while i < v.len() {
         let cur = v[i];
@@ -1178,7 +1178,7 @@ fn append_analytic_step_solid_inner(
         surf_tols.clear();
         canon_map.clear();
         canon_map.resize(mesh.surfaces.len() * 2, None);
-        let (mut canon_planes, mut canon_quadrics): (SmallVec<[u32; 32]>, SmallVec<[u32; 32]>) =
+        let (mut canon_planes, mut canon_quadrics): (SmallVec<u32, 32>, SmallVec<u32, 32>) =
             (SmallVec::new(), SmallVec::new());
         let mut canonicalize = |sr: SurfaceRef,
                                 canon_surfs: &mut Vec<AnalyticSurface>,
@@ -1536,7 +1536,7 @@ fn append_analytic_step_solid_inner(
         region_tris.clear();
         region_tris.reserve(tris.len());
         regions.clear();
-        let mut reg_parent: SmallVec<[u32; 64]> = SmallVec::new();
+        let mut reg_parent: SmallVec<u32, 64> = SmallVec::new();
         let mut reg_components = 0usize;
         for start in 0..tris.len() {
             if tri_region[start] != u32::MAX {
@@ -2083,8 +2083,8 @@ fn append_analytic_step_solid_inner(
                 seed
             } else {
                 // Collect unique analytic surfaces incident to `vi` (in ascending `ri` order).
-                let mut inc_surfs: SmallVec<[AnalyticSurface; 4]> = SmallVec::new();
-                let mut seen_ids: SmallVec<[u32; 4]> = SmallVec::new();
+                let mut inc_surfs: SmallVec<AnalyticSurface, 4> = SmallVec::new();
+                let mut seen_ids: SmallVec<u32, 4> = SmallVec::new();
                 for &ri in &vert_regions[vi] {
                     if let Some(sr) = regions[ri as usize].surf {
                         if !seen_ids.contains(&sr.id) {
@@ -2480,7 +2480,7 @@ fn assemble_region_loops(
     loops_out.clear();
     loop_pts.clear();
     let n = dir_chains.len();
-    let mut used: SmallVec<[bool; 32]> = smallvec::smallvec![false; n];
+    let mut used: SmallVec<bool, 32> = smallvec::smallvec![false; n];
     let use_map = n > 12;
     if use_map {
         for (ci, ch) in dir_chains.iter().enumerate() {
@@ -2499,7 +2499,7 @@ fn assemble_region_loops(
         if used[start_ci] {
             continue;
         }
-        let mut loop_edges: SmallVec<[(usize, bool); 4]> = SmallVec::new();
+        let mut loop_edges: SmallVec<(usize, bool), 4> = SmallVec::new();
         let pts_start = loop_pts.len() as u32;
         let start_v = oriented_chains[start_ci].2;
         let mut ci = start_ci;
@@ -3926,7 +3926,7 @@ mod tests {
     #[test]
     fn step_scratch_reuse_and_validation_fast_paths_preserve_exact_results() {
         // Verify `insert_sorted_u32` keeps unique ascending order across duplicates and out-of-order inserts.
-        let mut v: SmallVec<[u32; 4]> = SmallVec::new();
+        let mut v: SmallVec<u32, 4> = SmallVec::new();
         for x in [7u32, 2, 7, 5, 0, 2, 9, 1, 5] {
             insert_sorted_u32(&mut v, x);
         }
@@ -4121,7 +4121,7 @@ mod tests {
         assert_eq!(id_two, 20);
 
         // Verify `insert_sorted_pair_u32` handles empty, exact hit, reversed hit, and 3+ regions.
-        let mut vr: SmallVec<[u32; 4]> = SmallVec::new();
+        let mut vr: SmallVec<u32, 4> = SmallVec::new();
         insert_sorted_pair_u32(&mut vr, 7, 2);
         assert_eq!(vr.as_slice(), &[2, 7]);
         insert_sorted_pair_u32(&mut vr, 2, 7);

@@ -1240,7 +1240,7 @@ pub fn make_sweep_advanced_ex(
                     "cap_start",
                 );
             } else {
-                let start_cap: SmallVec<[usize; 4]> = rings[0].iter().copied().collect();
+                let start_cap: SmallVec<usize, 4> = rings[0].iter().copied().collect();
                 m.add_face(start_cap, op_id, Some("cap_start"));
             }
         }
@@ -1257,7 +1257,7 @@ pub fn make_sweep_advanced_ex(
                     "cap_end",
                 );
             } else {
-                let end_cap: SmallVec<[usize; 4]> = rings[n - 1].iter().rev().copied().collect();
+                let end_cap: SmallVec<usize, 4> = rings[n - 1].iter().rev().copied().collect();
                 m.add_face(end_cap, op_id, Some("cap_end"));
             }
         }

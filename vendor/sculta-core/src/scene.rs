@@ -3887,7 +3887,7 @@ impl Scene {
             ObservePrev::Map(m) => Some(m.iter().peekable()),
             _ => None,
         };
-        let mut removed_names: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
+        let mut removed_names: smallvec::SmallVec<&str, 8> = smallvec::SmallVec::new();
         let mut diff = String::with_capacity(if has_prev {
             self.parts.len().min(256) * 24
         } else {
