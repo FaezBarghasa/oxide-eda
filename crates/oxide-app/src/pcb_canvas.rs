@@ -671,24 +671,17 @@ impl PcbCanvas {
             if model.triangles.is_empty() {
                 continue;
             }
-            use std::hash::{Hash, Hasher};
-            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            model.triangles.len().hash(&mut hasher);
-            if let Some(first) = model.triangles.first() {
-                for p in first {
-                    for c in p {
-                        c.to_bits().hash(&mut hasher);
+            let mut hasher = pcb_geom::canonical_hash::CanonicalHasher::new();
+            hasher.write_usize(model.triangles.len());
+            for tri in [model.triangles.first(), model.triangles.last()].into_iter().flatten() {
+                for p in tri {
+                    for &c in p {
+                        hasher.write_f64(c as f64);
                     }
                 }
             }
-            if let Some(last) = model.triangles.last() {
-                for p in last {
-                    for c in p {
-                        c.to_bits().hash(&mut hasher);
-                    }
-                }
-            }
-            let key = hasher.finish();
+            let d = hasher.finalize().0;
+            let key = u64::from_le_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]]);
             let t = &model.transform;
             let inst = oxide_gfx::pipeline::instanced_mesh::MeshInstance::from_trs(
                 t.offset_xyz_mm,

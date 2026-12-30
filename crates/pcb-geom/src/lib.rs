@@ -2,6 +2,7 @@
 
 pub mod analytic_aa;
 pub mod bvh4;
+pub mod canonical_hash;
 pub mod constraint_matrix;
 pub mod continuity_curve;
 pub mod csg_partition;

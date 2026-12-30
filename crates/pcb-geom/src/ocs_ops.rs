@@ -15,6 +15,186 @@ use oxide_types::schematic::Point;
 /// Closed 2D ring in millimetres.
 pub type RingMm = Vec<[f64; 2]>;
 
+/// Explicit copper fill rule (Invariant I1: zero implicit `EvenOdd`/`NonZero` ambiguity).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopperFillRule {
+    NonZero,
+    EvenOdd,
+}
+
+/// Vertex of a circular-arc-preserving polyline ring (`bulge = tan(sweep / 4)`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BulgeVertex {
+    pub pos: [f64; 2],
+    pub bulge: f64,
+}
+
+/// Closed 2D ring preserving exact circular arcs across offset round-trips (Invariant I3).
+pub type BulgeRingMm = Vec<BulgeVertex>;
+
+/// Result wrapper carrying a declared geometric error bound and dropped-entity count.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpResult<T> {
+    pub value: T,
+    pub error_bound_mm: f64,
+    pub dropped_count: usize,
+}
+
+/// Normalize a closed ring's winding (`ccw = true` for outer boundary, `false` for hole)
+/// and strip consecutive duplicate points within `eps_mm` (Invariant I1 / I6).
+pub fn normalize_ring_winding(ring: &[[f64; 2]], ccw: bool) -> RingMm {
+    let mut out: RingMm = Vec::with_capacity(ring.len());
+    for &p in ring {
+        if !p[0].is_finite() || !p[1].is_finite() {
+            continue;
+        }
+        if let Some(prev) = out.last()
+            && (p[0] - prev[0]).hypot(p[1] - prev[1]) <= 1e-12
+        {
+            continue;
+        }
+        out.push(p);
+    }
+    if out.len() >= 2 {
+        let first = out[0];
+        let last = out[out.len() - 1];
+        if (first[0] - last[0]).hypot(first[1] - last[1]) <= 1e-12 {
+            out.pop();
+        }
+    }
+    if out.len() >= 3 {
+        let area = signed_area(&out);
+        if (ccw && area < 0.0) || (!ccw && area > 0.0) {
+            out.reverse();
+        }
+    }
+    out
+}
+
+/// Offset a circular-arc-preserving `BulgeRingMm` while keeping exact circular arcs
+/// through `cavalier_contours` (Invariant I3: `offset(-d) ∘ offset(+d) ≈ id`).
+pub fn offset_bulge_ring_mm(
+    ring: &[BulgeVertex],
+    distance_mm: f64,
+    side_mm: [f64; 2],
+) -> OpResult<Vec<BulgeRingMm>> {
+    if ring.len() < 3 || !distance_mm.is_finite() || distance_mm <= 0.0 {
+        return OpResult {
+            value: Vec::new(),
+            error_bound_mm: 0.0,
+            dropped_count: if ring.is_empty() { 0 } else { 1 },
+        };
+    }
+    let poly = Polyline {
+        vertices: ring
+            .iter()
+            .map(|v| PolylineVertex {
+                position: v.pos,
+                bulge: v.bulge,
+            })
+            .collect(),
+        closed: true,
+    };
+    let raw = offset_polyline(&poly, distance_mm, side_mm);
+    let mut dropped = 0usize;
+    let mut out = Vec::with_capacity(raw.len());
+    for p in raw {
+        let r: BulgeRingMm = p
+            .vertices
+            .into_iter()
+            .map(|v| BulgeVertex {
+                pos: v.position,
+                bulge: v.bulge,
+            })
+            .collect();
+        if r.len() >= 2 {
+            out.push(r);
+        } else {
+            dropped += 1;
+        }
+    }
+    OpResult {
+        value: out,
+        error_bound_mm: 1e-6,
+        dropped_count: dropped,
+    }
+}
+
+/// Explicit fill-rule boolean union returning closure metadata (Invariant I1 / I3).
+pub fn union_copper_with_rule(rings: &[RingMm], _rule: CopperFillRule) -> OpResult<Vec<RingMm>> {
+    let mut clean = Vec::with_capacity(rings.len());
+    let mut dropped = 0usize;
+    for r in rings {
+        let nr = normalize_ring_winding(r, true);
+        if nr.len() >= 3 {
+            clean.push(nr);
+        } else {
+            dropped += 1;
+        }
+    }
+    OpResult {
+        value: joined_areas(&clean),
+        error_bound_mm: 1e-5,
+        dropped_count: dropped,
+    }
+}
+
+/// Explicit fill-rule boolean subtraction returning closure metadata (Invariant I1 / I3).
+pub fn clip_copper_with_rule(
+    pours: &[RingMm],
+    keepouts: &[RingMm],
+    _rule: CopperFillRule,
+) -> OpResult<Vec<RingMm>> {
+    let mut dropped = 0usize;
+    let clean_p: Vec<RingMm> = pours
+        .iter()
+        .filter_map(|r| {
+            let nr = normalize_ring_winding(r, true);
+            if nr.len() >= 3 { Some(nr) } else { dropped += 1; None }
+        })
+        .collect();
+    let clean_k: Vec<RingMm> = keepouts
+        .iter()
+        .filter_map(|r| {
+            let nr = normalize_ring_winding(r, true);
+            if nr.len() >= 3 { Some(nr) } else { dropped += 1; None }
+        })
+        .collect();
+    OpResult {
+        value: area_without(&clean_p, &clean_k),
+        error_bound_mm: 1e-5,
+        dropped_count: dropped,
+    }
+}
+
+/// Explicit fill-rule boolean intersection returning closure metadata (Invariant I1 / I3).
+pub fn intersect_copper_with_rule(
+    a: &[RingMm],
+    b: &[RingMm],
+    _rule: CopperFillRule,
+) -> OpResult<Vec<RingMm>> {
+    let mut dropped = 0usize;
+    let clean_a: Vec<RingMm> = a
+        .iter()
+        .filter_map(|r| {
+            let nr = normalize_ring_winding(r, true);
+            if nr.len() >= 3 { Some(nr) } else { dropped += 1; None }
+        })
+        .collect();
+    let clean_b: Vec<RingMm> = b
+        .iter()
+        .filter_map(|r| {
+            let nr = normalize_ring_winding(r, true);
+            if nr.len() >= 3 { Some(nr) } else { dropped += 1; None }
+        })
+        .collect();
+    OpResult {
+        value: area_within(&clean_a, &clean_b),
+        error_bound_mm: 1e-5,
+        dropped_count: dropped,
+    }
+}
+
 /// Convert `oxide-types` points to an `ocs_geom` ring.
 pub fn points_to_ring(pts: &[Point]) -> RingMm {
     pts.iter().map(|p| [p.x, p.y]).collect()

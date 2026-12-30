@@ -6,6 +6,101 @@
 //! - Exact `i64`-nm snap rounding preventing sub-grid sliver edges and T-junctions.
 
 use crate::continuity_curve::BezierCurve;
+use crate::exact_predicates::orient2d_f64;
+
+/// Exact 2D affine rigid/similarity transform (`SE(2)` + reflection + uniform scale) in `f64`.
+/// Row-major `[a, b, tx, c, d, ty]` mapping `(x, y) -> (a*x + b*y + tx, c*x + d*y + ty)`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ExactTransform2d {
+    pub m: [f64; 6],
+}
+
+impl ExactTransform2d {
+    pub const IDENTITY: Self = Self {
+        m: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    };
+
+    pub fn from_translation_rotation_scale(tx: f64, ty: f64, angle_rad: f64, scale: f64, mirror_x: bool) -> Self {
+        let (s, c) = angle_rad.sin_cos();
+        let sx = if mirror_x { -scale } else { scale };
+        Self {
+            m: [c * sx, -s * scale, tx, s * sx, c * scale, ty],
+        }
+    }
+
+    #[inline]
+    pub fn apply(&self, p: [f64; 2]) -> [f64; 2] {
+        [
+            self.m[0] * p[0] + self.m[1] * p[1] + self.m[2],
+            self.m[3] * p[0] + self.m[4] * p[1] + self.m[5],
+        ]
+    }
+
+    pub fn apply_ring(&self, ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
+        ring.iter().map(|&p| self.apply(p)).collect()
+    }
+
+    pub fn compose(&self, rhs: &Self) -> Self {
+        let a = &self.m;
+        let b = &rhs.m;
+        Self {
+            m: [
+                a[0] * b[0] + a[1] * b[3],
+                a[0] * b[1] + a[1] * b[4],
+                a[0] * b[2] + a[1] * b[5] + a[2],
+                a[3] * b[0] + a[4] * b[3],
+                a[3] * b[1] + a[4] * b[4],
+                a[3] * b[2] + a[4] * b[5] + a[5],
+            ],
+        }
+    }
+
+    pub fn inverse(&self) -> Option<Self> {
+        let det = self.m[0] * self.m[4] - self.m[1] * self.m[3];
+        if det.abs() < 1e-18 || !det.is_finite() {
+            return None;
+        }
+        let inv = 1.0 / det;
+        let a = self.m[4] * inv;
+        let b = -self.m[1] * inv;
+        let c = -self.m[3] * inv;
+        let d = self.m[0] * inv;
+        Some(Self {
+            m: [
+                a,
+                b,
+                -(a * self.m[2] + b * self.m[5]),
+                c,
+                d,
+                -(c * self.m[2] + d * self.m[5]),
+            ],
+        })
+    }
+}
+
+/// Totality guard: strip non-finite points & zero-length duplicates; return `None` if `< 3` verts.
+pub fn sanitize_ring(ring: &[[f64; 2]]) -> Option<Vec<[f64; 2]>> {
+    let mut out = Vec::with_capacity(ring.len());
+    for &p in ring {
+        if !p[0].is_finite() || !p[1].is_finite() {
+            continue;
+        }
+        if let Some(prev) = out.last()
+            && (p[0] - prev[0]).hypot(p[1] - prev[1]) <= 1e-12
+        {
+            continue;
+        }
+        out.push(p);
+    }
+    if out.len() >= 2 {
+        let f = out[0];
+        let l = out[out.len() - 1];
+        if (f[0] - l[0]).hypot(f[1] - l[1]) <= 1e-12 {
+            out.pop();
+        }
+    }
+    (out.len() >= 3).then_some(out)
+}
 
 /// Signed distance to a circle centered at `c` with radius `r` (`<= 0` inside).
 #[inline]
@@ -47,11 +142,13 @@ pub fn sdf_polygon(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
         return f64::INFINITY;
     }
     let mut min_dist_sq = f64::INFINITY;
-    let mut inside = false;
-    let mut j = n - 1;
+    let mut wn = 0i32;
     for i in 0..n {
         let a = poly[i];
-        let b = poly[j];
+        let b = poly[(i + 1) % n];
+        if !a[0].is_finite() || !a[1].is_finite() || !b[0].is_finite() || !b[1].is_finite() {
+            continue;
+        }
         let ex = b[0] - a[0];
         let ey = b[1] - a[1];
         let len_sq = ex * ex + ey * ey;
@@ -63,22 +160,25 @@ pub fn sdf_polygon(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
         let dx = p[0] - (a[0] + ex * t);
         let dy = p[1] - (a[1] + ey * t);
         min_dist_sq = min_dist_sq.min(dx * dx + dy * dy);
-        if ((a[1] > p[1]) != (b[1] > p[1]))
-            && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-30) + a[0])
-        {
-            inside = !inside;
+        // Exact Shewchuk-filtered winding number (Invariant I6: zero divisor hacks).
+        if a[1] <= p[1] {
+            if b[1] > p[1] && orient2d_f64(a, b, p) > 0.0 {
+                wn += 1;
+            }
+        } else if b[1] <= p[1] && orient2d_f64(a, b, p) < 0.0 {
+            wn -= 1;
         }
-        j = i;
     }
     let d = min_dist_sq.sqrt();
-    if inside { -d } else { d }
+    if wn != 0 { -d } else { d }
 }
 
-/// Flatten a 2D Bézier curve so screen-space chord deviation stays flat at `<= max_dev_px`.
+/// Flatten a 2D Bézier curve so screen-space chord deviation stays flat at `<= max_dev_px`
+/// at any zoom (supports `0.005 px` target with no premature `1e-6 mm` floor, Invariant I2).
 pub fn flatten_for_zoom(curve: &BezierCurve<2>, zoom_px_per_mm: f64, max_dev_px: f64) -> Vec<[f64; 2]> {
-    let zoom = zoom_px_per_mm.max(1e-6);
-    let max_chord_mm = (max_dev_px.max(1e-4) / zoom).max(1e-6);
-    curve.sample_adaptive(max_chord_mm, 8)
+    let zoom = zoom_px_per_mm.max(1e-9);
+    let max_chord_mm = (max_dev_px.max(1e-5) / zoom).max(1e-12);
+    curve.sample_adaptive(max_chord_mm, 14)
 }
 
 /// Distance from point `p` to segment `[a, b]`.
