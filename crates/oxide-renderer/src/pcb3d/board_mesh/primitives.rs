@@ -239,8 +239,8 @@ pub fn push_body_dome(
     segs: usize,
     color: [f32; 4],
 ) {
-    let segs = segs.clamp(8, 96);
-    let rings = (segs / 2).clamp(6, 32); // latitude ring count
+    let segs = segs.clamp(8, 128);
+    let rings = (segs / 2).clamp(6, 48); // latitude ring count
     if radius <= 1e-6 || height <= 1e-6 {
         return;
     }
@@ -313,7 +313,8 @@ pub fn push_body_dome(
     }
 }
 
-/// Rotated box with a subtle top-edge micro-chamfer for realistic IC/SMD highlights.
+/// Rotated box with a multi-segment smooth rounded fillet rim (continuous
+/// epoxy specular highlights across IC, QFN, MLCC, and resistor packages).
 pub fn push_beveled_box(
     mesh: &mut MeshData,
     centre: [f32; 2],
@@ -325,27 +326,28 @@ pub fn push_beveled_box(
 ) {
     let (z0, z1) = z_span;
     let h = z1 - z0;
-    let ch = (h * 0.10).min(half[0] * 0.14).min(half[1] * 0.14);
-    if ch < 0.02 || h < 0.18 {
+    let r = (h * 0.14).min(half[0] * 0.18).min(half[1] * 0.18);
+    if r < 0.02 || h < 0.18 {
         push_rotated_box(mesh, centre, z_span, half, rot_rad, top_color, side_color);
         return;
     }
-    let z_mid = z1 - ch;
+    let fillet_segs = 5usize;
+    let z_fillet_start = z1 - r;
     let (cr, sr) = (rot_rad.cos(), rot_rad.sin());
     let rot =
         |x: f32, y: f32| -> [f32; 2] { [centre[0] + x * cr - y * sr, centre[1] + x * sr + y * cr] };
-    let outer = [
-        rot(-half[0], -half[1]),
-        rot(half[0], -half[1]),
-        rot(half[0], half[1]),
-        rot(-half[0], half[1]),
-    ];
-    let inner = [
-        rot(-(half[0] - ch), -(half[1] - ch)),
-        rot(half[0] - ch, -(half[1] - ch)),
-        rot(half[0] - ch, half[1] - ch),
-        rot(-(half[0] - ch), half[1] - ch),
-    ];
+    let ring_at = |inset: f32| -> [[f32; 2]; 4] {
+        let hx = half[0] - inset;
+        let hy = half[1] - inset;
+        [
+            rot(-hx, -hy),
+            rot(hx, -hy),
+            rot(hx, hy),
+            rot(-hx, hy),
+        ]
+    };
+    let outer = ring_at(0.0);
+    let inner = ring_at(r);
     // Top flat face.
     push_quad(
         mesh,
@@ -371,7 +373,6 @@ pub fn push_beveled_box(
         side_color,
     );
     let side_nrms = [[sr, -cr, 0.0], [cr, sr, 0.0], [-sr, cr, 0.0], [-cr, -sr, 0.0]];
-    let inv_s2 = std::f32::consts::FRAC_1_SQRT_2;
     for i in 0..4 {
         let j = (i + 1) % 4;
         let sn = side_nrms[i];
@@ -381,24 +382,39 @@ pub fn push_beveled_box(
             [
                 [outer[i][0], outer[i][1], z0],
                 [outer[j][0], outer[j][1], z0],
-                [outer[j][0], outer[j][1], z_mid],
-                [outer[i][0], outer[i][1], z_mid],
+                [outer[j][0], outer[j][1], z_fillet_start],
+                [outer[i][0], outer[i][1], z_fillet_start],
             ],
             sn,
             side_color,
         );
-        // 45° chamfer bevel strip.
-        push_quad(
-            mesh,
-            [
-                [outer[i][0], outer[i][1], z_mid],
-                [outer[j][0], outer[j][1], z_mid],
-                [inner[j][0], inner[j][1], z1],
-                [inner[i][0], inner[i][1], z1],
-            ],
-            [sn[0] * inv_s2, sn[1] * inv_s2, inv_s2],
-            top_color,
-        );
+        // Smooth quarter-arc rounded fillet rim (5 strips with analytical vertex normals).
+        for s in 0..fillet_segs {
+            let p0 = std::f32::consts::FRAC_PI_2 * (s as f32) / (fillet_segs as f32);
+            let p1 = std::f32::consts::FRAC_PI_2 * ((s + 1) as f32) / (fillet_segs as f32);
+            let (s0, c0) = (p0.sin(), p0.cos());
+            let (s1, c1) = (p1.sin(), p1.cos());
+            let r0 = ring_at(r * (1.0 - c0));
+            let r1 = ring_at(r * (1.0 - c1));
+            let zz0 = z_fillet_start + r * s0;
+            let zz1 = z_fillet_start + r * s1;
+            let n0 = [sn[0] * c0, sn[1] * c0, s0];
+            let n1 = [sn[0] * c1, sn[1] * c1, s1];
+            let blend = (s as f32 + 0.5) / (fillet_segs as f32);
+            let col = [
+                side_color[0] + (top_color[0] - side_color[0]) * blend,
+                side_color[1] + (top_color[1] - side_color[1]) * blend,
+                side_color[2] + (top_color[2] - side_color[2]) * blend,
+                top_color[3],
+            ];
+            let b = mesh.vertices.len() as u32;
+            mesh.vertices.push(v([r0[i][0], r0[i][1], zz0], n0, col));
+            mesh.vertices.push(v([r0[j][0], r0[j][1], zz0], n0, col));
+            mesh.vertices.push(v([r1[j][0], r1[j][1], zz1], n1, col));
+            mesh.vertices.push(v([r1[i][0], r1[i][1], zz1], n1, col));
+            mesh.indices
+                .extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+        }
     }
 }
 
@@ -426,7 +442,7 @@ pub(super) fn push_rounded_pad(
         );
         return;
     }
-    let cs = corner_segs.clamp(3, 16);
+    let cs = corner_segs.clamp(4, 32);
     let (cr, sr) = (rot_rad.cos(), rot_rad.sin());
     let mut ring = Vec::with_capacity(cs * 4);
     let corners = [
@@ -498,7 +514,7 @@ pub(super) fn push_track_capsule(
         return;
     }
     push_track_box(mesh, start, end, width, z0, z1, color);
-    let segs = cap_segs.clamp(8, 32);
+    let segs = cap_segs.clamp(12, 64);
     push_cylinder(mesh, [start.0, start.1], (z0, z1), r, segs, color);
     push_cylinder(mesh, [end.0, end.1], (z0, z1), r, segs, color);
 }
@@ -605,22 +621,20 @@ pub(super) fn push_cylinder(
         ring0.push([x as f32, y as f32, z0 as f32]);
         ring1.push([x as f32, y as f32, z1 as f32]);
     }
-    // Side wall: per-quad outward normal.
+    // Side wall: smooth radial vertex normals per segment (no vertical facet stripes).
     for i in 0..segments {
         let j = (i + 1) % segments;
-        let mid_a = std::f64::consts::TAU * ((i as f64 + 0.5) / segments as f64);
-        let normal = [mid_a.cos() as f32, mid_a.sin() as f32, 0.0];
-        push_quad(
-            mesh,
-            [
-                ring0[i as usize],
-                ring0[j as usize],
-                ring1[j as usize],
-                ring1[i as usize],
-            ],
-            normal,
-            color,
-        );
+        let ai = std::f64::consts::TAU * (i as f64 / segments as f64);
+        let aj = std::f64::consts::TAU * (j as f64 / segments as f64);
+        let ni = [ai.cos() as f32, ai.sin() as f32, 0.0];
+        let nj = [aj.cos() as f32, aj.sin() as f32, 0.0];
+        let base = mesh.vertices.len() as u32;
+        mesh.vertices.push(v(ring0[i as usize], ni, color));
+        mesh.vertices.push(v(ring0[j as usize], nj, color));
+        mesh.vertices.push(v(ring1[j as usize], nj, color));
+        mesh.vertices.push(v(ring1[i as usize], ni, color));
+        mesh.indices
+            .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     // Top cap fan (+Z) and bottom cap fan (-Z).
     let base_side = mesh.vertices.len() as u32;
@@ -714,29 +728,47 @@ pub fn push_slab(
             base_bot + t * 3 + 2,
         ]);
     }
-    // Side walls: outward normal per edge, CCW seen from outside.
+    // Side walls: crease-angle-aware smooth vertex normals (cos 35° ≈ 0.819)
+    // so curved board corners render silky smooth while sharp 90° corners stay crisp.
     let n = contour.len();
+    let mut edge_nrms = vec![[0.0f32; 3]; n];
     for i in 0..n {
         let p0 = contour[i];
         let p1 = contour[(i + 1) % n];
         let ex = p1[0] - p0[0];
         let ey = p1[1] - p0[1];
         let len = (ex * ex + ey * ey).sqrt();
-        if len < 1e-9 {
+        if len >= 1e-9 {
+            edge_nrms[i] = [ey / len, -ex / len, 0.0];
+        }
+    }
+    let avg_crease = |na: [f32; 3], nb: [f32; 3]| -> [f32; 3] {
+        let dot = na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2];
+        if dot > 0.819 {
+            let s = [na[0] + nb[0], na[1] + nb[1], 0.0];
+            let l = (s[0] * s[0] + s[1] * s[1]).sqrt().max(1e-9);
+            [s[0] / l, s[1] / l, 0.0]
+        } else {
+            na
+        }
+    };
+    for i in 0..n {
+        let p0 = contour[i];
+        let p1 = contour[(i + 1) % n];
+        let na = edge_nrms[i];
+        if na[0] == 0.0 && na[1] == 0.0 {
             continue;
         }
-        // Outward normal for a CCW contour: rotate edge direction by -90°.
-        let normal = [(ey / len), -(ex / len), 0.0];
-        push_quad(
-            mesh,
-            [
-                [p0[0], p0[1], z0 as f32],
-                [p1[0], p1[1], z0 as f32],
-                [p1[0], p1[1], z1 as f32],
-                [p0[0], p0[1], z1 as f32],
-            ],
-            normal,
-            side_color,
-        );
+        let n_prev = edge_nrms[(i + n - 1) % n];
+        let n_next = edge_nrms[(i + 1) % n];
+        let n0 = avg_crease(na, n_prev);
+        let n1 = avg_crease(na, n_next);
+        let b = mesh.vertices.len() as u32;
+        mesh.vertices.push(v([p0[0], p0[1], z0 as f32], n0, side_color));
+        mesh.vertices.push(v([p1[0], p1[1], z0 as f32], n1, side_color));
+        mesh.vertices.push(v([p1[0], p1[1], z1 as f32], n1, side_color));
+        mesh.vertices.push(v([p0[0], p0[1], z1 as f32], n0, side_color));
+        mesh.indices
+            .extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
     }
 }

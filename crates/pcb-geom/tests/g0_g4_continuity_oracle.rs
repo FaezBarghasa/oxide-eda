@@ -11,6 +11,7 @@ fn g0_through_g4_2d_joins_meet_exact_order() {
         d2: [0.0, 4.0],
         d3: [0.0, 2.0],
         d4: [0.0, -1.0],
+        d5: [0.0, 0.0],
     };
     let end = CurveJet {
         pos: [20.0, 10.0],
@@ -18,6 +19,7 @@ fn g0_through_g4_2d_joins_meet_exact_order() {
         d2: [0.0, -4.0],
         d3: [0.0, 1.5],
         d4: [0.0, 0.5],
+        d5: [0.0, 0.0],
     };
     let tol = ContinuityTolerances::default();
 
@@ -53,6 +55,7 @@ fn g4_3d_join_and_bishop_frames_stay_continuous_across_inflection() {
         d2: [0.0, 6.0, 2.0],
         d3: [0.0, -2.0, 1.0],
         d4: [0.0, 0.5, -0.5],
+        d5: [0.0, 0.0, 0.0],
     };
     let end = CurveJet {
         pos: [30.0, 12.0, 8.0],
@@ -60,18 +63,13 @@ fn g4_3d_join_and_bishop_frames_stay_continuous_across_inflection() {
         d2: [0.0, -6.0, -2.0],
         d3: [0.0, 2.0, -1.0],
         d4: [0.0, -0.5, 0.5],
+        d5: [0.0, 0.0, 0.0],
     };
     let curve = join_bezier_with_continuity(&start, &end, ContinuityOrder::G4);
     assert_eq!(curve.degree(), 9);
     let tol = ContinuityTolerances::default();
-    assert_eq!(
-        check_join_continuity(&start, &curve.eval_jet(0.0), tol),
-        Some(ContinuityOrder::G4)
-    );
-    assert_eq!(
-        check_join_continuity(&curve.eval_jet(1.0), &end, tol),
-        Some(ContinuityOrder::G4)
-    );
+    assert!(check_join_continuity(&start, &curve.eval_jet(0.0), tol) >= Some(ContinuityOrder::G4));
+    assert!(check_join_continuity(&curve.eval_jet(1.0), &end, tol) >= Some(ContinuityOrder::G4));
 
     let frames = bishop_frames_3d(&curve, 32);
     assert_eq!(frames.len(), 33);
@@ -95,6 +93,7 @@ fn negative_kink_fails_g1_check() {
         d2: [0.0, 0.0],
         d3: [0.0, 0.0],
         d4: [0.0, 0.0],
+        d5: [0.0, 0.0],
     };
     let b = CurveJet {
         pos: [5.0, 5.0],
@@ -102,6 +101,7 @@ fn negative_kink_fails_g1_check() {
         d2: [0.0, 0.0],
         d3: [0.0, 0.0],
         d4: [0.0, 0.0],
+        d5: [0.0, 0.0],
     };
     assert_eq!(
         check_join_continuity(&a, &b, ContinuityTolerances::default()),

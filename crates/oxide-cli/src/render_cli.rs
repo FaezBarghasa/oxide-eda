@@ -143,6 +143,26 @@ pub struct RenderArgs {
     /// Side lights elevation angle in degrees (0–90, default 60).
     #[arg(long, default_value_t = 60.0)]
     pub light_side_elevation: f64,
+
+    /// Enable studio 3-point lighting rig (auto-enabled for high/ultra/cinema).
+    #[arg(long)]
+    pub studio_light: bool,
+
+    /// Render with the pure-Rust BVH ray-tracer (shadows, AO, metallic reflections, ACES).
+    #[arg(long)]
+    pub raytrace: bool,
+
+    /// Ray-tracer samples per pixel (anti-aliasing + soft shadows).
+    #[arg(long, default_value_t = 1)]
+    pub spp: u32,
+
+    /// Ray-tracer max recursive reflection bounces.
+    #[arg(long, default_value_t = 2)]
+    pub bounces: u32,
+
+    /// Ray-tracer ambient occlusion hemisphere samples per pixel.
+    #[arg(long, default_value_t = 8)]
+    pub ao_samples: u32,
 }
 
 /// KiCad light-intensity spec: `'R,G,B'` or a single number (grayscale,
@@ -188,11 +208,12 @@ fn parse_vec3(spec: &str) -> Option<[f32; 3]> {
 /// Via barrel radial segments per KiCad `--quality` band.
 fn quality_segments(quality: &str) -> u32 {
     match quality {
-        "basic" => 16,
-        "high" => 48,
-        "ultra" => 64,
-        // `user` / `job_settings` default to smooth 32-segment tessellation.
-        _ => 32,
+        "basic" => 24,
+        "high" => 64,
+        "ultra" => 96,
+        "cinema" => 128,
+        // `user` / `job_settings` default to smooth 48-segment tessellation.
+        _ => 48,
     }
 }
 
@@ -446,6 +467,92 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
         }
     };
 
+    // ── Optional BVH Ray-Tracing path (shadows, AO, reflections, ACES) ──
+    if args.raytrace {
+        let up_v = pick_up(-dir);
+        let rt_view = glam::camera::rh::view::look_at_mat4(eye, centre, up_v);
+        let mut rmin_x = f32::MAX;
+        let mut rmin_y = f32::MAX;
+        let mut rmax_x = f32::MIN;
+        let mut rmax_y = f32::MIN;
+        for cx in [x0 as f32, x1 as f32] {
+            for cy in [y0 as f32, y1 as f32] {
+                for cz in [
+                    -board.thickness.max(0.1) as f32 / 2.0,
+                    board.thickness.max(0.1) as f32 / 2.0,
+                ] {
+                    let mut corner = glam::vec3(cx, cy, cz);
+                    if let Some(m) = rot_m {
+                        corner = pivot + m * (corner - pivot);
+                    }
+                    let p = rt_view.project_point3(corner);
+                    rmin_x = rmin_x.min(p.x);
+                    rmax_x = rmax_x.max(p.x);
+                    rmin_y = rmin_y.min(p.y);
+                    rmax_y = rmax_y.max(p.y);
+                }
+            }
+        }
+        let margin = 1.05;
+        let raw_hw = ((rmax_x - rmin_x) / 2.0 * margin).max(0.5);
+        let raw_hh = ((rmax_y - rmin_y) / 2.0 * margin).max(0.5);
+        let (half_w, half_h) = fit_ortho_half_extents(raw_hw, raw_hh, args.width, args.height);
+        let cam = oxide_renderer::pcb3d::raytracer::RayCamera {
+            eye: [eye.x, eye.y, eye.z],
+            target: [centre.x, centre.y, centre.z],
+            up: [up_v.x, up_v.y, up_v.z],
+            half_w,
+            half_h,
+            perspective: args.perspective,
+            fov_y_rad: 45_f32.to_radians(),
+        };
+        let is_jpeg = output
+            .extension()
+            .map(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"))
+            .unwrap_or(false);
+        let transparent_bg = match args.background.as_str() {
+            "opaque" => false,
+            "default" => !is_jpeg,
+            _ => true,
+        };
+        let rgba = oxide_renderer::pcb3d::raytracer::raytrace_mesh_rgba(
+            &mesh,
+            cam,
+            oxide_renderer::pcb3d::raytracer::RayTraceConfig {
+                width: args.width,
+                height: args.height,
+                spp: args.spp.max(1),
+                bounces: args.bounces,
+                ao_samples: args.ao_samples,
+                ao_radius_mm: 5.0,
+                transparent_bg,
+                bg_color: [0.16, 0.17, 0.19],
+            },
+        );
+        let image = image::RgbaImage::from_raw(args.width, args.height, rgba)
+            .ok_or("raytracer produced no image")?;
+        if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        image
+            .save(&output)
+            .map_err(|e| format!("PNG save failed: {e}"))?;
+        println!(
+            "Ray-traced {} → {} ({}×{}, side={}, spp={}, ao={}, bounces={}, {} verts, {} tris)",
+            args.board.display(),
+            output.display(),
+            args.width,
+            args.height,
+            args.side,
+            args.spp.max(1),
+            args.ao_samples,
+            args.bounces,
+            mesh.vertices.len(),
+            mesh.indices.len() / 3
+        );
+        return Ok(());
+    }
+
     // ── Headless device (debug_pass pattern: no surface, downlevel) ───
     let instance = wgpu::Instance::default();
     let adapter = instance
@@ -508,6 +615,20 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
     // Every light defaults to intensity 0 → base two-sided Lambert, so
     // a render without light flags is byte-identical to the pre-B2 look.
     let mut rig = oxide_gfx::pipeline::mesh::LightRig::default();
+    let any_explicit_light = !args.light_top.trim().is_empty()
+        || !args.light_bottom.trim().is_empty()
+        || !args.light_side.trim().is_empty()
+        || !args.light_camera.trim().is_empty();
+    let use_studio = args.studio_light
+        || (!any_explicit_light
+            && matches!(args.quality.as_str(), "high" | "ultra" | "cinema"));
+    if use_studio {
+        // Studio 3-point rig: warm overhead key, cool side fill, soft rim/camera.
+        rig.top = [0.95, 0.92, 0.86, 1.0];
+        rig.side = [0.45, 0.52, 0.62, 1.0];
+        rig.bottom = [0.20, 0.22, 0.26, 1.0];
+        rig.cam = [0.35, 0.35, 0.38, 1.0];
+    }
     for (spec, slot) in [
         (args.light_top.as_str(), &mut rig.top),
         (args.light_bottom.as_str(), &mut rig.bottom),

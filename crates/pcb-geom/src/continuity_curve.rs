@@ -1,16 +1,17 @@
-//! Pure-Rust G0–G4 geometric continuity curve engine (2D & 3D, `f64` precision, zero `iced` dep).
+//! Pure-Rust G0–G5 geometric continuity curve engine (2D & 3D, `f64` precision, zero `iced` dep).
 //!
-//! Supports arbitrary-degree Bézier curves up to degree 15 with exact derivatives up to 4th order:
+//! Supports arbitrary-degree Bézier curves up to degree 15 with exact derivatives up to 5th order:
 //! - **G0** (Position): $C_1(1) = C_2(0)$
 //! - **G1** (Tangent): matching unit tangent $\hat{T}$
 //! - **G2** (Curvature): matching curvature vector $\vec{\kappa}$
 //! - **G3** (Curvature Rate / Jerk): matching arc-length derivative $d\vec{\kappa}/ds$
 //! - **G4** (Curvature Acceleration): matching $d^2\vec{\kappa}/ds^2$
+//! - **G5** (Curvature Snap): matching $d^3\vec{\kappa}/ds^3$ (degree 11 for independent both-end G5)
 //!
 //! Also provides:
 //! - `join_bezier_with_continuity` — constructs a Hermite-constrained Bézier of degree `min_degree_for(order, true)`
-//!   joining `start_jet` to `end_jet` with exact G0–G4 matching (up to degree 9 for independent both-end G4).
-//! - `sample_curvature_comb` — scaled normal spikes for 2D/3D GPU diagnostic overlays.
+//!   joining `start_jet` to `end_jet` with exact G0–G5 matching (up to degree 11 for independent both-end G5).
+//! - `sample_curvature_comb` / `compute_curvature_stats` — diagnostic spikes & bell-curve inflection checks.
 //! - `bishop_frames_3d` — parallel-transport (rotation-minimizing) frames along 3D curves (no inflection flip).
 
 /// Geometric continuity order between joined curves or surfaces.
@@ -21,6 +22,7 @@ pub enum ContinuityOrder {
     G2,
     G3,
     G4,
+    G5,
 }
 
 impl ContinuityOrder {
@@ -31,6 +33,7 @@ impl ContinuityOrder {
             Self::G2 => 2,
             Self::G3 => 3,
             Self::G4 => 4,
+            Self::G5 => 5,
         }
     }
 
@@ -38,7 +41,7 @@ impl ContinuityOrder {
     pub const fn min_degree(self, both_ends: bool) -> usize {
         let k = self.as_usize();
         if both_ends {
-            2 * k + 1 // G0->1, G1->3, G2->5, G3->7, G4->9
+            2 * k + 1 // G0->1, G1->3, G2->5, G3->7, G4->9, G5->11
         } else if k == 0 {
             1
         } else {
@@ -47,7 +50,7 @@ impl ContinuityOrder {
     }
 }
 
-/// Parametric jet holding position and derivatives up to 4th order in `D` dimensions (`D = 2` or `3`).
+/// Parametric jet holding position and derivatives up to 5th order in `D` dimensions (`D = 2` or `3`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurveJet<const D: usize> {
     pub pos: [f64; D],
@@ -55,6 +58,7 @@ pub struct CurveJet<const D: usize> {
     pub d2: [f64; D],
     pub d3: [f64; D],
     pub d4: [f64; D],
+    pub d5: [f64; D],
 }
 
 impl<const D: usize> CurveJet<D> {
@@ -88,24 +92,76 @@ impl<const D: usize> CurveJet<D> {
     /// Exact arc-length derivative of the curvature vector $d\vec{\kappa}/ds$ (G3 invariant).
     /// Closed-form chain rule: invariant under any smooth monotonic reparameterization.
     pub fn d_kappa_ds(&self) -> Option<[f64; D]> {
-        let (k_s, _) = self.kappa_derivatives_ds()?;
+        let (k_s, _, _) = self.kappa_derivatives_ds()?;
         Some(k_s)
     }
 
     /// Exact arc-length second derivative of the curvature vector $d^2\vec{\kappa}/ds^2$ (G4 invariant).
     /// Closed-form chain rule: invariant under any smooth monotonic reparameterization.
     pub fn d2_kappa_ds2(&self) -> Option<[f64; D]> {
-        let (_, k_ss) = self.kappa_derivatives_ds()?;
+        let (_, k_ss, _) = self.kappa_derivatives_ds()?;
         Some(k_ss)
     }
 
-    /// Shared exact computation of `(dκ/ds, d²κ/ds²)` in `D` dimensions.
-    fn kappa_derivatives_ds(&self) -> Option<([f64; D], [f64; D])> {
+    /// Exact arc-length third derivative of the curvature vector $d^3\vec{\kappa}/ds^3$ (G5 invariant).
+    /// Closed-form chain rule: invariant under any smooth monotonic reparameterization.
+    pub fn d3_kappa_ds3(&self) -> Option<[f64; D]> {
+        let (_, _, k_sss) = self.kappa_derivatives_ds()?;
+        Some(k_sss)
+    }
+
+    /// Construct a constant-speed parametric [`CurveJet`] matching exact geometric
+    /// invariants `(pos, unit_tangent, kappa, dkappa_ds, d2kappa_ds2, speed)` so G4/G5
+    /// joins work seamlessly across unequal endpoint speeds (`s₀ ≠ s₁`).
+    pub fn from_geometric_invariants(
+        pos: [f64; D],
+        unit_tangent: [f64; D],
+        kappa: [f64; D],
+        dkappa_ds: [f64; D],
+        d2kappa_ds2: [f64; D],
+        speed: f64,
+    ) -> Self {
+        let s = speed.max(1e-9);
+        let t = {
+            let n = vec_norm(&unit_tangent).max(1e-12);
+            vec_scale(&unit_tangent, 1.0 / n)
+        };
+        let s2 = s * s;
+        let s3 = s2 * s;
+        let s4 = s3 * s;
+        let d1 = vec_scale(&t, s);
+        let d2 = vec_scale(&kappa, s2);
+        // Unit-speed (α = 0, α' = s(a·κ) = s³|κ|²) exact inverse map:
+        let alpha_p = s3 * vec_dot(&kappa, &kappa);
+        let d3 = vec_add(&vec_scale(&dkappa_ds, s3), &vec_scale(&t, alpha_p));
+        let t_p = vec_scale(&kappa, s);
+        let t_pp = vec_scale(&dkappa_ds, s2);
+        let alpha_pp = 2.0 * vec_dot(&d3, &t_p) + vec_dot(&d2, &t_pp);
+        let d4 = vec_add(
+            &vec_add(
+                &vec_add(&vec_scale(&d2kappa_ds2, s4), &vec_scale(&t, alpha_pp)),
+                &vec_scale(&t_p, alpha_p),
+            ),
+            &vec_scale(&kappa, 3.0 * alpha_p * s),
+        );
+        Self {
+            pos,
+            d1,
+            d2,
+            d3,
+            d4,
+            d5: [0.0; D],
+        }
+    }
+
+    /// Shared exact computation of `(dκ/ds, d²κ/ds², d³κ/ds³)` in `D` dimensions.
+    fn kappa_derivatives_ds(&self) -> Option<([f64; D], [f64; D], [f64; D])> {
         let s = self.speed();
         let t = self.unit_tangent()?;
         let k = self.curvature_vec()?;
         let s2 = s * s;
         let s3 = s2 * s;
+        let s4 = s3 * s;
         // s' = a · T
         let alpha = vec_dot(&self.d2, &t);
         // T' = s * κ
@@ -139,11 +195,49 @@ impl<const D: usize> CurveJet<D> {
         let k_tt = vec_sub(&vec_scale(&n_p, 1.0 / s2), &vec_scale(&k_t, 2.0 * alpha / s));
         // κ_ss = κ_tt/s² - (α/s³) κ_t
         let k_ss = vec_sub(&vec_scale(&k_tt, 1.0 / s2), &vec_scale(&k_t, alpha / s3));
-        Some((k_s, k_ss))
+        // G5: T''' = α' κ + 2 α κ_t + s κ_tt
+        let t_ppp = vec_add(
+            &vec_add(&vec_scale(&k, alpha_p), &vec_scale(&k_t, 2.0 * alpha)),
+            &vec_scale(&k_tt, s),
+        );
+        // α''' = q · T + 3 p · T' + 3 j · T'' + a · T'''
+        let alpha_ppp = vec_dot(&self.d5, &t)
+            + 3.0 * vec_dot(&self.d4, &t_p)
+            + 3.0 * vec_dot(&self.d3, &t_pp)
+            + vec_dot(&self.d2, &t_ppp);
+        // N'' = q - α''' T - 2 α'' T' - α' T'' - 3(α'' s + 3 α' α) κ - 6(α' s + α²) κ_t - 3 α s κ_tt
+        let n_pp = vec_sub(
+            &vec_sub(
+                &vec_sub(
+                    &vec_sub(
+                        &vec_sub(
+                            &vec_sub(&self.d5, &vec_scale(&t, alpha_ppp)),
+                            &vec_scale(&t_p, 2.0 * alpha_pp),
+                        ),
+                        &vec_scale(&t_pp, alpha_p),
+                    ),
+                    &vec_scale(&k, 3.0 * (alpha_pp * s + 3.0 * alpha_p * alpha)),
+                ),
+                &vec_scale(&k_t, 6.0 * (alpha_p * s + alpha * alpha)),
+            ),
+            &vec_scale(&k_tt, 3.0 * alpha * s),
+        );
+        // κ_ttt = N''/s² - (4α/s) κ_tt - (2(α's + α²)/s²) κ_t
+        let k_ttt = vec_sub(
+            &vec_sub(&vec_scale(&n_pp, 1.0 / s2), &vec_scale(&k_tt, 4.0 * alpha / s)),
+            &vec_scale(&k_t, 2.0 * (alpha_p * s + alpha * alpha) / s2),
+        );
+        // d(κ_ss)/dt = κ_ttt/s² - (3α/s³) κ_tt - ((α's - 3α²)/s⁴) κ_t
+        let k_ss_t = vec_sub(
+            &vec_sub(&vec_scale(&k_ttt, 1.0 / s2), &vec_scale(&k_tt, 3.0 * alpha / s3)),
+            &vec_scale(&k_t, (alpha_p * s - 3.0 * alpha * alpha) / s4),
+        );
+        let k_sss = vec_scale(&k_ss_t, 1.0 / s);
+        Some((k_s, k_ss, k_sss))
     }
 }
 
-/// Continuity verification tolerances for `G0..G4` checks.
+/// Continuity verification tolerances for `G0..G5` checks.
 #[derive(Debug, Clone, Copy)]
 pub struct ContinuityTolerances {
     pub pos_mm: f64,
@@ -151,6 +245,7 @@ pub struct ContinuityTolerances {
     pub kappa_abs: f64,
     pub dkappa_abs: f64,
     pub d2kappa_abs: f64,
+    pub d3kappa_abs: f64,
     pub d4_rel: f64,
 }
 
@@ -162,8 +257,69 @@ impl Default for ContinuityTolerances {
             kappa_abs: 1e-4,
             dkappa_abs: 1e-3,
             d2kappa_abs: 1e-2,
+            d3kappa_abs: 1e-1,
             d4_rel: 1e-2,
         }
+    }
+}
+
+/// Curvature quality & inflection diagnostics along a sampled curve.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CurvatureStats {
+    pub max_kappa: f64,
+    pub max_dkappa_ds: f64,
+    pub max_d2kappa_ds2: f64,
+    pub max_d3kappa_ds3: f64,
+    pub inflection_count: usize,
+    pub is_bell_shaped: bool,
+}
+
+/// Compute curvature magnitude, jerk, acceleration, snap, and inflection count along a 2D curve.
+pub fn compute_curvature_stats(curve: &BezierCurve<2>, samples: usize) -> CurvatureStats {
+    let n = samples.max(8);
+    let mut max_kappa = 0.0_f64;
+    let mut max_dk = 0.0_f64;
+    let mut max_d2k = 0.0_f64;
+    let mut max_d3k = 0.0_f64;
+    let mut inflections = 0usize;
+    let mut prev_sign = 0_i8;
+    for i in 0..=n {
+        let t = i as f64 / n as f64;
+        let j = curve.eval_jet(t);
+        let k = j.curvature_mag();
+        max_kappa = max_kappa.max(k);
+        if let Some(dk) = j.d_kappa_ds() {
+            max_dk = max_dk.max(vec_norm(&dk));
+        }
+        if let Some(d2k) = j.d2_kappa_ds2() {
+            max_d2k = max_d2k.max(vec_norm(&d2k));
+        }
+        if let Some(d3k) = j.d3_kappa_ds3() {
+            max_d3k = max_d3k.max(vec_norm(&d3k));
+        }
+        let cross = j.d1[0] * j.d2[1] - j.d1[1] * j.d2[0];
+        let eps = (j.speed().powi(3) * 1e-6).max(1e-9);
+        let sign = if cross > eps {
+            1
+        } else if cross < -eps {
+            -1
+        } else {
+            0
+        };
+        if sign != 0 {
+            if prev_sign != 0 && sign != prev_sign {
+                inflections += 1;
+            }
+            prev_sign = sign;
+        }
+    }
+    CurvatureStats {
+        max_kappa,
+        max_dkappa_ds: max_dk,
+        max_d2kappa_ds2: max_d2k,
+        max_d3kappa_ds3: max_d3k,
+        inflection_count: inflections,
+        is_bell_shaped: inflections == 0,
     }
 }
 
@@ -217,7 +373,7 @@ impl<const D: usize> BezierCurve<D> {
         })
     }
 
-    /// Exact parametric jet `(pos, d1, d2, d3, d4)` at parameter `t`.
+    /// Exact parametric jet `(pos, d1, d2, d3, d4, d5)` at parameter `t`.
     pub fn eval_jet(&self, t: f64) -> CurveJet<D> {
         let pos = self.eval(t);
         let c1 = self.derivative();
@@ -228,12 +384,15 @@ impl<const D: usize> BezierCurve<D> {
         let d3 = c3.as_ref().map_or([0.0; D], |c| c.eval(t));
         let c4 = c3.and_then(|c| c.derivative());
         let d4 = c4.as_ref().map_or([0.0; D], |c| c.eval(t));
+        let c5 = c4.and_then(|c| c.derivative());
+        let d5 = c5.as_ref().map_or([0.0; D], |c| c.eval(t));
         CurveJet {
             pos,
             d1,
             d2,
             d3,
             d4,
+            d5,
         }
     }
 
@@ -292,8 +451,8 @@ pub fn join_bezier_with_continuity<const D: usize>(
     let n = 2 * k + 1;
     let mut cp = vec![[0.0; D]; n + 1];
 
-    let s_ders = [start.pos, start.d1, start.d2, start.d3, start.d4];
-    let e_ders = [end.pos, end.d1, end.d2, end.d3, end.d4];
+    let s_ders = [start.pos, start.d1, start.d2, start.d3, start.d4, start.d5];
+    let e_ders = [end.pos, end.d1, end.d2, end.d3, end.d4, end.d5];
 
     // Forward-difference formula for leading control points P_0..=P_k:
     // C^(m)(0) = [n! / (n - m)!] * sum_{j=0}^m (-1)^(m-j) C(m, j) P_j
@@ -369,7 +528,14 @@ pub fn check_join_continuity<const D: usize>(
     if vec_dist(&d2ka, &d2kb) > tol.d2kappa_abs {
         return Some(ContinuityOrder::G3);
     }
-    Some(ContinuityOrder::G4)
+    // Exact geometric G5 check: arc-length curvature-snap vector d³κ/ds³.
+    let (Some(d3ka), Some(d3kb)) = (a.d3_kappa_ds3(), b.d3_kappa_ds3()) else {
+        return Some(ContinuityOrder::G4);
+    };
+    if vec_dist(&d3ka, &d3kb) > tol.d3kappa_abs {
+        return Some(ContinuityOrder::G4);
+    }
+    Some(ContinuityOrder::G5)
 }
 
 /// Find the tangent speed multiplier in `[lo, hi]` minimizing discrete curvature-variation
@@ -392,6 +558,7 @@ pub fn optimize_hermite_speed_ratio<const D: usize>(
             d2: [0.0; D],
             d3: [0.0; D],
             d4: [0.0; D],
+            d5: [0.0; D],
         };
         let ej = CurveJet {
             pos: end_pos,
@@ -399,6 +566,7 @@ pub fn optimize_hermite_speed_ratio<const D: usize>(
             d2: [0.0; D],
             d3: [0.0; D],
             d4: [0.0; D],
+            d5: [0.0; D],
         };
         let curve = join_bezier_with_continuity(&sj, &ej, order);
         let steps = 16;
@@ -656,6 +824,7 @@ mod r6_g4_tests {
             d2,
             d3,
             d4,
+            d5: [0.0; 2],
         };
         let k1 = j.curvature_vec().expect("k1");
         let k2 = j_reparam.curvature_vec().expect("k2");
@@ -669,10 +838,10 @@ mod r6_g4_tests {
             vec_dist(&d2k1, &d2k2) < 1e-8,
             "d2k/ds2 drift: {d2k1:?} vs {d2k2:?}"
         );
-        // Must classify as G4 despite wildly different parametric d1..d4.
-        assert_eq!(
-            check_join_continuity(&j, &j_reparam, ContinuityTolerances::default()),
-            Some(ContinuityOrder::G4)
+        // Must classify at least G4 despite wildly different parametric d1..d4.
+        assert!(
+            check_join_continuity(&j, &j_reparam, ContinuityTolerances::default())
+                >= Some(ContinuityOrder::G4)
         );
     }
 
@@ -684,6 +853,7 @@ mod r6_g4_tests {
             d2: [0.0, 0.0],
             d3: [0.0, 0.0],
             d4: [0.0, 0.0],
+            d5: [0.0, 0.0],
         };
         let e = CurveJet {
             pos: [4.0, 4.0],
@@ -691,12 +861,13 @@ mod r6_g4_tests {
             d2: [0.0, 0.0],
             d3: [0.0, 0.0],
             d4: [0.0, 0.0],
+            d5: [0.0, 0.0],
         };
         let g4 = join_bezier_with_continuity(&s, &e, ContinuityOrder::G4);
         assert_eq!(g4.degree(), 9);
-        assert_eq!(
-            check_join_continuity(&s, &g4.eval_jet(0.0), ContinuityTolerances::default()),
-            Some(ContinuityOrder::G4)
+        assert!(
+            check_join_continuity(&s, &g4.eval_jet(0.0), ContinuityTolerances::default())
+                >= Some(ContinuityOrder::G4)
         );
         // Perturb only d4 (curvature acceleration) past tolerance -> exactly G3.
         let mut s_perturbed = s;
@@ -705,6 +876,47 @@ mod r6_g4_tests {
             check_join_continuity(&s_perturbed, &g4.eval_jet(0.0), ContinuityTolerances::default()),
             Some(ContinuityOrder::G3)
         );
+    }
+
+    #[test]
+    fn g5_degree11_join_and_geometric_invariant_roundtrip() {
+        let s = CurveJet::from_geometric_invariants(
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 0.2],
+            [0.0, 0.0],
+            [0.0, 0.0],
+            3.4,
+        );
+        let e = CurveJet::from_geometric_invariants(
+            [5.0, 5.0],
+            [0.0, 1.0],
+            [0.0, 0.0],
+            [0.0, 0.0],
+            [0.0, 0.0],
+            2.1,
+        );
+        let k_s = s.curvature_vec().expect("k_s");
+        assert!(vec_dist(&k_s, &[0.0, 0.2]) < 1e-10, "k_s={k_s:?}");
+        let g5 = join_bezier_with_continuity(&s, &e, ContinuityOrder::G5);
+        assert_eq!(g5.degree(), 11);
+        assert_eq!(
+            check_join_continuity(&s, &g5.eval_jet(0.0), ContinuityTolerances::default()),
+            Some(ContinuityOrder::G5)
+        );
+        assert_eq!(
+            check_join_continuity(&g5.eval_jet(1.0), &e, ContinuityTolerances::default()),
+            Some(ContinuityOrder::G5)
+        );
+        // Perturb only d5 (curvature snap) past tolerance -> exactly G4.
+        let mut s_g4 = s;
+        s_g4.d5 = [0.0, 500.0];
+        assert_eq!(
+            check_join_continuity(&s_g4, &g5.eval_jet(0.0), ContinuityTolerances::default()),
+            Some(ContinuityOrder::G4)
+        );
+        let stats = compute_curvature_stats(&g5, 64);
+        assert!(stats.max_kappa.is_finite() && stats.max_d3kappa_ds3.is_finite());
     }
 
     #[test]

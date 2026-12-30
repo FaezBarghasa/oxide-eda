@@ -97,7 +97,7 @@ impl Default for BoardMeshOptions {
             copper_color: rgba_from_hex(DEFAULT_COPPER_HEX),
             copper_thickness_mm: 0.035,
             include_vias: true,
-            via_segments: 32,
+            via_segments: 48,
             floor: false,
             include_bodies: true,
             colliding: HashSet::new(),
@@ -293,7 +293,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         // (`ocs_geom::geom2d::triangulate_rings`).
         let mut rings: Vec<pcb_geom::ocs_ops::RingMm> = Vec::new();
         rings.push(contour.iter().map(|&[x, y]| [x as f64, y as f64]).collect());
-        let hole_segs = (options.via_segments.max(16) as usize).min(96);
+        let hole_segs = (options.via_segments.max(16) as usize).min(128);
         for fp in &board.footprints {
             let a = (-fp.rotation).to_radians();
             let (cos_a, sin_a) = (a.cos(), a.sin());
@@ -420,7 +420,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                                 [hx, hy],
                                 corner_r,
                                 a,
-                                (options.via_segments / 4).clamp(4, 12) as usize,
+                                (options.via_segments / 4).clamp(6, 32) as usize,
                                 options.copper_color,
                             );
                         }
@@ -443,7 +443,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         && drill.diameter > 0.05
                     {
                         let dr = drill.diameter * 0.5;
-                        let segs = (options.via_segments.max(16) as usize).min(96);
+                        let segs = (options.via_segments.max(16) as usize).min(128);
                         let hole_ring: pcb_geom::ocs_ops::RingMm = (0..segs)
                             .map(|i| {
                                 let ang = -std::f64::consts::TAU * (i as f64) / (segs as f64);
@@ -475,7 +475,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     }
 
     // 3. Track ribbons on their layer (capsule endcaps eliminate bend notches).
-    let cap_segs = (options.via_segments / 2).clamp(8, 24);
+    let cap_segs = (options.via_segments / 2).clamp(12, 64);
     for seg in &board.segments {
         let w = if seg.width > 0.0 { seg.width } else { 0.25 };
         if let Some(&z) = z_map.get(&seg.layer) {

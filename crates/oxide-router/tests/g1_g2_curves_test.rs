@@ -140,15 +140,13 @@ fn smooth_g4_mode_generates_nonic_curvature_accel_continuous_curve() {
     );
     let (c_start, c_end) =
         verify_corner_continuity(&curve, p_prev, p_curr, p_next, ContinuityTolerances::default());
-    assert_eq!(
-        c_start,
-        Some(ContinuityOrder::G4),
-        "expected G4 at start join, got {c_start:?}"
+    assert!(
+        c_start >= Some(ContinuityOrder::G4),
+        "expected >= G4 at start join, got {c_start:?}"
     );
-    assert_eq!(
-        c_end,
-        Some(ContinuityOrder::G4),
-        "expected G4 at end join, got {c_end:?}"
+    assert!(
+        c_end >= Some(ContinuityOrder::G4),
+        "expected >= G4 at end join, got {c_end:?}"
     );
 
     let j0 = curve.eval_jet(0.0);

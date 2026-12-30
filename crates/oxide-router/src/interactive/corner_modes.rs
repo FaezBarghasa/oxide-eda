@@ -34,6 +34,8 @@ pub enum CornerMode {
     SmoothG3,
     /// Native G4 (curvature-acceleration-continuous, degree-9 nonic Hermite Bézier) corner routing.
     SmoothG4,
+    /// Native G5 (curvature-snap-continuous, degree-11 Hermite Bézier) corner routing.
+    SmoothG5,
 }
 
 impl CornerMode {
@@ -48,7 +50,8 @@ impl CornerMode {
             Self::SmoothG1 => Self::SmoothG2,
             Self::SmoothG2 => Self::SmoothG3,
             Self::SmoothG3 => Self::SmoothG4,
-            Self::SmoothG4 => Self::FortyFiveDeg,
+            Self::SmoothG4 => Self::SmoothG5,
+            Self::SmoothG5 => Self::FortyFiveDeg,
         }
     }
 
@@ -56,7 +59,7 @@ impl CornerMode {
     #[must_use]
     pub fn cycle_backward(self) -> Self {
         match self {
-            Self::FortyFiveDeg => Self::SmoothG4,
+            Self::FortyFiveDeg => Self::SmoothG5,
             Self::FortyFiveArc => Self::FortyFiveDeg,
             Self::NinetyDeg => Self::FortyFiveArc,
             Self::AnyAngle => Self::NinetyDeg,
@@ -64,6 +67,7 @@ impl CornerMode {
             Self::SmoothG2 => Self::SmoothG1,
             Self::SmoothG3 => Self::SmoothG2,
             Self::SmoothG4 => Self::SmoothG3,
+            Self::SmoothG5 => Self::SmoothG4,
         }
     }
 
@@ -78,6 +82,7 @@ impl CornerMode {
             Self::SmoothG2 => "G2 Curvature",
             Self::SmoothG3 => "G3 Curvature Rate",
             Self::SmoothG4 => "G4 Curvature Accel",
+            Self::SmoothG5 => "G5 Hyper-Smooth",
         }
     }
 }
@@ -116,6 +121,7 @@ pub fn join_corner_curve(
         d2: [0.0, 0.0],
         d3: [0.0, 0.0],
         d4: [0.0, 0.0],
+        d5: [0.0, 0.0],
     };
     let end_jet = CurveJet {
         pos: end_pos,
@@ -123,6 +129,7 @@ pub fn join_corner_curve(
         d2: [0.0, 0.0],
         d3: [0.0, 0.0],
         d4: [0.0, 0.0],
+        d5: [0.0, 0.0],
     };
 
     join_bezier_with_continuity(&start_jet, &end_jet, order)
@@ -151,6 +158,7 @@ pub fn verify_corner_continuity(
         d2: [0.0, 0.0],
         d3: [0.0, 0.0],
         d4: [0.0, 0.0],
+        d5: [0.0, 0.0],
     };
     let out_jet = CurveJet {
         pos: c1.pos,
@@ -158,6 +166,7 @@ pub fn verify_corner_continuity(
         d2: [0.0, 0.0],
         d3: [0.0, 0.0],
         d4: [0.0, 0.0],
+        d5: [0.0, 0.0],
     };
 
     (
@@ -305,6 +314,15 @@ pub fn generate_corner_waypoints(
             );
             smooth_waypoints_with_continuity(&base, ContinuityOrder::G4)
         }
+        CornerMode::SmoothG5 => {
+            let base = generate_corner_waypoints(
+                start,
+                target,
+                CornerMode::FortyFiveDeg,
+                horizontal_first,
+            );
+            smooth_waypoints_with_continuity(&base, ContinuityOrder::G5)
+        }
     }
 }
 
@@ -357,6 +375,18 @@ mod tests {
         );
         assert_eq!(
             mode.cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward(),
+            CornerMode::SmoothG5
+        );
+        assert_eq!(
+            mode.cycle_forward()
+                .cycle_forward()
                 .cycle_forward()
                 .cycle_forward()
                 .cycle_forward()
