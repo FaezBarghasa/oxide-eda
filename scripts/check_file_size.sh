@@ -28,12 +28,14 @@ BASELINE="$ROOT/scripts/godfile-baseline.txt"
 
 cd "$ROOT"
 
-# Production source only: crates/**/src/**.rs. Dedicated test files and in-src
-# test modules are exempt (tests/ dirs, tests.rs, *_tests.rs).
+# Production source only: crates/**/src/**.rs. Dedicated test files, in-src
+# test modules, and promoted upstream kernel crates (sculta-*, ocs_*) are exempt.
 list_files() {
   find crates -type f -name '*.rs' -path '*/src/*' \
     -not -path '*/target/*' \
     -not -path '*/tests/*' \
+    -not -path 'crates/sculta-*/*' \
+    -not -path 'crates/ocs_*/*' \
     -not -name 'tests.rs' \
     -not -name '*_tests.rs' \
     | sort
