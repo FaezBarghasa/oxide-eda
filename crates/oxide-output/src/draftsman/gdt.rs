@@ -275,6 +275,6 @@ mod tests {
         assert!(formatted.contains("B"));
 
         let svg = fcf.to_svg_box(10.0, 20.0, 6.0);
-        assert!(svg.contains("<rect") && svg.contains("fcf-box") && svg.contains('⌖'));
+        assert!(svg.contains("<rect") && svg.contains("fcf-box") && svg.contains("<circle") && svg.contains("<line"));
     }
 }

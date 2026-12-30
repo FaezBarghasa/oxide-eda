@@ -850,11 +850,19 @@ fn render_assembly_view(
                 ph = ((mx_y - mn_y) * scale).max(1.4);
             }
         }
+        let rad = (-fp.rotation).to_radians();
+        let (cr, sr) = (rad.cos(), rad.sin());
+        let hw = pw * 0.5;
+        let hh = ph * 0.5;
+        let corner = |lx: f64, ly: f64| -> String {
+            format!("{:.2},{:.2}", cx + lx * cr - ly * sr, cy + lx * sr + ly * cr)
+        };
         svg.push_str(&format!(
-            "  <g transform=\"rotate({:.2} {cx:.2} {cy:.2})\">\n    <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{pw:.2}\" height=\"{ph:.2}\" class=\"part-box\" />\n  </g>\n",
-            -fp.rotation,
-            cx - pw * 0.5,
-            cy - ph * 0.5
+            "  <polygon points=\"{} {} {} {}\" class=\"part-box\" />\n",
+            corner(-hw, -hh),
+            corner(hw, -hh),
+            corner(hw, hh),
+            corner(-hw, hh),
         ));
         if let Some(p1) = fp.pads.iter().find(|p| p.number.trim() == "1") {
             let a = (-fp.rotation).to_radians();
