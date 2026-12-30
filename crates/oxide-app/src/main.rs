@@ -5,7 +5,7 @@
 //! dispatchers without spinning up the iced runtime.
 
 use oxide_app::app::Oxide;
-use oxide_app::{diagnostics, fonts};
+use oxide_app::{diagnostics, fonts, gpu_probe};
 
 const IOSEVKA_REGULAR: &[u8] = include_bytes!("../assets/fonts/Iosevka-Regular.ttf");
 const IOSEVKA_BOLD: &[u8] = include_bytes!("../assets/fonts/Iosevka-Bold.ttf");
@@ -25,6 +25,23 @@ fn main() -> iced::Result {
              OPTIONS:\n    -V, --version    Print version and exit\n    -h, --help       Print help and exit\n\n\
              SUPPORTED FILES:\n    .oxprj, .oxsch, .oxpcb, .oxlib, .snxprj, .kicad_pro, .kicad_sch, .kicad_pcb, .PrjPCB, .PrjPcb, .SchDoc, .PcbDoc, .SchLib, .PcbLib, .IntLib",
             env!("CARGO_PKG_VERSION")
+        );
+        return Ok(());
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == gpu_probe::PROBE_ARG) {
+        let backend = args.get(pos + 1).map(String::as_str).unwrap_or("vulkan");
+        let caps = gpu_probe::ProbeCapabilities::from_limits(
+            match backend {
+                "dx12" => "dx12",
+                "gl" => "gl",
+                _ => "vulkan",
+            },
+            1,
+        );
+        println!(
+            "probe_ok backend={} compat={}",
+            caps.backend, caps.needs_compat_renderer
         );
         return Ok(());
     }

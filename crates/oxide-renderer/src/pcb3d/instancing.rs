@@ -20,9 +20,12 @@ impl Default for InstanceTrs {
 }
 
 impl InstanceTrs {
+    /// Unit identity quaternion real component (`w = 1.0`).
+    const QUAT_W_IDENTITY: f32 = 1.0;
+
     pub const IDENTITY: Self = Self {
         translation: [0.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
+        rotation: [0.0, 0.0, 0.0, Self::QUAT_W_IDENTITY],
         scale: [1.0, 1.0, 1.0],
     };
 
@@ -30,7 +33,7 @@ impl InstanceTrs {
     pub fn from_translation(t: [f32; 3]) -> Self {
         Self {
             translation: t,
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            rotation: [0.0, 0.0, 0.0, Self::QUAT_W_IDENTITY],
             scale: [1.0, 1.0, 1.0],
         }
     }

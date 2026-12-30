@@ -26,7 +26,10 @@ fn all_wgsl_shaders_parse_and_validate_with_naga() {
         count += 1;
     }
 
-    assert!(count >= 5, "expected at least 5 validated WGSL shaders, got {count}");
+    assert!(
+        count >= 5,
+        "expected at least 5 validated WGSL shaders, got {count}"
+    );
 }
 
 #[test]

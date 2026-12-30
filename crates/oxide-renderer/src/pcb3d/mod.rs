@@ -246,6 +246,7 @@ impl fmt::Display for RuntimeModelBridgeError {
 impl std::error::Error for RuntimeModelBridgeError {}
 
 mod board_mesh;
+pub mod cpu_pbr_oracle;
 mod glb;
 mod glb_writer;
 pub mod instancing;
