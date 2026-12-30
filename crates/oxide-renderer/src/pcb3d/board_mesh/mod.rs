@@ -282,14 +282,51 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         })
     };
     if let Some(contour) = outline {
-        push_slab(
-            &mut mesh,
-            &contour,
-            -t / 2.0,
-            t / 2.0,
-            options.substrate_color,
-            options.substrate_color,
-        );
+        // Collect real circular drill holes from THT/NPTH pads so the FR4 slab
+        // is genuinely perforated via `pcb_geom::ocs_ops::triangulate_polygon_with_holes`
+        // (`ocs_geom::geom2d::triangulate_rings`).
+        let mut rings: Vec<pcb_geom::ocs_ops::RingMm> = Vec::new();
+        rings.push(contour.iter().map(|&[x, y]| [x as f64, y as f64]).collect());
+        let hole_segs = (options.via_segments.max(12) as usize).min(24);
+        for fp in &board.footprints {
+            let a = fp.rotation.to_radians();
+            let (cos_a, sin_a) = (a.cos(), a.sin());
+            for pad in &fp.pads {
+                if let Some(drill) = &pad.drill
+                    && drill.diameter > 0.05
+                {
+                    let r = drill.diameter * 0.5;
+                    let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+                    let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+                    let hole_ring: pcb_geom::ocs_ops::RingMm = (0..hole_segs)
+                        .map(|i| {
+                            let ang = -std::f64::consts::TAU * (i as f64) / (hole_segs as f64);
+                            [wx + r * ang.cos(), wy + r * ang.sin()]
+                        })
+                        .collect();
+                    rings.push(hole_ring);
+                }
+            }
+        }
+        if rings.len() > 1 {
+            push_slab_with_holes(
+                &mut mesh,
+                &rings,
+                -t / 2.0,
+                t / 2.0,
+                options.substrate_color,
+                options.substrate_color,
+            );
+        } else {
+            push_slab(
+                &mut mesh,
+                &contour,
+                -t / 2.0,
+                t / 2.0,
+                options.substrate_color,
+                options.substrate_color,
+            );
+        }
     }
 
     // 1b. Floor plane (H2H-PLAN B2 — `--floor` parity with KiCad
@@ -355,8 +392,10 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         }
                     }
                 }
-                // Thru-hole / connect / NPTH: barrel spans the full copper
-                // Z range (v1 approximation — a drilled hole is not cut).
+                // Thru-hole / connect / NPTH: when a drill diameter is present,
+                // emit a true perforated annular ring (copper face minus drill
+                // hole via `ocs_geom::geom2d::triangulate_rings`) so mounting
+                // holes and THT pads are visibly drilled through the PCB.
                 _ => {
                     let zs: Vec<f64> = z_map.values().copied().collect();
                     let (z0, z1) = if zs.is_empty() {
@@ -366,13 +405,36 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         let hi = zs.iter().copied().fold(f64::MIN, f64::max);
                         (lo - ct, hi + ct)
                     };
-                    push_box(
-                        &mut mesh,
-                        [wx, wy],
-                        (z0, z1),
-                        [hx, hy],
-                        rgba_from_hex(DEFAULT_PAD_HEX),
-                    );
+                    if let Some(drill) = &pad.drill
+                        && drill.diameter > 0.05
+                    {
+                        let dr = drill.diameter * 0.5;
+                        let segs = (options.via_segments.max(12) as usize).min(24);
+                        let hole_ring: pcb_geom::ocs_ops::RingMm = (0..segs)
+                            .map(|i| {
+                                let ang = -std::f64::consts::TAU * (i as f64) / (segs as f64);
+                                [wx + dr * ang.cos(), wy + dr * ang.sin()]
+                            })
+                            .collect();
+                        let outer_r = hx.max(hy).max(dr + 0.05);
+                        let outer_ring: pcb_geom::ocs_ops::RingMm = (0..segs)
+                            .map(|i| {
+                                let ang = std::f64::consts::TAU * (i as f64) / (segs as f64);
+                                [wx + outer_r * ang.cos(), wy + outer_r * ang.sin()]
+                            })
+                            .collect();
+                        let pad_color = rgba_from_hex(DEFAULT_PAD_HEX);
+                        let rings = vec![outer_ring, hole_ring];
+                        push_slab_with_holes(&mut mesh, &rings, z0, z1, pad_color, pad_color);
+                    } else {
+                        push_box(
+                            &mut mesh,
+                            [wx, wy],
+                            (z0, z1),
+                            [hx, hy],
+                            rgba_from_hex(DEFAULT_PAD_HEX),
+                        );
+                    }
                 }
             }
         }
@@ -596,4 +658,94 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     }
 
     mesh
+}
+
+/// Emit a top/bottom perforated slab + outer skirt + inner hole barrel walls
+/// using `pcb_geom::ocs_ops::triangulate_polygon_with_holes` (`ocs_geom`).
+fn push_slab_with_holes(
+    mesh: &mut MeshData,
+    rings: &[pcb_geom::ocs_ops::RingMm],
+    z0: f64,
+    z1: f64,
+    cap_color: [f32; 4],
+    wall_color: [f32; 4],
+) {
+    use oxide_gfx::pipeline::mesh::MeshVertex;
+    let (verts2d, tris) = pcb_geom::ocs_ops::triangulate_polygon_with_holes(rings);
+    let (z0f, z1f) = (z0 as f32, z1 as f32);
+    if !tris.is_empty() {
+        let base_top = mesh.vertices.len() as u32;
+        for &[x, y] in &verts2d {
+            mesh.vertices.push(MeshVertex {
+                position: [x as f32, y as f32, z1f],
+                normal: [0.0, 0.0, 1.0],
+                color: cap_color,
+            });
+        }
+        for &[i, j, k] in &tris {
+            mesh.indices
+                .extend_from_slice(&[base_top + i as u32, base_top + j as u32, base_top + k as u32]);
+        }
+
+        let base_bot = mesh.vertices.len() as u32;
+        for &[x, y] in &verts2d {
+            mesh.vertices.push(MeshVertex {
+                position: [x as f32, y as f32, z0f],
+                normal: [0.0, 0.0, -1.0],
+                color: cap_color,
+            });
+        }
+        for &[i, j, k] in &tris {
+            mesh.indices
+                .extend_from_slice(&[base_bot + i as u32, base_bot + k as u32, base_bot + j as u32]);
+        }
+    }
+
+    // Perimeter skirts (outer contour + each drilled hole barrel).
+    for (ring_idx, ring) in rings.iter().enumerate() {
+        let n = ring.len();
+        if n < 3 {
+            continue;
+        }
+        let inward = ring_idx > 0;
+        for i in 0..n {
+            let a = ring[i];
+            let b = ring[(i + 1) % n];
+            let dx = b[0] - a[0];
+            let dy = b[1] - a[1];
+            let len = (dx * dx + dy * dy).sqrt();
+            if len < 1e-9 {
+                continue;
+            }
+            let (mut nx, mut ny) = (dy / len, -dx / len);
+            if inward {
+                nx = -nx;
+                ny = -ny;
+            }
+            let norm = [nx as f32, ny as f32, 0.0];
+            let base = mesh.vertices.len() as u32;
+            mesh.vertices.push(MeshVertex {
+                position: [a[0] as f32, a[1] as f32, z0f],
+                normal: norm,
+                color: wall_color,
+            });
+            mesh.vertices.push(MeshVertex {
+                position: [b[0] as f32, b[1] as f32, z0f],
+                normal: norm,
+                color: wall_color,
+            });
+            mesh.vertices.push(MeshVertex {
+                position: [b[0] as f32, b[1] as f32, z1f],
+                normal: norm,
+                color: wall_color,
+            });
+            mesh.vertices.push(MeshVertex {
+                position: [a[0] as f32, a[1] as f32, z1f],
+                normal: norm,
+                color: wall_color,
+            });
+            mesh.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    }
 }
