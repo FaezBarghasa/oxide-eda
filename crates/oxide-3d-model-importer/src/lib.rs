@@ -6,6 +6,7 @@ pub mod native_step;
 pub mod normalize;
 pub mod sculta_bridge;
 pub mod step;
+pub mod step_library;
 pub mod vrml;
 
 use std::path::{Path, PathBuf};

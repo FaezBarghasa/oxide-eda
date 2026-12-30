@@ -15,6 +15,7 @@ pub mod astar;
 pub mod async_solver;
 pub mod conflict;
 pub mod corner_modes;
+pub mod diff_pair_tuning;
 pub mod elastic_shove;
 pub mod session;
 
