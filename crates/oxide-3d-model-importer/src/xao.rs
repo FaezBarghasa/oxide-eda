@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn parses_xao_and_rejects_brep_traversal() {
-        let xml = r#"
+        let xml = r##"
 <XAO version="1.0">
   <geometry name="QFN16">
     <shape format="BREP" file="qfn16.brep"/>
@@ -81,7 +81,7 @@ mod tests {
     <group name="Leads" dimension="face" color="#C0C0C0"/>
   </groups>
 </XAO>
-"#;
+"##;
         let doc = parse_xao(xml).expect("parse xao");
         assert_eq!(doc.geometry_name, "QFN16");
         assert_eq!(doc.brep_file.as_deref(), Some("qfn16.brep"));
