@@ -85,6 +85,8 @@ pub fn lookup_unit(suffix: &str) -> Option<Unit> {
     use std::f64::consts::PI;
     Some(match suffix.to_ascii_lowercase().as_str() {
         "mm" => Unit::Length(1.0),
+        "um" | "µm" => Unit::Length(0.001),
+        "mil" | "th" | "thou" => Unit::Length(0.0254),
         "cm" => Unit::Length(10.0),
         "m" => Unit::Length(1000.0),
         "km" => Unit::Length(1_000_000.0),

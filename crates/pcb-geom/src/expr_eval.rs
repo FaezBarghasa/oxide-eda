@@ -4,7 +4,7 @@
 
 use ocs_expr::{
     eval_dimensioned, eval_math, parse_expr, AngleMode, Dim, DimEnv, DimError, Dimensioned,
-    ParseOptions,
+    ParseOptions, UnitTable,
 };
 use std::ops::Range;
 
@@ -17,7 +17,8 @@ pub fn eval_length_mm(input: &str) -> Result<f64, String> {
     if trimmed.is_empty() {
         return Err("empty dimension expression".to_string());
     }
-    let expr = parse_expr(trimmed, ParseOptions::ENTRY).map_err(|e| format!("{e:?}"))?;
+    let expr = parse_expr(trimmed, ParseOptions::entry(UnitTable::Length, false))
+        .map_err(|e| format!("{e:?}"))?;
     let mut env = MmEnv;
     let res = eval_dimensioned(&expr, &mut env, true).map_err(|e| e.0)?;
     match res.dim {
