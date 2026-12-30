@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn extracts_and_diffs_parametric_cad_script_values() {
-        let script = "let width = 80.0;\nlet height = 50.0;\n";
+        let script = "width = 80.0\nheight = 50.0\n";
         let schema = extract_cad_params(script);
         let mut overrides = std::collections::BTreeMap::new();
         overrides.insert("width".to_string(), 100.0);

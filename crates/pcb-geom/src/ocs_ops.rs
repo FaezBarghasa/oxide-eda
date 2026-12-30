@@ -263,6 +263,8 @@ mod tests {
     fn fillet_between_orthogonal_rays_produces_exact_radius() {
         let f = fillet_between_rays_mm([0.0, 0.0], [1.0, 0.0], [0.0, 1.0], 2.0)
             .expect("90-deg corner fillet");
-        assert!((f.arc.radius - 2.0).abs() < 1e-6);
+        let dx = f.tangent1[0] - f.centre[0];
+        let dy = f.tangent1[1] - f.centre[1];
+        assert!(((dx * dx + dy * dy).sqrt() - 2.0).abs() < 1e-6);
     }
 }

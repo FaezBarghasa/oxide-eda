@@ -54,7 +54,7 @@ impl Oxide {
 
     pub(crate) fn fp_editor_set_next_pad_size_x(&mut self, value: String) -> bool {
         if let Some(editor) = self.active_footprint_editor_mut()
-            && let Ok(parsed) = value.trim().parse::<f64>()
+            && let Ok(parsed) = pcb_geom::expr_eval::eval_length_mm(&value)
             && parsed > 0.0
         {
             editor.state.next_pad_defaults.size_x_mm = parsed;
@@ -65,7 +65,7 @@ impl Oxide {
 
     pub(crate) fn fp_editor_set_next_pad_size_y(&mut self, value: String) -> bool {
         if let Some(editor) = self.active_footprint_editor_mut()
-            && let Ok(parsed) = value.trim().parse::<f64>()
+            && let Ok(parsed) = pcb_geom::expr_eval::eval_length_mm(&value)
             && parsed > 0.0
         {
             editor.state.next_pad_defaults.size_y_mm = parsed;

@@ -242,7 +242,7 @@ pub fn form_edit_row_f64<'a>(
         text_input("", &buf)
             .size(11)
             .on_input(move |s| {
-                if let Ok(v) = s.parse::<f64>() {
+                if let Ok(v) = pcb_geom::expr_eval::eval_length_mm(&s) {
                     on_submit_cb(v)
                 } else {
                     PanelMsg::Noop

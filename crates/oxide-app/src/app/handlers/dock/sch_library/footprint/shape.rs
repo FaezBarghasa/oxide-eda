@@ -197,7 +197,7 @@ impl Oxide {
     /// v0.13 — Altium "Snap Distance" setter.
     pub(crate) fn handle_fp_set_snap_distance(&mut self, raw: String) -> bool {
         if let Some(editor) = self.active_footprint_editor_mut()
-            && let Ok(v) = raw.trim().parse::<f64>()
+            && let Ok(v) = pcb_geom::expr_eval::eval_length_mm(&raw)
         {
             editor.state.snap_options.snap_distance_mm = v.clamp(0.001, 100.0);
             editor.canvas_cache.clear();
@@ -209,7 +209,7 @@ impl Oxide {
     /// v0.13 — Altium "Axis Snap Range" setter.
     pub(crate) fn handle_fp_set_axis_snap_range(&mut self, raw: String) -> bool {
         if let Some(editor) = self.active_footprint_editor_mut()
-            && let Ok(v) = raw.trim().parse::<f64>()
+            && let Ok(v) = pcb_geom::expr_eval::eval_length_mm(&raw)
         {
             editor.state.snap_options.axis_snap_range_mm = v.clamp(0.001, 100.0);
             editor.canvas_cache.clear();
@@ -228,7 +228,7 @@ impl Oxide {
         if trimmed.is_empty() {
             return true;
         }
-        let parsed: f64 = match trimmed.parse::<f64>() {
+        let parsed: f64 = match pcb_geom::expr_eval::eval_length_mm(trimmed) {
             Ok(v) if v > 0.0 && v.is_finite() => v,
             _ => return true,
         };
