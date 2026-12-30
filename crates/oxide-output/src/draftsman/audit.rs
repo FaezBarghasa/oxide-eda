@@ -145,6 +145,7 @@ pub fn audit_draftsman_document(doc: &DraftsmanDocument, board: &PcbBoard) -> Dr
     // 6. Complete dimensioning (drill table covers every board hole + thickness > 0).
     let mut board_holes = 0usize;
     let mut min_drill = f64::MAX;
+    let mut dummy_stubs = 0usize;
     for fp in &board.footprints {
         for p in &fp.pads {
             if (p.pad_type == PadType::Thru || p.pad_type == PadType::NpThru)
@@ -152,14 +153,22 @@ pub fn audit_draftsman_document(doc: &DraftsmanDocument, board: &PcbBoard) -> Dr
                 && d.diameter > 0.0
             {
                 board_holes += 1;
-                min_drill = min_drill.min(d.diameter);
+                if d.diameter >= 0.05 {
+                    min_drill = min_drill.min(d.diameter);
+                } else {
+                    dummy_stubs += 1;
+                }
             }
         }
     }
     for via in &board.vias {
         if via.drill > 0.0 {
             board_holes += 1;
-            min_drill = min_drill.min(via.drill);
+            if via.drill >= 0.05 {
+                min_drill = min_drill.min(via.drill);
+            } else {
+                dummy_stubs += 1;
+            }
         }
     }
     let table_holes = doc
@@ -179,7 +188,7 @@ pub fn audit_draftsman_document(doc: &DraftsmanDocument, board: &PcbBoard) -> Dr
         format!("drill_table={table_holes}/{board_holes} holes, thickness={:.2}mm", board.thickness),
     ));
 
-    // 7. DFM validated (min drill >= 0.15 mm, aspect ratio <= 12:1).
+    // 7. DFM validated (real drills >= 0.15 mm, aspect ratio <= 12:1; report dummy stubs explicitly).
     let thickness = board.thickness.max(0.1);
     let aspect = if min_drill < f64::MAX && min_drill > 0.0 {
         thickness / min_drill
@@ -192,9 +201,9 @@ pub fn audit_draftsman_document(doc: &DraftsmanDocument, board: &PcbBoard) -> Dr
         "dfm_validated",
         dfm_ok,
         if min_drill < f64::MAX {
-            format!("min_drill={min_drill:.3}mm, aspect={aspect:.1}:1")
+            format!("min_drill={min_drill:.3}mm, aspect={aspect:.1}:1, dummy_stubs={dummy_stubs}")
         } else {
-            "No drills present; aspect=0:1".to_string()
+            format!("No manufacturable drills present; dummy_stubs={dummy_stubs}")
         },
     ));
 

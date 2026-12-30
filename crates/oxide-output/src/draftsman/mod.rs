@@ -623,7 +623,8 @@ fn render_fabrication_view(
                 let cy = oy + (wy - y0) * scale;
                 let r = (d.diameter * 0.5 * scale).max(0.45);
                 svg.push_str(&format!(
-                    "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{r:.2}\" class=\"hole\" />\n"
+                    "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{r:.2}\" class=\"hole\" />\n  <line x1=\"{:.2}\" y1=\"{cy:.2}\" x2=\"{:.2}\" y2=\"{cy:.2}\" stroke=\"#004488\" stroke-width=\"0.12\" />\n  <line x1=\"{cx:.2}\" y1=\"{:.2}\" x2=\"{cx:.2}\" y2=\"{:.2}\" stroke=\"#004488\" stroke-width=\"0.12\" />\n",
+                    cx - r * 1.35, cx + r * 1.35, cy - r * 1.35, cy + r * 1.35
                 ));
             }
         }
@@ -675,8 +676,8 @@ fn render_fabrication_view(
             oy + bh
         ));
         svg.push_str(&format!(
-            "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" transform=\"rotate(-90 {:.2} {:.2})\" class=\"dim-txt\">{raw_h:.2} ± 0.10</text>\n",
-            dx + 3.2, oy + bh * 0.5, dx + 3.2, oy + bh * 0.5
+            "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"start\" class=\"dim-txt\">{raw_h:.2} ± 0.10</text>\n",
+            dx + 2.2, oy + bh * 0.5 + 1.0
         ));
         // Datum flags [A], [B].
         svg.push_str(&format!(
@@ -850,10 +851,22 @@ fn render_assembly_view(
             }
         }
         svg.push_str(&format!(
-            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{pw:.2}\" height=\"{ph:.2}\" class=\"part-box\" />\n",
+            "  <g transform=\"rotate({:.2} {cx:.2} {cy:.2})\">\n    <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{pw:.2}\" height=\"{ph:.2}\" class=\"part-box\" />\n  </g>\n",
+            -fp.rotation,
             cx - pw * 0.5,
             cy - ph * 0.5
         ));
+        if let Some(p1) = fp.pads.iter().find(|p| p.number.trim() == "1") {
+            let a = (-fp.rotation).to_radians();
+            let (ca, sa) = (a.cos(), a.sin());
+            let wx = fp.position.x + p1.position.x * ca - p1.position.y * sa;
+            let wy = fp.position.y + p1.position.x * sa + p1.position.y * ca;
+            svg.push_str(&format!(
+                "  <circle cx=\"{:.2}\" cy=\"{:.2}\" r=\"0.55\" fill=\"#c02828\" />\n",
+                ox + (wx - x0) * scale,
+                oy + (wy - y0) * scale
+            ));
+        }
         svg.push_str(&format!(
             "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" class=\"refdes\">{}</text>\n",
             cy + 0.9,

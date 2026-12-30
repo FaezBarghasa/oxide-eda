@@ -30,6 +30,47 @@ pub enum GeometricCharacteristic {
 }
 
 impl GeometricCharacteristic {
+    /// Render a crisp inline SVG vector glyph centered at `(cx, cy)` with size `s`
+    /// (zero font dependency across ImageMagick, Chrome, Inkscape, and Acrobat).
+    pub fn to_svg_icon(self, cx: f64, cy: f64, s: f64) -> String {
+        let r = s * 0.36;
+        match self {
+            Self::Flatness => format!(
+                "  <polygon points=\"{:.2},{:.2} {:.2},{:.2} {:.2},{:.2} {:.2},{:.2}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.30\" />\n",
+                cx - r * 1.15, cy + r * 0.70,
+                cx - r * 0.45, cy - r * 0.70,
+                cx + r * 1.15, cy - r * 0.70,
+                cx + r * 0.45, cy + r * 0.70,
+            ),
+            Self::Perpendicularity => format!(
+                "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#000\" stroke-width=\"0.30\" />\n  <line x1=\"{cx:.2}\" y1=\"{:.2}\" x2=\"{cx:.2}\" y2=\"{:.2}\" stroke=\"#000\" stroke-width=\"0.30\" />\n",
+                cx - r, cy + r * 0.8, cx + r, cy + r * 0.8,
+                cy - r * 0.8, cy + r * 0.8,
+            ),
+            Self::Parallelism => format!(
+                "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#000\" stroke-width=\"0.30\" />\n  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#000\" stroke-width=\"0.30\" />\n",
+                cx - r * 0.9, cy + r * 0.8, cx - r * 0.1, cy - r * 0.8,
+                cx + r * 0.1, cy + r * 0.8, cx + r * 0.9, cy - r * 0.8,
+            ),
+            Self::Position => format!(
+                "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{:.2}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.30\" />\n  <line x1=\"{:.2}\" y1=\"{cy:.2}\" x2=\"{:.2}\" y2=\"{cy:.2}\" stroke=\"#000\" stroke-width=\"0.28\" />\n  <line x1=\"{cx:.2}\" y1=\"{:.2}\" x2=\"{cx:.2}\" y2=\"{:.2}\" stroke=\"#000\" stroke-width=\"0.28\" />\n",
+                r * 0.72, cx - r * 1.15, cx + r * 1.15, cy - r * 1.15, cy + r * 1.15,
+            ),
+            Self::Circularity => format!(
+                "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{r:.2}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.30\" />\n"
+            ),
+            Self::Straightness => format!(
+                "  <line x1=\"{:.2}\" y1=\"{cy:.2}\" x2=\"{:.2}\" y2=\"{cy:.2}\" stroke=\"#000\" stroke-width=\"0.32\" />\n",
+                cx - r, cx + r
+            ),
+            _ => format!(
+                "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" class=\"fcf-text\">{}</text>\n",
+                cy + s * 0.22,
+                xml_escape(self.symbol())
+            ),
+        }
+    }
+
     /// Official ASME Y14.5-2018 / ISO 1101 geometric characteristic glyph.
     pub const fn symbol(self) -> &'static str {
         match self {
@@ -155,16 +196,20 @@ impl FeatureControlFrame {
         }
         let mut out = String::new();
         let mut cx = x;
-        for (txt, cw) in &cells {
+        for (i, (txt, cw)) in cells.iter().enumerate() {
             out.push_str(&format!(
                 "  <rect x=\"{cx:.2}\" y=\"{y:.2}\" width=\"{cw:.2}\" height=\"{h:.2}\" class=\"fcf-box\" />\n"
             ));
-            out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" class=\"fcf-text\">{}</text>\n",
-                cx + cw * 0.5,
-                y + h * 0.68,
-                xml_escape(txt)
-            ));
+            if i == 0 {
+                out.push_str(&self.characteristic.to_svg_icon(cx + cw * 0.5, y + h * 0.5, h));
+            } else {
+                out.push_str(&format!(
+                    "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" class=\"fcf-text\">{}</text>\n",
+                    cx + cw * 0.5,
+                    y + h * 0.68,
+                    xml_escape(txt)
+                ));
+            }
             cx += cw;
         }
         out

@@ -262,6 +262,32 @@ impl VectorDoc2D {
     }
 }
 
+/// Convert a `PcbBoard` directly into a unified [`VectorDoc2D`] for export to all 17 formats.
+pub fn board_to_vector2d(board: &oxide_types::pcb::PcbBoard) -> VectorDoc2D {
+    let mut doc = VectorDoc2D::new();
+    if board.outline.len() >= 3 {
+        doc.primitives.push(VectorPrim::Polyline {
+            points: board.outline.iter().map(|p| [p.x, p.y]).collect(),
+            closed: true,
+        });
+    }
+    for s in &board.segments {
+        doc.primitives.push(VectorPrim::Line {
+            p0: [s.start.x, s.start.y],
+            p1: [s.end.x, s.end.y],
+        });
+    }
+    for v in &board.vias {
+        if v.drill >= 0.05 {
+            doc.primitives.push(VectorPrim::Circle {
+                center: [v.position.x, v.position.y],
+                radius: v.drill * 0.5,
+            });
+        }
+    }
+    doc
+}
+
 /// Read any of the 17 supported formats into [`VectorDoc2D`].
 pub fn read_vector2d(bytes: &[u8], format: VectorFormat) -> Result<VectorDoc2D, String> {
     match format {
