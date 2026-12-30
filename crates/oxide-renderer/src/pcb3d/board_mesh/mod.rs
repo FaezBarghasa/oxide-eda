@@ -148,10 +148,11 @@ pub fn board_bounds(board: &PcbBoard) -> Option<(f64, f64, f64, f64)> {
         extend(p.x, p.y);
     }
     for fp in &board.footprints {
+        let a = (-fp.rotation).to_radians();
+        let (cos_a, sin_a) = (a.cos(), a.sin());
         for pad in &fp.pads {
-            let a = fp.rotation.to_radians();
-            let wx = fp.position.x + pad.position.x * a.cos() - pad.position.y * a.sin();
-            let wy = fp.position.y + pad.position.x * a.sin() + pad.position.y * a.cos();
+            let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+            let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
             extend(wx, wy);
         }
     }
@@ -289,7 +290,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         rings.push(contour.iter().map(|&[x, y]| [x as f64, y as f64]).collect());
         let hole_segs = (options.via_segments.max(12) as usize).min(24);
         for fp in &board.footprints {
-            let a = fp.rotation.to_radians();
+            let a = (-fp.rotation).to_radians();
             let (cos_a, sin_a) = (a.cos(), a.sin());
             for pad in &fp.pads {
                 if let Some(drill) = &pad.drill
@@ -362,7 +363,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
 
     // 2. Copper pads per layer.
     for fp in &board.footprints {
-        let a = fp.rotation.to_radians();
+        let a = (-fp.rotation).to_radians();
         let (cos_a, sin_a) = (a.cos(), a.sin());
         for pad in &fp.pads {
             let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
@@ -527,7 +528,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // so rotated footprints never get double-rotated or inflated
             // into world-space AABB monoliths; then transform the local
             // centroid into world space once.
-            let rot_rad = fp.rotation.to_radians();
+            let rot_rad = (-fp.rotation).to_radians();
             let (cos_r, sin_r) = (rot_rad.cos(), rot_rad.sin());
             let (body_w, body_h, cx_w, cy_w) = if !fp.pads.is_empty() {
                 let mut min_x = f64::MAX;
@@ -567,7 +568,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // >= 1), preventing board-covering red collision monoliths even
             // when a library body is attached (Track 3).
             if !fp.pads.is_empty() {
-                let a = fp.rotation.to_radians();
+                let a = (-fp.rotation).to_radians();
                 let (cos_a, sin_a) = (a.cos(), a.sin());
                 let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
                     (f64::MAX, f64::MAX, f64::MIN, f64::MIN);

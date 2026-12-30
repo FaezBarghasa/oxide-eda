@@ -375,7 +375,12 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
         } else {
             eye
         };
-        CameraUniform::perspective(viewport, lifted, centre, 40.0f32.to_radians())
+        CameraUniform::perspective(
+            viewport,
+            oxide_gfx::glam::vec3(lifted.x, lifted.y, lifted.z),
+            oxide_gfx::glam::vec3(centre.x, centre.y, centre.z),
+            40.0f32.to_radians(),
+        )
     } else {
         // Exact ortho: project the board's bounding-box corners into
         // view space and frame whatever they cover (+5% margin).

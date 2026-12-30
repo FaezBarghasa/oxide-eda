@@ -148,7 +148,7 @@ fn body_3d_centroid_matches_rotated_pads_midpoint() {
         assert!(!top_pts.is_empty(), "body top face must exist");
         let cx = top_pts.iter().map(|p| p[0]).sum::<f32>() / top_pts.len() as f32;
         let cy = top_pts.iter().map(|p| p[1]).sum::<f32>() / top_pts.len() as f32;
-        let a = rot_deg.to_radians();
+        let a = (-rot_deg).to_radians();
         let exp_x = (10.0 - 4.0 * a.sin()) as f32;
         let exp_y = (20.0 + 4.0 * a.cos()) as f32;
         assert!(

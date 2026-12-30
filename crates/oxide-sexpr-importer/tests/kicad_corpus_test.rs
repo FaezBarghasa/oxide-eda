@@ -204,3 +204,39 @@ fn parses_corpus_stickhub_and_royalblue54l_outlines() {
         );
     }
 }
+
+#[test]
+fn royalblue54l_header_pads_stay_inside_board_outline() {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/corpus/downloads/03_smd_4layer_mcu_rf/royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb");
+    let Ok(src) = std::fs::read_to_string(&p) else {
+        eprintln!("corpus absent at {} — skipping", p.display());
+        return;
+    };
+    let board = parse_sexpr_pcb(&src).expect("parse RoyalBlue54L-Feather.kicad_pcb");
+    let min_x = board.outline.iter().map(|pt| pt.x).fold(f64::MAX, f64::min);
+    let max_x = board.outline.iter().map(|pt| pt.x).fold(f64::MIN, f64::max);
+    let min_y = board.outline.iter().map(|pt| pt.y).fold(f64::MAX, f64::min);
+    let max_y = board.outline.iter().map(|pt| pt.y).fold(f64::MIN, f64::max);
+
+    let mut checked = 0usize;
+    for fp in &board.footprints {
+        if !fp.footprint_id.contains("PinHeader") {
+            continue;
+        }
+        let a = (-fp.rotation).to_radians();
+        let (cos_a, sin_a) = (a.cos(), a.sin());
+        for pad in &fp.pads {
+            let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
+            let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
+            assert!(
+                wx >= min_x - 0.5 && wx <= max_x + 0.5 && wy >= min_y - 0.5 && wy <= max_y + 0.5,
+                "pad of {} (rot={}) at ({wx:.2}, {wy:.2}) falls outside outline [{min_x:.2}..{max_x:.2}] x [{min_y:.2}..{max_y:.2}]",
+                fp.reference,
+                fp.rotation
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 28, "expected both Feather headers (>=28 pads), checked {checked}");
+}
