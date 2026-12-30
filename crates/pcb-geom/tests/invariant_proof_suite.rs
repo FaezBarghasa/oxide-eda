@@ -15,7 +15,7 @@ use pcb_geom::kernel_k5::{
 };
 use pcb_geom::ocs_ops::{
     BulgeVertex, CopperFillRule, RingMm, clip_copper_with_rule, intersect_copper_with_rule,
-    normalize_ring_winding, offset_bulge_ring_mm, ring_area_mm2, union_copper_with_rule,
+    normalize_ring_winding, offset_bulge_ring_mm, union_copper_with_rule,
 };
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> RingMm {
@@ -23,7 +23,19 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> RingMm {
 }
 
 fn total_area(rings: &[RingMm]) -> f64 {
-    rings.iter().map(|r| ring_area_mm2(r)).sum()
+    rings
+        .iter()
+        .map(|r| {
+            let mut s = 0.0;
+            for i in 0..r.len() {
+                let a = r[i];
+                let b = r[(i + 1) % r.len()];
+                s += a[0] * b[1] - b[0] * a[1];
+            }
+            0.5 * s
+        })
+        .sum::<f64>()
+        .abs()
 }
 
 fn sym_diff_area(a: &[RingMm], b: &[RingMm]) -> f64 {
@@ -108,16 +120,15 @@ fn i3_boolean_and_offset_algebra_laws() {
     assert!(sym_diff_area(&lhs, &rhs) < 1e-4);
 
     // Offset round-trip on circular bulge ring: offset(-d) ∘ offset(+d) ≈ id
-    // Two semicircular arcs (`bulge = 1.0`) forming a circle of radius 10 mm centered at (0, 0).
+    // Two semicircular arcs (`bulge = 1.0`) forming a closed circle of radius 10 mm centered at (0, 0).
     let circle_bulge = vec![
         BulgeVertex { pos: [10.0, 0.0], bulge: 1.0 },
         BulgeVertex { pos: [-10.0, 0.0], bulge: 1.0 },
-        BulgeVertex { pos: [10.0, 0.0], bulge: 0.0 },
     ];
     let grow = offset_bulge_ring_mm(&circle_bulge, 2.0, [20.0, 0.0]);
-    assert!(!grow.value.is_empty());
+    assert!(!grow.value.is_empty(), "grow must return offset circle");
     let back = offset_bulge_ring_mm(&grow.value[0], 2.0, [0.0, 0.0]);
-    assert!(!back.value.is_empty());
+    assert!(!back.value.is_empty(), "back must return round-tripped circle");
     // Every vertex on the round-tripped circle lies at radius 10.0 ± 1e-4 mm.
     let max_r_err = back.value[0]
         .iter()

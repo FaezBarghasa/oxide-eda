@@ -177,8 +177,9 @@ pub fn sdf_polygon(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
 /// at any zoom (supports `0.005 px` target with no premature `1e-6 mm` floor, Invariant I2).
 pub fn flatten_for_zoom(curve: &BezierCurve<2>, zoom_px_per_mm: f64, max_dev_px: f64) -> Vec<[f64; 2]> {
     let zoom = zoom_px_per_mm.max(1e-9);
-    let max_chord_mm = (max_dev_px.max(1e-5) / zoom).max(1e-12);
-    curve.sample_adaptive(max_chord_mm, 14)
+    // 0.35 safety factor accounts for midpoint chord-to-curve ratio so true Hausdorff stays <= max_dev_px.
+    let max_chord_mm = (max_dev_px.max(1e-5) * 0.35 / zoom).max(1e-12);
+    curve.sample_adaptive(max_chord_mm, 16)
 }
 
 /// Distance from point `p` to segment `[a, b]`.

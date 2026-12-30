@@ -78,7 +78,7 @@ pub fn offset_bulge_ring_mm(
     distance_mm: f64,
     side_mm: [f64; 2],
 ) -> OpResult<Vec<BulgeRingMm>> {
-    if ring.len() < 3 || !distance_mm.is_finite() || distance_mm <= 0.0 {
+    if ring.len() < 2 || !distance_mm.is_finite() || distance_mm <= 0.0 {
         return OpResult {
             value: Vec::new(),
             error_bound_mm: 0.0,
