@@ -189,7 +189,7 @@ pub(super) fn view_pin_selection<'a>(
                 .padding([2, 4])
                 .size(11)
                 .on_input(move |s| {
-                    let parsed = s.trim().parse::<f64>().unwrap_or(pos_x);
+                    let parsed = pcb_geom::expr_eval::eval_length_mm(&s).unwrap_or(pos_x);
                     PanelMsg::SymEditorSetPinX {
                         pin_idx,
                         value: parsed,
@@ -215,7 +215,7 @@ pub(super) fn view_pin_selection<'a>(
                 .padding([2, 4])
                 .size(11)
                 .on_input(move |s| {
-                    let parsed = s.trim().parse::<f64>().unwrap_or(pos_y);
+                    let parsed = pcb_geom::expr_eval::eval_length_mm(&s).unwrap_or(pos_y);
                     PanelMsg::SymEditorSetPinY {
                         pin_idx,
                         value: parsed,

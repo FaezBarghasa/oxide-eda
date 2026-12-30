@@ -45,11 +45,7 @@ fn add_constraint_for_selection(
 
     let primary = editor.state.selected_sketch;
     let secondary = editor.state.selected_sketch_secondary;
-    let dim_target = editor
-        .state
-        .dimension_input
-        .trim()
-        .parse::<f64>()
+    let dim_target = pcb_geom::expr_eval::eval_length_mm(&editor.state.dimension_input)
         .ok()
         .map(DimTarget::Literal);
 
