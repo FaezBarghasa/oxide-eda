@@ -45,10 +45,9 @@ pub struct PcbSlabPipeline {
     index_count: u32,
     light_buffer: wgpu::Buffer,
     stackup_buffer: wgpu::Buffer,
-    rig_bind_group: wgpu::BindGroup,
-    atlas_layout: wgpu::BindGroupLayout,
+    group1_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
-    atlas_bind_group: Option<wgpu::BindGroup>,
+    group1_bind_group: Option<wgpu::BindGroup>,
 }
 
 impl PcbSlabPipeline {
@@ -62,8 +61,20 @@ impl PcbSlabPipeline {
             source: wgpu::ShaderSource::Wgsl(shader::PCB_SLAB_WGSL.into()),
         });
 
-        let rig_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("oxide_gfx_pcb_slab_rig_layout"),
+        let tex_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                multisampled: false,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            },
+            count: None,
+        };
+        // Keep the entire pipeline within 2 bind groups so GL/GLES/WebGL
+        // adapters (`max_bind_groups = 2`) never panic on shader creation.
+        let group1_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("oxide_gfx_pcb_slab_group1_layout"),
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
@@ -89,28 +100,12 @@ impl PcbSlabPipeline {
                     },
                     count: None,
                 },
-            ],
-        });
-
-        let tex_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                multisampled: false,
-                view_dimension: wgpu::TextureViewDimension::D2,
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            },
-            count: None,
-        };
-        let atlas_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("oxide_gfx_pcb_slab_atlas_layout"),
-            entries: &[
-                tex_entry(0),
-                tex_entry(1),
                 tex_entry(2),
                 tex_entry(3),
+                tex_entry(4),
+                tex_entry(5),
                 wgpu::BindGroupLayoutEntry {
-                    binding: 4,
+                    binding: 6,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
@@ -120,7 +115,7 @@ impl PcbSlabPipeline {
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("oxide_gfx_pcb_slab_pipeline_layout"),
-            bind_group_layouts: &[camera_bind_group_layout, &rig_layout, &atlas_layout],
+            bind_group_layouts: &[camera_bind_group_layout, &group1_layout],
             push_constant_ranges: &[],
         });
 
@@ -180,20 +175,6 @@ impl PcbSlabPipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let rig_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("oxide_gfx_pcb_slab_rig_bg"),
-            layout: &rig_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: light_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: stackup_buffer.as_entire_binding(),
-                },
-            ],
-        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("oxide_gfx_pcb_slab_sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -228,10 +209,9 @@ impl PcbSlabPipeline {
             index_count: 0,
             light_buffer,
             stackup_buffer,
-            rig_bind_group,
-            atlas_layout,
+            group1_layout,
             sampler,
-            atlas_bind_group: None,
+            group1_bind_group: None,
         }
     }
 
@@ -325,28 +305,36 @@ impl PcbSlabPipeline {
         let v_ba = mk_tex("pcb_bot_albedo", bot_albedo);
         let v_bm = mk_tex("pcb_bot_mr", bot_mr);
 
-        self.atlas_bind_group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("oxide_gfx_pcb_slab_atlas_bg"),
-            layout: &self.atlas_layout,
+        self.group1_bind_group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("oxide_gfx_pcb_slab_group1_bg"),
+            layout: &self.group1_layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&v_ta),
+                    resource: self.light_buffer.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&v_tm),
+                    resource: self.stackup_buffer.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&v_ba),
+                    resource: wgpu::BindingResource::TextureView(&v_ta),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&v_bm),
+                    resource: wgpu::BindingResource::TextureView(&v_tm),
                 },
                 wgpu::BindGroupEntry {
                     binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&v_ba),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&v_bm),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
             ],
@@ -368,7 +356,7 @@ impl PcbSlabPipeline {
         pass: &mut wgpu::RenderPass<'a>,
         camera_bind_group: &'a wgpu::BindGroup,
     ) {
-        let Some(atlas_bg) = &self.atlas_bind_group else {
+        let Some(group1_bg) = &self.group1_bind_group else {
             return;
         };
         if self.index_count == 0 {
@@ -376,8 +364,7 @@ impl PcbSlabPipeline {
         }
         pass.set_pipeline(&self.render_pipeline);
         pass.set_bind_group(0, camera_bind_group, &[]);
-        pass.set_bind_group(1, &self.rig_bind_group, &[]);
-        pass.set_bind_group(2, atlas_bg, &[]);
+        pass.set_bind_group(1, group1_bg, &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.index_count, 0, 0..1);

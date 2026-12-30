@@ -52,10 +52,9 @@ impl Oxide {
         }
     }
 
-    /// Create a brand-new `.snxprj` at `path` plus a blank companion
-    /// `<stem>.oxsch` in the same directory, then load the project and
-    /// open the schematic as a tab. The `.snxprj` is written empty —
-    /// `parse_project` is directory-driven and ignores file content.
+    /// Create a brand-new `.oxprj` (or legacy `.snxprj`) at `path` plus a
+    /// blank companion `<stem>.oxsch` in the same directory, then load the
+    /// project and open the schematic as a tab.
     ///
     /// F1: the companion schematic is seeded in AEDA v2.0 (`.oxsch`),
     /// the canonical source of truth — `.snxsch` stays read-only legacy.
@@ -63,14 +62,14 @@ impl Oxide {
         &mut self,
         project_path: &std::path::Path,
     ) -> Result<iced::Task<Message>> {
-        if project_path
+        let ext_ok = project_path
             .extension()
             .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("snxprj"))
-            != Some(true)
-        {
+            .map(|e| e.eq_ignore_ascii_case("oxprj") || e.eq_ignore_ascii_case("snxprj"))
+            == Some(true);
+        if !ext_ok {
             anyhow::bail!(
-                "new project path must end in .snxprj (got {})",
+                "new project path must end in .oxprj (got {})",
                 project_path.display()
             );
         }
@@ -170,50 +169,77 @@ impl Oxide {
                     .unwrap_or("Project")
                     .to_string();
                 let dir = path.parent().unwrap_or(std::path::Path::new("."));
+                let parsed_proj = std::fs::read_to_string(&path)
+                    .ok()
+                    .and_then(|json| oxide_sexpr_importer::parse_sexpr_project(&json).ok());
                 let sch_name = format!("{stem}.kicad_sch");
                 let pcb_name = format!("{stem}.kicad_pcb");
                 let sch_path = dir.join(&sch_name);
                 let pcb_path = dir.join(&pcb_name);
                 let mut tasks = Vec::new();
                 let mut sheets = Vec::new();
-                if sch_path.exists() {
+                let mut seen = std::collections::HashSet::new();
+
+                let push_sheet = |rel_name: String,
+                                  full_path: std::path::PathBuf,
+                                  sheets: &mut Vec<oxide_types::project::SheetEntry>| {
+                    let (symbols_count, wires_count, labels_count) =
+                        std::fs::read_to_string(&full_path)
+                            .ok()
+                            .and_then(|s| oxide_sexpr_importer::parse_sexpr_schematic(&s).ok())
+                            .map(|sh| (sh.symbols.len(), sh.wires.len(), sh.labels.len()))
+                            .unwrap_or((0, 0, 0));
                     sheets.push(oxide_types::project::SheetEntry {
-                        name: sch_name.clone(),
-                        filename: sch_name.clone(),
-                        symbols_count: 0,
-                        wires_count: 0,
-                        labels_count: 0,
+                        name: rel_name.clone(),
+                        filename: rel_name,
+                        symbols_count,
+                        wires_count,
+                        labels_count,
                     });
+                };
+
+                if sch_path.exists() {
+                    seen.insert(sch_name.to_ascii_lowercase());
+                    push_sheet(sch_name.clone(), sch_path.clone(), &mut sheets);
                     tasks.push(self.open_schematic_file(sch_path.clone())?);
                 }
-                // Discover sibling KiCad hierarchical subsheets (e.g. `References.kicad_sch`).
-                if let Ok(entries) = std::fs::read_dir(dir) {
-                    let mut extra: Vec<String> = entries
-                        .flatten()
-                        .filter_map(|e| {
-                            let p = e.path();
-                            let name = p.file_name()?.to_str()?.to_string();
-                            if p.is_file()
-                                && name.to_ascii_lowercase().ends_with(".kicad_sch")
-                                && !name.eq_ignore_ascii_case(&sch_name)
-                            {
-                                Some(name)
-                            } else {
-                                None
+
+                // Recursively discover nested KiCad hierarchical subsheets
+                // (e.g. `sch/Connectors.kicad_sch`, `sch/nRF54L15.kicad_sch`).
+                let mut stack = vec![dir.to_path_buf()];
+                let mut extra: Vec<(String, std::path::PathBuf)> = Vec::new();
+                while let Some(cur) = stack.pop() {
+                    let Ok(entries) = std::fs::read_dir(&cur) else {
+                        continue;
+                    };
+                    for e in entries.flatten() {
+                        let p = e.path();
+                        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+                            continue;
+                        };
+                        if p.is_dir() {
+                            if !name.starts_with('.') {
+                                stack.push(p);
                             }
-                        })
-                        .collect();
-                    extra.sort();
-                    for sub in extra {
-                        sheets.push(oxide_types::project::SheetEntry {
-                            name: sub.clone(),
-                            filename: sub,
-                            symbols_count: 0,
-                            wires_count: 0,
-                            labels_count: 0,
-                        });
+                            continue;
+                        }
+                        if name.to_ascii_lowercase().ends_with(".kicad_sch") {
+                            let rel = p
+                                .strip_prefix(dir)
+                                .unwrap_or(&p)
+                                .to_string_lossy()
+                                .replace('\\', "/");
+                            if seen.insert(rel.to_ascii_lowercase()) {
+                                extra.push((rel, p));
+                            }
+                        }
                     }
                 }
+                extra.sort_by(|a, b| a.0.cmp(&b.0));
+                for (rel, full) in extra {
+                    push_sheet(rel, full, &mut sheets);
+                }
+
                 if pcb_path.exists() {
                     tasks.push(self.open_pcb_file(pcb_path.clone())?);
                 }
@@ -223,15 +249,41 @@ impl Oxide {
                         path.display()
                     );
                 }
+
+                // Parse project-local KiCad library tables (`fp-lib-table`, `sym-lib-table`).
+                let mut libraries = Vec::new();
+                for table_name in ["fp-lib-table", "sym-lib-table"] {
+                    let table_path = dir.join(table_name);
+                    if let Ok(text) = std::fs::read_to_string(&table_path)
+                        && let Ok(entries) = oxide_sexpr_importer::parse_lib_table(&text)
+                    {
+                        for entry in entries {
+                            let resolved = entry
+                                .uri
+                                .replace("${KIPRJMOD}/", "")
+                                .replace("${KIPRJMOD}", "");
+                            libraries.push(oxide_types::project::LibraryEntry {
+                                path: PathBuf::from(resolved),
+                                kind: oxide_types::project::LibraryEntryKind::ProjectLocal,
+                                library_id: None,
+                            });
+                        }
+                    }
+                }
+
                 let project_data = oxide_types::project::ProjectData {
-                    name: stem,
+                    name: parsed_proj
+                        .as_ref()
+                        .map(|p| p.title.clone())
+                        .filter(|t| !t.is_empty() && t != "Imported Project")
+                        .unwrap_or(stem),
                     dir: dir.to_string_lossy().to_string(),
                     schematic_root: sch_path.exists().then_some(sch_name),
                     pcb_file: pcb_path.exists().then_some(pcb_name),
                     sheets,
                     variant_definitions: Vec::new(),
                     active_variant: None,
-                    libraries: Vec::new(),
+                    libraries,
                     dependencies: Vec::new(),
                     enable_git: false,
                 };
@@ -253,7 +305,11 @@ impl Oxide {
             // it leaves every library recorded as pending and never
             // spawned, so the project opens with no libraries mounted and
             // nothing logs a failure.
-            ext if ext.ends_with("_pro") || ext == "snxprj" || ext == "standard_pro" => {
+            ext if ext.ends_with("_pro")
+                || ext == "oxprj"
+                || ext == "snxprj"
+                || ext == "standard_pro" =>
+            {
                 self.open_project_file(path)?
             }
             ext if ext.ends_with("_sch") || ext == "snxsch" || ext == "standard_sch" => {

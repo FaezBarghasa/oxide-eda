@@ -21,7 +21,20 @@ use render_cli::RenderArgs;
 use std::path::{Path, PathBuf};
 
 fn load_board(path: &Path) -> Result<PcbBoard, Box<dyn std::error::Error>> {
-    // Phase F niche: mmap + zero-copy slicing for `.snx*` payloads —
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ext == "kicad_pcb" || ext.ends_with("_pcb") {
+        let content = std::fs::read_to_string(path)?;
+        return Ok(oxide_sexpr_importer::parse_sexpr_pcb(&content)?);
+    }
+    if ext == "pcbdoc" {
+        let bytes = std::fs::read(path)?;
+        return Ok(oxide_altium_importer::import_pcbdoc_bytes(&bytes)?);
+    }
+    // Phase F niche: mmap + zero-copy slicing for `.snx*` / `.oxpcb` payloads —
     // the parser reads the mapped page-cache slice directly (no
     // `read()` staging copy). Falls back to `read_to_string` when the
     // map fails (empty file, exotic filesystem).
@@ -81,6 +94,14 @@ fn load_schematic(
         "docsch" => {
             let doc = oxide_doc::read_doc(path)?;
             return Ok(oxide_engine::doc_io::doc_to_sheet(&doc));
+        }
+        "kicad_sch" => {
+            let content = std::fs::read_to_string(path)?;
+            return Ok(oxide_sexpr_importer::parse_sexpr_schematic(&content)?);
+        }
+        _ if ext.ends_with("_sch") => {
+            let content = std::fs::read_to_string(path)?;
+            return Ok(oxide_sexpr_importer::parse_sexpr_schematic(&content)?);
         }
         _ => {}
     }

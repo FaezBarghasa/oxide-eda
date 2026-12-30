@@ -675,10 +675,5 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
 }
 
 fn load_render_board(path: &PathBuf) -> Result<PcbBoard, String> {
-    let content =
-        std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    if let Ok(snx) = oxide_types::format::SnxPcb::parse(&content) {
-        return Ok(snx.board);
-    }
-    serde_json::from_str(&content).map_err(|e| format!("parse {}: {e}", path.display()))
+    crate::load_board(path).map_err(|e| format!("load {}: {e}", path.display()))
 }

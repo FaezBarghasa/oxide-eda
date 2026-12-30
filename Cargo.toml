@@ -38,14 +38,14 @@ members = [
     "crates/oxide-gerber-import",
     "crates/oxide-legacy-import",
     "crates/oxide-a11y",
-    "vendor/sculta-core",
-    "vendor/sculta-lang",
-    "vendor/sculta-cad",
-    "vendor/sculta-print",
-    "vendor/sculta-sheet",
-    "vendor/sculta-fem",
-    "vendor/ocs_constraints",
-    "vendor/ocs_geom",
+    "crates/sculta-core",
+    "crates/sculta-lang",
+    "crates/sculta-cad",
+    "crates/sculta-print",
+    "crates/sculta-sheet",
+    "crates/sculta-fem",
+    "crates/ocs_constraints",
+    "crates/ocs_geom",
     "xtask",
 ]
 # A bare `cargo build` / `cargo test` at the root only builds the daily-
@@ -97,15 +97,16 @@ license = "Apache-2.0"
 repository = "https://github.com/FaezBarghasa/oxide-eda"
 
 [workspace.dependencies]
-# Vendored pure-Rust CAD/3D/CSG/STEP/DFM/FEM/constraint crates (zero wgpu/iced conflicts)
-sculta-core = { path = "vendor/sculta-core" }
-sculta-lang = { path = "vendor/sculta-lang" }
-sculta-cad = { path = "vendor/sculta-cad" }
-sculta-print = { path = "vendor/sculta-print" }
-sculta-sheet = { path = "vendor/sculta-sheet" }
-sculta-fem = { path = "vendor/sculta-fem" }
-ocs_constraints = { path = "vendor/ocs_constraints" }
-ocs_geom = { path = "vendor/ocs_geom" }
+# Integrated pure-Rust CAD/3D/CSG/STEP/DFM/FEM/constraint crates (zero wgpu/iced conflicts)
+sculta-core = { path = "crates/sculta-core" }
+sculta-lang = { path = "crates/sculta-lang" }
+sculta-cad = { path = "crates/sculta-cad" }
+sculta-print = { path = "crates/sculta-print" }
+sculta-sheet = { path = "crates/sculta-sheet" }
+sculta-fem = { path = "crates/sculta-fem" }
+ocs_constraints = { path = "crates/ocs_constraints" }
+ocs_geom = { path = "crates/ocs_geom" }
+smallvec = "2.0.0"
 
 # UI framework
 iced = { version = "0.14", features = [

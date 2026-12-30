@@ -9,7 +9,7 @@ use iced::{Background, Border, Color, Theme};
 use oxide_types::theme::ThemeTokens;
 
 // ─── Measured Design DNA Palette (AD24–AD26 Reference) ────────
-// Pixel-sampled from ./refernces/refrence-pics/ (AD24_10, AD25_4, AD26_4, AD26_9).
+// Pixel-sampled from ./reference/reference-pics/ (AD24_10, AD25_4, AD26_4, AD26_9).
 pub mod dna {
     use iced::Color;
 

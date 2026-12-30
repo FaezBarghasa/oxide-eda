@@ -1374,41 +1374,6 @@ impl canvas::Program<Message> for PcbCanvas {
                 return vec![frame3d.into_geometry()];
             }
 
-            let badge_pos = iced::Point::new(20.0, 20.0);
-            let badge_size = iced::Size::new(420.0, 68.0);
-            frame3d.fill_rectangle(
-                badge_pos,
-                badge_size,
-                Color::from_rgba(0.06, 0.08, 0.12, 0.94),
-            );
-            frame3d.stroke(
-                &canvas::Path::rectangle(badge_pos, badge_size),
-                canvas::Stroke::default()
-                    .with_width(1.0)
-                    .with_color(Color::from_rgba(0.0, 0.85, 1.0, 0.8)),
-            );
-            frame3d.fill_text(canvas::Text {
-                content: "3D Layout View".to_string(),
-                position: iced::Point::new(badge_pos.x + 12.0, badge_pos.y + 10.0),
-                color: Color::from_rgb(0.0, 0.9, 1.0),
-                size: 13.0.into(),
-                ..Default::default()
-            });
-            frame3d.fill_text(canvas::Text {
-                content: "Hotkeys: '2' for 2D Layout Mode | '3' for 3D Viewport".to_string(),
-                position: iced::Point::new(badge_pos.x + 12.0, badge_pos.y + 28.0),
-                color: Color::from_rgb(0.9, 0.9, 0.9),
-                size: 11.0.into(),
-                ..Default::default()
-            });
-            frame3d.fill_text(canvas::Text {
-                content: "Orbit: Drag with Middle/Right Mouse | Zoom: Mouse Wheel".to_string(),
-                position: iced::Point::new(badge_pos.x + 12.0, badge_pos.y + 46.0),
-                color: Color::from_rgba(0.7, 0.7, 0.7, 0.9),
-                size: 10.0.into(),
-                ..Default::default()
-            });
-
             let center_screen = iced::Point::new(bounds.width * 0.5, bounds.height * 0.5);
             let yaw = if state.camera_3d_yaw == 0.0 {
                 std::f32::consts::FRAC_PI_4

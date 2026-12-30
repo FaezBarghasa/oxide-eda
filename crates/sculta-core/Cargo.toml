@@ -1,0 +1,19 @@
+[package]
+name = "sculta-core"
+version = "0.6.0"
+edition = "2024"
+rust-version.workspace = true
+license = "MIT"
+repository = "https://github.com/wrong-nebula/sculta"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+smallvec = { workspace = true, features = ["serde"] }
+
+[features]
+jpeg = ["dep:cc"]
+
+[build-dependencies]
+cc = { version = "1", optional = true }

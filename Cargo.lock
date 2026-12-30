@@ -354,7 +354,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -513,7 +512,7 @@ version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -524,7 +523,7 @@ checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4061,7 +4060,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -9134,6 +9133,7 @@ dependencies = [
  "oxide-physics",
  "oxide-renderer",
  "oxide-rules",
+ "oxide-sexpr-importer",
  "oxide-sim",
  "oxide-types",
  "pcb-geom",
@@ -9181,6 +9181,13 @@ dependencies = [
 [[package]]
 name = "oxide-doc"
 version = "1.5.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "oxide-types",
+ "serde",
+ "thiserror 2.0.24",
+]
 
 [[package]]
 name = "oxide-engine"
@@ -9253,6 +9260,11 @@ dependencies = [
 [[package]]
 name = "oxide-legacy-import"
 version = "1.5.0"
+dependencies = [
+ "oxide-types",
+ "thiserror 2.0.24",
+ "uuid",
+]
 
 [[package]]
 name = "oxide-library"
@@ -9941,7 +9953,7 @@ dependencies = [
  "combine",
  "downcast-rs 2.0.2",
  "dyn-clone",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
  "hi_sparse_bitset 0.10.1",
  "indexmap",
  "inventory",
@@ -11440,7 +11452,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -11690,7 +11702,7 @@ dependencies = [
 
 [[package]]
 name = "sculta-lang"
-version = "0.6.0"
+version = "1.5.0"
 dependencies = [
  "sculta-core",
  "serde_json",
@@ -12334,9 +12346,9 @@ dependencies = [
 
 [[package]]
 name = "static_aabb2d_index"
-version = "2.0.0"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1204bd3057a2225dc60d157bd921aaeaa4d318527bd32af4678cad39e5279849"
+checksum = "7a753368e4dd146a347d0ea692f0f8a37df18df7eee5659d36dd75eb287c6454"
 dependencies = [
  "num-traits",
 ]
@@ -13480,7 +13492,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.7",
  "windows-sys 0.61.2",
@@ -14120,7 +14132,7 @@ dependencies = [
  "nom-language",
  "num-integer",
  "num-traits",
- "parking_lot 0.12.5",
+ "parking_lot 0.13.0",
  "smallvec 1.16.7",
  "string-interner",
 ]
@@ -14531,7 +14543,7 @@ version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 dependencies = [
- "rand 0.9.5",
+ "rand 0.10.5",
 ]
 
 [[package]]
@@ -14974,7 +14986,7 @@ dependencies = [
  "cc",
  "libc",
  "same-file",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

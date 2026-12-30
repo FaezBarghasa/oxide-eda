@@ -628,7 +628,7 @@ pub fn view_library_row_properties<'a>(
             column![
                 text("Pricing").size(11).color(muted),
                 Space::new().height(4),
-                text("Not refreshed yet — right-click the row → Refresh Pricing.")
+                text("Not refreshed yet — right-click the row and choose Refresh Pricing.")
                     .size(10)
                     .color(muted),
             ]

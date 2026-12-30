@@ -38,16 +38,15 @@ struct Stackup25dUniform {
 var<uniform> rig: LightRig;
 @group(1) @binding(1)
 var<uniform> stackup: Stackup25dUniform;
-
-@group(2) @binding(0)
+@group(1) @binding(2)
 var top_albedo: texture_2d<f32>;
-@group(2) @binding(1)
+@group(1) @binding(3)
 var top_mr: texture_2d<f32>;
-@group(2) @binding(2)
+@group(1) @binding(4)
 var bot_albedo: texture_2d<f32>;
-@group(2) @binding(3)
+@group(1) @binding(5)
 var bot_mr: texture_2d<f32>;
-@group(2) @binding(4)
+@group(1) @binding(6)
 var atlas_sampler: sampler;
 
 struct SlabVertex {

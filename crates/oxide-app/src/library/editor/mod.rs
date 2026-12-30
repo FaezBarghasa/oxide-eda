@@ -201,7 +201,7 @@ fn view_footer<'a>(
     };
 
     let dirty_marker: Element<'_, LibraryMessage> = if state.dirty {
-        text("• unsaved").size(11).color(muted).into()
+        text("unsaved").size(11).color(muted).into()
     } else {
         Space::new().width(0).into()
     };
