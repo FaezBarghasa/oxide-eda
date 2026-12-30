@@ -29,6 +29,10 @@ pub enum CornerMode {
     SmoothG1,
     /// Native G2 (curvature-continuous, degree-5 quintic Hermite Bézier) corner routing.
     SmoothG2,
+    /// Native G3 (curvature-rate-continuous, degree-7 septic Hermite Bézier) corner routing.
+    SmoothG3,
+    /// Native G4 (curvature-acceleration-continuous, degree-9 nonic Hermite Bézier) corner routing.
+    SmoothG4,
 }
 
 impl CornerMode {
@@ -41,7 +45,9 @@ impl CornerMode {
             Self::NinetyDeg => Self::AnyAngle,
             Self::AnyAngle => Self::SmoothG1,
             Self::SmoothG1 => Self::SmoothG2,
-            Self::SmoothG2 => Self::FortyFiveDeg,
+            Self::SmoothG2 => Self::SmoothG3,
+            Self::SmoothG3 => Self::SmoothG4,
+            Self::SmoothG4 => Self::FortyFiveDeg,
         }
     }
 
@@ -49,12 +55,14 @@ impl CornerMode {
     #[must_use]
     pub fn cycle_backward(self) -> Self {
         match self {
-            Self::FortyFiveDeg => Self::SmoothG2,
+            Self::FortyFiveDeg => Self::SmoothG4,
             Self::FortyFiveArc => Self::FortyFiveDeg,
             Self::NinetyDeg => Self::FortyFiveArc,
             Self::AnyAngle => Self::NinetyDeg,
             Self::SmoothG1 => Self::AnyAngle,
             Self::SmoothG2 => Self::SmoothG1,
+            Self::SmoothG3 => Self::SmoothG2,
+            Self::SmoothG4 => Self::SmoothG3,
         }
     }
 
@@ -67,6 +75,8 @@ impl CornerMode {
             Self::AnyAngle => "Any Angle",
             Self::SmoothG1 => "G1 Tangent",
             Self::SmoothG2 => "G2 Curvature",
+            Self::SmoothG3 => "G3 Curvature Rate",
+            Self::SmoothG4 => "G4 Curvature Accel",
         }
     }
 }
@@ -266,6 +276,24 @@ pub fn generate_corner_waypoints(
             );
             smooth_waypoints_with_continuity(&base, ContinuityOrder::G2)
         }
+        CornerMode::SmoothG3 => {
+            let base = generate_corner_waypoints(
+                start,
+                target,
+                CornerMode::FortyFiveDeg,
+                horizontal_first,
+            );
+            smooth_waypoints_with_continuity(&base, ContinuityOrder::G3)
+        }
+        CornerMode::SmoothG4 => {
+            let base = generate_corner_waypoints(
+                start,
+                target,
+                CornerMode::FortyFiveDeg,
+                horizontal_first,
+            );
+            smooth_waypoints_with_continuity(&base, ContinuityOrder::G4)
+        }
     }
 }
 
@@ -299,6 +327,27 @@ mod tests {
         );
         assert_eq!(
             mode.cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward(),
+            CornerMode::SmoothG3
+        );
+        assert_eq!(
+            mode.cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
+                .cycle_forward(),
+            CornerMode::SmoothG4
+        );
+        assert_eq!(
+            mode.cycle_forward()
+                .cycle_forward()
+                .cycle_forward()
                 .cycle_forward()
                 .cycle_forward()
                 .cycle_forward()
