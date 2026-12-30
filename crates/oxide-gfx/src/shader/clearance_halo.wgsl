@@ -70,13 +70,17 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: HaloInstance) -> VertexOut {
     return out;
 }
 
+fn analytic_cov(signed_dist_mm: f32, mm_per_px: f32) -> f32 {
+    let aa = max(mm_per_px, 1e-9);
+    return clamp(0.5 - signed_dist_mm / aa, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
     let d = sdf_segment(input.world_pos, input.p0, input.p1) - input.outer_r;
-    let aa = max(fwidth(d), 1e-6);
     let ring = abs(d);
     let stroke = max(camera.mm_per_px * 1.25, 0.002);
-    let alpha = 1.0 - smoothstep(stroke - aa, stroke + aa, ring);
+    let alpha = analytic_cov(ring - stroke, camera.mm_per_px);
     if (alpha <= 0.001) {
         discard;
     }

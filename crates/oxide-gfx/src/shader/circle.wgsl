@@ -101,15 +101,18 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: CircleInstance) -> VertexOut {
     return out;
 }
 
+fn analytic_cov(signed_dist_mm: f32, mm_per_px: f32) -> f32 {
+    let aa = max(mm_per_px, 1e-9);
+    return clamp(0.5 - signed_dist_mm / aa, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
-    let edge_soft = camera.mm_per_px * 0.4;
-
     let ring_dist = sdf_ring(input.world_pos, input.center, input.radius, input.half_stroke);
     let fill_dist = sdf_circle(input.world_pos, input.center, input.radius);
     let use_fill = input.half_stroke < 0.001;
     let d = select(ring_dist, fill_dist, use_fill);
 
-    let alpha = 1.0 - smoothstep(-edge_soft, edge_soft, d);
+    let alpha = analytic_cov(d, camera.mm_per_px);
     return vec4<f32>(input.color.rgb, input.color.a * alpha);
 }

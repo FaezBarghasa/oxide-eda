@@ -47,11 +47,15 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOut {
     return out;
 }
 
+fn analytic_cov(signed_dist_mm: f32, mm_per_px: f32) -> f32 {
+    let aa = max(mm_per_px, 1e-9);
+    return clamp(0.5 - signed_dist_mm / aa, 0.0, 1.0);
+}
+
 fn axis_line_alpha(coord_mm: f32, spacing_mm: f32, half_width_mm: f32) -> f32 {
     let phase = fract(coord_mm / spacing_mm);
     let dist_to_line = min(phase, 1.0 - phase) * spacing_mm;
-    let soft = max(half_width_mm * 0.75, camera.mm_per_px * 0.25);
-    return 1.0 - smoothstep(half_width_mm - soft, half_width_mm + soft, dist_to_line);
+    return analytic_cov(dist_to_line - half_width_mm, camera.mm_per_px);
 }
 
 fn grid_mask(world_mm: vec2<f32>, spacing_mm: f32, half_width_mm: f32) -> f32 {

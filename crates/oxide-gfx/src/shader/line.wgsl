@@ -104,27 +104,32 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: LineInstance) -> VertexOut {
     return out;
 }
 
+fn analytic_cov(signed_dist_mm: f32, mm_per_px: f32) -> f32 {
+    let aa = max(mm_per_px, 1e-9);
+    return clamp(0.5 - signed_dist_mm / aa, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
-    let d = sdf_segment(input.world_pos, input.p0, input.p1) - input.half_width;
-    // Deterministic analytic device-pixel coverage (matches `pcb_geom::analytic_aa::rasterize_sdf_coverage`,
-    // eliminating driver-dependent `fwidth(d)` / `smoothstep` drift — Invariant I2 & I7).
     let aa_mm = max(camera.mm_per_px, 1e-9);
-    var alpha = clamp(0.5 - d / aa_mm, 0.0, 1.0);
+    let d = sdf_segment(input.world_pos, input.p0, input.p1) - input.half_width;
+    // S+ deterministic analytic device-pixel coverage (exact match to CPU `analytic_aa.rs`).
+    var alpha = analytic_cov(d, aa_mm);
 
     if ((input.style & STYLE_DASHED) != 0u) {
-        // Dash/gap length in world mm, derived from `camera.mm_per_px` so the
-        // pattern reads the same physical pixel size at any zoom — matching
-        // the CPU `pcb_canvas::draw_dashed_line` dash=8px / gap=5px constants.
-        let dir = normalize(input.p1 - input.p0);
+        // Analytic anti-aliased dash/gap caps matching CPU dash=8px / gap=5px constants.
+        let seg = input.p1 - input.p0;
+        let seg_len = max(length(seg), 1e-9);
+        let dir = seg / seg_len;
         let along_mm = dot(input.world_pos - input.p0, dir);
-        let dash_mm = 8.0 * camera.mm_per_px;
-        let gap_mm = 5.0 * camera.mm_per_px;
+        let dash_mm = 8.0 * aa_mm;
+        let gap_mm = 5.0 * aa_mm;
         let period_mm = dash_mm + gap_mm;
         let pos_in_period = along_mm - period_mm * floor(along_mm / period_mm);
-        if (pos_in_period > dash_mm) {
-            alpha = 0.0;
-        }
+        let d_dash = max(pos_in_period - dash_mm, -pos_in_period);
+        let d_gap_wrap = period_mm - pos_in_period;
+        let dash_sdf = min(d_dash, -d_gap_wrap);
+        alpha = alpha * analytic_cov(dash_sdf, aa_mm);
     }
 
     return vec4<f32>(input.color.rgb, input.color.a * alpha);

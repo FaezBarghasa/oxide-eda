@@ -127,9 +127,13 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: ArcInstance) -> VertexOut {
     return out;
 }
 
+fn analytic_cov(signed_dist_mm: f32, mm_per_px: f32) -> f32 {
+    let aa = max(mm_per_px, 1e-9);
+    return clamp(0.5 - signed_dist_mm / aa, 0.0, 1.0);
+}
+
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
-    let edge_soft = camera.mm_per_px * 0.4;
     let d = sdf_arc(
         input.world_pos,
         input.center,
@@ -139,6 +143,6 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
         input.half_width,
     );
 
-    let alpha = 1.0 - smoothstep(-edge_soft, edge_soft, d);
+    let alpha = analytic_cov(d, camera.mm_per_px);
     return vec4<f32>(input.color.rgb, input.color.a * alpha);
 }
