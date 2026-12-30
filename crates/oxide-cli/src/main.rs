@@ -1,6 +1,7 @@
 //! Headless CLI binary for Oxide EDA CI/CD and automation.
 
 mod aeda_cli;
+mod mcad_cli;
 mod protocol_cli;
 mod render_cli;
 
@@ -365,16 +366,9 @@ enum Commands {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Format-migrate CLI op (F2; H2H-PLAN H5, KiCad `fp upgrade` /
-    /// `sym upgrade` parity): parse an old `.snx*` payload, report
-    /// its format version, migrate it to the current generation, and
-    /// write the canonical bytes back (in place or `--out`).
-    /// `upgrade` is kept as a visible alias for the original name.
     #[command(visible_alias = "upgrade")]
     Migrate {
-        /// Input file (`.snxsch` or `.snxpcb`).
         file: PathBuf,
-        /// Write the migrated payload here (default: in place).
         #[arg(long)]
         out: Option<PathBuf>,
     },
@@ -398,64 +392,9 @@ enum Commands {
         /// Output `.glb` path.
         out: PathBuf,
     },
-    /// Export an analytic B-Rep STEP solid (`sculta-core::step_brep` via `native_step`).
-    StepExport {
-        /// Substrate width in mm.
-        #[arg(long, default_value_t = 80.0)]
-        width: f64,
-        /// Substrate length in mm.
-        #[arg(long, default_value_t = 50.0)]
-        length: f64,
-        /// Substrate thickness in mm.
-        #[arg(long, default_value_t = 1.6)]
-        thickness: f64,
-        /// Output `.step` path.
-        #[arg(long)]
-        out: PathBuf,
-        /// Drill 4 corner M3 mounting holes via `pcb_geom::native_cad`.
-        #[arg(long)]
-        holes: bool,
-    },
-    /// Inspect an ISO 10303-21 STEP file (`native_step::import_step_native`).
-    StepInspect {
-        /// Input `.step` / `.stp` path.
-        file: PathBuf,
-    },
-    /// Audit a 3D PCB substrate mesh for 3D-print DFM (`native_mcad::audit_mesh_printability`).
-    McadDfm {
-        /// Printer profile ID (e.g. `bambu_p1s`, `prusa_mk4`, `ender3`).
-        #[arg(long, default_value = "bambu_p1s")]
-        printer: String,
-        /// Test substrate width in mm.
-        #[arg(long, default_value_t = 60.0)]
-        width: f64,
-        /// Test substrate length in mm.
-        #[arg(long, default_value_t = 40.0)]
-        length: f64,
-        /// Test substrate thickness in mm.
-        #[arg(long, default_value_t = 1.6)]
-        thickness: f64,
-    },
-    /// Compute RF-shield sheet-metal bend allowance & deduction (`native_mcad`).
-    SheetBend {
-        #[arg(long)]
-        thickness: f64,
-        #[arg(long)]
-        radius: f64,
-        #[arg(long)]
-        angle: f64,
-        #[arg(long, default_value_t = 0.4)]
-        k: f64,
-    },
-    /// Run deterministic headless CPU PBR oracle (`cpu_pbr_oracle::render_ortho_pbr`).
-    PbrOracle {
-        /// Output image width.
-        #[arg(long, default_value_t = 128)]
-        width: usize,
-        /// Output image height.
-        #[arg(long, default_value_t = 128)]
-        height: usize,
-    },
+    /// MCAD / STEP / DFM / sheet-metal / CPU PBR oracle subcommands.
+    #[command(flatten)]
+    Mcad(mcad_cli::McadCommand),
 }
 
 #[tokio::main]
@@ -1410,125 +1349,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 pcb.flex_substacks.len()
             );
         }
-        Commands::StepExport {
-            width,
-            length,
-            thickness,
-            out,
-            holes,
-        } => {
-            let bytes = if holes {
-                let dx = (width * 0.5 - 4.0).max(1.0);
-                let dy = (length * 0.5 - 4.0).max(1.0);
-                let specs = [
-                    pcb_geom::native_cad::MountingHoleSpec {
-                        cx_mm: -dx,
-                        cy_mm: -dy,
-                        radius_mm: 1.6,
-                        segments: 20,
-                    },
-                    pcb_geom::native_cad::MountingHoleSpec {
-                        cx_mm: dx,
-                        cy_mm: -dy,
-                        radius_mm: 1.6,
-                        segments: 20,
-                    },
-                    pcb_geom::native_cad::MountingHoleSpec {
-                        cx_mm: -dx,
-                        cy_mm: dy,
-                        radius_mm: 1.6,
-                        segments: 20,
-                    },
-                    pcb_geom::native_cad::MountingHoleSpec {
-                        cx_mm: dx,
-                        cy_mm: dy,
-                        radius_mm: 1.6,
-                        segments: 20,
-                    },
-                ];
-                let solid = pcb_geom::native_cad::build_pcb_solid_with_holes(
-                    width, length, thickness, &specs,
-                )
-                .map_err(|e| format!("boolean PCB solid failed: {e}"))?;
-                oxide_3d_model_importer::native_step::export_mesh_step(&solid)
-                    .map_err(|e| format!("STEP export failed: {e}"))?
-            } else {
-                oxide_3d_model_importer::native_step::export_pcb_substrate_step(
-                    width, length, thickness,
-                )
-                .map_err(|e| format!("STEP export failed: {e}"))?
-            };
-            oxide_types::atomic_io::atomic_write(&out, &bytes)?;
-            println!(
-                "step_export ok out={} bytes={} holes={holes}",
-                out.display(),
-                bytes.len()
-            );
-        }
-        Commands::StepInspect { file } => {
-            let bytes = std::fs::read(&file)?;
-            let (summary, _scene) =
-                oxide_3d_model_importer::native_step::import_step_native(&bytes)
-                    .map_err(|e| format!("STEP import failed: {e}"))?;
-            let json = serde_json::json!({
-                "schema": summary.schema,
-                "unit": summary.unit,
-                "parts": summary.part_names,
-                "entity_count": summary.entity_count,
-                "is_watertight": summary.is_watertight,
-                "defect_summary": summary.defect_summary,
-            });
-            println!("{}", serde_json::to_string_pretty(&json)?);
-        }
-        Commands::McadDfm {
-            printer,
-            width,
-            length,
-            thickness,
-        } => {
-            let solid =
-                pcb_geom::native_cad::build_pcb_solid_with_holes(width, length, thickness, &[])
-                    .map_err(|e| format!("solid build failed: {e}"))?;
-            let report =
-                oxide_physics::native_mcad::audit_mesh_printability(&solid, &printer)
-                    .map_err(|e| format!("DFM audit failed: {e}"))?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
-        }
-        Commands::SheetBend {
-            thickness,
-            radius,
-            angle,
-            k,
-        } => {
-            let res = oxide_physics::native_mcad::rf_shield_bend_allowance(
-                thickness, radius, angle, k,
-            )
-            .map_err(|e| format!("sheet bend failed: {e}"))?;
-            println!(
-                "bend_allowance_mm={:.6} bend_deduction_mm={:.6} k_factor={:.3}",
-                res.bend_allowance_mm, res.bend_deduction_mm, res.k_factor
-            );
-        }
-        Commands::PbrOracle { width, height } => {
-            use oxide_renderer::pcb3d::cpu_pbr_oracle::{OracleTri, render_ortho_pbr};
-            let tris = [
-                OracleTri {
-                    v: [[0.0, 0.0, 1.6], [80.0, 0.0, 1.6], [80.0, 50.0, 1.6]],
-                    color: [0.10, 0.45, 0.24],
-                },
-                OracleTri {
-                    v: [[0.0, 0.0, 1.6], [80.0, 50.0, 1.6], [0.0, 50.0, 1.6]],
-                    color: [0.10, 0.45, 0.24],
-                },
-            ];
-            let fb = render_ortho_pbr(&tris, width, height, [-5.0, -5.0], [85.0, 55.0], [30, 35, 42]);
-            println!(
-                "pbr_oracle width={} height={} fnv1a=0x{:016x}",
-                fb.width,
-                fb.height,
-                fb.checksum_fnv1a()
-            );
-        }
+        Commands::Mcad(cmd) => mcad_cli::run_mcad_command(cmd)?,
     }
 
     Ok(())

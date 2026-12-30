@@ -4,16 +4,14 @@
 //! (`src/shaders/viewcube.wgsl`, GPL-3.0-or-later).
 
 /// ViewCube WGSL shader source (single source of truth with `oxide-renderer`).
-pub const VIEWCUBE_WGSL: &str =
-    include_str!("../../../oxide-renderer/src/shaders/viewcube.wgsl");
+pub const VIEWCUBE_WGSL: &str = include_str!("../../../oxide-renderer/src/shaders/viewcube.wgsl");
 
 /// Silhouette edge highlight WGSL shader source.
 pub const SILHOUETTE_WGSL: &str =
     include_str!("../../../oxide-renderer/src/shaders/silhouette.wgsl");
 
 /// Double-single RTE 3D mesh + Zebra continuity stripe WGSL shader source.
-pub const MESH_RTE_WGSL: &str =
-    include_str!("../../../oxide-renderer/src/shaders/mesh_rte.wgsl");
+pub const MESH_RTE_WGSL: &str = include_str!("../../../oxide-renderer/src/shaders/mesh_rte.wgsl");
 
 /// GPU uniform layout matching `struct MeshUniforms` in `mesh_rte.wgsl`.
 #[repr(C)]
