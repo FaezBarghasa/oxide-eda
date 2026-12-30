@@ -9181,13 +9181,6 @@ dependencies = [
 [[package]]
 name = "oxide-doc"
 version = "1.5.0"
-dependencies = [
- "anyhow",
- "flate2",
- "oxide-types",
- "serde",
- "thiserror 2.0.24",
-]
 
 [[package]]
 name = "oxide-engine"
@@ -9260,11 +9253,6 @@ dependencies = [
 [[package]]
 name = "oxide-legacy-import"
 version = "1.5.0"
-dependencies = [
- "oxide-types",
- "thiserror 2.0.24",
- "uuid",
-]
 
 [[package]]
 name = "oxide-library"
