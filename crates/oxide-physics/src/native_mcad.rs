@@ -122,6 +122,58 @@ pub fn solve_static_enclosure_fem(
     sculta_fem::solve_static_fem(mesh, &opts).map_err(|e| e.to_string())
 }
 
+/// Export a 3D PCB or enclosure mesh as a multi-part `.3mf` archive via `sculta_print::export_3mf`.
+pub fn export_mesh_3mf(
+    mesh: &sculta_core::PolyMesh,
+    printer_id: &str,
+    part_name: &str,
+) -> Result<Vec<u8>, String> {
+    let printer = sculta_print::profiles::get_printer(printer_id)
+        .ok_or_else(|| format!("unknown printer profile: {printer_id}"))?;
+    let material = sculta_print::profiles::default_material_for_printer(printer);
+    let opts = sculta_print::export_3mf::Export3mfOptions {
+        part_name: part_name.to_string(),
+        ..Default::default()
+    };
+    sculta_print::export_3mf::export_3mf_bytes(mesh, printer, material, &opts)
+        .map_err(|e| e.to_string())
+}
+
+/// Automatically choose the minimal-support 3D-print orientation via `sculta_print::orient`.
+pub fn auto_orient_for_printing(
+    mesh: &sculta_core::PolyMesh,
+    printer_id: &str,
+) -> Result<sculta_print::orient::OrientResult, String> {
+    let printer = sculta_print::profiles::get_printer(printer_id)
+        .ok_or_else(|| format!("unknown printer profile: {printer_id}"))?;
+    let material = sculta_print::profiles::default_material_for_printer(printer);
+    let opts = sculta_print::dfm::DfmOptions::default();
+    sculta_print::orient::auto_orient(mesh, printer, material, &opts).map_err(|e| e.to_string())
+}
+
+/// Render a color-coded visual PNG DFM defect heatmap via `sculta_print::heatmap`.
+pub fn render_dfm_heatmap_png(
+    mesh: &sculta_core::PolyMesh,
+    report: &sculta_print::dfm::DfmReport,
+    size_px: usize,
+) -> Result<Vec<u8>, String> {
+    sculta_print::heatmap::render_report_heatmap_png(mesh, report, size_px)
+        .map_err(|e| e.to_string())
+}
+
+/// Extract named numeric parameters from a `sculta-lang` enclosure script via `sculta_cad::params`.
+pub fn extract_cad_params(script: &str) -> sculta_cad::params::ParamSchema {
+    sculta_cad::params::extract_params(script)
+}
+
+/// Compute parameter deltas between a baseline schema and overrides via `sculta_cad::params`.
+pub fn diff_cad_params(
+    baseline: &sculta_cad::params::ParamSchema,
+    overrides: &std::collections::BTreeMap<String, f64>,
+) -> Vec<sculta_cad::params::ParamDelta> {
+    sculta_cad::params::diff_params(baseline, overrides)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,5 +207,26 @@ mod tests {
             solve_static_enclosure_fem(&mesh, mat_id, [0.0, 0.0, -5.0]).expect("FEM solve");
         assert!(report.max_displacement_mm > 0.0);
         assert!(report.max_von_mises_mpa > 0.0);
+    }
+
+    #[test]
+    fn exports_3mf_auto_orients_and_renders_heatmap_png() {
+        let mesh = sculta_core::primitives::make_box(40.0, 30.0, 1.6, 1);
+        let mf3 = export_mesh_3mf(&mesh, "bambu_p1s", "pcb_sub").expect("3mf export");
+        assert!(mf3.starts_with(b"PK"), "3MF must be a valid zip archive");
+
+        let oriented = auto_orient_for_printing(&mesh, "bambu_p1s").expect("auto orient");
+        let png = render_dfm_heatmap_png(&mesh, &oriented.report, 64).expect("heatmap png");
+        assert!(png.starts_with(&[0x89, b'P', b'N', b'G']), "expected PNG header");
+    }
+
+    #[test]
+    fn extracts_and_diffs_parametric_cad_script_values() {
+        let script = "let width = 80.0;\nlet height = 50.0;\n";
+        let schema = extract_cad_params(script);
+        let mut overrides = std::collections::BTreeMap::new();
+        overrides.insert("width".to_string(), 100.0);
+        let deltas = diff_cad_params(&schema, &overrides);
+        assert!(!deltas.is_empty());
     }
 }

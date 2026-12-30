@@ -80,6 +80,52 @@ pub enum McadCommand {
         #[arg(long, default_value_t = -5.0)]
         fz_n: f64,
     },
+    /// Export a PCB substrate as a slicer-ready `.3mf` archive (`sculta-print::export_3mf`).
+    Export3mf {
+        #[arg(long, default_value = "bambu_p1s")]
+        printer: String,
+        #[arg(long, default_value_t = 60.0)]
+        width: f64,
+        #[arg(long, default_value_t = 40.0)]
+        length: f64,
+        #[arg(long, default_value_t = 1.6)]
+        thickness: f64,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Auto-orient a PCB substrate for minimal 3D-print supports (`sculta-print::orient`).
+    AutoOrient {
+        #[arg(long, default_value = "bambu_p1s")]
+        printer: String,
+        #[arg(long, default_value_t = 60.0)]
+        width: f64,
+        #[arg(long, default_value_t = 40.0)]
+        length: f64,
+        #[arg(long, default_value_t = 1.6)]
+        thickness: f64,
+    },
+    /// Render a visual PNG DFM defect heatmap (`sculta-print::heatmap`).
+    DfmHeatmap {
+        #[arg(long, default_value = "bambu_p1s")]
+        printer: String,
+        #[arg(long, default_value_t = 60.0)]
+        width: f64,
+        #[arg(long, default_value_t = 40.0)]
+        length: f64,
+        #[arg(long, default_value_t = 1.6)]
+        thickness: f64,
+        #[arg(long, default_value_t = 256)]
+        size: usize,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Extract named numeric parameters from a `sculta-lang` CAD script (`sculta-cad::params`).
+    CadParams {
+        #[arg(long)]
+        script: String,
+    },
+    /// Evaluate a unit-aware EDA length expression into millimetres (`ocs_expr`).
+    EvalExpr { expr: String },
 }
 
 pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Error>> {
@@ -245,6 +291,61 @@ pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Erro
             )
             .map_err(|e| format!("FEM solve failed: {e}"))?;
             println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        McadCommand::Export3mf {
+            printer,
+            width,
+            length,
+            thickness,
+            out,
+        } => {
+            let solid =
+                pcb_geom::native_cad::build_pcb_solid_with_holes(width, length, thickness, &[])
+                    .map_err(|e| format!("solid build failed: {e}"))?;
+            let bytes = oxide_physics::native_mcad::export_mesh_3mf(&solid, &printer, "pcb_board")
+                .map_err(|e| format!("3MF export failed: {e}"))?;
+            oxide_types::atomic_io::atomic_write(&out, &bytes)?;
+            println!("export_3mf ok out={} bytes={}", out.display(), bytes.len());
+        }
+        McadCommand::AutoOrient {
+            printer,
+            width,
+            length,
+            thickness,
+        } => {
+            let solid =
+                pcb_geom::native_cad::build_pcb_solid_with_holes(width, length, thickness, &[])
+                    .map_err(|e| format!("solid build failed: {e}"))?;
+            let res = oxide_physics::native_mcad::auto_orient_for_printing(&solid, &printer)
+                .map_err(|e| format!("auto orient failed: {e}"))?;
+            println!("{}", serde_json::to_string_pretty(&res)?);
+        }
+        McadCommand::DfmHeatmap {
+            printer,
+            width,
+            length,
+            thickness,
+            size,
+            out,
+        } => {
+            let solid =
+                pcb_geom::native_cad::build_pcb_solid_with_holes(width, length, thickness, &[])
+                    .map_err(|e| format!("solid build failed: {e}"))?;
+            let report = oxide_physics::native_mcad::audit_mesh_printability(&solid, &printer)
+                .map_err(|e| format!("DFM audit failed: {e}"))?;
+            let png = oxide_physics::native_mcad::render_dfm_heatmap_png(&solid, &report, size)
+                .map_err(|e| format!("heatmap render failed: {e}"))?;
+            oxide_types::atomic_io::atomic_write(&out, &png)?;
+            println!("dfm_heatmap ok out={} bytes={}", out.display(), png.len());
+        }
+        McadCommand::CadParams { script } => {
+            let schema = oxide_physics::native_mcad::extract_cad_params(&script);
+            println!("{}", serde_json::to_string_pretty(&schema)?);
+        }
+        McadCommand::EvalExpr { expr } => {
+            let mm = pcb_geom::expr_eval::eval_length_mm(&expr)
+                .map_err(|e| format!("eval_length_mm failed: {e}"))?;
+            println!("{mm:.6}");
         }
     }
     Ok(())

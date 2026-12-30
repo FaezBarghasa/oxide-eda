@@ -75,6 +75,26 @@ pub fn partition_distance_constraints(
     }
 }
 
+/// Cut a watertight 3D PCB or enclosure solid with plane `normal · x = offset`
+/// via `sculta_core::remesh::bisect_mesh` (caps the cross-section cut face).
+pub fn bisect_solid_mesh(
+    mesh: &sculta_core::PolyMesh,
+    normal: [f64; 3],
+    offset: f64,
+    keep_above: bool,
+) -> Result<sculta_core::PolyMesh, String> {
+    let n = sculta_core::math::Vec3::new(normal[0], normal[1], normal[2]);
+    sculta_core::remesh::bisect_mesh(mesh, n, offset, keep_above, 900)
+}
+
+/// Watertight voxel remesh of a 3D PCB/enclosure solid via `sculta_core::remesh::remesh_voxel`.
+pub fn remesh_solid_voxel(
+    mesh: &sculta_core::PolyMesh,
+    voxel_size_mm: f64,
+) -> Result<sculta_core::PolyMesh, String> {
+    sculta_core::remesh::remesh_voxel(mesh, voxel_size_mm, 901)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,5 +132,19 @@ mod tests {
         ]);
         assert_eq!(summary.subsystem_count, 2);
         assert_eq!(summary.total_constraints, 2);
+    }
+
+    #[test]
+    fn bisect_solid_mesh_halves_box_volume() {
+        let box_mesh = sculta_primitives::make_box(40.0, 20.0, 10.0, 1);
+        let half = bisect_solid_mesh(&box_mesh, [1.0, 0.0, 0.0], 0.0, false)
+            .expect("bisect must succeed");
+        let full_v = box_mesh.signed_volume().abs();
+        let half_v = half.signed_volume().abs();
+        assert!(
+            ((half_v / full_v) - 0.5).abs() < 0.05,
+            "expected ~0.5 volume ratio, got {:.3}",
+            half_v / full_v
+        );
     }
 }

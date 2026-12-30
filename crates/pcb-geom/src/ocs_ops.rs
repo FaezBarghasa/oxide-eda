@@ -7,6 +7,7 @@ use ocs_geom::geom2d::{
     triangulate_rings, ArcFitVertex, Curve, Line, Polyline, PolylineVertex, Tolerance,
 };
 use ocs_geom::geom2d::arrangement::{bounded_faces, gap_bridges};
+use ocs_geom::geom2d::fillet::{Fillet, fillet_between_rays, fillets_between};
 use ocs_geom::geom2d::curve_offset::offset_curve;
 use ocs_geom::geom2d::shrink_wrap::{WrapMode, WrapPath, shrink_wrap};
 use oxide_types::schematic::Point;
@@ -139,6 +140,23 @@ pub fn offset_curve_mm(curve: &Curve, distance_mm: f64, tolerance_mm: f64) -> Op
     offset_curve(curve, distance_mm, tolerance_mm.max(1e-6))
 }
 
+/// Analytic circular corner fillet between two rays meeting at `apex` via
+/// `ocs_geom::geom2d::fillet::fillet_between_rays`.
+pub fn fillet_between_rays_mm(
+    apex: [f64; 2],
+    dir1: [f64; 2],
+    dir2: [f64; 2],
+    radius_mm: f64,
+) -> Option<Fillet> {
+    fillet_between_rays(apex, dir1, dir2, radius_mm)
+}
+
+/// Analytic circular fillets between two general planar curves (lines/arcs) via
+/// `ocs_geom::geom2d::fillet::fillets_between`.
+pub fn fillets_between_curves_mm(a: &Curve, b: &Curve, radius_mm: f64) -> Vec<Fillet> {
+    fillets_between(a, b, radius_mm, Tolerance::new(1e-4))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,5 +257,12 @@ mod tests {
         assert!(!hulls.is_empty(), "expected outer shrink-wrap hull");
         let area = hulls.iter().map(|r| ring_area_mm2(r)).sum::<f64>();
         assert!(area >= 8.0, "hull area should enclose both 4 mm² pads, got {area}");
+    }
+
+    #[test]
+    fn fillet_between_orthogonal_rays_produces_exact_radius() {
+        let f = fillet_between_rays_mm([0.0, 0.0], [1.0, 0.0], [0.0, 1.0], 2.0)
+            .expect("90-deg corner fillet");
+        assert!((f.arc.radius - 2.0).abs() < 1e-6);
     }
 }
