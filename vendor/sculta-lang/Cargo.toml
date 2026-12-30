@@ -1,0 +1,11 @@
+[package]
+name = "sculta-lang"
+version = "0.6.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+repository = "https://github.com/wrong-nebula/sculta"
+
+[dependencies]
+sculta-core = { path = "../sculta-core" }
+serde_json = "1.0"
