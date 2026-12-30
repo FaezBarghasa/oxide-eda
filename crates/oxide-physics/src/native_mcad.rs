@@ -102,6 +102,25 @@ pub fn check_enclosure_joint_motion(
     .map_err(|e| e.to_string())
 }
 
+/// Solve a static linear-elastic 3D FEM check on a PCB or enclosure mesh via `sculta_fem`.
+pub fn solve_static_enclosure_fem(
+    mesh: &sculta_core::PolyMesh,
+    material_id: &str,
+    force_n: [f64; 3],
+) -> Result<sculta_fem::FemReport, String> {
+    let opts = sculta_fem::FemOptions {
+        material: material_id.to_string(),
+        fixed: sculta_fem::BoundaryPlane::MinX,
+        load_face: sculta_fem::BoundaryPlane::MaxX,
+        force_n,
+        max_grid_cells: 16,
+        min_grid_cells: 2,
+        scale_to_mm: 1.0,
+        min_safety_factor: 2.0,
+    };
+    sculta_fem::solve_static_fem(mesh, &opts).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,5 +144,15 @@ mod tests {
         assert!(m3.nominal_mm > 2.9 && m3.nominal_mm < 3.1);
         let fit = iso_mounting_hole_fit(3.0, "H7", "g6").expect("valid ISO fit");
         assert!(fit.min_clearance_um >= 0.0);
+    }
+
+    #[test]
+    fn static_enclosure_fem_solves_cantilever_pcb_box() {
+        let mesh = sculta_core::primitives::make_box(60.0, 20.0, 1.6, 1);
+        let mat_id = fem_material_names()[0];
+        let report =
+            solve_static_enclosure_fem(&mesh, mat_id, [0.0, 0.0, -5.0]).expect("FEM solve");
+        assert!(report.max_displacement_mm > 0.0);
+        assert!(report.max_von_mises_mpa > 0.0);
     }
 }

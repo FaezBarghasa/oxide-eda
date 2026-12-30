@@ -159,10 +159,12 @@ pub fn load_model_triangles_cached(
     let parts = match ext.as_str() {
         "step" | "stp" => {
             let (_summary, imported) = import_step_native(&bytes)?;
+            let repair_opts = sculta_core::repair::RepairOptions::default();
             let mut out = Vec::new();
             for name in imported.scene.part_names() {
                 if let Ok(mesh) = imported.scene.get_part(&name) {
-                    out.push(polymesh_to_triangles(name, mesh));
+                    let (repaired, _report) = sculta_core::repair::repair_mesh(mesh, &repair_opts);
+                    out.push(polymesh_to_triangles(name, &repaired));
                 }
             }
             out
@@ -170,12 +172,14 @@ pub fn load_model_triangles_cached(
         "glb" | "stl" | "obj" => {
             let mesh = sculta_core::import::import_mesh_bytes(&bytes, &ext)
                 .map_err(|e| format!("import {}: {e}", path.display()))?;
+            let (repaired, _report) =
+                sculta_core::repair::repair_mesh(&mesh, &sculta_core::repair::RepairOptions::default());
             let label = path
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("model")
                 .to_string();
-            vec![polymesh_to_triangles(label, &mesh)]
+            vec![polymesh_to_triangles(label, &repaired)]
         }
         other => return Err(format!("unsupported 3D model format '.{other}'")),
     };

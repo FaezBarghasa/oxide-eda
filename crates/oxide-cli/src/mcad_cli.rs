@@ -65,6 +65,21 @@ pub enum McadCommand {
     },
     /// Print the formal GBNF grammar for zero-syntax-error LLM CAD decoding (`sculta-lang`).
     CadGrammar,
+    /// List available isotropic linear-elastic FEM materials (`sculta-fem`).
+    FemMaterials,
+    /// Run a static linear-elastic FEM stress/deflection solve on a PCB substrate (`sculta-fem`).
+    FemSolve {
+        #[arg(long, default_value = "al_6061_t6")]
+        material: String,
+        #[arg(long, default_value_t = 60.0)]
+        width: f64,
+        #[arg(long, default_value_t = 20.0)]
+        length: f64,
+        #[arg(long, default_value_t = 1.6)]
+        thickness: f64,
+        #[arg(long, default_value_t = -5.0)]
+        fz_n: f64,
+    },
 }
 
 pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Error>> {
@@ -208,6 +223,28 @@ pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Erro
         }
         McadCommand::CadGrammar => {
             print!("{}", sculta_lang::SPEC_PIPE_GBNF);
+        }
+        McadCommand::FemMaterials => {
+            let names = oxide_physics::native_mcad::fem_material_names();
+            println!("{}", serde_json::to_string_pretty(&names)?);
+        }
+        McadCommand::FemSolve {
+            material,
+            width,
+            length,
+            thickness,
+            fz_n,
+        } => {
+            let solid =
+                pcb_geom::native_cad::build_pcb_solid_with_holes(width, length, thickness, &[])
+                    .map_err(|e| format!("solid build failed: {e}"))?;
+            let report = oxide_physics::native_mcad::solve_static_enclosure_fem(
+                &solid,
+                &material,
+                [0.0, 0.0, fz_n],
+            )
+            .map_err(|e| format!("FEM solve failed: {e}"))?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
         }
     }
     Ok(())

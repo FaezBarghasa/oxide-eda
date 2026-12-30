@@ -4,8 +4,12 @@
 
 use ocs_geom::geom2d::{
     area_within, area_without, joined_areas, offset_polyline, signed_area, triangulate_rings,
-    Polyline, PolylineVertex,
+    Curve, Line, Polyline, PolylineVertex, Tolerance,
 };
+use ocs_geom::geom2d::arc_fit::{ArcFitVertex, fit_arc_chain};
+use ocs_geom::geom2d::arrangement::{bounded_faces, gap_bridges};
+use ocs_geom::geom2d::curve_offset::offset_curve;
+use ocs_geom::geom2d::shrink_wrap::{WrapMode, WrapPath, shrink_wrap};
 use oxide_types::schematic::Point;
 
 /// Closed 2D ring in millimetres.
@@ -71,6 +75,65 @@ pub fn offset_outline_mm(ring: &[[f64; 2]], distance_mm: f64, side_mm: [f64; 2])
         .collect()
 }
 
+/// Self-heal unclosed or intersecting `Edge.Cuts` / copper segments by bridging
+/// gaps up to `max_gap_mm` and extracting all bounded planar faces via
+/// `ocs_geom::geom2d::arrangement::{gap_bridges, bounded_faces}`.
+pub fn recover_closed_outlines_mm(
+    segments: &[([f64; 2], [f64; 2])],
+    max_gap_mm: f64,
+) -> Vec<RingMm> {
+    if segments.len() < 3 {
+        return Vec::new();
+    }
+    let tol = Tolerance::new(1e-4);
+    let mut lines: Vec<Line> = segments
+        .iter()
+        .map(|&(start, end)| Line { start, end })
+        .collect();
+    if max_gap_mm > 0.0 {
+        let bridges = gap_bridges(&lines, max_gap_mm, tol);
+        lines.extend(bridges);
+    }
+    bounded_faces(&lines, tol)
+}
+
+/// Compress a planar polyline (e.g. a sampled G1–G4 routed curve) into a
+/// tangent-continuous circular arc chain via `ocs_geom::geom2d::arc_fit::fit_arc_chain`.
+pub fn compress_polyline_to_arcs_mm(
+    points: &[[f64; 2]],
+    closed: bool,
+) -> Option<Vec<ArcFitVertex>> {
+    let dirs = vec![None; points.len()];
+    fit_arc_chain(points, closed, &dirs)
+}
+
+/// Compute tight shrink-wrap courtyard/keepout hull outlines around `rings`
+/// crossing openings up to `gap_mm` via `ocs_geom::geom2d::shrink_wrap::shrink_wrap`.
+pub fn shrink_wrap_outline_mm(rings: &[RingMm], gap_mm: f64) -> Result<Vec<RingMm>, String> {
+    let paths: Vec<WrapPath> = rings
+        .iter()
+        .filter(|r| r.len() >= 2)
+        .map(|r| WrapPath {
+            points: r.iter().map(|&[x, y]| [x, y, 0.0]).collect(),
+            arcs: Vec::new(),
+        })
+        .collect();
+    let wrapped = shrink_wrap(&paths, gap_mm.max(1e-3), &WrapMode::Outside, 0.0)
+        .map_err(|e| format!("{e:?}"))?;
+    Ok(wrapped
+        .outlines
+        .into_iter()
+        .map(|poly| poly.vertices.into_iter().map(|v| v.position).collect())
+        .filter(|r: &RingMm| r.len() >= 3)
+        .collect())
+}
+
+/// Offset a general planar `ocs_geom::geom2d::Curve` (line, arc, spline) by
+/// `distance_mm` within `tolerance_mm` via `ocs_geom::geom2d::curve_offset::offset_curve`.
+pub fn offset_curve_mm(curve: &Curve, distance_mm: f64, tolerance_mm: f64) -> Option<Curve> {
+    offset_curve(curve, distance_mm, tolerance_mm.max(1e-6))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,5 +195,44 @@ mod tests {
             (area - 64.0).abs() < 0.1,
             "expected 8x8=64.0 mm² inset, got {area}"
         );
+    }
+
+    #[test]
+    fn recover_closed_outlines_bridges_small_corner_gap() {
+        // 10x10 square with a 0.05 mm gap at the top-right corner (10, 10).
+        let segs = vec![
+            ([0.0, 0.0], [10.0, 0.0]),
+            ([10.0, 0.0], [10.0, 9.95]),
+            ([9.95, 10.0], [0.0, 10.0]),
+            ([0.0, 10.0], [0.0, 0.0]),
+        ];
+        let faces = recover_closed_outlines_mm(&segs, 0.1);
+        assert!(!faces.is_empty(), "gap_bridges + bounded_faces must recover face");
+        let max_area = faces
+            .iter()
+            .map(|r| ring_area_mm2(r))
+            .fold(0.0_f64, f64::max);
+        assert!(
+            (max_area - 100.0).abs() < 0.5,
+            "expected ~100 mm² recovered outline, got {max_area}"
+        );
+    }
+
+    #[test]
+    fn compress_polyline_to_arcs_fits_tangent_arc_chain() {
+        let pts = vec![[0.0, 0.0], [5.0, 2.0], [10.0, 0.0]];
+        let chain = compress_polyline_to_arcs_mm(&pts, false).expect("arc fit succeeds");
+        assert!(chain.len() >= 3);
+        assert!(chain.iter().any(|v| v.bulge.abs() > 1e-4));
+    }
+
+    #[test]
+    fn shrink_wrap_outline_wraps_two_adjacent_pads() {
+        let pad_a = rect(0.0, 0.0, 2.0, 2.0);
+        let pad_b = rect(2.5, 0.0, 4.5, 2.0);
+        let hulls = shrink_wrap_outline_mm(&[pad_a, pad_b], 1.0).expect("shrink_wrap succeeds");
+        assert!(!hulls.is_empty(), "expected outer shrink-wrap hull");
+        let area = hulls.iter().map(|r| ring_area_mm2(r)).sum::<f64>();
+        assert!(area >= 8.0, "hull area should enclose both 4 mm² pads, got {area}");
     }
 }
