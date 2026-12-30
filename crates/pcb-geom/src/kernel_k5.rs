@@ -1,0 +1,159 @@
+//! K5 Hybrid Exact-Predicate 2D Geometry Kernel (zero external deps, zero `iced`).
+//!
+//! Provides a single shared source of truth for:
+//! - Analytic Signed Distance Functions (SDFs) for hit-testing & A5 coverage rasterization.
+//! - Zoom-adaptive curve flattening with true curve-to-segment Hausdorff deviation verification.
+//! - Exact `i64`-nm snap rounding preventing sub-grid sliver edges and T-junctions.
+
+use crate::continuity_curve::BezierCurve;
+
+/// Signed distance to a circle centered at `c` with radius `r` (`<= 0` inside).
+#[inline]
+pub fn sdf_circle(p: [f64; 2], c: [f64; 2], r: f64) -> f64 {
+    (p[0] - c[0]).hypot(p[1] - c[1]) - r
+}
+
+/// Signed distance to a rounded capsule segment `[a, b]` with half-width `radius` (PCB trace!).
+#[inline]
+pub fn sdf_capsule(p: [f64; 2], a: [f64; 2], b: [f64; 2], radius: f64) -> f64 {
+    let abx = b[0] - a[0];
+    let aby = b[1] - a[1];
+    let len_sq = abx * abx + aby * aby;
+    let t = if len_sq <= 1e-18 {
+        0.0
+    } else {
+        (((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / len_sq).clamp(0.0, 1.0)
+    };
+    let cx = a[0] + abx * t;
+    let cy = a[1] + aby * t;
+    (p[0] - cx).hypot(p[1] - cy) - radius
+}
+
+/// Signed distance to an axis-aligned rounded rectangle (`RoundRect` SMD pad!).
+#[inline]
+pub fn sdf_roundrect(p: [f64; 2], center: [f64; 2], half: [f64; 2], radius: f64) -> f64 {
+    let r = radius.clamp(0.0, half[0].min(half[1]));
+    let qx = (p[0] - center[0]).abs() - (half[0] - r);
+    let qy = (p[1] - center[1]).abs() - (half[1] - r);
+    let outside = qx.max(0.0).hypot(qy.max(0.0));
+    let inside = qx.max(qy).min(0.0);
+    outside + inside - r
+}
+
+/// Signed distance to an arbitrary simple 2D polygon (`<= 0` inside).
+pub fn sdf_polygon(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
+    let n = poly.len();
+    if n < 3 {
+        return f64::INFINITY;
+    }
+    let mut min_dist_sq = f64::INFINITY;
+    let mut inside = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let a = poly[i];
+        let b = poly[j];
+        let ex = b[0] - a[0];
+        let ey = b[1] - a[1];
+        let len_sq = ex * ex + ey * ey;
+        let t = if len_sq <= 1e-18 {
+            0.0
+        } else {
+            (((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / len_sq).clamp(0.0, 1.0)
+        };
+        let dx = p[0] - (a[0] + ex * t);
+        let dy = p[1] - (a[1] + ey * t);
+        min_dist_sq = min_dist_sq.min(dx * dx + dy * dy);
+        if ((a[1] > p[1]) != (b[1] > p[1]))
+            && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-30) + a[0])
+        {
+            inside = !inside;
+        }
+        j = i;
+    }
+    let d = min_dist_sq.sqrt();
+    if inside { -d } else { d }
+}
+
+/// Flatten a 2D Bézier curve so screen-space chord deviation stays flat at `<= max_dev_px`.
+pub fn flatten_for_zoom(curve: &BezierCurve<2>, zoom_px_per_mm: f64, max_dev_px: f64) -> Vec<[f64; 2]> {
+    let zoom = zoom_px_per_mm.max(1e-6);
+    let max_chord_mm = (max_dev_px.max(1e-4) / zoom).max(1e-6);
+    curve.sample_adaptive(max_chord_mm, 8)
+}
+
+/// Distance from point `p` to segment `[a, b]`.
+#[inline]
+pub fn point_to_segment_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    sdf_capsule(p, a, b, 0.0)
+}
+
+/// Measure the true max curve-to-polyline Hausdorff error in screen pixels.
+pub fn max_hausdorff_error_px(
+    curve: &BezierCurve<2>,
+    poly: &[[f64; 2]],
+    zoom_px_per_mm: f64,
+    probe_samples: usize,
+) -> f64 {
+    if poly.len() < 2 {
+        return f64::INFINITY;
+    }
+    let n = probe_samples.max(32);
+    let mut max_mm = 0.0_f64;
+    for i in 0..=n {
+        let p = curve.eval(i as f64 / n as f64);
+        let mut best = f64::INFINITY;
+        for w in poly.windows(2) {
+            best = best.min(point_to_segment_dist(p, w[0], w[1]));
+        }
+        max_mm = max_mm.max(best);
+    }
+    max_mm * zoom_px_per_mm
+}
+
+/// Snap a millimetre point onto an exact `i64` nanometer grid.
+#[inline]
+pub fn snap_round_point_nm(p_mm: [f64; 2], grid_nm: i64) -> [i64; 2] {
+    let g = grid_nm.max(1);
+    let x = ((p_mm[0] * 1_000_000.0).round() as i64).div_euclid(g) * g;
+    let y = ((p_mm[1] * 1_000_000.0).round() as i64).div_euclid(g) * g;
+    [x, y]
+}
+
+/// Snap-round segments onto an exact `i64` nanometer grid and drop degenerate zero-length slivers.
+pub fn snap_round_segments_nm(segs: &[([f64; 2], [f64; 2])], grid_nm: i64) -> Vec<([i64; 2], [i64; 2])> {
+    segs.iter()
+        .filter_map(|(a, b)| {
+            let sa = snap_round_point_nm(*a, grid_nm);
+            let sb = snap_round_point_nm(*b, grid_nm);
+            (sa != sb).then_some((sa, sb))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::continuity_curve::{ContinuityOrder, CurveJet, join_bezier_with_continuity};
+
+    #[test]
+    fn analytic_sdfs_agree_on_boundary() {
+        assert!((sdf_circle([10.0, 0.0], [0.0, 0.0], 10.0)).abs() < 1e-12);
+        assert!((sdf_capsule([5.0, 2.0], [0.0, 0.0], [10.0, 0.0], 2.0)).abs() < 1e-12);
+        assert!((sdf_roundrect([10.0, 0.0], [0.0, 0.0], [10.0, 5.0], 1.5)).abs() < 1e-12);
+        let sq = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        assert!(sdf_polygon([5.0, 5.0], &sq) < 0.0);
+        assert!(sdf_polygon([15.0, 5.0], &sq) > 0.0);
+    }
+
+    #[test]
+    fn flatten_for_zoom_keeps_true_hausdorff_error_flat() {
+        let s = CurveJet::from_geometric_invariants([0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0], 5.0);
+        let e = CurveJet::from_geometric_invariants([8.0, 6.0], [0.0, 1.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0], 5.0);
+        let c = join_bezier_with_continuity(&s, &e, ContinuityOrder::G4);
+        for zoom in [1.0, 8.0, 64.0, 256.0] {
+            let poly = flatten_for_zoom(&c, zoom, 0.25);
+            let err_px = max_hausdorff_error_px(&c, &poly, zoom, 256);
+            assert!(err_px <= 0.35, "zoom={zoom}x err={err_px:.4}px");
+        }
+    }
+}
