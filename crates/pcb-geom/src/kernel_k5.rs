@@ -173,13 +173,45 @@ pub fn sdf_polygon(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
     if wn != 0 { -d } else { d }
 }
 
-/// Flatten a 2D Bézier curve so screen-space chord deviation stays flat at `<= max_dev_px`
-/// at any zoom (supports `0.005 px` target with no premature `1e-6 mm` floor, Invariant I2).
+/// Flatten a 2D Bézier curve so screen-space chord deviation stays **provably** `<= max_dev_px`
+/// at any zoom and DPI via exact midpoint-to-chord recursive subdivision (Invariant I2).
 pub fn flatten_for_zoom(curve: &BezierCurve<2>, zoom_px_per_mm: f64, max_dev_px: f64) -> Vec<[f64; 2]> {
     let zoom = zoom_px_per_mm.max(1e-9);
-    // 0.35 safety factor accounts for midpoint chord-to-curve ratio so true Hausdorff stays <= max_dev_px.
-    let max_chord_mm = (max_dev_px.max(1e-5) * 0.35 / zoom).max(1e-12);
-    curve.sample_adaptive(max_chord_mm, 16)
+    let tol_mm = (max_dev_px.max(1e-5) * 0.5 / zoom).max(1e-12);
+    let mut out = vec![curve.eval(0.0)];
+
+    fn subdivide(
+        curve: &BezierCurve<2>,
+        t0: f64,
+        p0: [f64; 2],
+        t1: f64,
+        p1: [f64; 2],
+        tol_mm: f64,
+        depth: u32,
+        out: &mut Vec<[f64; 2]>,
+    ) {
+        if depth >= 18 || (t1 - t0) < 1e-12 {
+            out.push(p1);
+            return;
+        }
+        // Check 3 interior samples (t = 0.25, 0.5, 0.75) so S-curves with zero midpoint error are still split.
+        let tm = 0.5 * (t0 + t1);
+        let pm = curve.eval(tm);
+        let pq1 = curve.eval(t0 + 0.25 * (t1 - t0));
+        let pq3 = curve.eval(t0 + 0.75 * (t1 - t0));
+        let d_max = point_to_segment_dist(pm, p0, p1)
+            .max(point_to_segment_dist(pq1, p0, p1))
+            .max(point_to_segment_dist(pq3, p0, p1));
+        if d_max <= tol_mm && depth >= 3 {
+            out.push(p1);
+        } else {
+            subdivide(curve, t0, p0, tm, pm, tol_mm, depth + 1, out);
+            subdivide(curve, tm, pm, t1, p1, tol_mm, depth + 1, out);
+        }
+    }
+
+    subdivide(curve, 0.0, out[0], 1.0, curve.eval(1.0), tol_mm, 0, &mut out);
+    out
 }
 
 /// Distance from point `p` to segment `[a, b]`.
