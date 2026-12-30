@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/FaezBarghasa/oxide-eda/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
+  <a href="https://github.com/FaezBarghasa/oxide-eda/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg" alt="License"></a>
   <a href="https://github.com/FaezBarghasa/oxide-eda/releases"><img src="https://img.shields.io/badge/version-v1.5.0-green.svg" alt="Version"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.97%2B-orange.svg" alt="Rust"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-1.100%2B-orange.svg" alt="Rust"></a>
   <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/docs-roadmap-blueviolet.svg" alt="Roadmap"></a>
 </p>
 

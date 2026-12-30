@@ -39,3 +39,18 @@ Exact verified results from Phases 0–11 (single `wgpu v27.0.1`, clean-room `Ap
 - **Hierarchy, ECO & ERC:** `oxide-net` (`79/79`), `oxide-erc` (`53/53`).
 - **App oracles & corpus:** `eval_v7_oracles` (`5/5`), `render_ceiling_oracles` (`4/4`), `track4_erc_drc_calibration` (`2/2`), `corpus_sweep_13_categories` (`12/13` — `examples/corpus/09_altium_binary_corpus` absent on disk).
 - **Honest open gaps:** Live post-edit GUI screenshots not yet re-captured; automatic async `/usr/share/kicad/3dmodels/*.step` loading into `staged_3d_models` not yet wired; 2.5D Z-explode UI slider, interactive canvas bindings for `Retrace`/`Scalpel`/`ActiveRoute`, sibling `.kicad_sch`/`.kicad_pro` auto-discovery in `projects.rs`, and `ui_state.design_rules` → `PcbBoard` serialization remain open; upstream `iced 0.14.1` lacks a built-in AccessKit/AT-SPI feature.
+
+## Verified Status Snapshot (`2026-12-30` — `GPL-3.0-or-later`, `rustc 1.100.0`, `smallvec 2.0.0`)
+
+- **Live `oxide` & `oxide-cli` binary proofs (all exit `0`):**
+  - `./target/debug/oxide --gpu-probe vulkan` → `probe_ok backend=vulkan max_storage_buffers=1048576 compat=false wire_shader_bytes=3025`
+  - `./target/debug/oxide-cli step-export --width 60 --length 40 --thickness 1.6 --holes` → `bytes=12650 holes=true`
+  - `./target/debug/oxide-cli step-inspect` → `entity_count: 290, is_watertight: true, schema: AUTOMOTIVE_DESIGN`
+  - `./target/debug/oxide-cli mcad-dfm --printer bambu_p1s` → `"printable": true, "printer_id": "bambu_p1s", "material_id": "PLA"`
+  - `./target/debug/oxide-cli sheet-bend --thickness 1.0 --radius 1.0 --angle 90 --k 0.4` → `bend_allowance_mm=2.199115 bend_deduction_mm=1.800885 k_factor=0.400`
+  - `./target/debug/oxide-cli pbr-oracle --width 128 --height 128` (× 2) → `fnv1a=0x4bcf5f35e95f3a53` (bit-exact deterministic)
+- **Unit, oracle & release benchmark checks:**
+  - `bvh4_bench_oracle` (`--release`, `N=2048, Q=500`): `bvh4=0.20 µs/q` vs `flat_bvh=0.19 µs/q` (`0.91×`, `0` false negatives; keeping `FlatBvh` for 2D copper, `Bvh4` for 3D AABB/CSG).
+  - `wgsl_validation_oracle` (`2/2`, `naga 27.0.3`, `WireSegmentGpu` exact `64 B`), `no_literal_colors` (`1/1`), `g0_g4_continuity_oracle` (`4/4`), `bvh4_oracle` (`2/2`), `vendored_kernel_oracles` (`2/2`), `sculta_step_roundtrip_oracle` (`1/1`), `step_watertight_oracle` (`2/2`), `native_cad`, `native_step`, `native_mcad` (`2/2`), `gpu_probe` (`2/2`).
+- **Workspace gates:** `cargo tree -i wgpu@27.0.1 --depth 0` (`wgpu v27.0.1` ONLY), `cargo check -p oxide-cli -p oxide-gfx -p oxide-app`, `scripts/check_file_size.sh` (`main.rs` shrunk `1,358 → 1,355`), `scripts/check_async_rules.sh`, and `cargo fmt -p ... -- --check` ALL PASS.
+- **Open GUI follow-on:** Interactive `oxide-app` toggles for Zebra stripes, ViewCube hover clicks, G0–G4 Curvature Comb, and async `/usr/share/kicad/3dmodels/*.step` auto-loader inside `pcb_canvas.rs`.

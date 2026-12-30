@@ -394,7 +394,7 @@ enum Commands {
     },
     /// MCAD / STEP / DFM / sheet-metal / CPU PBR oracle subcommands.
     #[command(flatten)]
-    Mcad(mcad_cli::McadCommand),
+    McadSuite(mcad_cli::McadCommand),
 }
 
 #[tokio::main]
@@ -1349,7 +1349,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 pcb.flex_substacks.len()
             );
         }
-        Commands::Mcad(cmd) => mcad_cli::run_mcad_command(cmd)?,
+        Commands::McadSuite(cmd) => mcad_cli::run_mcad_command(cmd)?,
     }
 
     Ok(())

@@ -18,6 +18,19 @@ Each release section is authored **before** the `vX.Y.Z` tag is created, so the 
 
 ## [Unreleased]
 
+### Changed — Licensing & Toolchain (`GPL-3.0-or-later`, `rustc 1.100.0`, `smallvec 2.0.0`)
+
+- Relicensed workspace from `Apache-2.0` to `GPL-3.0-or-later` (`LICENSE-APACHE` preserved; `NOTICE` updated with `sculta` MIT, `OpenCADStudio` GPL-3.0-or-later, `ocs_constraints` LGPL-2.1-or-later, `ocs_geom` MPL-2.0, and historical `signex` Apache-2.0 attributions; FSL-1.1-ALv2 revisions excluded).
+- Bumped pinned toolchain in lockstep (`rust-toolchain.toml`, `Cargo.toml`, `.github/workflows/*.yml`) from `1.97.0` to `1.100.0` to support `smallvec = "2.0.0"` (`214` `SmallVec<[T; N]>` → `SmallVec<T, N>` migrations in `vendor/sculta-{core,cad,sheet}`, `#![allow(deprecated)]` reducing `sculta-core` warnings `218 → 41`).
+
+### Added — Vendored CAD/CSG/MCAD Kernels, G0–G4 Curves, Live CLI & WGSL Pipelines (`2026-12-30`)
+
+- **Vendored pure-Rust kernels (`vendor/`, `9.7 MB`, zero `wgpu`/`iced` conflict):** `sculta-{core,lang,cad,print,sheet,fem}` (`MIT`), `ocs_constraints` (`LGPL-2.1-or-later`), and `ocs_geom` (`MPL-2.0`, zero `solidcore` git dep).
+- **Native typed APIs (`crates/`):** `pcb_geom::{continuity_curve (G0–G4 f64 + Bishop frames + curvature comb), bvh4 (128 B 4-wide SoA), csg_partition, native_cad}`, `oxide_3d_model_importer::native_step`, `oxide_physics::native_mcad`, and `oxide_renderer::pcb3d::{instancing, cpu_pbr_oracle}`.
+- **Live `oxide-cli` MCAD vertical slice (`crates/oxide-cli/src/mcad_cli.rs`):** Added `step-export` (with `--holes`), `step-inspect`, `mcad-dfm`, `sheet-bend`, and `pbr-oracle` subcommands while shrinking `main.rs` (`1,358 → 1,355` lines).
+- **Live `oxide-gfx` `wgpu v27.0.1` WGSL pipelines:** Added `wire_storage.rs` (`WireSegmentGpu` exact `64 B/seg` = `6×` VRAM cut vs `384 B` + compat fallback) and `viewcube.rs` (`VIEWCUBE_WGSL`, `SILHOUETTE_WGSL`, `MESH_RTE_WGSL` with Zebra stripe toggle), backed by `naga 27.0.3` validation (`wgsl_validation_oracle` `2/2`).
+- **Real `wgpu` `--gpu-probe` (`oxide_app::gpu_probe`):** Enumerates real adapter, reports `max_storage_buffers_per_shader_stage` (`1048576` on host Vulkan), selects matching wire shader, and exits non-zero on failure.
+
 ### Added — Reverse-Engineering Foundation & Stackup Constants (`oxide-types`, `oxide-cam-re`)
 
 - **128-Layer Stackup Constants & CAM Types (`oxide-types`)** — Added `MAX_SIGNAL_LAYERS = 128`, `MAX_PLANE_LAYERS = 16`, `CamLayerType`, and `CoordinatePrecision` (`Format2_3`, `Format4_4Pcad`, `Format4_6Metric`).
