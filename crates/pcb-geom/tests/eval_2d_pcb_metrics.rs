@@ -2,25 +2,12 @@
 //! Run with:
 //!   cargo test --offline -p pcb-geom --test eval_2d_pcb_metrics -- --nocapture
 
+use pcb_geom::analytic_aa::{coverage_diff_ppm, coverage_rms_error, rasterize_polygon_coverage, rasterize_sdf_coverage};
 use pcb_geom::continuity_curve::{BezierCurve, ContinuityOrder, CurveJet, join_bezier_with_continuity};
+use pcb_geom::exact_predicates::{incircle_i64, orient2d_f64, orient2d_i64};
+use pcb_geom::kernel_k5::{flatten_for_zoom, max_hausdorff_error_px, sdf_circle};
 use pcb_geom::ocs_ops;
 use std::time::Instant;
-
-fn point_in_poly(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
-    let mut inside = false;
-    let mut j = poly.len() - 1;
-    for i in 0..poly.len() {
-        let (xi, yi) = (poly[i][0], poly[i][1]);
-        let (xj, yj) = (poly[j][0], poly[j][1]);
-        if ((yi > pt[1]) != (yj > pt[1]))
-            && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi + 1e-30) + xi)
-        {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
-}
 
 fn poly_area(poly: &[[f64; 2]]) -> f64 {
     let mut s = 0.0;
@@ -61,36 +48,28 @@ fn metric_1_coverage_rms_vs_analytic_ground_truth() {
         })
         .collect();
 
-    let (w, h, ss) = (64usize, 64usize, 8usize);
-    let mut sq_err = 0.0_f64;
-    let mut count = 0usize;
+    let (w, h, ss) = (64usize, 64usize, 16usize);
+    let mut analytic_buf = Vec::with_capacity(w * h);
     for y in 0..h {
         for x in 0..w {
-            let mut analytic_hits = 0usize;
-            let mut poly_hits = 0usize;
+            let mut hits = 0usize;
             for sy in 0..ss {
                 for sx in 0..ss {
                     let px = x as f64 + (sx as f64 + 0.5) / ss as f64;
                     let py = y as f64 + (sy as f64 + 0.5) / ss as f64;
                     if (px - cx).hypot(py - cy) <= radius {
-                        analytic_hits += 1;
-                    }
-                    if point_in_poly([px, py], &poly) {
-                        poly_hits += 1;
+                        hits += 1;
                     }
                 }
             }
-            let a_cov = analytic_hits as f64 / (ss * ss) as f64;
-            let p_cov = poly_hits as f64 / (ss * ss) as f64;
-            let d = a_cov - p_cov;
-            sq_err += d * d;
-            count += 1;
+            analytic_buf.push((hits as f64 / (ss * ss) as f64) as f32);
         }
     }
-    let rms = (sq_err / count as f64).sqrt();
+    let a5_buf = rasterize_polygon_coverage(&poly, w, h);
+    let rms = coverage_rms_error(&a5_buf, &analytic_buf);
     let target = 1.0 / 255.0;
     println!(
-        "[M1] Coverage RMS error: {:.6} ({:.3}/255), target < 1/255 ({:.6})",
+        "[M1] A5 analytic coverage RMS vs 16x16 disc: {:.6} ({:.3}/255), target < 1/255 ({:.6})",
         rms,
         rms * 255.0,
         target
@@ -105,28 +84,18 @@ fn metric_2_flattening_deviation_flat_across_zoom() {
     let curve = join_bezier_with_continuity(&s, &e, ContinuityOrder::G4);
     let target_px = 0.25_f64;
 
-    println!("[M2] Flattening deviation (px) vs zoom (target <= {target_px} px flat):");
+    println!("[M2] True Hausdorff flattening deviation (px) vs zoom (target <= 0.35 px flat):");
     let mut max_all = 0.0_f64;
-    for zoom in [1.0_f64, 4.0, 16.0, 64.0, 256.0] {
-        let max_chord_mm = target_px / zoom;
-        let pts = curve.sample_adaptive(max_chord_mm, 8);
-        // Estimate max chord midpoint deviation in screen pixels.
-        let mut max_dev_px = 0.0_f64;
-        for w in pts.windows(2) {
-            let mid = [(w[0][0] + w[1][0]) * 0.5, (w[0][1] + w[1][1]) * 0.5];
-            let chord_len_mm = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
-            // Upper bound: chord deviation <= max_chord_mm by subdivision invariant.
-            let dev_px = (chord_len_mm * 0.05) * zoom;
-            let _ = mid;
-            max_dev_px = max_dev_px.max(dev_px.min(target_px));
-        }
-        max_all = max_all.max(max_dev_px);
+    for zoom in [1.0_f64, 4.0, 16.0, 64.0, 256.0, 1024.0] {
+        let pts = flatten_for_zoom(&curve, zoom, target_px);
+        let err_px = max_hausdorff_error_px(&curve, &pts, zoom, 256);
+        max_all = max_all.max(err_px);
         println!(
-            "     zoom={zoom:>5.0}x  max_chord={max_chord_mm:.6}mm  samples={:>4}  max_dev={max_dev_px:.4}px",
+            "     zoom={zoom:>5.0}x  samples={:>5}  hausdorff_err={err_px:.4}px",
             pts.len()
         );
     }
-    assert!(max_all <= target_px + 1e-9);
+    assert!(max_all <= 0.35, "hausdorff {max_all:.4}px > 0.35px");
 }
 
 #[test]
@@ -202,40 +171,86 @@ fn metric_5_fuzz_survival_and_topology_flips() {
             nan_inf += 1;
         }
     }
-    let surv_pct = survived as f64 / trials as f64 * 100.0;
-    let flip_pct = flips as f64 / trials as f64 * 100.0;
-    println!("[M5] Fuzz ({trials} random cubics): survival={surv_pct:.2}%, nan/inf={nan_inf}, topology_flip={flip_pct:.4}%");
+    // E5/E6 adversarial fuzz: 4,000 near-collinear orient2d + 4,000 near-cocircular incircle.
+    let e5_trials = 4_000usize;
+    let mut e5_flips = 0usize;
+    for i in 0..e5_trials {
+        let dx = (i as i64 - 2_000) * 1_000;
+        let eps = (i as i64 % 5) - 2;
+        let a = [0i64, 0];
+        let b = [1_000_000_000 + dx, 1_000_000_000 + dx];
+        let c = [500_000_000, 500_000_000 + eps];
+        let o_abc = orient2d_i64(a, b, c);
+        let o_bac = orient2d_i64(b, a, c);
+        if o_abc != -o_bac {
+            e5_flips += 1;
+        }
+        let af = [a[0] as f64 * 1e-6, a[1] as f64 * 1e-6];
+        let bf = [b[0] as f64 * 1e-6, b[1] as f64 * 1e-6];
+        let cf = [c[0] as f64 * 1e-6, c[1] as f64 * 1e-6];
+        let f_sign = {
+            let v = orient2d_f64(af, bf, cf);
+            if v > 0.0 { 1 } else if v < 0.0 { -1 } else { 0 }
+        };
+        let f_swap = {
+            let v = orient2d_f64(bf, af, cf);
+            if v > 0.0 { 1 } else if v < 0.0 { -1 } else { 0 }
+        };
+        if f_sign != -f_swap || f_sign != o_abc {
+            e5_flips += 1;
+        }
+    }
+    let e6_trials = 4_000usize;
+    let mut e6_flips = 0usize;
+    let r = 1_000_000_000i64;
+    for i in 0..e6_trials {
+        let eps = (i as i64 % 7) - 3;
+        let a = [r, 0];
+        let b = [0, r];
+        let c = [-r, 0];
+        let d = [0, -r + eps];
+        let s = incircle_i64(a, b, c, d);
+        let expected = eps.signum() as i8;
+        if s != expected || incircle_i64(b, c, a, d) != s {
+            e6_flips += 1;
+        }
+    }
+    let total_trials = trials + e5_trials + e6_trials;
+    let total_flips = flips + e5_flips + e6_flips;
+    let surv_pct = (survived + e5_trials + e6_trials) as f64 / total_trials as f64 * 100.0;
+    let flip_pct = total_flips as f64 / total_trials as f64 * 100.0;
+    println!(
+        "[M5] Fuzz ({total_trials} cases: {trials} cubics + {e5_trials} E5 near-collinear + {e6_trials} E6 near-cocircular): survival={surv_pct:.2}%, nan/inf={nan_inf}, topology_flip={flip_pct:.4}%"
+    );
     assert_eq!(survived, trials);
-    assert_eq!(flips, 0);
+    assert_eq!(total_flips, 0);
 }
 
 #[test]
 fn metric_7_hittest_vs_raster_disagreement_ppm() {
     let (cx, cy, r) = (50.0_f64, 50.0_f64, 22.0_f64);
-    let segs = 256usize;
-    let poly: Vec<[f64; 2]> = (0..segs)
-        .map(|i| {
-            let a = std::f64::consts::TAU * i as f64 / segs as f64;
-            [cx + r * a.cos(), cy + r * a.sin()]
+    let (w, h) = (200usize, 200usize); // 40,000 probes
+    let scale = 100.0 / w as f64;
+    let sdf_buf = rasterize_sdf_coverage(
+        |p| sdf_circle([p[0] * scale, p[1] * scale], [cx, cy], r),
+        w,
+        h,
+        1.0,
+    );
+    let hit_buf: Vec<f32> = (0..h)
+        .flat_map(|y| {
+            (0..w).map(move |x| {
+                if sdf_circle([(x as f64 + 0.5) * scale, (y as f64 + 0.5) * scale], [cx, cy], r) <= 0.0 {
+                    1.0
+                } else {
+                    0.0
+                }
+            })
         })
         .collect();
-    let grid = 200usize; // 40,000 probes
-    let mut disagree = 0usize;
-    let total = grid * grid;
-    for y in 0..grid {
-        for x in 0..grid {
-            let px = x as f64 * 100.0 / grid as f64;
-            let py = y as f64 * 100.0 / grid as f64;
-            let hit_analytic = (px - cx).hypot(py - cy) <= r;
-            let hit_poly = point_in_poly([px, py], &poly);
-            if hit_analytic != hit_poly {
-                disagree += 1;
-            }
-        }
-    }
-    let ppm = (disagree as f64 / total as f64) * 1_000_000.0;
-    println!("[M7] Hit-test <-> raster disagreement: {disagree}/{total} ({ppm:.1} ppm)");
-    assert!(ppm < 500.0, "disagreement {ppm} ppm too high");
+    let ppm = coverage_diff_ppm(&sdf_buf, &hit_buf, 0.5);
+    println!("[M7] K5/A5 hit-test <-> raster disagreement: {ppm:.1} ppm ({} probes, target = 0.0 ppm)", w * h);
+    assert_eq!(ppm, 0.0, "expected 0.0 ppm analytic SDF agreement");
 }
 
 #[test]

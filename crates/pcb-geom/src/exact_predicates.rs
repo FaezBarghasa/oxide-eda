@@ -14,11 +14,6 @@ impl U256 {
     const ZERO: Self = Self(0, 0);
 
     #[inline]
-    fn from_u128(x: u128) -> Self {
-        Self(x, 0)
-    }
-
-    #[inline]
     fn mul_u128(a: u128, b: u128) -> Self {
         let a_lo = a as u64 as u128;
         let a_hi = a >> 64;
@@ -57,25 +52,13 @@ impl U256 {
 
     #[inline]
     fn cmp_signed(self, rhs: Self) -> std::cmp::Ordering {
-        let sa = (self.1 as i128).signum();
-        let sb = (rhs.1 as i128).signum();
         let a_neg = (self.1 >> 127) != 0;
         let b_neg = (rhs.1 >> 127) != 0;
-        let _ = (sa, sb);
         match (a_neg, b_neg) {
             (true, false) => std::cmp::Ordering::Less,
             (false, true) => std::cmp::Ordering::Greater,
             _ => (self.1, self.0).cmp(&(rhs.1, rhs.0)),
         }
-    }
-}
-
-#[inline]
-fn i128_to_u256(x: i128) -> U256 {
-    if x >= 0 {
-        U256(x as u128, 0)
-    } else {
-        U256::from_u128(x.unsigned_abs()).neg()
     }
 }
 
@@ -98,8 +81,99 @@ pub fn orient2d_i64(a: [i64; 2], b: [i64; 2], c: [i64; 2]) -> i8 {
     det.signum() as i8
 }
 
-/// Fast Shewchuk-filtered `orient2d` in `f64` with exact scaled integer fallback.
-/// Returns `> 0.0` (CCW), `< 0.0` (CW), or `0.0` (collinear).
+/// Exact error-free sum: `a + b == s + e` (Knuth Two-Sum, IEEE-754 round-to-nearest).
+#[inline]
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let b_virt = s - a;
+    let a_virt = s - b_virt;
+    let b_err = b - b_virt;
+    let a_err = a - a_virt;
+    (s, a_err + b_err)
+}
+
+/// Exact error-free product: `a * b == p + e` (Dekker/Veltkamp splitting, `SPLITTER = 2^27 + 1`).
+#[inline]
+fn two_product(a: f64, b: f64) -> (f64, f64) {
+    const SPLITTER: f64 = 134_217_729.0; // (1 << 27) + 1
+    let p = a * b;
+    let ca = SPLITTER * a;
+    let a_hi = ca - (ca - a);
+    let a_lo = a - a_hi;
+    let cb = SPLITTER * b;
+    let b_hi = cb - (cb - b);
+    let b_lo = b - b_hi;
+    let e = a_lo * b_lo - (((p - a_hi * b_hi) - a_lo * b_hi) - a_hi * b_lo);
+    (p, e)
+}
+
+/// Shewchuk `grow_expansion`: add scalar `b` to non-overlapping increasing expansion `e`.
+fn grow_expansion(e: &[f64], b: f64) -> Vec<f64> {
+    let mut out = Vec::with_capacity(e.len() + 1);
+    let mut q = b;
+    for &ei in e {
+        let (q_next, h) = two_sum(q, ei);
+        q = q_next;
+        if h != 0.0 {
+            out.push(h);
+        }
+    }
+    if q != 0.0 || out.is_empty() {
+        out.push(q);
+    }
+    out
+}
+
+/// Exact sign of a Shewchuk floating-point expansion `a + b` without overflow/rounding.
+fn expansion_sum_sign(a: &[f64], b: &[f64]) -> f64 {
+    let mut acc = Vec::with_capacity(a.len() + b.len());
+    for &v in a {
+        acc = grow_expansion(&acc, v);
+    }
+    for &v in b {
+        acc = grow_expansion(&acc, v);
+    }
+    *acc.last().unwrap_or(&0.0)
+}
+
+/// Exact `orient2d` in IEEE-754 `f64` using error-free Shewchuk expansion arithmetic (E5).
+/// Zero rounding error across arbitrary sub-nanometre perturbations.
+pub fn orient2d_f64_exact(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    let (ax, ax_t) = two_sum(a[0], -c[0]);
+    let (by, by_t) = two_sum(b[1], -c[1]);
+    let (ay, ay_t) = two_sum(a[1], -c[1]);
+    let (bx, bx_t) = two_sum(b[0], -c[0]);
+
+    // Expand (ax + ax_t) * (by + by_t) - (ay + ay_t) * (bx + bx_t) exactly.
+    let mut pos = Vec::with_capacity(8);
+    let mut neg = Vec::with_capacity(8);
+    for (u, v) in [(ax, by), (ax, by_t), (ax_t, by), (ax_t, by_t)] {
+        if u != 0.0 && v != 0.0 {
+            let (p, e) = two_product(u, v);
+            if e != 0.0 {
+                pos.push(e);
+            }
+            if p != 0.0 {
+                pos.push(p);
+            }
+        }
+    }
+    for (u, v) in [(ay, bx), (ay, bx_t), (ay_t, bx), (ay_t, bx_t)] {
+        if u != 0.0 && v != 0.0 {
+            let (p, e) = two_product(u, v);
+            if e != 0.0 {
+                neg.push(-e);
+            }
+            if p != 0.0 {
+                neg.push(-p);
+            }
+        }
+    }
+    expansion_sum_sign(&pos, &neg)
+}
+
+/// Fast Shewchuk-filtered `orient2d` in `f64` with exact expansion arithmetic fallback (E5).
+/// Returns `> 0.0` (CCW), `< 0.0` (CW), or `0.0` (strictly collinear).
 pub fn orient2d_f64(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
     let det_l = (a[0] - c[0]) * (b[1] - c[1]);
     let det_r = (a[1] - c[1]) * (b[0] - c[0]);
@@ -109,12 +183,40 @@ pub fn orient2d_f64(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
     if det.abs() >= ERRBOUND * detsum {
         return det;
     }
-    // Uncertain under IEEE-754 rounding: fall back to exact nanometer predicate.
-    let s = 1_000_000.0;
-    let ai = [(a[0] * s).round() as i64, (a[1] * s).round() as i64];
-    let bi = [(b[0] * s).round() as i64, (b[1] * s).round() as i64];
-    let ci = [(c[0] * s).round() as i64, (c[1] * s).round() as i64];
-    orient2d_i64(ai, bi, ci) as f64
+    orient2d_f64_exact(a, b, c)
+}
+
+/// Exact rational intersection point `((x_num, y_num), den)` for two properly intersecting
+/// segments `[a, b]` and `[c, d]` in `i64` nanometers (`den > 0`).
+pub fn seg_intersect_point_exact_i64(
+    a: [i64; 2],
+    b: [i64; 2],
+    c: [i64; 2],
+    d: [i64; 2],
+) -> Option<([i128; 2], i128)> {
+    let rx = b[0] as i128 - a[0] as i128;
+    let ry = b[1] as i128 - a[1] as i128;
+    let sx = d[0] as i128 - c[0] as i128;
+    let sy = d[1] as i128 - c[1] as i128;
+    let mut den = rx * sy - ry * sx;
+    if den == 0 {
+        return None;
+    }
+    let acx = c[0] as i128 - a[0] as i128;
+    let acy = c[1] as i128 - a[1] as i128;
+    let mut t_num = acx * sy - acy * sx;
+    let mut u_num = acx * ry - acy * rx;
+    if den < 0 {
+        den = -den;
+        t_num = -t_num;
+        u_num = -u_num;
+    }
+    if t_num < 0 || t_num > den || u_num < 0 || u_num > den {
+        return None;
+    }
+    let x_num = (a[0] as i128) * den + rx * t_num;
+    let y_num = (a[1] as i128) * den + ry * t_num;
+    Some(([x_num, y_num], den))
 }
 
 /// Exact 2D circumcircle test in `i64` nanometers using signed 256-bit arithmetic.
@@ -134,24 +236,18 @@ pub fn incircle_i64(a: [i64; 2], b: [i64; 2], c: [i64; 2], d: [i64; 2]) -> i8 {
 
     let bc_det = bdx * cdy - bdy * cdx;
     let ca_det = cdx * ady - cdy * adx;
-    let ab_det = adx * bdy - aby_fix(ady, bdx);
+    let ab_det = adx * bdy - ady * bdx;
 
     let term1 = mul_i128_exact(alift, bc_det);
     let term2 = mul_i128_exact(blift, ca_det);
     let term3 = mul_i128_exact(clift, ab_det);
 
     let det = term1.add(term2).add(term3);
-    let _ = i128_to_u256(0);
     match det.cmp_signed(U256::ZERO) {
         std::cmp::Ordering::Greater => 1,
         std::cmp::Ordering::Less => -1,
         std::cmp::Ordering::Equal => 0,
     }
-}
-
-#[inline]
-fn aby_fix(ady: i128, bdx: i128) -> i128 {
-    ady * bdx
 }
 
 /// Exact classification of two closed segments `[a, b]` and `[c, d]` in `i64` nanometers.
@@ -278,5 +374,31 @@ mod tests {
         assert_eq!(point_in_poly_exact_i64([50, 50], &sq), WindingResult::Inside);
         assert_eq!(point_in_poly_exact_i64([0, 50], &sq), WindingResult::OnBoundary);
         assert_eq!(point_in_poly_exact_i64([150, 50], &sq), WindingResult::Outside);
+    }
+
+    #[test]
+    fn orient2d_f64_exact_resolves_sub_picometre_and_huge_coords() {
+        let a = [0.0, 0.0];
+        let b = [1.0e8, 1.0e8];
+        let c_on = [0.5e8, 0.5e8];
+        let c_up = [0.5e8, 0.5e8 + 1.0e-7];
+        let c_dn = [0.5e8, 0.5e8 - 1.0e-7];
+        assert_eq!(orient2d_f64(a, b, c_on), 0.0);
+        assert!(orient2d_f64(a, b, c_up) > 0.0);
+        assert!(orient2d_f64(a, b, c_dn) < 0.0);
+        // Classic Shewchuk killer near-collinear case where naive f64 fails.
+        let p = [0.5, 0.5];
+        let q = [12.0, 12.0];
+        let r = [24.0, 24.0 + 1e-13];
+        assert!(orient2d_f64(p, q, r) > 0.0);
+    }
+
+    #[test]
+    fn seg_intersect_point_exact_returns_exact_rational() {
+        let hit = seg_intersect_point_exact_i64([0, 0], [10, 10], [0, 10], [10, 0]).unwrap();
+        let ([xn, yn], den) = hit;
+        assert_eq!(xn, 5 * den);
+        assert_eq!(yn, 5 * den);
+        assert!(seg_intersect_point_exact_i64([0, 0], [10, 0], [0, 1], [10, 1]).is_none());
     }
 }
