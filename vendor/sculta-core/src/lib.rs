@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! sculta-core: Headless, transactional, agent-native 3D polyhedral modeling kernel.
 //!
 //! Designed around:

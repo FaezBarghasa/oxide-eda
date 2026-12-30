@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! sculta-cad: Opt-in pure-Rust mechanical CAD, STEP/NURBS import, NURBS surfacing,
 //! CNC machinability DFM, ISO 286 fit analysis, CLI, and stdio MCP plugin for Sculta.
 

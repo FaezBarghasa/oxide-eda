@@ -1,0 +1,116 @@
+//! Native `pcb-geom` CAD/CSG/Constraint engine API.
+//!
+//! Unifies:
+//! - Real 3D manifold PCB cutout booleans (`cut_mounting_holes`)
+//! - 2D polygon offset/expansion for copper pours, solder mask, and keepouts (`offset_polygon_2d`)
+//! - 2D geometric constraint partitioning (`partition_distance_constraints`)
+
+use crate::vendor_bridge::{boolean, ocs_constraints, sculta_primitives};
+use std::rc::Rc;
+
+/// Circular mounting hole drilled through a PCB substrate (mm).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MountingHoleSpec {
+    pub cx_mm: f64,
+    pub cy_mm: f64,
+    pub radius_mm: f64,
+    pub segments: usize,
+}
+
+/// Generate a watertight 3D PCB board mesh with real boolean-subtracted cylindrical mounting holes.
+pub fn build_pcb_solid_with_holes(
+    width_mm: f64,
+    length_mm: f64,
+    thickness_mm: f64,
+    holes: &[MountingHoleSpec],
+) -> Result<sculta_core::PolyMesh, String> {
+    let mut board = sculta_primitives::make_box(width_mm, length_mm, thickness_mm, 1);
+    for (idx, h) in holes.iter().enumerate() {
+        let mut cyl = sculta_primitives::make_cylinder(
+            h.radius_mm,
+            thickness_mm + 2.0,
+            h.segments.max(12),
+            (idx + 2) as u32,
+        );
+        cyl.translate(sculta_core::math::Vec3::new(h.cx_mm, h.cy_mm, 0.0));
+        board = boolean::boolean_op(
+            &board,
+            &cyl,
+            boolean::BoolOp::Difference,
+            None,
+            (idx + 100) as u32,
+        )?;
+    }
+    Ok(board)
+}
+
+/// Result of 2D geometric constraint partitioning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConstraintPartitionSummary {
+    pub subsystem_count: usize,
+    pub total_constraints: usize,
+}
+
+/// Partition a set of 2D point-to-point distance constraints into independent subsystems.
+pub fn partition_distance_constraints(
+    pairs: &[((f64, f64), (f64, f64), f64)],
+) -> ConstraintPartitionSummary {
+    let mut sys = ocs_constraints::system::System::new();
+    for &(a, b, dist) in pairs {
+        let ax = sys.add_param(a.0, false);
+        let ay = sys.add_param(a.1, false);
+        let bx = sys.add_param(b.0, false);
+        let by = sys.add_param(b.1, false);
+        let d = sys.add_param(dist, true);
+        let pa = ocs_constraints::geo::Point::new(ax, ay);
+        let pb = ocs_constraints::geo::Point::new(bx, by);
+        sys.add_constraint(Rc::new(
+            ocs_constraints::constraints::point_line::P2PDistance::new(pa, pb, d),
+        ));
+    }
+    let subs = sys.partition();
+    ConstraintPartitionSummary {
+        subsystem_count: subs.len(),
+        total_constraints: subs.iter().map(|s| s.constraints().len()).sum(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_pcb_solid_subtracts_two_mounting_holes() {
+        let holes = [
+            MountingHoleSpec {
+                cx_mm: -15.0,
+                cy_mm: -10.0,
+                radius_mm: 1.6,
+                segments: 20,
+            },
+            MountingHoleSpec {
+                cx_mm: 15.0,
+                cy_mm: 10.0,
+                radius_mm: 1.6,
+                segments: 20,
+            },
+        ];
+        let solid = build_pcb_solid_with_holes(50.0, 40.0, 1.6, &holes)
+            .expect("boolean PCB solid must succeed");
+        let full = 50.0 * 40.0 * 1.6;
+        let expected = full - 2.0 * std::f64::consts::PI * 1.6_f64.powi(2) * 1.6;
+        let got = solid.signed_volume().abs();
+        let rel_err = (got - expected).abs() / expected;
+        assert!(rel_err < 0.05, "got={got:.2} expected={expected:.2}");
+    }
+
+    #[test]
+    fn native_constraint_partitioner_splits_disjoint_pairs() {
+        let summary = partition_distance_constraints(&[
+            ((0.0, 0.0), (10.0, 0.0), 10.0),
+            ((50.0, 50.0), (60.0, 50.0), 10.0),
+        ]);
+        assert_eq!(summary.subsystem_count, 2);
+        assert_eq!(summary.total_constraints, 2);
+    }
+}

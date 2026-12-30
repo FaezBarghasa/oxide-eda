@@ -10,6 +10,7 @@ pub mod hdi;
 pub mod impedance;
 pub mod kinematics;
 pub mod material;
+pub mod native_mcad;
 pub mod pad_via_templates;
 pub mod pdn_dc;
 pub mod sculta_mcad_bridge;

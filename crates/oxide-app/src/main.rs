@@ -31,19 +31,22 @@ fn main() -> iced::Result {
 
     if let Some(pos) = args.iter().position(|a| a == gpu_probe::PROBE_ARG) {
         let backend = args.get(pos + 1).map(String::as_str).unwrap_or("vulkan");
-        let caps = gpu_probe::ProbeCapabilities::from_limits(
-            match backend {
-                "dx12" => "dx12",
-                "gl" => "gl",
-                _ => "vulkan",
-            },
-            1,
-        );
-        println!(
-            "probe_ok backend={} compat={}",
-            caps.backend, caps.needs_compat_renderer
-        );
-        return Ok(());
+        match gpu_probe::run_real_probe(backend) {
+            Ok(caps) => {
+                println!(
+                    "probe_ok backend={} max_storage_buffers={} compat={} wire_shader_bytes={}",
+                    caps.backend,
+                    caps.max_storage_buffers_per_shader_stage,
+                    caps.needs_compat_renderer,
+                    caps.wire_shader_bytes
+                );
+                return Ok(());
+            }
+            Err(err) => {
+                eprintln!("probe_fail backend={backend} error={err}");
+                std::process::exit(1);
+            }
+        }
     }
 
     if let Err(error) = diagnostics::init_logging() {

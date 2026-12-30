@@ -2,6 +2,7 @@ pub mod cache;
 pub mod error;
 pub mod glb;
 pub mod gltf;
+pub mod native_step;
 pub mod normalize;
 pub mod sculta_bridge;
 pub mod step;

@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! `sculta-sheet`: Opt-in pure-Rust sheet metal bend math, layered R12 DXF flat-pattern unfold,
 //! and analytic watertight 3D folding (`Plane` + `Cylinder` surfaces) for Sculta (#370).
 

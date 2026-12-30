@@ -9,6 +9,7 @@ pub mod dirty_zones;
 pub mod flat_bvh;
 pub mod gloss;
 pub mod incremental_drc;
+pub mod native_cad;
 pub mod off_board;
 pub mod pctf;
 pub mod query_vm;
