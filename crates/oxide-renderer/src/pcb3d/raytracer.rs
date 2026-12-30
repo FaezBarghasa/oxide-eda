@@ -78,7 +78,6 @@ struct Bvh {
 }
 
 struct Hit {
-    t: f32,
     pos: [f32; 3],
     normal: [f32; 3],
     albedo: [f32; 3],
@@ -149,6 +148,7 @@ impl Bvh {
             let bmin = min3(min3(a.position, b.position), c.position);
             let bmax = max3(max3(a.position, b.position), c.position);
             let centroid = mul3(add3(add3(a.position, b.position), c.position), 1.0 / 3.0);
+            let lin = |c: [f32; 4]| [c[0].max(0.0).powf(2.2), c[1].max(0.0).powf(2.2), c[2].max(0.0).powf(2.2)];
             tris.push(Tri {
                 v0: a.position,
                 e1,
@@ -156,9 +156,9 @@ impl Bvh {
                 n0: a.normal,
                 n1: b.normal,
                 n2: c.normal,
-                c0: [a.color[0], a.color[1], a.color[2]],
-                c1: [b.color[0], b.color[1], b.color[2]],
-                c2: [c.color[0], c.color[1], c.color[2]],
+                c0: lin(a.color),
+                c1: lin(b.color),
+                c2: lin(c.color),
                 centroid,
                 bmin,
                 bmax,
@@ -310,7 +310,6 @@ impl Bvh {
         }
         let albedo = add3(add3(mul3(tri.c0, w), mul3(tri.c1, u)), mul3(tri.c2, v));
         Some(Hit {
-            t: best_t,
             pos: add3(ro, mul3(rd, best_t)),
             normal,
             albedo,

@@ -623,11 +623,11 @@ pub async fn run_render_command(args: RenderArgs) -> Result<(), String> {
         || (!any_explicit_light
             && matches!(args.quality.as_str(), "high" | "ultra" | "cinema"));
     if use_studio {
-        // Studio 3-point rig: warm overhead key, cool side fill, soft rim/camera.
-        rig.top = [0.95, 0.92, 0.86, 1.0];
-        rig.side = [0.45, 0.52, 0.62, 1.0];
-        rig.bottom = [0.20, 0.22, 0.26, 1.0];
-        rig.cam = [0.35, 0.35, 0.38, 1.0];
+        // Balanced studio 3-point rig preserving deep emerald FR4 & rich gold contrast.
+        rig.top = [0.50, 0.48, 0.45, 1.0];
+        rig.side = [0.22, 0.25, 0.30, 1.0];
+        rig.bottom = [0.08, 0.09, 0.11, 1.0];
+        rig.cam = [0.14, 0.14, 0.16, 1.0];
     }
     for (spec, slot) in [
         (args.light_top.as_str(), &mut rig.top),
