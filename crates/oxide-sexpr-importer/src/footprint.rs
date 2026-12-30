@@ -51,7 +51,7 @@ pub struct KicadModFootprint {
 
 fn atom_str(expr: &SExpr) -> Option<&str> {
     match expr {
-        SExpr::Atom(s) | SExpr::Str(s) => Some(s.as_str()),
+        SExpr::Atom(s) => Some(s.as_str()),
         SExpr::List(_) => None,
     }
 }

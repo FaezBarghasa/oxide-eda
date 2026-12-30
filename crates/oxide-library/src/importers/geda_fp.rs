@@ -21,18 +21,23 @@ fn tokenize_bracketed(inner: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut in_q = false;
+    let mut saw_q = false;
     for ch in inner.chars() {
         match ch {
-            '"' => in_q = !in_q,
+            '"' => {
+                in_q = !in_q;
+                saw_q = true;
+            }
             c if c.is_whitespace() && !in_q => {
-                if !cur.is_empty() {
+                if !cur.is_empty() || saw_q {
                     out.push(std::mem::take(&mut cur));
+                    saw_q = false;
                 }
             }
             c => cur.push(c),
         }
     }
-    if !cur.is_empty() {
+    if !cur.is_empty() || saw_q {
         out.push(cur);
     }
     out
