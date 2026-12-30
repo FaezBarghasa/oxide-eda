@@ -33,6 +33,7 @@ oxide-ai = { path = "../oxide-ai" }
 # `oxide-cli render` — headless 3D board render (PLAN Phase 1.6).
 oxide-gfx = { path = "../oxide-gfx" }
 oxide-renderer = { path = "../oxide-renderer" }
+oxide-3d-model-importer = { path = "../oxide-3d-model-importer" }
 wgpu = "27"
 glam = "0.33.7"
 image = { version = "0.25", default-features = false, features = ["png"] }

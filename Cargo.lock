@@ -9119,6 +9119,7 @@ dependencies = [
  "clap",
  "glam 0.33.12",
  "image",
+ "oxide-3d-model-importer",
  "oxide-aeda",
  "oxide-ai",
  "oxide-altium-importer",

@@ -14,3 +14,5 @@ pub mod mesh;
 pub mod pcb_slab;
 pub mod polygon;
 pub mod text;
+pub mod viewcube;
+pub mod wire_storage;
