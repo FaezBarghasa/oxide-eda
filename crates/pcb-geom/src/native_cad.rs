@@ -118,6 +118,29 @@ pub fn emboss_text_3d_ttf(
     sculta_core::ttf::make_text_3d_ttf(text, font_bytes, height_mm, depth_mm, 903)
 }
 
+/// Build a conservative directed-rounding 4-wide SIMD BVH over world-space AABBs
+/// via `sculta_core::bvh4::Bvh4` (guaranteed never to false-negative a clearance hit).
+pub fn build_conservative_bvh4(boxes: &[([f64; 3], [f64; 3])]) -> sculta_core::bvh4::Bvh4 {
+    sculta_core::bvh4::Bvh4::build(
+        boxes.len(),
+        |i| {
+            let (mn, mx) = boxes[i];
+            sculta_core::math::Aabb {
+                min: sculta_core::math::Vec3::new(mn[0], mn[1], mn[2]),
+                max: sculta_core::math::Vec3::new(mx[0], mx[1], mx[2]),
+            }
+        },
+        |i| {
+            let (mn, mx) = boxes[i];
+            sculta_core::math::Vec3::new(
+                0.5 * (mn[0] + mx[0]),
+                0.5 * (mn[1] + mx[1]),
+                0.5 * (mn[2] + mx[2]),
+            )
+        },
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,5 +209,19 @@ mod tests {
         .expect("smooth_boolean union must succeed");
         assert!(!blended.faces.is_empty());
         assert!(blended.signed_volume().abs() > 1000.0);
+    }
+
+    #[test]
+    fn conservative_bvh4_builds_over_component_boxes() {
+        let boxes = [
+            ([0.0, 0.0, 0.0], [5.0, 5.0, 1.5]),
+            ([10.0, 0.0, 0.0], [14.0, 4.0, 2.0]),
+            ([0.0, 10.0, 0.0], [8.0, 12.0, 3.0]),
+        ];
+        let bvh = build_conservative_bvh4(&boxes);
+        let lo = sculta_core::bvh4::f64_to_f32_down(0.1);
+        let hi = sculta_core::bvh4::f64_to_f32_up(0.1);
+        assert!(lo as f64 <= 0.1 && hi as f64 >= 0.1);
+        assert!(!bvh.nodes.is_empty());
     }
 }

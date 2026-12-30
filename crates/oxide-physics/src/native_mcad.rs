@@ -183,6 +183,27 @@ pub fn verify_mcad_spec_on_mesh(
     sculta_print::gate::verify_spec_on_mesh(mesh, contract, None)
 }
 
+/// Unfold a sheet-metal RF shield or chassis into a 2D flat pattern via `sculta_sheet::unfold`.
+pub fn unfold_sheet_metal(
+    part: &sculta_sheet::SheetPart,
+) -> Result<sculta_sheet::FlatPattern, String> {
+    sculta_sheet::unfold(part).map_err(|e| e.to_string())
+}
+
+/// Fold a sheet-metal part definition into a 3D mesh assembly via `sculta_sheet::fold`.
+pub fn fold_sheet_metal(
+    part: &sculta_sheet::SheetPart,
+) -> Result<sculta_sheet::FoldedSheet, String> {
+    sculta_sheet::fold(part).map_err(|e| e.to_string())
+}
+
+/// Solve a constrained parametric 2D sketch via `sculta_cad::sketch_solver::solve_sketch`.
+pub fn solve_parametric_sketch(
+    spec: &sculta_cad::sketch_solver::SketchSpec,
+) -> Result<sculta_cad::sketch_solver::SketchSolveResult, String> {
+    sculta_cad::sketch_solver::solve_sketch(spec).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,5 +258,38 @@ mod tests {
         overrides.insert("width".to_string(), 100.0);
         let deltas = diff_cad_params(&schema, &overrides);
         assert!(!deltas.is_empty());
+    }
+
+    #[test]
+    fn unfolds_and_folds_flat_sheet_metal_part() {
+        let part = sculta_sheet::SheetPart {
+            name: "rf_shield".to_string(),
+            width: 40.0,
+            depth: 30.0,
+            thickness: 0.8,
+            bend_radius: 1.0,
+            material: None,
+            k_factor: Some(0.4),
+            flanges: Vec::new(),
+            holes: Vec::new(),
+        };
+        let flat = unfold_sheet_metal(&part).expect("unfold succeeds");
+        assert!(flat.flat_width >= 40.0 && flat.flat_depth >= 30.0);
+        let folded = fold_sheet_metal(&part).expect("fold succeeds");
+        assert!(!folded.mesh.faces.is_empty());
+    }
+
+    #[test]
+    fn solves_empty_parametric_sketch_cleanly() {
+        let spec = sculta_cad::sketch_solver::SketchSpec {
+            entities: Vec::new(),
+            constraints: Vec::new(),
+        };
+        let res = solve_parametric_sketch(&spec).expect("sketch solver runs");
+        assert!(matches!(
+            res.status,
+            sculta_cad::sketch_solver::SketchStatus::FullyConstrained
+                | sculta_cad::sketch_solver::SketchStatus::UnderConstrained
+        ));
     }
 }
