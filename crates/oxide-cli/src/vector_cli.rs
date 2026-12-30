@@ -4,7 +4,7 @@ use std::path::Path;
 
 pub fn run_draftsman(board: &Path, out: &Path) -> Result<(), String> {
     println!("Oxide EDA Draftsman Export (ASME Y14.5 / ISO 128)");
-    let pcb = crate::load_board(board)?;
+    let pcb = crate::load_board(board).map_err(|e| e.to_string())?;
     let name = board
         .file_stem()
         .and_then(|s| s.to_str())
@@ -14,7 +14,7 @@ pub fn run_draftsman(board: &Path, out: &Path) -> Result<(), String> {
     let svg = draftsman
         .generate_sheet_svg(0, &pcb)
         .map_err(|e| format!("draftsman svg: {e}"))?;
-    oxide_types::atomic_io::atomic_write(out, svg.as_bytes())?;
+    oxide_types::atomic_io::atomic_write(out, svg.as_bytes()).map_err(|e| e.to_string())?;
     let asm_path = out.with_extension("assembly.svg");
     if let Ok(asm_svg) = draftsman.generate_sheet_svg(1, &pcb) {
         let _ = oxide_types::atomic_io::atomic_write(&asm_path, asm_svg.as_bytes());
@@ -64,7 +64,7 @@ pub fn run_vector_convert(input: &Path, output: &Path) -> Result<(), String> {
     let bytes = std::fs::read(input).map_err(|e| format!("read {}: {e}", input.display()))?;
     let doc = oxide_output::vector2d::read_vector2d(&bytes, in_fmt)?;
     let out_bytes = oxide_output::vector2d::write_vector2d(&doc, out_fmt)?;
-    oxide_types::atomic_io::atomic_write(output, &out_bytes)?;
+    oxide_types::atomic_io::atomic_write(output, &out_bytes).map_err(|e| e.to_string())?;
     println!(
         "Converted {} ({} prims) -> {} ({} bytes)",
         input.display(),
