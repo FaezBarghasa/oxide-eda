@@ -253,7 +253,7 @@ impl Oxide {
                             },
                             radius: 3.0.into(),
                             color: if is_active {
-                                accent_c
+                                crate::styles::dna::FOCUS_RING
                             } else {
                                 Color::TRANSPARENT
                             },

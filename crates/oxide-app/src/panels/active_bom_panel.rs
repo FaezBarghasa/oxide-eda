@@ -1,14 +1,62 @@
-//! ActiveBOM Studio (PartChoices, SetRanks, stock/price) & CompactMode view.
+//! ActiveBOM Studio (PartChoices, SetRanks, stock/price) & CompactMode view,
+//! built on the shared sortable `oxide_widgets::data_grid`.
+
+use std::cmp::Ordering;
 
 use iced::widget::{Column, Space, row, text};
 use iced::{Element, Length};
 use oxide_types::active_bom::{BomHealth, BomLineItem, CompactMode};
+use oxide_widgets::data_grid::{ColumnDef, GridCell, SortDir, SortState, data_grid, sort_indices};
 use oxide_widgets::theme_ext;
 
 use super::context::PanelContext;
 use super::messages::PanelMsg;
 use super::widgets::{section_title, separator};
 use crate::styles::dna;
+
+const BOM_COLUMNS: &[ColumnDef] = &[
+    ColumnDef::new("Desig", Length::FillPortion(2)),
+    ColumnDef::new("Qty", Length::FillPortion(1)),
+    ColumnDef::new("MPN", Length::FillPortion(4)),
+    ColumnDef::new("Rank", Length::FillPortion(2)),
+    ColumnDef::new("Stock", Length::FillPortion(2)),
+    ColumnDef::new("Price", Length::FillPortion(2)),
+    ColumnDef::new("Health", Length::FillPortion(2)),
+];
+
+fn compare_bom_items(a: &BomLineItem, b: &BomLineItem, column: usize) -> Ordering {
+    match column {
+        0 => a.designator.cmp(&b.designator),
+        1 => a.quantity.cmp(&b.quantity),
+        2 => {
+            let ma = a.preferred_choice().map(|c| c.mpn.as_str()).unwrap_or("");
+            let mb = b.preferred_choice().map(|c| c.mpn.as_str()).unwrap_or("");
+            ma.cmp(mb)
+        }
+        3 => {
+            let ra = a.preferred_choice().map(|c| c.rank);
+            let rb = b.preferred_choice().map(|c| c.rank);
+            ra.cmp(&rb)
+        }
+        4 => {
+            let sa = a.preferred_choice().map(|c| c.stock).unwrap_or(0);
+            let sb = b.preferred_choice().map(|c| c.stock).unwrap_or(0);
+            sa.cmp(&sb)
+        }
+        5 => {
+            let pa = a
+                .preferred_choice()
+                .map(|c| c.unit_price_usd)
+                .unwrap_or(0.0);
+            let pb = b
+                .preferred_choice()
+                .map(|c| c.unit_price_usd)
+                .unwrap_or(0.0);
+            pa.partial_cmp(&pb).unwrap_or(Ordering::Equal)
+        }
+        _ => a.health().label().cmp(b.health().label()),
+    }
+}
 
 pub fn view_active_bom<'a>(
     ctx: &'a PanelContext,
@@ -30,12 +78,18 @@ pub fn view_active_bom<'a>(
     ));
     col = col.push(separator(&ctx.tokens));
 
+    let sort = SortState::new(0, SortDir::Asc);
+    let ordered = sort_indices(items, sort, compare_bom_items);
+
     let mut total_cost = 0.0_f64;
     let mut healthy_n = 0usize;
     let mut review_n = 0usize;
     let mut no_stock_n = 0usize;
     let mut no_choice_n = 0usize;
-    for item in items {
+
+    let mut rows: Vec<Vec<GridCell>> = Vec::with_capacity(ordered.len());
+    for idx in ordered {
+        let item = &items[idx];
         let preferred = item.preferred_choice();
         let (mpn, stock, price, rank_label) = match preferred {
             Some(c) => {
@@ -57,10 +111,10 @@ pub fn view_active_bom<'a>(
             BomHealth::NoChoices => no_choice_n += 1,
         }
         let alt_count = item.choices.len().saturating_sub(1);
-        let alt_badge = if alt_count > 0 {
-            format!(" (+{alt_count} alt)")
+        let mpn_cell = if alt_count > 0 {
+            format!("{mpn} (+{alt_count})")
         } else {
-            String::new()
+            mpn.to_string()
         };
         let health_color = match health {
             BomHealth::Healthy => theme_ext::success_color(&ctx.tokens),
@@ -68,55 +122,25 @@ pub fn view_active_bom<'a>(
             BomHealth::NoStock => theme_ext::error_color(&ctx.tokens),
             BomHealth::NoChoices => theme_ext::text_secondary(&ctx.tokens),
         };
-        col = col.push(
-            row![
-                text(format!("{} (x{})", item.designator, item.quantity))
-                    .size(10)
-                    .color(dna::TEXT_PRIMARY),
-                Space::new().width(Length::Fill),
-                text(format!(
-                    "{mpn} [{rank_label}]{alt_badge} {stock}pcs ${price:.3}"
-                ))
-                .size(9)
-                .color(dna::TEXT_MUTED_AA),
-                Space::new().width(6).height(Length::Shrink),
-                text(health.label()).size(9).color(health_color),
-            ]
-            .spacing(4)
-            .align_y(iced::Alignment::Center),
-        );
-        // P1 #12 — ActiveBOM depth: every PartChoice (rank, supplier,
-        // lifecycle, stock, price) so alternate-part solutions are
-        // reviewable in-panel like AD's Solutions tab.
-        if !compact.enabled && item.choices.len() > 1 {
-            let mut sorted: Vec<&oxide_types::active_bom::PartChoice> =
-                item.choices.iter().collect();
-            sorted.sort_by_key(|c| c.rank);
-            for (i, choice) in sorted.iter().enumerate() {
-                let marker = if i == 0 { "▸" } else { " " };
-                col = col.push(
-                    row![
-                        text(format!(
-                            "  {marker} #{:?} {} · {} · {:?} · {}pcs · ${:.3}",
-                            choice.rank,
-                            choice.mpn,
-                            choice.supplier,
-                            choice.lifecycle,
-                            choice.stock,
-                            choice.unit_price_usd
-                        ))
-                        .size(9)
-                        .color(dna::TEXT_MUTED_AA),
-                        Space::new().width(Length::Fill),
-                        text(choice.manufacturer.clone())
-                            .size(9)
-                            .color(dna::TEXT_MUTED_AA),
-                    ]
-                    .spacing(4),
-                );
-            }
-        }
+        rows.push(vec![
+            GridCell::new(item.designator.clone()).with_color(dna::TEXT_PRIMARY),
+            GridCell::new(format!("{}", item.quantity)).with_color(dna::TEXT_PRIMARY),
+            GridCell::new(mpn_cell).with_color(dna::TEXT_MUTED_AA),
+            GridCell::new(rank_label).with_color(dna::TEXT_MUTED_AA),
+            GridCell::new(format!("{stock}")).with_color(dna::TEXT_MUTED_AA),
+            GridCell::new(format!("${price:.3}")).with_color(dna::TEXT_MUTED_AA),
+            GridCell::new(health.label()).with_color(health_color),
+        ]);
     }
+
+    col = col.push(data_grid(
+        BOM_COLUMNS,
+        rows,
+        Some(sort),
+        Option::<fn(usize) -> PanelMsg>::None,
+        &ctx.tokens,
+        compact.enabled,
+    ));
 
     col = col.push(separator(&ctx.tokens));
     col = col.push(
