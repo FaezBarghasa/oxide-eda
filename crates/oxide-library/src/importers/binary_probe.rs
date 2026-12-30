@@ -4,7 +4,69 @@
 //! SOLIDWORKS `.SldPrt`). Returns honest [`FormatSupport::BridgeRequired`]
 //! diagnostics instead of fake geometry or opaque failures.
 
-use crate::importers::FormatSupport;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::importers::{FormatSupport, ImportBundle, ImportedPart, sha256_hex};
+
+/// Probe any closed proprietary ECAD/MCAD file into an honest [`ImportBundle`]
+/// carrying SHA-256 provenance, detected version, sidecar hint, and zero
+/// fabricated geometry.
+pub fn probe_file_to_bundle(path: &Path, bytes: &[u8]) -> ImportBundle {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("unnamed")
+        .to_string();
+    let support = probe_format_support(ext, bytes);
+    let mut warnings = Vec::new();
+    if let FormatSupport::BridgeRequired {
+        ref format,
+        ref sidecar_hint,
+        ..
+    } = support
+    {
+        warnings.push(format!(
+            "{format} is a closed proprietary binary format; {sidecar_hint}"
+        ));
+    }
+    ImportBundle {
+        source_format: ext.to_ascii_lowercase(),
+        source_sha256: sha256_hex(bytes),
+        parts: vec![ImportedPart {
+            name: stem,
+            format_support: support,
+            ..ImportedPart::default()
+        }],
+        warnings,
+    }
+}
+
+/// Parse an Allegro/OrCAD `Setup → Step Package Mapping` table (CSV/TSV/whitespace
+/// `PACKAGE_NAME,model.step` or `PACKAGE_NAME=model.step`).
+pub fn parse_allegro_step_map(text: &str) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        let pair = line
+            .split_once('=')
+            .or_else(|| line.split_once(','))
+            .or_else(|| line.split_once('\t'))
+            .or_else(|| line.split_once(' '));
+        if let Some((pkg, step)) = pair {
+            let k = pkg.trim().trim_matches('"');
+            let v = step.trim().trim_matches('"');
+            if !k.is_empty() && !v.is_empty() {
+                map.insert(k.to_string(), v.to_string());
+            }
+        }
+    }
+    map
+}
 
 pub fn probe_format_support(ext: &str, bytes: &[u8]) -> FormatSupport {
     let e = ext.trim().trim_start_matches('.').to_ascii_lowercase();
@@ -73,11 +135,27 @@ mod tests {
             }
             other => panic!("expected BridgeRequired, got {other:?}"),
         }
-        for ext in ["dra", "psm", "bsm", "ssm", "fsm", "pad", "ftp", "cell", "lmc", "x_t", "x_b"] {
+        for ext in [
+            "dra", "psm", "bsm", "ssm", "fsm", "pad", "ftp", "cell", "lmc", "lib", "x_t", "x_b",
+            "sldprt",
+        ] {
+            let bundle = probe_file_to_bundle(Path::new(&format!("sample.{ext}")), b"");
             assert!(matches!(
-                probe_format_support(ext, b""),
+                bundle.parts[0].format_support,
                 FormatSupport::BridgeRequired { .. }
             ));
+            assert_eq!(bundle.source_sha256.len(), 64);
+            assert_eq!(bundle.warnings.len(), 1);
+            assert!(bundle.parts[0].pads.is_empty(), "never fabricate geometry");
         }
+    }
+
+    #[test]
+    fn parses_allegro_step_package_mapping_table() {
+        let src = "# comment\nSOIC8,soic8.step\nQFN16=qfn16.stp\nDIP8\tdip8.step\n";
+        let map = parse_allegro_step_map(src);
+        assert_eq!(map.get("SOIC8").map(String::as_str), Some("soic8.step"));
+        assert_eq!(map.get("QFN16").map(String::as_str), Some("qfn16.stp"));
+        assert_eq!(map.get("DIP8").map(String::as_str), Some("dip8.step"));
     }
 }

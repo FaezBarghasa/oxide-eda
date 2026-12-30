@@ -3,6 +3,7 @@ pub mod error;
 pub mod glb;
 pub mod gltf;
 pub mod idf;
+pub mod iges_3d;
 pub mod native_step;
 pub mod normalize;
 pub mod ply;
@@ -12,6 +13,7 @@ pub mod step;
 pub mod step_library;
 pub mod stl;
 pub mod vrml;
+pub mod xao;
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
