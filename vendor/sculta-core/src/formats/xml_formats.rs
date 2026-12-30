@@ -366,8 +366,7 @@ pub fn read_dae_parts(bytes: &[u8]) -> Result<(Unit, bool, super::NamedParts), S
                                                         "DAE exceeds max face budget ({MAX_IMPORT_FACES})"
                                                     ));
                                                 }
-                                                let mut ring: SmallVec<usize, 4> =
-                                                    SmallVec::new();
+                                                let mut ring: SmallVec<usize, 4> = SmallVec::new();
                                                 for k in 0..vc {
                                                     ring.push(
                                                         p_vals[cursor

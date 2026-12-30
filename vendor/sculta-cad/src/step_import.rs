@@ -2135,7 +2135,11 @@ fn tessellate_linear_extrusion_face(
         if indices.len() < 3 {
             return;
         }
-        let fi = mesh.add_face(SmallVec::from_slice_copy(indices), op_id, Some("step_extrude"));
+        let fi = mesh.add_face(
+            SmallVec::from_slice_copy(indices),
+            op_id,
+            Some("step_extrude"),
+        );
         mesh.faces[fi].mat_id = mat_id;
     };
 

@@ -3026,8 +3026,11 @@ fn read_gltf_document(
                         }
                     }
                     face_count += 1;
-                    let fi =
-                        out.add_face_with_tag(SmallVec::from_slice_copy(&t0), 0, Some(&imported_tag));
+                    let fi = out.add_face_with_tag(
+                        SmallVec::from_slice_copy(&t0),
+                        0,
+                        Some(&imported_tag),
+                    );
                     if let Some(slot) = mat_slot {
                         out.faces[fi].mat_id = slot;
                     }

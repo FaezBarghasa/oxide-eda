@@ -482,7 +482,11 @@ pub fn repair_mesh(mesh: &PolyMesh, opts: &RepairOptions) -> (PolyMesh, RepairRe
                             blocked_edges.insert(undir_edge(a, b));
                             blocked_edges.insert(undir_edge(b, c));
                             blocked_edges.insert(undir_edge(c, a));
-                            out.add_face(SmallVec::from_slice_copy(&[a, b, c]), 0, Some("repaired"));
+                            out.add_face(
+                                SmallVec::from_slice_copy(&[a, b, c]),
+                                0,
+                                Some("repaired"),
+                            );
                         }
                     }
                 }

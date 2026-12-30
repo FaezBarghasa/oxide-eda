@@ -3023,8 +3023,7 @@ fn bevel_general_polyhedron(
         }
 
         // Walk the cyclic face fan around `vi` using half-edge pairing (next_v of F_k == prev_v of F_{k+1}).
-        let mut fan: SmallVec<(usize, usize, usize, usize), 8> =
-            SmallVec::with_capacity(inc.len());
+        let mut fan: SmallVec<(usize, usize, usize, usize), 8> = SmallVec::with_capacity(inc.len());
         let mut fan_valid = true;
         if inc.len() <= 16 {
             // Small vertex stars (typical degree 3..8): scan `inc` directly without per-vertex HashMap.

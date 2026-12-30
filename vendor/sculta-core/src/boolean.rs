@@ -3632,8 +3632,7 @@ impl LocalPatch {
             } else {
                 fb_w
             };
-            let near: SmallVec<&Aabb, 4> =
-                padded.iter().filter(|w| w.overlaps(&fb, 0.0)).collect();
+            let near: SmallVec<&Aabb, 4> = padded.iter().filter(|w| w.overlaps(&fb, 0.0)).collect();
             if near.is_empty() {
                 continue;
             }
@@ -5472,7 +5471,11 @@ fn seal_micro_tri_holes(mesh: &mut PolyMesh, fz: &Frozen) -> bool {
                 f2 as usize
             };
             let src = &mesh.faces[src_fi];
-            let mut nf_face = Face::new(SmallVec::from_slice_copy(&[a, c, b]), src.lineage, src.op_id);
+            let mut nf_face = Face::new(
+                SmallVec::from_slice_copy(&[a, c, b]),
+                src.lineage,
+                src.op_id,
+            );
             nf_face.mat_id = src.mat_id;
             nf_face.surface = src.surface;
             mesh.faces.push(nf_face);
@@ -5849,19 +5852,25 @@ fn unfold_coplanar_slivers(
                                                 ever_saved[f1] = true;
                                                 log.push((
                                                     f1,
-                                                    SmallVec::from_slice_copy(&mesh.faces[f1].verts),
+                                                    SmallVec::from_slice_copy(
+                                                        &mesh.faces[f1].verts,
+                                                    ),
                                                 ));
                                             }
                                             if !ever_saved[f2] {
                                                 ever_saved[f2] = true;
                                                 log.push((
                                                     f2,
-                                                    SmallVec::from_slice_copy(&mesh.faces[f2].verts),
+                                                    SmallVec::from_slice_copy(
+                                                        &mesh.faces[f2].verts,
+                                                    ),
                                                 ));
                                             }
                                         }
-                                        mesh.faces[f1].verts = SmallVec::from_slice_copy(&[a, d, c]);
-                                        mesh.faces[f2].verts = SmallVec::from_slice_copy(&[d, b, c]);
+                                        mesh.faces[f1].verts =
+                                            SmallVec::from_slice_copy(&[a, d, c]);
+                                        mesh.faces[f2].verts =
+                                            SmallVec::from_slice_copy(&[d, b, c]);
                                         if flipped_face.is_empty() {
                                             flipped_face.resize(nf, false);
                                         }
@@ -7953,8 +7962,7 @@ fn eliminate_t_junctions_with_edges(
                         let u = tri[ei];
                         let v = tri[(ei + 1) % 3];
                         let is_bad = is_bad_edge(u, v);
-                        let hit_ids: SmallVec<usize, 4> =
-                            hits.iter().map(|&(_, bv)| bv).collect();
+                        let hit_ids: SmallVec<usize, 4> = hits.iter().map(|&(_, bv)| bv).collect();
                         *slot = Some((ei, hit_ids, is_bad));
                     }
                 }
@@ -14157,8 +14165,10 @@ mod tests {
             Vec3::new(0.08, 0.11, 0.75),
             Vec3::new(0.3, 0.19, 0.75),
         ]);
-        mesh.faces
-            .insert(0, Face::new(SmallVec::from_slice_copy(&[a, a + 1, a + 2]), 0, 0));
+        mesh.faces.insert(
+            0,
+            Face::new(SmallVec::from_slice_copy(&[a, a + 1, a + 2]), 0, 0),
+        );
         let hit = self_intersection_pass(&mesh, None, u64::MAX, true);
         assert_eq!(hit.0, OverlapCheck::Overlap);
         assert!(hit.1.is_some());
@@ -14195,8 +14205,11 @@ mod tests {
             let p = Vec3::X * (3.0 * f64::from(i));
             let a = mesh.verts.len();
             mesh.verts.extend([p, p + Vec3::X, p + Vec3::Y]);
-            mesh.faces
-                .push(Face::new(SmallVec::from_slice_copy(&[a, a + 1, a + 2]), 0, 0));
+            mesh.faces.push(Face::new(
+                SmallVec::from_slice_copy(&[a, a + 1, a + 2]),
+                0,
+                0,
+            ));
         }
         // Five queries, five self hits and two hits from the two-triangle leaf.
         assert_eq!(
@@ -14830,7 +14843,8 @@ mod tests {
         for i in 0..96 {
             let v = 2 + i * 17 % 30;
             let ids = if i % 2 == 0 { [1, 0, v] } else { [0, 1, v] };
-            mesh.faces.push(Face::new(SmallVec::from_slice_copy(&ids), 0, 0));
+            mesh.faces
+                .push(Face::new(SmallVec::from_slice_copy(&ids), 0, 0));
         }
         // Skipped and degenerate faces must not renumber later corners.
         mesh.faces[3].verts.push(5);
@@ -15298,7 +15312,8 @@ mod tests {
             [0, 5, 6],
             [4, 6, 5],
         ] {
-            bow.faces.push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
+            bow.faces
+                .push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
         }
         assert_eq!(pinched_vertex_count_tris(&bow), 1);
         assert_eq!(
@@ -15309,7 +15324,8 @@ mod tests {
         let mut dup = PolyMesh::new();
         dup.verts.extend([Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z]);
         for tri in [[0, 1, 2], [0, 2, 1], [0, 3, 1]] {
-            dup.faces.push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
+            dup.faces
+                .push(Face::new(SmallVec::from_slice_copy(&tri), 1, 1));
         }
         assert_eq!(
             pinched_vertex_count_tris(&dup),

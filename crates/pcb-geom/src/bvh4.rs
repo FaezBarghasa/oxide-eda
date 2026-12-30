@@ -45,19 +45,48 @@ impl BvhNode4 {
     };
 
     /// Branchless 4-lane AABB overlap mask (bit `k` set when lane `k` overlaps `query`).
+    /// Hardware-accelerated 4-lane AABB overlap mask (`x86_64` SSE2 `__m128` 128-bit SIMD,
+    /// scalar fallback on other targets). Bit `k` is set when lane `k` overlaps `[qmin, qmax]`.
     #[inline(always)]
     pub fn overlap_mask(&self, qmin: [f32; 3], qmax: [f32; 3]) -> u32 {
-        let mut mask = 0u32;
-        for k in 0..4 {
-            let hit = self.min_x[k] <= qmax[0]
-                && self.max_x[k] >= qmin[0]
-                && self.min_y[k] <= qmax[1]
-                && self.max_y[k] >= qmin[1]
-                && self.min_z[k] <= qmax[2]
-                && self.max_z[k] >= qmin[2];
-            mask |= (hit as u32) << k;
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            use core::arch::x86_64::{
+                _mm_and_ps, _mm_cmpge_ps, _mm_cmple_ps, _mm_load_ps, _mm_movemask_ps, _mm_set1_ps,
+            };
+            let min_x = _mm_load_ps(self.min_x.as_ptr());
+            let max_x = _mm_load_ps(self.max_x.as_ptr());
+            let min_y = _mm_load_ps(self.min_y.as_ptr());
+            let max_y = _mm_load_ps(self.max_y.as_ptr());
+            let min_z = _mm_load_ps(self.min_z.as_ptr());
+            let max_z = _mm_load_ps(self.max_z.as_ptr());
+
+            let qx0 = _mm_set1_ps(qmin[0]);
+            let qx1 = _mm_set1_ps(qmax[0]);
+            let qy0 = _mm_set1_ps(qmin[1]);
+            let qy1 = _mm_set1_ps(qmax[1]);
+            let qz0 = _mm_set1_ps(qmin[2]);
+            let qz1 = _mm_set1_ps(qmax[2]);
+
+            let hx = _mm_and_ps(_mm_cmple_ps(min_x, qx1), _mm_cmpge_ps(max_x, qx0));
+            let hy = _mm_and_ps(_mm_cmple_ps(min_y, qy1), _mm_cmpge_ps(max_y, qy0));
+            let hz = _mm_and_ps(_mm_cmple_ps(min_z, qz1), _mm_cmpge_ps(max_z, qz0));
+            _mm_movemask_ps(_mm_and_ps(_mm_and_ps(hx, hy), hz)) as u32
         }
-        mask
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            let mut mask = 0u32;
+            for k in 0..4 {
+                let hit = self.min_x[k] <= qmax[0]
+                    && self.max_x[k] >= qmin[0]
+                    && self.min_y[k] <= qmax[1]
+                    && self.max_y[k] >= qmin[1]
+                    && self.min_z[k] <= qmax[2]
+                    && self.max_z[k] >= qmin[2];
+                mask |= (hit as u32) << k;
+            }
+            mask
+        }
     }
 }
 
@@ -237,9 +266,12 @@ impl Bvh4 {
             f64_to_f32_up(query.max[1]),
             f64_to_f32_up(query.max[2]),
         ];
-        let mut stack = Vec::with_capacity(32);
-        stack.push(0u32);
-        while let Some(ni) = stack.pop() {
+        // Zero-alloc fixed stack-local traversal (eliminates per-query heap Vec allocation).
+        let mut stack = [0u32; 64];
+        let mut sp = 1usize;
+        while sp > 0 {
+            sp -= 1;
+            let ni = stack[sp];
             let node = &self.nodes[ni as usize];
             let mut mask = node.overlap_mask(qmin, qmax);
             while mask != 0 {
@@ -255,8 +287,9 @@ impl Bvh4 {
                             out.push(pid);
                         }
                     }
-                } else if child != EMPTY_CHILD {
-                    stack.push(child);
+                } else if child != EMPTY_CHILD && sp < stack.len() {
+                    stack[sp] = child;
+                    sp += 1;
                 }
             }
         }

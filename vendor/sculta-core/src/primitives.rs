@@ -1494,8 +1494,7 @@ pub fn make_arc_tube(
         let wall_end = m.faces.len();
         let start_cap: smallvec::SmallVec<usize, 4> = rings[0].iter().copied().collect();
         let fs = m.add_face(start_cap, op_id, Some("cap_start"));
-        let end_cap: smallvec::SmallVec<usize, 4> =
-            rings[arc_segs].iter().rev().copied().collect();
+        let end_cap: smallvec::SmallVec<usize, 4> = rings[arc_segs].iter().rev().copied().collect();
         let fe = m.add_face(end_cap, op_id, Some("cap_end"));
         m.ensure_outward_winding();
         if arc_segs >= 12 && ring_segs >= 12 {

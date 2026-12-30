@@ -9597,9 +9597,11 @@ fn parse_imprint_curves(
                         Val::List(sub) => {
                             out.push(parse_single_imprint_polyline(sub, explicit_closed, ctx)?);
                         }
-                        _ => return Err(format!(
+                        _ => {
+                            return Err(format!(
                             "{ctx}: expected polyline [(x,y[,z]), ...], list of polylines, or mesh"
-                        )),
+                        ))
+                        }
                     }
                 }
                 Ok(out)
