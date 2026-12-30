@@ -8,8 +8,10 @@ pub mod mentor_hkp;
 pub mod zuken_ftf;
 pub mod binary_probe;
 pub mod diptrace_xml;
+pub mod eagle_lbr;
 pub mod easyeda;
 pub mod fpx;
+pub mod fritzing_fzpz;
 pub mod geda_fp;
 pub mod kicad_legacy;
 
@@ -59,6 +61,40 @@ impl Default for Model3DRef {
     }
 }
 
+/// Normalized 2D graphical shape (silkscreen, courtyard, fab, mechanical outline).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ImportedShape {
+    Line {
+        layer: String,
+        start_mm: [f64; 2],
+        end_mm: [f64; 2],
+        width_mm: f64,
+    },
+    Arc {
+        layer: String,
+        center_mm: [f64; 2],
+        start_mm: [f64; 2],
+        angle_deg: f64,
+        width_mm: f64,
+    },
+    Circle {
+        layer: String,
+        center_mm: [f64; 2],
+        radius_mm: f64,
+        width_mm: f64,
+    },
+    Rect {
+        layer: String,
+        min_mm: [f64; 2],
+        max_mm: [f64; 2],
+        width_mm: f64,
+    },
+    Polygon {
+        layer: String,
+        points_mm: Vec<[f64; 2]>,
+    },
+}
+
 /// One normalized component/symbol/footprint record produced by any importer.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ImportedPart {
@@ -68,6 +104,8 @@ pub struct ImportedPart {
     pub package: Option<String>,
     pub pins: Vec<String>,
     pub pads: Vec<ImportedPad>,
+    #[serde(default)]
+    pub shapes: Vec<ImportedShape>,
     #[serde(default)]
     pub models_3d: Vec<Model3DRef>,
     #[serde(default)]
