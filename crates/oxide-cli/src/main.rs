@@ -367,6 +367,13 @@ enum Commands {
         /// Output `.svg` sheet path.
         out: PathBuf,
     },
+    /// List all 17 natively supported 2D vector, CAD, and font formats.
+    VectorFormats,
+    /// Convert between any of the 17 supported 2D vector/CAD/font formats.
+    VectorConvert {
+        input: PathBuf,
+        output: PathBuf,
+    },
     /// Board statistics report (H2H-PLAN G5: KiCad's `stats` export
     /// parity — the matrix's evidence row).
     Stats {
@@ -1229,6 +1236,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let tag = if g.passed { "PASS" } else { "FAIL" };
                 println!("    [{tag}] {:02} {:22} {}", g.id, g.name, g.message);
             }
+        }
+        Commands::VectorFormats => {
+            for f in oxide_output::vector2d::supported_formats() {
+                println!(".{:<4} {:<28} imp={:<5} exp={:<5} {}", f.ext, f.name, f.can_import, f.can_export, f.fidelity);
+            }
+        }
+        Commands::VectorConvert { input, output } => {
+            let in_ext = input.extension().and_then(|e| e.to_str()).ok_or("missing input ext")?;
+            let out_ext = output.extension().and_then(|e| e.to_str()).ok_or("missing output ext")?;
+            let in_fmt = oxide_output::vector2d::VectorFormat::from_extension(in_ext)
+                .ok_or_else(|| format!("unsupported input format: .{in_ext}"))?;
+            let out_fmt = oxide_output::vector2d::VectorFormat::from_extension(out_ext)
+                .ok_or_else(|| format!("unsupported output format: .{out_ext}"))?;
+            let bytes = std::fs::read(&input).map_err(|e| format!("read {}: {e}", input.display()))?;
+            let doc = oxide_output::vector2d::read_vector2d(&bytes, in_fmt)?;
+            let out_bytes = oxide_output::vector2d::write_vector2d(&doc, out_fmt)?;
+            oxide_types::atomic_io::atomic_write(&output, &out_bytes)?;
+            println!("Converted {} ({} prims) -> {} ({} bytes)", input.display(), doc.primitives.len(), output.display(), out_bytes.len());
         }
         Commands::Stats { board } => {
             let pcb = load_board(&board)?;

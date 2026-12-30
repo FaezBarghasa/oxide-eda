@@ -484,13 +484,21 @@ mod tests {
         let doc = read_vector2d(ttf_bytes, VectorFormat::Ttf).expect("ttf parse");
         assert!(!doc.primitives.is_empty(), "expected glyph outline segments");
 
-        // Build synthetic `ttcf` collection wrapping Roboto-Regular.ttf for TTC & OTC verification.
-        let mut ttcf = Vec::with_capacity(16 + ttf_bytes.len());
+        // Build a valid synthetic `ttcf` collection wrapping Roboto-Regular.ttf
+        // by rebasing its sfnt table-directory offsets by +16 bytes.
+        let mut rebased = ttf_bytes.to_vec();
+        let num_tables = u16::from_be_bytes([rebased[4], rebased[5]]) as usize;
+        for ti in 0..num_tables {
+            let off_pos = 12 + ti * 16 + 8;
+            let old = u32::from_be_bytes(rebased[off_pos..off_pos + 4].try_into().unwrap());
+            rebased[off_pos..off_pos + 4].copy_from_slice(&(old + 16).to_be_bytes());
+        }
+        let mut ttcf = Vec::with_capacity(16 + rebased.len());
         ttcf.extend_from_slice(b"ttcf");
         ttcf.extend_from_slice(&0x0001_0000u32.to_be_bytes());
         ttcf.extend_from_slice(&1u32.to_be_bytes()); // numFonts = 1
         ttcf.extend_from_slice(&16u32.to_be_bytes()); // offsetTable[0] = 16
-        ttcf.extend_from_slice(ttf_bytes);
+        ttcf.extend_from_slice(&rebased);
         let ttc = read_vector2d(&ttcf, VectorFormat::Ttc).expect("ttc parse");
         assert!(!ttc.primitives.is_empty());
         let otc = read_vector2d(&ttcf, VectorFormat::Otc).expect("otc parse");
