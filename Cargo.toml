@@ -187,6 +187,7 @@ oxide-bom = { path = "crates/oxide-bom" }
 oxide-gfx = { path = "crates/oxide-gfx" }
 oxide-renderer = { path = "crates/oxide-renderer" }
 oxide-widgets = { path = "crates/oxide-widgets" }
+oxide-a11y = { path = "crates/oxide-a11y" }
 oxide-erc = { path = "crates/oxide-erc" }
 oxide-erc-dsl = { path = "crates/oxide-erc-dsl" }
 oxide-net = { path = "crates/oxide-net" }

@@ -315,6 +315,7 @@ impl Oxide {
                 net_color_custom: crate::app::state::NetColorCustomState::default(),
                 command_palette: crate::app::command_palette::CommandPaletteState::default(),
                 file_picker: crate::app::FilePickerState::default(),
+                a11y_bridge: oxide_a11y::atspi::AtspiBridge::from_env(),
             },
             document_state: DocumentState {
                 dock,

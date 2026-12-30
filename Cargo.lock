@@ -9046,6 +9046,7 @@ dependencies = [
  "image",
  "log",
  "num-traits",
+ "oxide-a11y",
  "oxide-aeda",
  "oxide-ai",
  "oxide-altium-importer",

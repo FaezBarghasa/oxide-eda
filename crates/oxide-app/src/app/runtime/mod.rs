@@ -119,6 +119,39 @@ impl Oxide {
         // sync_visible_document_from_active_tab took the empty-doc
         // branch (which suppresses the implicit refresh).
         self.refresh_panel_ctx();
+        // Publish a validated AT-SPI2 semantic tree snapshot for assistive
+        // tools (no-op when AT_SPI_BUS_ADDRESS is unset in headless CI).
+        self.publish_a11y_snapshot();
+    }
+
+    /// Build and publish a validated `oxide_a11y::A11yTreeSnapshot` covering
+    /// the main window, top menu roots, open document tabs, active canvas,
+    /// and status bar to the AT-SPI2 bridge.
+    pub(crate) fn publish_a11y_snapshot(&mut self) {
+        use oxide_a11y::{A11yBackend, build_ide_snapshot};
+        let active_title = self
+            .document_state
+            .tabs
+            .get(self.document_state.active_tab)
+            .map(|t| t.title.as_str())
+            .unwrap_or("Start Page");
+        let open_tabs: Vec<&str> = self
+            .document_state
+            .tabs
+            .iter()
+            .map(|t| t.title.as_str())
+            .collect();
+        let menus: &[&str] = &["File", "Edit", "View", "Project", "Place", "Design", "Route", "Tools", "Help"];
+        let status = if self.document_state.tabs.is_empty() {
+            "Ready"
+        } else {
+            "Active"
+        };
+        let rev = self.ui_state.a11y_bridge.publish_count() + 1;
+        let snapshot = build_ide_snapshot(rev, active_title, menus, &open_tabs, status);
+        if let Err(err) = self.ui_state.a11y_bridge.publish(&snapshot) {
+            tracing::warn!(target: "oxide::a11y", "a11y snapshot rejected: {err}");
+        }
     }
 
     /// Refresh `panel_ctx` selection fields from the active canvas.

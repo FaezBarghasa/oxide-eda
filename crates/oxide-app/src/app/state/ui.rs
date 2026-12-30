@@ -511,6 +511,8 @@ pub struct UiState {
     pub command_palette: super::super::command_palette::CommandPaletteState,
     /// Phase 3.1 — in-app file picker state (rfd fallback).
     pub file_picker: crate::app::FilePickerState,
+    /// Out-of-tree AT-SPI2 semantic accessibility bridge (`oxide-a11y`).
+    pub a11y_bridge: oxide_a11y::atspi::AtspiBridge,
 }
 
 impl UiState {

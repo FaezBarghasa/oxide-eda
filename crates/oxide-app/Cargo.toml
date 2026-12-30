@@ -35,6 +35,7 @@ uuid = { workspace = true }
 wasmtime = { version = "51", optional = true, default-features = false, features = ["std", "runtime", "cranelift"] }
 anyhow = { workspace = true }
 oxide-widgets = { workspace = true }
+oxide-a11y = { workspace = true }
 oxide-erc = { workspace = true }
 oxide-erc-dsl = { workspace = true }
 oxide-net = { workspace = true }
