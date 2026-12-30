@@ -55,7 +55,10 @@ pub fn offset_outline_mm(ring: &[[f64; 2]], distance_mm: f64, side_mm: [f64; 2])
     }
     let vertices: Vec<PolylineVertex> = ring
         .iter()
-        .map(|&p| PolylineVertex { point: p, bulge: 0.0 })
+        .map(|&p| PolylineVertex {
+            position: p,
+            bulge: 0.0,
+        })
         .collect();
     let poly = Polyline {
         vertices,
@@ -63,7 +66,7 @@ pub fn offset_outline_mm(ring: &[[f64; 2]], distance_mm: f64, side_mm: [f64; 2])
     };
     offset_polyline(&poly, distance_mm, side_mm)
         .into_iter()
-        .map(|p| p.vertices.into_iter().map(|v| v.point).collect())
+        .map(|p| p.vertices.into_iter().map(|v| v.position).collect())
         .filter(|r: &RingMm| r.len() >= 3)
         .collect()
 }
