@@ -24,7 +24,7 @@ pub fn view_active_bom<'a>(
         if compact.enabled {
             "ActiveBOM (Compact)"
         } else {
-            "ActiveBOM — PartChoices & SetRanks"
+            "ActiveBOM — Part Choices & Ranks"
         },
         &ctx.tokens,
     ));

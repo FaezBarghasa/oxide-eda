@@ -465,7 +465,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // so rotated footprints never get double-rotated or inflated
             // into world-space AABB monoliths; then transform the local
             // centroid into world space once.
-            let rot_rad = (-fp.rotation).to_radians();
+            let rot_rad = fp.rotation.to_radians();
             let (cos_r, sin_r) = (rot_rad.cos(), rot_rad.sin());
             let (body_w, body_h, cx_w, cy_w) = if !fp.pads.is_empty() {
                 let mut min_x = f64::MAX;
@@ -505,7 +505,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             // >= 1), preventing board-covering red collision monoliths even
             // when a library body is attached (Track 3).
             if !fp.pads.is_empty() {
-                let a = (-fp.rotation).to_radians();
+                let a = fp.rotation.to_radians();
                 let (cos_a, sin_a) = (a.cos(), a.sin());
                 let (mut mn_x, mut mn_y, mut mx_x, mut mx_y) =
                     (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
