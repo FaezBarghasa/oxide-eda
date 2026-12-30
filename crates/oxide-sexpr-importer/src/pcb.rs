@@ -108,47 +108,129 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
         }
     }
 
-    // Extract Edge.Cuts outline lines/rects into board.outline
-    for gr_rect in root.find_all("gr_rect") {
-        let layer = gr_rect
-            .find("layer")
+    // Extract Edge.Cuts outline (gr_rect, gr_line, gr_arc, gr_poly, and
+    // footprint-embedded Edge.Cuts segments) into board.outline.
+    let mut edge_segs: Vec<(Point, Point)> = Vec::new();
+    let layer_is_edge_cuts = |node: &SExpr| -> bool {
+        node.find("layer")
             .and_then(|n| n.items().get(1))
             .and_then(SExpr::as_atom)
-            .unwrap_or("");
-        if layer == "Edge.Cuts"
+            == Some("Edge.Cuts")
+    };
+    let push_rect = |s: Point, e: Point, out: &mut Vec<(Point, Point)>| {
+        let p0 = s;
+        let p1 = Point::new(e.x, s.y);
+        let p2 = e;
+        let p3 = Point::new(s.x, e.y);
+        out.push((p0, p1));
+        out.push((p1, p2));
+        out.push((p2, p3));
+        out.push((p3, p0));
+    };
+    let push_arc = |s: Point, mid: Point, e: Point, out: &mut Vec<(Point, Point)>| {
+        let ax = s.x;
+        let ay = s.y;
+        let bx = mid.x;
+        let by = mid.y;
+        let cx = e.x;
+        let cy = e.y;
+        let d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+        if d.abs() < 1e-9 {
+            out.push((s, e));
+            return;
+        }
+        let a2 = ax * ax + ay * ay;
+        let b2 = bx * bx + by * by;
+        let c2 = cx * cx + cy * cy;
+        let ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d;
+        let uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
+        let r = ((ax - ux).powi(2) + (ay - uy).powi(2)).sqrt();
+        if !r.is_finite() || r < 1e-6 {
+            out.push((s, e));
+            return;
+        }
+        let a0 = (ay - uy).atan2(ax - ux);
+        let am = (by - uy).atan2(bx - ux);
+        let a1 = (cy - uy).atan2(cx - ux);
+        let two_pi = std::f64::consts::TAU;
+        let ccw_m = (am - a0).rem_euclid(two_pi);
+        let ccw_1 = (a1 - a0).rem_euclid(two_pi);
+        let sweep = if ccw_m <= ccw_1 {
+            ccw_1
+        } else {
+            ccw_1 - two_pi
+        };
+        let steps = ((sweep.abs() / std::f64::consts::FRAC_PI_8).ceil() as usize).clamp(4, 32);
+        let mut prev = s;
+        for i in 1..steps {
+            let t = i as f64 / steps as f64;
+            let ang = a0 + sweep * t;
+            let next = Point::new(ux + r * ang.cos(), uy + r * ang.sin());
+            out.push((prev, next));
+            prev = next;
+        }
+        out.push((prev, e));
+    };
+
+    for gr_rect in root.find_all("gr_rect") {
+        if layer_is_edge_cuts(gr_rect)
             && let (Some(s), Some(e)) = (
                 parse_xy(gr_rect.find("start")),
                 parse_xy(gr_rect.find("end")),
             )
         {
-            board.outline = vec![s, Point::new(e.x, s.y), e, Point::new(s.x, e.y)];
+            push_rect(s, e, &mut edge_segs);
         }
     }
-    if board.outline.is_empty() {
-        let mut edge_segs: Vec<(Point, Point)> = Vec::new();
-        for gr_line in root.find_all("gr_line") {
-            let layer = gr_line
-                .find("layer")
-                .and_then(|n| n.items().get(1))
-                .and_then(SExpr::as_atom)
-                .unwrap_or("");
-            if layer == "Edge.Cuts"
-                && let (Some(s), Some(e)) = (
-                    parse_xy(gr_line.find("start")),
-                    parse_xy(gr_line.find("end")),
-                )
-            {
-                edge_segs.push((s, e));
+    for gr_line in root.find_all("gr_line") {
+        if layer_is_edge_cuts(gr_line)
+            && let (Some(s), Some(e)) = (
+                parse_xy(gr_line.find("start")),
+                parse_xy(gr_line.find("end")),
+            )
+        {
+            edge_segs.push((s, e));
+        }
+    }
+    for gr_arc in root.find_all("gr_arc") {
+        if layer_is_edge_cuts(gr_arc)
+            && let (Some(s), Some(m), Some(e)) = (
+                parse_xy(gr_arc.find("start")),
+                parse_xy(gr_arc.find("mid")),
+                parse_xy(gr_arc.find("end")),
+            )
+        {
+            push_arc(s, m, e, &mut edge_segs);
+        }
+    }
+    for gr_poly in root.find_all("gr_poly") {
+        if layer_is_edge_cuts(gr_poly)
+            && let Some(pts_node) = gr_poly.find("pts")
+        {
+            let pts: Vec<Point> = pts_node
+                .find_all("xy")
+                .filter_map(|xy| parse_xy(Some(xy)))
+                .collect();
+            if pts.len() >= 3 {
+                for i in 0..pts.len() {
+                    edge_segs.push((pts[i], pts[(i + 1) % pts.len()]));
+                }
             }
         }
-        if !edge_segs.is_empty() {
-            let mut loop_pts: Vec<Point> = Vec::with_capacity(edge_segs.len());
+    }
+
+    // Chain ALL loops and select the loop with the largest enclosed area
+    // (outer board contour; inner slot/cutout loops are smaller).
+    if !edge_segs.is_empty() {
+        let mut best_loop: Vec<Point> = Vec::new();
+        let mut best_area = 0.0_f64;
+        while !edge_segs.is_empty() {
             let (first_s, first_e) = edge_segs.remove(0);
-            loop_pts.push(first_s);
+            let mut loop_pts: Vec<Point> = vec![first_s];
             let mut cur = first_e;
-            while !edge_segs.is_empty() {
+            loop {
                 let mut best_idx = None;
-                let mut best_dist = 0.05_f64;
+                let mut best_dist = 0.25_f64;
                 let mut flip = false;
                 for (i, (s, e)) in edge_segs.iter().enumerate() {
                     let ds = ((s.x - cur.x).powi(2) + (s.y - cur.y).powi(2)).sqrt();
@@ -168,13 +250,31 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
                     let (s, e) = edge_segs.remove(i);
                     loop_pts.push(cur);
                     cur = if flip { s } else { e };
+                    let close_d =
+                        ((cur.x - first_s.x).powi(2) + (cur.y - first_s.y).powi(2)).sqrt();
+                    if close_d < 0.05 && loop_pts.len() >= 3 {
+                        break;
+                    }
                 } else {
                     break;
                 }
             }
             if loop_pts.len() >= 3 {
-                board.outline = loop_pts;
+                let mut area2 = 0.0_f64;
+                for i in 0..loop_pts.len() {
+                    let a = loop_pts[i];
+                    let b = loop_pts[(i + 1) % loop_pts.len()];
+                    area2 += a.x * b.y - b.x * a.y;
+                }
+                let area = (area2 * 0.5).abs();
+                if area > best_area {
+                    best_area = area;
+                    best_loop = loop_pts;
+                }
             }
+        }
+        if !best_loop.is_empty() {
+            board.outline = best_loop;
         }
     }
 

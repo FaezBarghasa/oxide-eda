@@ -461,33 +461,41 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             let colliding = options.colliding.contains(fp.reference.as_str());
             let is_bottom = fp.layer.to_ascii_lowercase().contains("bottom")
                 || fp.layer.eq_ignore_ascii_case("b.cu");
-            let (body_w, body_h) = if !fp.pads.is_empty() {
+            // Compute body extents strictly in footprint-local coordinates
+            // so rotated footprints never get double-rotated or inflated
+            // into world-space AABB monoliths; then transform the local
+            // centroid into world space once.
+            let rot_rad = (-fp.rotation).to_radians();
+            let (cos_r, sin_r) = (rot_rad.cos(), rot_rad.sin());
+            let (body_w, body_h, cx_w, cy_w) = if !fp.pads.is_empty() {
                 let mut min_x = f64::MAX;
                 let mut min_y = f64::MAX;
                 let mut max_x = f64::MIN;
                 let mut max_y = f64::MIN;
-                let a = (-fp.rotation).to_radians();
-                let (cos_a, sin_a) = (a.cos(), a.sin());
                 for pad in &fp.pads {
-                    let wx = fp.position.x + pad.position.x * cos_a - pad.position.y * sin_a;
-                    let wy = fp.position.y + pad.position.x * sin_a + pad.position.y * cos_a;
                     let hx = pad.size.x.max(0.0) * 0.5;
                     let hy = pad.size.y.max(0.0) * 0.5;
-                    min_x = min_x.min(wx - hx);
-                    min_y = min_y.min(wy - hy);
-                    max_x = max_x.max(wx + hx);
-                    max_y = max_y.max(wy + hy);
+                    min_x = min_x.min(pad.position.x - hx);
+                    min_y = min_y.min(pad.position.y - hy);
+                    max_x = max_x.max(pad.position.x + hx);
+                    max_y = max_y.max(pad.position.y + hy);
                 }
                 if max_x > min_x && max_y > min_y {
+                    let lc_x = (min_x + max_x) * 0.5;
+                    let lc_y = (min_y + max_y) * 0.5;
+                    let wx = fp.position.x + lc_x * cos_r - lc_y * sin_r;
+                    let wy = fp.position.y + lc_x * sin_r + lc_y * cos_r;
                     (
                         ((max_x - min_x) * 0.72).max(1.2),
                         ((max_y - min_y) * 0.72).max(1.2),
+                        wx,
+                        wy,
                     )
                 } else {
-                    (2.4, 2.4)
+                    (2.4, 2.4, fp.position.x, fp.position.y)
                 }
             } else {
-                (2.4, 2.4)
+                (2.4, 2.4, fp.position.x, fp.position.y)
             };
             // Library body (B3) wins over the pad-derived fallback:
             // shape, height, and face colours all come from it.
@@ -550,7 +558,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     let r = ((body_w.min(body_h)) * 0.5) as f32;
                     push_body_cylinder(
                         &mut mesh,
-                        [fp.position.x as f32, fp.position.y as f32],
+                        [cx_w as f32, cy_w as f32],
                         (z0 as f32, z1 as f32),
                         r,
                         options.via_segments.max(8) as usize,
@@ -562,7 +570,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     let r = ((body_w.min(body_h)) * 0.5) as f32;
                     push_body_dome(
                         &mut mesh,
-                        [fp.position.x as f32, fp.position.y as f32],
+                        [cx_w as f32, cy_w as f32],
                         z0 as f32,
                         (z1 - z0) as f32,
                         r,
@@ -575,10 +583,10 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 _ => {
                     push_rotated_box(
                         &mut mesh,
-                        [fp.position.x as f32, fp.position.y as f32],
+                        [cx_w as f32, cy_w as f32],
                         (z0 as f32, z1 as f32),
                         [(body_w * 0.5) as f32, (body_h * 0.5) as f32],
-                        fp.rotation.to_radians() as f32,
+                        rot_rad as f32,
                         top_color,
                         side_color,
                     );
