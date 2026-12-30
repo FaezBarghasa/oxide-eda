@@ -20,5 +20,5 @@
 # aarch64-pc-windows-msvc, PR #487) — the arm64 std landed on `stable` and 1.97.0
 # never got it. Only release.yml cross-compiles, so no PR-time gate catches it.
 [toolchain]
-channel = "1.97.0"
+channel = "1.100.0"
 components = ["rustfmt", "clippy"]

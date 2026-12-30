@@ -34,7 +34,7 @@ jobs:
         with:
           submodules: false
 
-      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@1.100.0 # keep in lockstep with rust-toolchain.toml
 
       - uses: Swatinem/rust-cache@v2
 
@@ -95,7 +95,7 @@ jobs:
         with:
           submodules: false
 
-      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@1.100.0 # keep in lockstep with rust-toolchain.toml
 
       - uses: Swatinem/rust-cache@v2
 
@@ -127,7 +127,7 @@ jobs:
         with:
           submodules: false
 
-      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@1.100.0 # keep in lockstep with rust-toolchain.toml
 
       - uses: Swatinem/rust-cache@v2
 
@@ -173,7 +173,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@1.100.0 # keep in lockstep with rust-toolchain.toml
         with:
           components: rustfmt
 
@@ -186,7 +186,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@1.100.0 # keep in lockstep with rust-toolchain.toml
 
       # Phase 1 gate (docs/MULTI_YEAR_PLAN_2027_2029.md): golden counts
       # (commands, panels, GUI test files, workspace crates) may only grow.
@@ -204,7 +204,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: dtolnay/rust-toolchain@1.97.0 # keep in lockstep with rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@1.100.0 # keep in lockstep with rust-toolchain.toml
 
       - uses: Swatinem/rust-cache@v2
 

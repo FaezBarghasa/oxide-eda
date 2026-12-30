@@ -8,4 +8,5 @@ pub mod pcb;
 pub mod pcb3d;
 pub mod rigid_flex;
 pub mod schematic;
+pub mod shaders;
 pub mod theme;
