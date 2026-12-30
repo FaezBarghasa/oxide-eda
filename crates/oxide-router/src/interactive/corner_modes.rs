@@ -7,8 +7,9 @@
 
 use crate::geometry::Point2D;
 use pcb_geom::continuity_curve::{
-    BezierCurve, ContinuityOrder, ContinuityTolerances, CurveJet, check_join_continuity,
-    join_bezier_with_continuity,
+    BezierCurve, ContinuityOrder, ContinuityTolerances, CurvatureCombSample, CurveJet,
+    check_join_continuity, join_bezier_with_continuity, optimize_hermite_speed_ratio,
+    sample_curvature_comb,
 };
 use serde::{Deserialize, Serialize};
 
@@ -106,7 +107,8 @@ pub fn join_corner_curve(
 
     let start_pos = [cx - u_in[0] * fillet_r, cy - u_in[1] * fillet_r];
     let end_pos = [cx + u_out[0] * fillet_r, cy + u_out[1] * fillet_r];
-    let speed = (fillet_r * 1.5).max(1.0);
+    let chord_len = (end_pos[0] - start_pos[0]).hypot(end_pos[1] - start_pos[1]);
+    let speed = optimize_hermite_speed_ratio(start_pos, end_pos, u_in, u_out, order, chord_len);
 
     let start_jet = CurveJet {
         pos: start_pos,
@@ -164,6 +166,15 @@ pub fn verify_corner_continuity(
     )
 }
 
+/// Sample curvature-comb spikes along a corner curve for 2D/3D HUD diagnostics.
+pub fn corner_curvature_comb(
+    curve: &BezierCurve<2>,
+    samples: usize,
+    scale_mm: f64,
+) -> Vec<CurvatureCombSample<2>> {
+    sample_curvature_comb(curve, samples, scale_mm)
+}
+
 fn smooth_waypoints_with_continuity(
     base_waypoints: &[Point2D],
     order: ContinuityOrder,
@@ -186,8 +197,8 @@ fn smooth_waypoints_with_continuity(
 
         if fillet_r > 1.0 {
             let curve = join_corner_curve(p_prev, p_curr, p_next, fillet_r, order);
-            let max_chord = (fillet_r * 0.05).max(1.0);
-            for pt in curve.sample_adaptive(max_chord, 8) {
+            let max_chord = (fillet_r * 0.015).max(0.5);
+            for pt in curve.sample_adaptive(max_chord, 24) {
                 let q = Point2D::new(pt[0].round() as i64, pt[1].round() as i64);
                 if smoothed.last().copied() != Some(q) {
                     smoothed.push(q);

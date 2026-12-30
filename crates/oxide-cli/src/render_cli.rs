@@ -188,11 +188,11 @@ fn parse_vec3(spec: &str) -> Option<[f32; 3]> {
 /// Via barrel radial segments per KiCad `--quality` band.
 fn quality_segments(quality: &str) -> u32 {
     match quality {
-        "basic" => 8,
-        "high" => 24,
-        // `user` / `job_settings` defer to the project's own quality
-        // settings; the format carries none, so the historical default.
-        _ => 12,
+        "basic" => 16,
+        "high" => 48,
+        "ultra" => 64,
+        // `user` / `job_settings` default to smooth 32-segment tessellation.
+        _ => 32,
     }
 }
 

@@ -30,8 +30,10 @@ use oxide_types::pcb::{PadType, PcbBoard};
 use std::collections::{HashMap, HashSet};
 
 mod primitives;
-pub use primitives::{push_body_cylinder, push_body_dome, push_rotated_box, push_slab};
-use primitives::{push_box, push_cylinder, push_track_box};
+pub use primitives::{
+    push_beveled_box, push_body_cylinder, push_body_dome, push_rotated_box, push_slab,
+};
+use primitives::{push_box, push_cylinder, push_rounded_pad, push_track_capsule};
 
 #[cfg(test)]
 mod tests;
@@ -95,7 +97,7 @@ impl Default for BoardMeshOptions {
             copper_color: rgba_from_hex(DEFAULT_COPPER_HEX),
             copper_thickness_mm: 0.035,
             include_vias: true,
-            via_segments: 12,
+            via_segments: 32,
             floor: false,
             include_bodies: true,
             colliding: HashSet::new(),
@@ -291,7 +293,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         // (`ocs_geom::geom2d::triangulate_rings`).
         let mut rings: Vec<pcb_geom::ocs_ops::RingMm> = Vec::new();
         rings.push(contour.iter().map(|&[x, y]| [x as f64, y as f64]).collect());
-        let hole_segs = (options.via_segments.max(12) as usize).min(24);
+        let hole_segs = (options.via_segments.max(16) as usize).min(96);
         for fp in &board.footprints {
             let a = (-fp.rotation).to_radians();
             let (cos_a, sin_a) = (a.cos(), a.sin());
@@ -405,11 +407,20 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     };
                     for lname in layers {
                         if let Some(&z) = z_map.get(lname) {
-                            push_box(
+                            let corner_r = match pad.shape {
+                                oxide_types::pcb::PadShape::Circle => hx.min(hy),
+                                oxide_types::pcb::PadShape::Oval => hx.min(hy),
+                                oxide_types::pcb::PadShape::RoundRect => (hx.min(hy) * 0.25).min(0.25),
+                                _ => 0.0,
+                            };
+                            push_rounded_pad(
                                 &mut mesh,
                                 [wx, wy],
                                 (z - ct, z + ct),
                                 [hx, hy],
+                                corner_r,
+                                a,
+                                (options.via_segments / 4).clamp(4, 12) as usize,
                                 options.copper_color,
                             );
                         }
@@ -432,7 +443,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         && drill.diameter > 0.05
                     {
                         let dr = drill.diameter * 0.5;
-                        let segs = (options.via_segments.max(12) as usize).min(24);
+                        let segs = (options.via_segments.max(16) as usize).min(96);
                         let hole_ring: pcb_geom::ocs_ops::RingMm = (0..segs)
                             .map(|i| {
                                 let ang = -std::f64::consts::TAU * (i as f64) / (segs as f64);
@@ -463,28 +474,31 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         }
     }
 
-    // 3. Track ribbons on their layer.
+    // 3. Track ribbons on their layer (capsule endcaps eliminate bend notches).
+    let cap_segs = (options.via_segments / 2).clamp(8, 24);
     for seg in &board.segments {
         let w = if seg.width > 0.0 { seg.width } else { 0.25 };
         if let Some(&z) = z_map.get(&seg.layer) {
-            push_track_box(
+            push_track_capsule(
                 &mut mesh,
                 (seg.start.x, seg.start.y),
                 (seg.end.x, seg.end.y),
                 w,
                 z - ct,
                 z + ct,
+                cap_segs,
                 options.copper_color,
             );
         } else if z_map.is_empty() {
             // No layer info at all: centre copper in the slab.
-            push_track_box(
+            push_track_capsule(
                 &mut mesh,
                 (seg.start.x, seg.start.y),
                 (seg.end.x, seg.end.y),
                 w,
                 -ct,
                 ct,
+                cap_segs,
                 options.copper_color,
             );
         }
@@ -741,7 +755,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 // Extrude, Custom, and any future non-exhaustive
                 // variant fall through to the extruded box.
                 _ => {
-                    push_rotated_box(
+                    push_beveled_box(
                         &mut mesh,
                         [cx_w as f32, cy_w as f32],
                         (z0 as f32, z1 as f32),

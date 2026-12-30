@@ -177,18 +177,22 @@ pub fn push_body_cylinder(
         let th = 2.0 * std::f32::consts::PI * (i as f32) / (segs as f32);
         [centre[0] + radius * th.cos(), centre[1] + radius * th.sin()]
     };
-    // Side strip: one quad per segment, radial normal.
+    // Side strip: smooth radial vertex normals per segment for curved shading.
     for i in 0..segs {
         let j = (i + 1) % segs;
         let [xi, yi] = ring(i);
         let [xj, yj] = ring(j);
-        let th = 2.0 * std::f32::consts::PI * ((i as f32) + 0.5) / (segs as f32);
-        push_quad(
-            mesh,
-            [[xi, yi, z0], [xj, yj, z0], [xj, yj, z1], [xi, yi, z1]],
-            [th.cos(), th.sin(), 0.0],
-            side_color,
-        );
+        let thi = 2.0 * std::f32::consts::PI * (i as f32) / (segs as f32);
+        let thj = 2.0 * std::f32::consts::PI * (j as f32) / (segs as f32);
+        let ni = [thi.cos(), thi.sin(), 0.0];
+        let nj = [thj.cos(), thj.sin(), 0.0];
+        let base = mesh.vertices.len() as u32;
+        mesh.vertices.push(v([xi, yi, z0], ni, side_color));
+        mesh.vertices.push(v([xj, yj, z0], nj, side_color));
+        mesh.vertices.push(v([xj, yj, z1], nj, side_color));
+        mesh.vertices.push(v([xi, yi, z1], ni, side_color));
+        mesh.indices
+            .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     // Top cap — fan of degenerate quads (triangle + repeated vertex).
     let c = [centre[0], centre[1], z1];
@@ -235,13 +239,14 @@ pub fn push_body_dome(
     segs: usize,
     color: [f32; 4],
 ) {
-    let segs = segs.clamp(4, 96);
-    let rings = (segs / 2).clamp(3, 24); // latitude ring count
+    let segs = segs.clamp(8, 96);
+    let rings = (segs / 2).clamp(6, 32); // latitude ring count
     if radius <= 1e-6 || height <= 1e-6 {
         return;
     }
-    let ring_verts = |k: usize| -> Vec<[f32; 3]> {
-        // k = 0 is the base ring (φ = 0), rising to the apex.
+    let ring_verts = |k: usize| -> Vec<([f32; 3], [f32; 3])> {
+        // Analytical ellipsoid position & outward normal:
+        // n(θ, φ) = normalize(cosφ cosθ / r, cosφ sinθ / r, sinφ / h).
         let phi = (std::f32::consts::FRAC_PI_2) * (k as f32) / (rings as f32);
         let (sp, cp) = (phi.sin(), phi.cos());
         let rr = radius * cp;
@@ -249,12 +254,18 @@ pub fn push_body_dome(
         (0..segs)
             .map(|i| {
                 let th = 2.0 * std::f32::consts::PI * (i as f32) / (segs as f32);
-                [centre[0] + rr * th.cos(), centre[1] + rr * th.sin(), z]
+                let (ct, st) = (th.cos(), th.sin());
+                let pos = [centre[0] + rr * ct, centre[1] + rr * st, z];
+                let raw = [cp * ct / radius, cp * st / radius, sp / height];
+                let len = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2])
+                    .sqrt()
+                    .max(1e-9);
+                (pos, [raw[0] / len, raw[1] / len, raw[2] / len])
             })
             .collect()
     };
     let base = ring_verts(0);
-    // Intermediate rings: quad strips between consecutive rings.
+    // Intermediate rings: smooth-normal quad strips.
     for k in 1..rings {
         let lower = if k == 1 {
             base.clone()
@@ -264,59 +275,232 @@ pub fn push_body_dome(
         let upper = ring_verts(k);
         for i in 0..segs {
             let j = (i + 1) % segs;
-            push_quad_auto(mesh, [lower[i], lower[j], upper[j], upper[i]], color);
+            let b = mesh.vertices.len() as u32;
+            mesh.vertices.push(v(lower[i].0, lower[i].1, color));
+            mesh.vertices.push(v(lower[j].0, lower[j].1, color));
+            mesh.vertices.push(v(upper[j].0, upper[j].1, color));
+            mesh.vertices.push(v(upper[i].0, upper[i].1, color));
+            mesh.indices
+                .extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
         }
     }
-    // Apex fan.
-    let apex = [centre[0], centre[1], z_base + height];
+    // Smooth apex fan.
+    let apex_pos = [centre[0], centre[1], z_base + height];
+    let apex_nrm = [0.0, 0.0, 1.0];
     let last = ring_verts(rings - 1);
     for i in 0..segs {
         let j = (i + 1) % segs;
-        push_quad_auto(mesh, [last[i], last[j], apex, apex], color);
+        let b = mesh.vertices.len() as u32;
+        mesh.vertices.push(v(last[i].0, last[i].1, color));
+        mesh.vertices.push(v(last[j].0, last[j].1, color));
+        mesh.vertices.push(v(apex_pos, apex_nrm, color));
+        mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
     }
     // Flat base disc (the board-facing face) — CCW seen from below.
     for i in 0..segs {
         let j = (i + 1) % segs;
-        push_quad_auto(
+        push_quad(
             mesh,
             [
                 [centre[0], centre[1], z_base],
-                [base[j][0], base[j][1], z_base],
-                [base[i][0], base[i][1], z_base],
-                [base[i][0], base[i][1], z_base],
+                [base[j].0[0], base[j].0[1], z_base],
+                [base[i].0[0], base[i].0[1], z_base],
+                [base[i].0[0], base[i].0[1], z_base],
             ],
+            [0.0, 0.0, -1.0],
             color,
         );
     }
 }
 
-/// [`push_quad`] with the normal computed from the winding (first
-/// three vertices, right-hand rule) — for curved surfaces where an
-/// explicit per-face normal would be guesswork. Degenerate quads
-/// (apex fans) fall back to +Z when the cross product vanishes.
-fn push_quad_auto(mesh: &mut MeshData, verts: [[f32; 3]; 4], color: [f32; 4]) {
-    let e1 = [
-        verts[1][0] - verts[0][0],
-        verts[1][1] - verts[0][1],
-        verts[1][2] - verts[0][2],
+/// Rotated box with a subtle top-edge micro-chamfer for realistic IC/SMD highlights.
+pub fn push_beveled_box(
+    mesh: &mut MeshData,
+    centre: [f32; 2],
+    z_span: (f32, f32),
+    half: [f32; 2],
+    rot_rad: f32,
+    top_color: [f32; 4],
+    side_color: [f32; 4],
+) {
+    let (z0, z1) = z_span;
+    let h = z1 - z0;
+    let ch = (h * 0.10).min(half[0] * 0.14).min(half[1] * 0.14);
+    if ch < 0.02 || h < 0.18 {
+        push_rotated_box(mesh, centre, z_span, half, rot_rad, top_color, side_color);
+        return;
+    }
+    let z_mid = z1 - ch;
+    let (cr, sr) = (rot_rad.cos(), rot_rad.sin());
+    let rot =
+        |x: f32, y: f32| -> [f32; 2] { [centre[0] + x * cr - y * sr, centre[1] + x * sr + y * cr] };
+    let outer = [
+        rot(-half[0], -half[1]),
+        rot(half[0], -half[1]),
+        rot(half[0], half[1]),
+        rot(-half[0], half[1]),
     ];
-    let e2 = [
-        verts[2][0] - verts[0][0],
-        verts[2][1] - verts[0][1],
-        verts[2][2] - verts[0][2],
+    let inner = [
+        rot(-(half[0] - ch), -(half[1] - ch)),
+        rot(half[0] - ch, -(half[1] - ch)),
+        rot(half[0] - ch, half[1] - ch),
+        rot(-(half[0] - ch), half[1] - ch),
     ];
-    let n = [
-        e1[1] * e2[2] - e1[2] * e2[1],
-        e1[2] * e2[0] - e1[0] * e2[2],
-        e1[0] * e2[1] - e1[1] * e2[0],
+    // Top flat face.
+    push_quad(
+        mesh,
+        [
+            [inner[0][0], inner[0][1], z1],
+            [inner[1][0], inner[1][1], z1],
+            [inner[2][0], inner[2][1], z1],
+            [inner[3][0], inner[3][1], z1],
+        ],
+        [0.0, 0.0, 1.0],
+        top_color,
+    );
+    // Bottom face.
+    push_quad(
+        mesh,
+        [
+            [outer[0][0], outer[0][1], z0],
+            [outer[3][0], outer[3][1], z0],
+            [outer[2][0], outer[2][1], z0],
+            [outer[1][0], outer[1][1], z0],
+        ],
+        [0.0, 0.0, -1.0],
+        side_color,
+    );
+    let side_nrms = [[sr, -cr, 0.0], [cr, sr, 0.0], [-sr, cr, 0.0], [-cr, -sr, 0.0]];
+    let inv_s2 = std::f32::consts::FRAC_1_SQRT_2;
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        let sn = side_nrms[i];
+        // Vertical wall.
+        push_quad(
+            mesh,
+            [
+                [outer[i][0], outer[i][1], z0],
+                [outer[j][0], outer[j][1], z0],
+                [outer[j][0], outer[j][1], z_mid],
+                [outer[i][0], outer[i][1], z_mid],
+            ],
+            sn,
+            side_color,
+        );
+        // 45° chamfer bevel strip.
+        push_quad(
+            mesh,
+            [
+                [outer[i][0], outer[i][1], z_mid],
+                [outer[j][0], outer[j][1], z_mid],
+                [inner[j][0], inner[j][1], z1],
+                [inner[i][0], inner[i][1], z1],
+            ],
+            [sn[0] * inv_s2, sn[1] * inv_s2, inv_s2],
+            top_color,
+        );
+    }
+}
+
+/// Rounded SMD pad (`Circle`, `Oval`, or `RoundRect`) extruded cleanly across `z0..z1`.
+pub(super) fn push_rounded_pad(
+    mesh: &mut MeshData,
+    centre: [f64; 2],
+    z_span: (f64, f64),
+    half: [f64; 2],
+    corner_r: f64,
+    rot_rad: f64,
+    corner_segs: usize,
+    color: [f32; 4],
+) {
+    let r = corner_r.clamp(0.0, half[0].min(half[1]));
+    if r < 1e-4 {
+        push_rotated_box(
+            mesh,
+            [centre[0] as f32, centre[1] as f32],
+            (z_span.0 as f32, z_span.1 as f32),
+            [half[0] as f32, half[1] as f32],
+            rot_rad as f32,
+            color,
+            color,
+        );
+        return;
+    }
+    let cs = corner_segs.clamp(3, 16);
+    let (cr, sr) = (rot_rad.cos(), rot_rad.sin());
+    let mut ring = Vec::with_capacity(cs * 4);
+    let corners = [
+        (half[0] - r, half[1] - r, 0.0_f64),
+        (-(half[0] - r), half[1] - r, std::f64::consts::FRAC_PI_2),
+        (-(half[0] - r), -(half[1] - r), std::f64::consts::PI),
+        (
+            half[0] - r,
+            -(half[1] - r),
+            3.0 * std::f64::consts::FRAC_PI_2,
+        ),
     ];
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    let n = if len > 1e-9 {
-        [n[0] / len, n[1] / len, n[2] / len]
-    } else {
-        [0.0, 0.0, 1.0]
-    };
-    push_quad(mesh, verts, n, color);
+    for (ox, oy, a0) in corners {
+        for s in 0..=cs {
+            let a = a0 + std::f64::consts::FRAC_PI_2 * (s as f64) / (cs as f64);
+            let lx = ox + r * a.cos();
+            let ly = oy + r * a.sin();
+            ring.push([
+                (centre[0] + lx * cr - ly * sr) as f32,
+                (centre[1] + lx * sr + ly * cr) as f32,
+            ]);
+        }
+    }
+    let (z0, z1) = (z_span.0 as f32, z_span.1 as f32);
+    let cx = centre[0] as f32;
+    let cy = centre[1] as f32;
+    let n = ring.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let [xi, yi] = ring[i];
+        let [xj, yj] = ring[j];
+        // Top fan.
+        let b = mesh.vertices.len() as u32;
+        mesh.vertices.push(v([cx, cy, z1], [0.0, 0.0, 1.0], color));
+        mesh.vertices.push(v([xi, yi, z1], [0.0, 0.0, 1.0], color));
+        mesh.vertices.push(v([xj, yj, z1], [0.0, 0.0, 1.0], color));
+        mesh.indices.extend_from_slice(&[b, b + 1, b + 2]);
+        // Side wall.
+        let ex = xj - xi;
+        let ey = yj - yi;
+        let elen = (ex * ex + ey * ey).sqrt().max(1e-9);
+        push_quad(
+            mesh,
+            [[xi, yi, z0], [xj, yj, z0], [xj, yj, z1], [xi, yi, z1]],
+            [ey / elen, -ex / elen, 0.0],
+            color,
+        );
+    }
+}
+
+/// Capsule track segment: rectangular copper ribbon plus rounded endcap discs
+/// so 45° and curved bends merge seamlessly with zero outer V-notches.
+pub(super) fn push_track_capsule(
+    mesh: &mut MeshData,
+    start: (f64, f64),
+    end: (f64, f64),
+    width: f64,
+    z0: f64,
+    z1: f64,
+    cap_segs: u32,
+    color: [f32; 4],
+) {
+    let r = (width * 0.5).max(1e-4);
+    let dx = end.0 - start.0;
+    let dy = end.1 - start.1;
+    let len = (dx * dx + dy * dy).sqrt();
+    if len < 1e-9 {
+        push_cylinder(mesh, [start.0, start.1], (z0, z1), r, cap_segs.max(12), color);
+        return;
+    }
+    push_track_box(mesh, start, end, width, z0, z1, color);
+    let segs = cap_segs.clamp(8, 32);
+    push_cylinder(mesh, [start.0, start.1], (z0, z1), r, segs, color);
+    push_cylinder(mesh, [end.0, end.1], (z0, z1), r, segs, color);
 }
 
 /// Oriented box along a segment direction (tracks): extrudes a width-`w`

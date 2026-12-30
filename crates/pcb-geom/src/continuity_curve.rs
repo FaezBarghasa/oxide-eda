@@ -85,26 +85,61 @@ impl<const D: usize> CurveJet<D> {
         self.curvature_vec().map_or(0.0, |k| vec_norm(&k))
     }
 
-    /// Arc-length derivative of curvature magnitude $d|\vec{\kappa}|/ds$ (used for G3 checks).
-    /// Computed analytically using finite-precision chain rule on `(d1, d2, d3)`.
+    /// Exact arc-length derivative of the curvature vector $d\vec{\kappa}/ds$ (G3 invariant).
+    /// Closed-form chain rule: invariant under any smooth monotonic reparameterization.
     pub fn d_kappa_ds(&self) -> Option<[f64; D]> {
+        let (k_s, _) = self.kappa_derivatives_ds()?;
+        Some(k_s)
+    }
+
+    /// Exact arc-length second derivative of the curvature vector $d^2\vec{\kappa}/ds^2$ (G4 invariant).
+    /// Closed-form chain rule: invariant under any smooth monotonic reparameterization.
+    pub fn d2_kappa_ds2(&self) -> Option<[f64; D]> {
+        let (_, k_ss) = self.kappa_derivatives_ds()?;
+        Some(k_ss)
+    }
+
+    /// Shared exact computation of `(dκ/ds, d²κ/ds²)` in `D` dimensions.
+    fn kappa_derivatives_ds(&self) -> Option<([f64; D], [f64; D])> {
         let s = self.speed();
         let t = self.unit_tangent()?;
         let k = self.curvature_vec()?;
         let s2 = s * s;
         let s3 = s2 * s;
-        let d2_dot_t = vec_dot(&self.d2, &t);
-        let d3_dot_t = vec_dot(&self.d3, &t);
-        let d1_dot_d2 = vec_dot(&self.d1, &self.d2);
-
-        // Derivative of perpendicular acceleration divided by s^3 (exact projection onto normal space)
-        let d_perp = vec_sub(
-            &self.d3,
-            &vec_add(&vec_scale(&t, d3_dot_t), &vec_scale(&k, d2_dot_t * s)),
+        // s' = a · T
+        let alpha = vec_dot(&self.d2, &t);
+        // T' = s * κ
+        let t_p = vec_scale(&k, s);
+        // α' = j · T + a · T'
+        let alpha_p = vec_dot(&self.d3, &t) + vec_dot(&self.d2, &t_p);
+        // N = j - α' T - 3 α s κ  =>  κ_t = N / s²
+        let n_vec = vec_sub(
+            &vec_sub(&self.d3, &vec_scale(&t, alpha_p)),
+            &vec_scale(&k, 3.0 * alpha * s),
         );
-        let term1 = vec_scale(&d_perp, 1.0 / s3);
-        let term2 = vec_scale(&k, 2.0 * d1_dot_d2 / (s2 * s2));
-        Some(vec_sub(&term1, &term2))
+        let k_t = vec_scale(&n_vec, 1.0 / s2);
+        let k_s = vec_scale(&k_t, 1.0 / s);
+        // T'' = α κ + s k_t
+        let t_pp = vec_add(&vec_scale(&k, alpha), &vec_scale(&k_t, s));
+        // α'' = p · T + 2 j · T' + a · T''
+        let alpha_pp =
+            vec_dot(&self.d4, &t) + 2.0 * vec_dot(&self.d3, &t_p) + vec_dot(&self.d2, &t_pp);
+        // N' = p - α'' T - α' T' - 3(α' s + α²) κ - 3 α s κ_t
+        let n_p = vec_sub(
+            &vec_sub(
+                &vec_sub(
+                    &vec_sub(&self.d4, &vec_scale(&t, alpha_pp)),
+                    &vec_scale(&t_p, alpha_p),
+                ),
+                &vec_scale(&k, 3.0 * (alpha_p * s + alpha * alpha)),
+            ),
+            &vec_scale(&k_t, 3.0 * alpha * s),
+        );
+        // κ_tt = N'/s² - (2α/s) κ_t
+        let k_tt = vec_sub(&vec_scale(&n_p, 1.0 / s2), &vec_scale(&k_t, 2.0 * alpha / s));
+        // κ_ss = κ_tt/s² - (α/s³) κ_t
+        let k_ss = vec_sub(&vec_scale(&k_tt, 1.0 / s2), &vec_scale(&k_t, alpha / s3));
+        Some((k_s, k_ss))
     }
 }
 
@@ -115,6 +150,7 @@ pub struct ContinuityTolerances {
     pub tangent_rad: f64,
     pub kappa_abs: f64,
     pub dkappa_abs: f64,
+    pub d2kappa_abs: f64,
     pub d4_rel: f64,
 }
 
@@ -125,6 +161,7 @@ impl Default for ContinuityTolerances {
             tangent_rad: 1e-5,
             kappa_abs: 1e-4,
             dkappa_abs: 1e-3,
+            d2kappa_abs: 1e-2,
             d4_rel: 1e-2,
         }
     }
@@ -324,13 +361,83 @@ pub fn check_join_continuity<const D: usize>(
     if vec_dist(&dka, &dkb) > tol.dkappa_abs {
         return Some(ContinuityOrder::G2);
     }
-    // Check 4th-order parametric match (scaled relative tolerance for C4/G4).
-    let d4_diff = vec_dist(&a.d4, &b.d4);
-    let d4_scale = vec_norm(&a.d4).max(vec_norm(&b.d4)).max(1.0);
-    if d4_diff / d4_scale > tol.d4_rel {
+    // Exact geometric G4 check: arc-length curvature-acceleration vector d²κ/ds²
+    // (invariant under smooth monotonic reparameterization, unlike raw parametric d4).
+    let (Some(d2ka), Some(d2kb)) = (a.d2_kappa_ds2(), b.d2_kappa_ds2()) else {
+        return Some(ContinuityOrder::G3);
+    };
+    if vec_dist(&d2ka, &d2kb) > tol.d2kappa_abs {
         return Some(ContinuityOrder::G3);
     }
     Some(ContinuityOrder::G4)
+}
+
+/// Find the tangent speed multiplier in `[lo, hi]` minimizing discrete curvature-variation
+/// energy $\int \|d\vec{\kappa}/ds\|^2\,ds$ for a symmetric straight-to-straight Hermite join.
+/// Prevents overshoot/loops on acute and obtuse corner angles.
+pub fn optimize_hermite_speed_ratio<const D: usize>(
+    start_pos: [f64; D],
+    end_pos: [f64; D],
+    u_in: [f64; D],
+    u_out: [f64; D],
+    order: ContinuityOrder,
+    chord_len: f64,
+) -> f64 {
+    let base = chord_len.max(1e-6);
+    let energy = |ratio: f64| -> f64 {
+        let s = base * ratio;
+        let sj = CurveJet {
+            pos: start_pos,
+            d1: vec_scale(&u_in, s),
+            d2: [0.0; D],
+            d3: [0.0; D],
+            d4: [0.0; D],
+        };
+        let ej = CurveJet {
+            pos: end_pos,
+            d1: vec_scale(&u_out, s),
+            d2: [0.0; D],
+            d3: [0.0; D],
+            d4: [0.0; D],
+        };
+        let curve = join_bezier_with_continuity(&sj, &ej, order);
+        let steps = 16;
+        let mut acc = 0.0_f64;
+        for i in 0..=steps {
+            let t = i as f64 / steps as f64;
+            let jet = curve.eval_jet(t);
+            let ds = jet.speed();
+            if ds <= 1e-9 {
+                return f64::INFINITY;
+            }
+            let dk = jet.d_kappa_ds().map_or(0.0, |v| vec_norm(&v));
+            acc += dk * dk * ds;
+        }
+        acc
+    };
+
+    // Golden-section search over [0.6, 2.2] of chord length.
+    let phi = 0.5 * (5.0_f64.sqrt() - 1.0);
+    let (mut a, mut b) = (0.6_f64, 2.2_f64);
+    let mut c = b - phi * (b - a);
+    let mut d = a + phi * (b - a);
+    let (mut fc, mut fd) = (energy(c), energy(d));
+    for _ in 0..14 {
+        if fc < fd {
+            b = d;
+            d = c;
+            fd = fc;
+            c = b - phi * (b - a);
+            fc = energy(c);
+        } else {
+            a = c;
+            c = d;
+            fc = fd;
+            d = a + phi * (b - a);
+            fd = energy(d);
+        }
+    }
+    base * 0.5 * (a + b)
 }
 
 /// Sample point for 2D/3D Curvature Comb diagnostic rendering.
@@ -504,4 +611,112 @@ fn rodrigues(v: [f64; 3], axis: [f64; 3], cos_a: f64, sin_a: f64) -> [f64; 3] {
     let t2 = vec_scale(&cross, sin_a);
     let t3 = vec_scale(&axis, dot * (1.0 - cos_a));
     vec_add(&vec_add(&t1, &t2), &t3)
+}
+
+#[cfg(test)]
+mod r6_g4_tests {
+    use super::*;
+
+    #[test]
+    fn g4_invariants_are_reparameterization_invariant() {
+        // Degree-5 curve evaluated at t = 0.35.
+        let c = BezierCurve::<2> {
+            control_points: vec![
+                [0.0, 0.0],
+                [1.2, 0.1],
+                [2.8, 0.9],
+                [4.0, 2.5],
+                [5.1, 3.0],
+                [6.5, 2.8],
+            ],
+        };
+        let t = 0.35;
+        let j = c.eval_jet(t);
+        // Reparameterize C~(u) = C(φ(u)) with φ'(u)=α, φ''(u)=β, φ'''(u)=γ, φ''''(u)=δ.
+        let (a, b, g, d) = (2.3_f64, 0.7_f64, -0.4_f64, 0.25_f64);
+        let d1 = vec_scale(&j.d1, a);
+        let d2 = vec_add(&vec_scale(&j.d2, a * a), &vec_scale(&j.d1, b));
+        let d3 = vec_add(
+            &vec_add(&vec_scale(&j.d3, a * a * a), &vec_scale(&j.d2, 3.0 * a * b)),
+            &vec_scale(&j.d1, g),
+        );
+        let d4 = vec_add(
+            &vec_add(
+                &vec_scale(&j.d4, a * a * a * a),
+                &vec_scale(&j.d3, 6.0 * a * a * b),
+            ),
+            &vec_add(
+                &vec_scale(&j.d2, 3.0 * b * b + 4.0 * a * g),
+                &vec_scale(&j.d1, d),
+            ),
+        );
+        let j_reparam = CurveJet {
+            pos: j.pos,
+            d1,
+            d2,
+            d3,
+            d4,
+        };
+        let k1 = j.curvature_vec().expect("k1");
+        let k2 = j_reparam.curvature_vec().expect("k2");
+        assert!(vec_dist(&k1, &k2) < 1e-10, "kappa drift: {k1:?} vs {k2:?}");
+        let dk1 = j.d_kappa_ds().expect("dk1");
+        let dk2 = j_reparam.d_kappa_ds().expect("dk2");
+        assert!(vec_dist(&dk1, &dk2) < 1e-9, "dk/ds drift: {dk1:?} vs {dk2:?}");
+        let d2k1 = j.d2_kappa_ds2().expect("d2k1");
+        let d2k2 = j_reparam.d2_kappa_ds2().expect("d2k2");
+        assert!(
+            vec_dist(&d2k1, &d2k2) < 1e-8,
+            "d2k/ds2 drift: {d2k1:?} vs {d2k2:?}"
+        );
+        // Must classify as G4 despite wildly different parametric d1..d4.
+        assert_eq!(
+            check_join_continuity(&j, &j_reparam, ContinuityTolerances::default()),
+            Some(ContinuityOrder::G4)
+        );
+    }
+
+    #[test]
+    fn g3_vs_g4_discriminator_checks_curvature_accel() {
+        let s = CurveJet {
+            pos: [0.0, 0.0],
+            d1: [3.0, 0.0],
+            d2: [0.0, 0.0],
+            d3: [0.0, 0.0],
+            d4: [0.0, 0.0],
+        };
+        let e = CurveJet {
+            pos: [4.0, 4.0],
+            d1: [0.0, 3.0],
+            d2: [0.0, 0.0],
+            d3: [0.0, 0.0],
+            d4: [0.0, 0.0],
+        };
+        let g4 = join_bezier_with_continuity(&s, &e, ContinuityOrder::G4);
+        assert_eq!(g4.degree(), 9);
+        assert_eq!(
+            check_join_continuity(&s, &g4.eval_jet(0.0), ContinuityTolerances::default()),
+            Some(ContinuityOrder::G4)
+        );
+        // Perturb only d4 (curvature acceleration) past tolerance -> exactly G3.
+        let mut s_perturbed = s;
+        s_perturbed.d4 = [0.0, 50.0];
+        assert_eq!(
+            check_join_continuity(&s_perturbed, &g4.eval_jet(0.0), ContinuityTolerances::default()),
+            Some(ContinuityOrder::G3)
+        );
+    }
+
+    #[test]
+    fn optimize_hermite_speed_ratio_is_finite_and_smooth() {
+        let spd = optimize_hermite_speed_ratio(
+            [0.0, 0.0],
+            [2.0, 2.0],
+            [1.0, 0.0],
+            [0.0, 1.0],
+            ContinuityOrder::G4,
+            2.0_f64.hypot(2.0),
+        );
+        assert!(spd.is_finite() && spd > 0.5 && spd < 10.0, "spd={spd}");
+    }
 }
