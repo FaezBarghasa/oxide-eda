@@ -31,7 +31,11 @@ fn concave_faces_are_sampled_on_their_surface() {
         let f = extract_features(&make_extrude_2d(&outline, 0.0, 0.5, 1).unwrap());
         assert_eq!(f.symmetry, [true, false, true], "first vertex {first}");
         let wall = f.wall_thickness.expect("wall thickness");
-        assert!((wall.min - 0.5).abs() < 1e-3, "first vertex {first}: {}", wall.min);
+        assert!(
+            (wall.min - 0.5).abs() < 1e-3,
+            "first vertex {first}: {}",
+            wall.min
+        );
     }
     let f = extract_features(&make_extrude_2d(&u(5.5), 0.0, 0.5, 1).unwrap());
     assert_eq!(f.symmetry, [false, false, true]);
@@ -41,22 +45,49 @@ fn concave_faces_are_sampled_on_their_surface() {
 fn box_planes_symmetry_and_wall_thickness() {
     let m = make_box(4.0, 2.0, 0.4, 1);
     let f = extract_features(&m);
-    assert_eq!(f.planes.len(), 6, "expected 6 planar faces, got {:?}", f.planes);
+    assert_eq!(
+        f.planes.len(),
+        6,
+        "expected 6 planar faces, got {:?}",
+        f.planes
+    );
     assert!(f.cylinders.is_empty(), "box should have no cylinders");
     assert_eq!(f.symmetry, [true, true, true]);
     let wt = f.wall_thickness.as_ref().expect("expected wall thickness");
-    assert!((wt.min - 0.4).abs() < 1e-3, "expected min thickness 0.4, got {}", wt.min);
+    assert!(
+        (wt.min - 0.4).abs() < 1e-3,
+        "expected min thickness 0.4, got {}",
+        wt.min
+    );
 }
 
 #[test]
 fn pipe_detects_boss_bore_and_wall_thickness() {
     let m = make_pipe(1.0, 0.75, 2.0, 32, 1).unwrap();
     let f = extract_features(&m);
-    assert_eq!(f.planes.len(), 2, "expected top and bottom annular rings, got {:?}", f.planes);
-    assert_eq!(f.cylinders.len(), 2, "expected 1 bore + 1 boss, got {:?}", f.cylinders);
+    assert_eq!(
+        f.planes.len(),
+        2,
+        "expected top and bottom annular rings, got {:?}",
+        f.planes
+    );
+    assert_eq!(
+        f.cylinders.len(),
+        2,
+        "expected 1 bore + 1 boss, got {:?}",
+        f.cylinders
+    );
 
-    let bore = f.cylinders.iter().find(|c| c.kind == "bore").expect("missing inner bore");
-    let boss = f.cylinders.iter().find(|c| c.kind == "boss").expect("missing outer boss");
+    let bore = f
+        .cylinders
+        .iter()
+        .find(|c| c.kind == "bore")
+        .expect("missing inner bore");
+    let boss = f
+        .cylinders
+        .iter()
+        .find(|c| c.kind == "boss")
+        .expect("missing outer boss");
     assert_eq!(bore.axis_label, "+z");
     assert_eq!(boss.axis_label, "+z");
     assert!((bore.radius - 0.75).abs() < 1e-3, "bore r={}", bore.radius);
@@ -67,7 +98,11 @@ fn pipe_detects_boss_bore_and_wall_thickness() {
     assert!((boss.arc_deg - 360.0).abs() < 1.0);
 
     let wt = f.wall_thickness.as_ref().expect("expected wall thickness");
-    assert!((wt.min - 0.25).abs() < 0.02, "expected pipe wall ~0.25, got {}", wt.min);
+    assert!(
+        (wt.min - 0.25).abs() < 0.02,
+        "expected pipe wall ~0.25, got {}",
+        wt.min
+    );
 }
 
 #[test]
@@ -76,8 +111,12 @@ fn flange_with_five_holes_survives_stl_and_glb_roundtrip() {
     scene.strict_manifold = true;
     scene.add_box("flange", 4.0, 2.0, 0.4, Vec3::ZERO).unwrap();
 
-    scene.set_part("h0", make_cylinder(0.5, 1.0, 32, 2)).unwrap();
-    scene.boolean_parts("flange", "h0", BoolOp::Difference, false).unwrap();
+    scene
+        .set_part("h0", make_cylinder(0.5, 1.0, 32, 2))
+        .unwrap();
+    scene
+        .boolean_parts("flange", "h0", BoolOp::Difference, false)
+        .unwrap();
     for (idx, (x, y)) in [(-1.4, -0.5), (-1.4, 0.5), (1.4, -0.5), (1.4, 0.5)]
         .into_iter()
         .enumerate()
@@ -85,7 +124,9 @@ fn flange_with_five_holes_survives_stl_and_glb_roundtrip() {
         let mut bolt = make_cylinder(0.25, 1.0, 24, 3 + idx as u32);
         bolt.translate(Vec3::new(x, y, 0.0));
         scene.set_part("bolt", bolt).unwrap();
-        scene.boolean_parts("flange", "bolt", BoolOp::Difference, false).unwrap();
+        scene
+            .boolean_parts("flange", "bolt", BoolOp::Difference, false)
+            .unwrap();
     }
 
     // Verify lazy caching returns the exact same allocation on repeated calls.
@@ -98,17 +139,43 @@ fn flange_with_five_holes_survives_stl_and_glb_roundtrip() {
     assert!(std::ptr::eq(p1, p2), "expected cached MeshFeatures pointer");
 
     let verify_flange = |label: &str, f: &sculta_core::MeshFeatures| {
-        assert_eq!(f.planes.len(), 6, "{label}: expected 6 planes, got {:?}", f.planes);
+        assert_eq!(
+            f.planes.len(),
+            6,
+            "{label}: expected 6 planes, got {:?}",
+            f.planes
+        );
         let bores: Vec<_> = f.cylinders.iter().filter(|c| c.kind == "bore").collect();
-        assert_eq!(bores.len(), 5, "{label}: expected 5 bores, got {:?}", f.cylinders);
-        assert!((bores[0].radius - 0.5).abs() < 0.01, "{label}: main bore r={}", bores[0].radius);
+        assert_eq!(
+            bores.len(),
+            5,
+            "{label}: expected 5 bores, got {:?}",
+            f.cylinders
+        );
+        assert!(
+            (bores[0].radius - 0.5).abs() < 0.01,
+            "{label}: main bore r={}",
+            bores[0].radius
+        );
         assert!(bores[0].center[0].abs() < 0.01 && bores[0].center[1].abs() < 0.01);
         for b in &bores[1..] {
-            assert!((b.radius - 0.25).abs() < 0.01, "{label}: bolt bore r={}", b.radius);
-            assert!((b.height - 0.4).abs() < 0.01, "{label}: bolt bore h={}", b.height);
+            assert!(
+                (b.radius - 0.25).abs() < 0.01,
+                "{label}: bolt bore r={}",
+                b.radius
+            );
+            assert!(
+                (b.height - 0.4).abs() < 0.01,
+                "{label}: bolt bore h={}",
+                b.height
+            );
             assert_eq!(b.axis_label, "+z");
         }
-        assert_eq!(f.symmetry, [true, true, true], "{label}: expected XYZ symmetry");
+        assert_eq!(
+            f.symmetry,
+            [true, true, true],
+            "{label}: expected XYZ symmetry"
+        );
     };
 
     verify_flange("native", f1);
@@ -130,10 +197,17 @@ fn horizontal_bore_and_asymmetry_detection() {
     bore.rotate_deg(0.0, 90.0, 0.0);
     bore.translate(Vec3::new(0.0, 0.3, 0.0));
     scene.set_part("bore", bore).unwrap();
-    scene.boolean_parts("block", "bore", BoolOp::Difference, false).unwrap();
+    scene
+        .boolean_parts("block", "bore", BoolOp::Difference, false)
+        .unwrap();
 
     let (_, f) = scene.features(Some("block")).unwrap();
-    assert_eq!(f.cylinders.len(), 1, "expected 1 horizontal bore, got {:?}", f.cylinders);
+    assert_eq!(
+        f.cylinders.len(),
+        1,
+        "expected 1 horizontal bore, got {:?}",
+        f.cylinders
+    );
     let c = &f.cylinders[0];
     assert_eq!(c.kind, "bore");
     assert_eq!(c.axis_label, "+x");
@@ -148,11 +222,19 @@ fn horizontal_bore_and_asymmetry_detection() {
 fn sphere_and_torus_do_not_produce_false_cylinders() {
     let sph = make_sphere(1.0, 24, 16, 1);
     let sf = extract_features(&sph);
-    assert!(sf.cylinders.is_empty(), "sphere false cylinders: {:?}", sf.cylinders);
+    assert!(
+        sf.cylinders.is_empty(),
+        "sphere false cylinders: {:?}",
+        sf.cylinders
+    );
 
     let tor = make_torus(2.0, 0.5, 24, 16, 2);
     let tf = extract_features(&tor);
-    assert!(tf.cylinders.is_empty(), "torus false cylinders: {:?}", tf.cylinders);
+    assert!(
+        tf.cylinders.is_empty(),
+        "torus false cylinders: {:?}",
+        tf.cylinders
+    );
 }
 
 #[test]
@@ -162,10 +244,17 @@ fn shelled_box_measures_wall_thickness() {
     scene.shell("box", 0.15, true).unwrap();
     let (_, f) = scene.features(Some("box")).unwrap();
     let wt = f.wall_thickness.as_ref().expect("expected wall thickness");
-    assert!((wt.min - 0.15).abs() < 0.015, "expected wall_min ~0.15, got {}", wt.min);
+    assert!(
+        (wt.min - 0.15).abs() < 0.015,
+        "expected wall_min ~0.15, got {}",
+        wt.min
+    );
     assert!(wt.p01 >= wt.min && wt.p01 <= wt.median);
     let summary = f.summary("box", Unit::Meter);
-    assert!(summary.contains("wall_p01="), "expected wall_p01 in summary: {summary}");
+    assert!(
+        summary.contains("wall_p01="),
+        "expected wall_p01 in summary: {summary}"
+    );
 }
 
 #[test]
@@ -173,16 +262,30 @@ fn wall_thickness_p01_and_small_face_fallback() {
     // High-segment pipe has >= 100 sampled faces so p01 is a genuine 1st-percentile check.
     let pipe = make_pipe(1.0, 0.75, 2.0, 64, 1).unwrap();
     let f = extract_features(&pipe);
-    let wt = f.wall_thickness.as_ref().expect("expected wall thickness on high-seg pipe");
-    assert!(wt.samples >= 100, "expected >= 100 samples, got {}", wt.samples);
+    let wt = f
+        .wall_thickness
+        .as_ref()
+        .expect("expected wall thickness on high-seg pipe");
+    assert!(
+        wt.samples >= 100,
+        "expected >= 100 samples, got {}",
+        wt.samples
+    );
     assert!(wt.min <= wt.p01 && wt.p01 <= wt.median);
-    assert!((wt.p01 - 0.25).abs() < 0.02, "expected pipe wall_p01 ~0.25, got {}", wt.p01);
+    assert!(
+        (wt.p01 - 0.25).abs() < 0.02,
+        "expected pipe wall_p01 ~0.25, got {}",
+        wt.p01
+    );
 
     // Micro-scale collar where every triangle area falls below 1e-12 still samples via fallback.
     let mut micro = make_pipe(1.0e-5, 0.75e-5, 2.0e-5, 32, 1).unwrap();
     micro.translate(Vec3::ZERO);
     let mf = extract_features(&micro);
-    let mwt = mf.wall_thickness.as_ref().expect("expected fallback wall thickness on micro collar");
+    let mwt = mf
+        .wall_thickness
+        .as_ref()
+        .expect("expected fallback wall thickness on micro collar");
     assert!(mwt.samples > 0 && mwt.min > 0.0 && mwt.min <= mwt.p01 && mwt.p01 <= mwt.median);
     assert!(
         (mwt.p01 - 0.25e-5).abs() < 0.03e-5,
@@ -208,9 +311,21 @@ fn analytic_surfaces_give_machine_exact_bore_radius_even_at_low_segs() {
     assert_eq!(f.cylinders.len(), 1);
     let bore = &f.cylinders[0];
     assert_eq!(bore.kind, "bore");
-    assert!((bore.radius - 5.0).abs() < 1e-12, "expected exact r=5.0, got {}", bore.radius);
-    assert!((bore.center[0] - 2.5).abs() < 1e-12, "expected exact cx=2.5, got {}", bore.center[0]);
-    assert!((bore.center[1] + 1.5).abs() < 1e-12, "expected exact cy=-1.5, got {}", bore.center[1]);
+    assert!(
+        (bore.radius - 5.0).abs() < 1e-12,
+        "expected exact r=5.0, got {}",
+        bore.radius
+    );
+    assert!(
+        (bore.center[0] - 2.5).abs() < 1e-12,
+        "expected exact cx=2.5, got {}",
+        bore.center[0]
+    );
+    assert!(
+        (bore.center[1] + 1.5).abs() < 1e-12,
+        "expected exact cy=-1.5, got {}",
+        bore.center[1]
+    );
 }
 
 #[test]
@@ -218,7 +333,12 @@ fn flat_rim_chamfers_are_planes_not_cylinders() {
     // A bevel in one segment gives four flat strips next to the six faces of the block.
     let assert_flat = |m: &sculta_core::PolyMesh, what: String| {
         let found = extract_features(m);
-        assert_eq!((found.planes.len(), found.cylinders.len()), (10, 0), "{what}: {:?}", found.cylinders);
+        assert_eq!(
+            (found.planes.len(), found.cylinders.len()),
+            (10, 0),
+            "{what}: {:?}",
+            found.cylinders
+        );
     };
     let chamfered = |[x, y, z]: [f64; 3], rim: &EdgeSelector, width: f64| {
         bevel_edges(&make_box(x, y, z, 1), rim, width, 1, 2).expect("chamfer")
@@ -231,12 +351,18 @@ fn flat_rim_chamfers_are_planes_not_cylinders() {
             ([0.9, 0.5, 0.08], 0.02),
             ([90.0, 50.0, 8.0], 2.0),
         ] {
-            assert_flat(&chamfered(size, &rim, width), format!("{rim:?} {width} of {size:?}"));
+            assert_flat(
+                &chamfered(size, &rim, width),
+                format!("{rim:?} {width} of {size:?}"),
+            );
         }
         // The rounded coordinates and loose triangles of an STL file make no difference.
         let plate = chamfered([90.0, 50.0, 8.0], &rim, 2.0);
         let stl = export_mesh_bytes_with_unit(&plate, "stl", Unit::Millimeter).expect("STL");
-        assert_flat(&import_mesh_bytes(&stl, "stl").expect("read STL"), format!("{rim:?} from STL"));
+        assert_flat(
+            &import_mesh_bytes(&stl, "stl").expect("read STL"),
+            format!("{rim:?} from STL"),
+        );
     }
 }
 

@@ -11,7 +11,9 @@ fn main() {
     match cmd {
         "bend" => {
             if args.len() < 4 {
-                eprintln!("usage: sculta-sheet bend <thickness> <inside_radius> <angle_deg> [k_factor]");
+                eprintln!(
+                    "usage: sculta-sheet bend <thickness> <inside_radius> <angle_deg> [k_factor]"
+                );
                 std::process::exit(2);
             }
             let t: f64 = args[1].parse().unwrap_or(0.0);
@@ -149,7 +151,10 @@ fn run_mcp_stdio() -> io::Result<()> {
             "tools/call" => {
                 let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-                let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+                let args = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
                 let res: Result<Value, String> = match name {
                     "sheet_bend_calc" => {
                         let t = args.get("thickness").and_then(Value::as_f64).unwrap_or(0.0);
@@ -183,7 +188,9 @@ fn run_mcp_stdio() -> io::Result<()> {
                     "result": { "content": [{ "type": "text", "text": payload.to_string() }], "isError": is_err }
                 })
             }
-            _ => json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } }),
+            _ => {
+                json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } })
+            }
         };
         writeln!(out, "{resp}")?;
         out.flush()?;

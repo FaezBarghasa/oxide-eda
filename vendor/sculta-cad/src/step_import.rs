@@ -44,7 +44,8 @@ pub fn read_step_file_bounded(path: &Path) -> Result<Vec<u8>> {
     }
     let file = std::fs::File::open(path)?;
     let mut bytes = Vec::new();
-    file.take(MAX_STEP_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+    file.take(MAX_STEP_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
     if bytes.len() > MAX_STEP_BYTES {
         return Err(CadError::StepParse(format!(
             "STEP file '{}' exceeds max size ({MAX_STEP_BYTES} bytes)",
@@ -115,8 +116,14 @@ impl StepImportedScene {
     /// size of the file written from it.
     #[must_use]
     pub fn report(&self, exported: Option<(&str, usize)>) -> serde_json::Value {
-        let Self { summary, scene, skipped_faces, open_parts } = self;
-        let written = exported.map(|(out, bytes)| serde_json::json!({ "out": out, "bytes": bytes }));
+        let Self {
+            summary,
+            scene,
+            skipped_faces,
+            open_parts,
+        } = self;
+        let written =
+            exported.map(|(out, bytes)| serde_json::json!({ "out": out, "bytes": bytes }));
         serde_json::json!({
             "exported": written,
             "open_parts": open_parts,
@@ -142,7 +149,10 @@ impl StepImportedScene {
             });
         let solids = self.open_parts.iter().cloned().reduce(listed);
         let solids = solids.map(|names| format!("open or empty solid(s): {names}"));
-        faces.into_iter().chain(solids).reduce(|first, second| format!("{first}; {second}"))
+        faces
+            .into_iter()
+            .chain(solids)
+            .reduce(|first, second| format!("{first}; {second}"))
     }
 }
 
@@ -253,7 +263,9 @@ impl ParsedStep {
         }
 
         if entities.is_empty() {
-            return Err(CadError::StepParse("no entities found in DATA section".into()));
+            return Err(CadError::StepParse(
+                "no entities found in DATA section".into(),
+            ));
         }
 
         let unit = detect_step_unit(&entities);
@@ -537,10 +549,7 @@ impl ParsedStep {
 
         let mut get_mat = |mesh: &mut PolyMesh, col: Option<&StepColor>| -> u16 {
             let Some(c) = col else { return 0 };
-            let key = format!(
-                "{}:{:.4},{:.4},{:.4}",
-                c.name, c.rgb[0], c.rgb[1], c.rgb[2]
-            );
+            let key = format!("{}:{:.4},{:.4},{:.4}", c.name, c.rgb[0], c.rgb[1], c.rgb[2]);
             if let Some(&id) = mat_cache.get(&key) {
                 return id;
             }
@@ -682,13 +691,7 @@ impl ParsedStep {
                     }
                 } else if let Some(extrude_dir) = self.parse_linear_extrusion_dir(surf_id) {
                     let loops = self.collect_face_loops(&bounds);
-                    tessellate_linear_extrusion_face(
-                        &mut mesh,
-                        extrude_dir,
-                        &loops,
-                        mat_id,
-                        op_id,
-                    );
+                    tessellate_linear_extrusion_face(&mut mesh, extrude_dir, &loops, mat_id, op_id);
                     if !shell_orient {
                         for f in &mut mesh.faces[faces_before..] {
                             f.verts.reverse();
@@ -696,7 +699,9 @@ impl ParsedStep {
                     }
                 }
                 if mesh.faces.len() == faces_before {
-                    *skipped_faces.entry(self.surface_kind_name(surf_id)).or_insert(0) += 1;
+                    *skipped_faces
+                        .entry(self.surface_kind_name(surf_id))
+                        .or_insert(0) += 1;
                 }
                 if prior_faces.saturating_add(mesh.faces.len()) > MAX_STEP_OUTPUT_FACES {
                     return Err(CadError::StepParse(format!(
@@ -992,7 +997,11 @@ impl ParsedStep {
                         }
                     }
                 }
-                if pts.len() >= 2 && pts.last().is_some_and(|&last| (pts[0] - last).len() <= 1e-7) {
+                if pts.len() >= 2
+                    && pts
+                        .last()
+                        .is_some_and(|&last| (pts[0] - last).len() <= 1e-7)
+                {
                     pts.pop();
                 }
                 if pts.len() >= 3 {
@@ -1100,7 +1109,11 @@ impl ParsedStep {
                 if !curve_sense {
                     pts.reverse();
                 }
-                if pts.len() >= 2 { pts } else { vec![start, end] }
+                if pts.len() >= 2 {
+                    pts
+                } else {
+                    vec![start, end]
+                }
             }
             "COMPLEX" => {
                 let recs = parse_complex_records(&cent.args);
@@ -1121,8 +1134,12 @@ impl ParsedStep {
                     {
                         if deg >= 2 {
                             let kparts = split_top_level(kargs);
-                            let mults = kparts.first().map(|s| parse_usize_list(s)).unwrap_or_default();
-                            let knots = kparts.get(1).map(|s| parse_f64_list(s)).unwrap_or_default();
+                            let mults = kparts
+                                .first()
+                                .map(|s| parse_usize_list(s))
+                                .unwrap_or_default();
+                            let knots =
+                                kparts.get(1).map(|s| parse_f64_list(s)).unwrap_or_default();
                             let segs = (ctrl_pts.len() * 4).clamp(16, 48);
                             eval_bspline_curve_step(
                                 deg,
@@ -1142,7 +1159,11 @@ impl ParsedStep {
                     if !curve_sense {
                         pts.reverse();
                     }
-                    if pts.len() >= 2 { pts } else { vec![start, end] }
+                    if pts.len() >= 2 {
+                        pts
+                    } else {
+                        vec![start, end]
+                    }
                 } else {
                     vec![start, end]
                 }
@@ -1512,8 +1533,7 @@ fn tessellate_nurbs_face(
         let v_off = mesh.verts.len();
         mesh.verts.extend_from_slice(&patch.verts);
         for f in patch.faces {
-            let mut verts: SmallVec<[usize; 4]> =
-                f.verts.into_iter().map(|v| v + v_off).collect();
+            let mut verts: SmallVec<[usize; 4]> = f.verts.into_iter().map(|v| v + v_off).collect();
             if !same_sense {
                 verts.reverse();
             }
@@ -1746,7 +1766,11 @@ fn tessellate_planar_face(
         return;
     }
     let u = {
-        let fb = if normal.x.abs() < 0.9 { Vec3::X } else { Vec3::Y };
+        let fb = if normal.x.abs() < 0.9 {
+            Vec3::X
+        } else {
+            Vec3::Y
+        };
         normal.cross(fb).normalized()
     };
     let v = normal.cross(u).normalized();
@@ -1760,8 +1784,10 @@ fn tessellate_planar_face(
                 .iter()
                 .enumerate()
                 .max_by(|(_, a), (_, b)| {
-                    let aa = signed_area_2d(&a.0.iter().map(|&p| proj(p)).collect::<Vec<_>>()).abs();
-                    let ab = signed_area_2d(&b.0.iter().map(|&p| proj(p)).collect::<Vec<_>>()).abs();
+                    let aa =
+                        signed_area_2d(&a.0.iter().map(|&p| proj(p)).collect::<Vec<_>>()).abs();
+                    let ab =
+                        signed_area_2d(&b.0.iter().map(|&p| proj(p)).collect::<Vec<_>>()).abs();
                     aa.total_cmp(&ab)
                 })
                 .map(|(i, _)| i)
@@ -1809,12 +1835,7 @@ fn tessellate_planar_face(
 
 /// Returns true if the ray from `v` toward `q` lies strictly on the material side (left side)
 /// of the polygon corner `vp -> v -> vn` (valid for both CCW outer rings and CW hole rings).
-fn in_left_material_cone(
-    vp: (f64, f64),
-    v: (f64, f64),
-    vn: (f64, f64),
-    q: (f64, f64),
-) -> bool {
+fn in_left_material_cone(vp: (f64, f64), v: (f64, f64), vn: (f64, f64), q: (f64, f64)) -> bool {
     let eps = 1e-11;
     let turn = cross2d(vp, v, vn);
     let c_in = cross2d(vp, v, q);
@@ -1842,7 +1863,8 @@ fn point_on_open_segment_2d(a: (f64, f64), b: (f64, f64), p: (f64, f64)) -> bool
 }
 
 fn segments_block_bridge_2d(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> bool {
-    let near = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() <= 1e-9 && (p.1 - q.1).abs() <= 1e-9;
+    let near =
+        |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() <= 1e-9 && (p.1 - q.1).abs() <= 1e-9;
     // Incident edges sharing an endpoint with the bridge are checked via the local cone,
     // except if the other endpoint lies strictly on the open bridge segment.
     if near(a, c) || near(b, c) {
@@ -2031,13 +2053,11 @@ fn stitch_holes_into_polygon(
                 let pb = stitched_2d[b];
                 let a_right = pa.0 >= hp.0 - 1e-9;
                 let b_right = pb.0 >= hp.0 - 1e-9;
-                b_right
-                    .cmp(&a_right)
-                    .then_with(|| {
-                        let da = (pa.0 - hp.0).hypot(pa.1 - hp.1);
-                        let db = (pb.0 - hp.0).hypot(pb.1 - hp.1);
-                        da.total_cmp(&db)
-                    })
+                b_right.cmp(&a_right).then_with(|| {
+                    let da = (pa.0 - hp.0).hypot(pa.1 - hp.1);
+                    let db = (pb.0 - hp.0).hypot(pb.1 - hp.1);
+                    da.total_cmp(&db)
+                })
             });
             chosen_oi = order
                 .into_iter()
@@ -2285,10 +2305,7 @@ fn tessellate_linear_extrusion_face(
         v
     };
     let proj = |p: Vec3| (p.dot(s_ax), p.dot(ax));
-    let outer_idx = loops
-        .iter()
-        .position(|&(_, is_out)| is_out)
-        .unwrap_or(0);
+    let outer_idx = loops.iter().position(|&(_, is_out)| is_out).unwrap_or(0);
     let mut outer_2d: Vec<(f64, f64)> = loops[outer_idx].0.iter().map(|&p| proj(p)).collect();
     let mut outer_3d = loops[outer_idx].0.clone();
     let orig_area = signed_area_2d(&outer_2d);
@@ -3313,7 +3330,9 @@ fn tessellate_cone_face(
         ax.cross(fb).normalized()
     };
     let v = ax.cross(u).normalized();
-    let avg_r = (base_radius + 0.5 * (z_min + z_max) * tan_a).abs().max(1e-3);
+    let avg_r = (base_radius + 0.5 * (z_min + z_max) * tan_a)
+        .abs()
+        .max(1e-3);
     let _ = tessellate_revolved_trimmed(mesh, origin, ax, avg_r, loops, &band, |a, z| {
         let r = (base_radius + z * tan_a).max(0.0);
         let (sa, ca) = a.sin_cos();
@@ -3341,8 +3360,8 @@ fn tessellate_sphere_face(
         let v_segs = 8usize;
         let mut rings = Vec::with_capacity(v_segs + 1);
         for j in 0..=v_segs {
-            let phi = -std::f64::consts::FRAC_PI_2
-                + std::f64::consts::PI * (j as f64 / v_segs as f64);
+            let phi =
+                -std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * (j as f64 / v_segs as f64);
             let (sp, cp) = phi.sin_cos();
             let mut ring = Vec::with_capacity(u_segs);
             for i in 0..u_segs {

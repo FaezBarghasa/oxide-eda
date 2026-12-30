@@ -224,5 +224,4 @@ mod tests {
         let point = Vec2::new(3.0, 4.0);
         assert_eq!(Vec2::ZERO.distance_to_segment(point, point), 5.0);
     }
-
 }

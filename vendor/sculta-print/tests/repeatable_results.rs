@@ -24,7 +24,10 @@ fn first_floating_island_is_always_the_same() {
         .as_array()
         .and_then(|issues| issues.iter().find(|i| i["check"] == "floating_islands"))
         .expect("floating islands are reported");
-    assert_eq!(island["location_mm"][0], -25.0, "the first island in the mesh: {island}");
+    assert_eq!(
+        island["location_mm"][0], -25.0,
+        "the first island in the mesh: {island}"
+    );
     for _ in 1..24 {
         assert_eq!(report(), first);
     }

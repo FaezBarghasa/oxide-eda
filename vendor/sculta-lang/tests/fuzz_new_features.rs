@@ -413,7 +413,15 @@ fn fuzz_invalid_inputs_return_clean_errors_without_panics() {
 fn fuzz_120_map_surface_project_wrap_radial_watertight_and_finite() {
     let mut rng = Rng(0x5C01_7A33_ABCD_0006);
     let modes = ["project", "wrap", "radial"];
-    let dirs = ["top", "bottom", "front", "back", "left", "right", "(1, 1, 2)"];
+    let dirs = [
+        "top",
+        "bottom",
+        "front",
+        "back",
+        "left",
+        "right",
+        "(1, 1, 2)",
+    ];
     let axes = ["x", "y", "z"];
     let anchors = ["base", "center", "top"];
     let mut built_ok = 0usize;
@@ -481,7 +489,9 @@ fn fuzz_120_map_surface_project_wrap_radial_watertight_and_finite() {
             Ok(_) => {
                 let m = scene.get_part("out").expect("out part exists");
                 assert!(
-                    m.verts.iter().all(|v| v.x.is_finite() && v.y.is_finite() && v.z.is_finite()),
+                    m.verts
+                        .iter()
+                        .all(|v| v.x.is_finite() && v.y.is_finite() && v.z.is_finite()),
                     "seed {seed}: non-finite vertex in map_surface"
                 );
                 let inv = MeshInvariants::compute(m);
@@ -513,7 +523,10 @@ fn fuzz_120_map_surface_project_wrap_radial_watertight_and_finite() {
     ] {
         let mut s = Scene::new();
         s.strict_manifold = true;
-        assert!(eval_script(&mut s, Dialect::Pipe, bad).is_err(), "must error: {bad}");
+        assert!(
+            eval_script(&mut s, Dialect::Pipe, bad).is_err(),
+            "must error: {bad}"
+        );
     }
 }
 
@@ -556,7 +569,13 @@ fn fuzz_100_per_corner_fillet2d_and_extrude2d_planes() {
                 let h = rng.f64(12.0, 26.0);
                 let tw = rng.f64(3.0, w * 0.45);
                 let th = rng.f64(3.0, h * 0.45);
-                let mut rc = || if rng.usize(3) == 0 { 0.0 } else { rng.f64(0.5, 6.0) };
+                let mut rc = || {
+                    if rng.usize(3) == 0 {
+                        0.0
+                    } else {
+                        rng.f64(0.5, 6.0)
+                    }
+                };
                 vec![
                     (0.0, 0.0, rc()),
                     (w, 0.0, rc()),
@@ -572,7 +591,13 @@ fn fuzz_100_per_corner_fillet2d_and_extrude2d_planes() {
                 let h = rng.f64(10.0, 22.0);
                 let nw = rng.f64(3.0, w * 0.4);
                 let nh = rng.f64(2.0, h * 0.4);
-                let mut rc = || if rng.usize(3) == 0 { 0.0 } else { rng.f64(0.5, 5.0) };
+                let mut rc = || {
+                    if rng.usize(3) == 0 {
+                        0.0
+                    } else {
+                        rng.f64(0.5, 5.0)
+                    }
+                };
                 vec![
                     (-w * 0.5, 0.0, rc()),
                     (w * 0.5, 0.0, rc()),
@@ -617,7 +642,10 @@ fn fuzz_100_per_corner_fillet2d_and_extrude2d_planes() {
         let inv_xy = MeshInvariants::compute(m_xy);
         let inv_xz = MeshInvariants::compute(m_xz);
         let inv_yz = MeshInvariants::compute(m_yz);
-        assert!(is_wt(&inv_xy) && is_wt(&inv_xz) && is_wt(&inv_yz), "seed {seed}: non-WT");
+        assert!(
+            is_wt(&inv_xy) && is_wt(&inv_xz) && is_wt(&inv_yz),
+            "seed {seed}: non-WT"
+        );
         assert!(inv_xy.volume > 0.0, "seed {seed}: zero volume");
 
         // Exact volume invariance across all 3 coordinate planes
@@ -686,8 +714,16 @@ fn fuzz_80_pbr_studio_render_and_iso_ground_shadow() {
         } else {
             1.0
         };
-        let trans2 = if alpha2 < 0.99 { rng.f64(0.0, 0.9) } else { 0.0 };
-        let em = if rng.usize(4) == 0 { rng.f64(0.5, 2.5) } else { 0.0 };
+        let trans2 = if alpha2 < 0.99 {
+            rng.f64(0.0, 0.9)
+        } else {
+            0.0
+        };
+        let em = if rng.usize(4) == 0 {
+            rng.f64(0.5, 2.5)
+        } else {
+            0.0
+        };
 
         let script = format!(
             "base = box({:.4}, {:.4}, {:.4}, z0=0)\n\
@@ -760,7 +796,9 @@ fn fuzz_60_visual_lint_profile_and_compact_fresh_diff() {
         if major_overlap {
             // Large second body (>25% volume) overlapping body -> MUST warn in BOTH General and Visual
             let w2 = body_w * rng.f64(0.75, 0.95);
-            lines.push(format!("major = box({w2:.2}, {w2:.2}, 10.0, at=(4.0, 0, 5.0))"));
+            lines.push(format!(
+                "major = box({w2:.2}, {w2:.2}, 10.0, at=(4.0, 0, 5.0))"
+            ));
         } else {
             // Small seated fastener (<15% volume) embedded in body -> warns in General, silent in Visual
             let r_pin = rng.f64(0.6, 1.6);
@@ -798,7 +836,10 @@ fn fuzz_60_visual_lint_profile_and_compact_fresh_diff() {
             sculta_core::LintProfile::Visual,
         ));
         assert!(
-            rep_gen.findings.iter().any(|f| f.code == "PART_INTERSECTION"),
+            rep_gen
+                .findings
+                .iter()
+                .any(|f| f.code == "PART_INTERSECTION"),
             "seed {seed}: general profile must flag overlap"
         );
         assert!(
@@ -808,9 +849,15 @@ fn fuzz_60_visual_lint_profile_and_compact_fresh_diff() {
                 .any(|c| c.kind == sculta_core::ContactKind::Intersecting),
             "seed {seed}: visual profile must preserve contact graph entry"
         );
-        let vis_has_ix = rep_vis.findings.iter().any(|f| f.code == "PART_INTERSECTION");
+        let vis_has_ix = rep_vis
+            .findings
+            .iter()
+            .any(|f| f.code == "PART_INTERSECTION");
         if major_overlap {
-            assert!(vis_has_ix, "seed {seed}: visual profile must still flag major body overlap");
+            assert!(
+                vis_has_ix,
+                "seed {seed}: visual profile must still flag major body overlap"
+            );
         } else {
             assert!(
                 !vis_has_ix,

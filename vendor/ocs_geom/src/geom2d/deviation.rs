@@ -98,7 +98,11 @@ impl Curve {
             count.saturating_sub(1)
         };
         if segments == 0 {
-            return polyline.vertices.iter().map(|vertex| vertex.position).collect();
+            return polyline
+                .vertices
+                .iter()
+                .map(|vertex| vertex.position)
+                .collect();
         }
         let mut out = Vec::new();
         for index in 0..segments {
@@ -110,15 +114,11 @@ impl Curve {
                     polyline.vertices[next].position,
                 ],
             };
-            if let (Some(first), Some(vertex)) =
-                (points.first_mut(), polyline.vertices.get(index))
+            if let (Some(first), Some(vertex)) = (points.first_mut(), polyline.vertices.get(index))
             {
                 *first = vertex.position;
             }
-            if let (Some(last), Some(vertex)) = (
-                points.last_mut(),
-                polyline.vertices.get(next),
-            ) {
+            if let (Some(last), Some(vertex)) = (points.last_mut(), polyline.vertices.get(next)) {
                 *last = vertex.position;
             }
             let skip = usize::from(out.last() == points.first());
@@ -163,7 +163,11 @@ impl Curve {
             return Vec::new();
         };
         if polyline.vertices.len() < 2 {
-            return polyline.vertices.iter().map(|vertex| vertex.position).collect();
+            return polyline
+                .vertices
+                .iter()
+                .map(|vertex| vertex.position)
+                .collect();
         }
         let count = polyline.vertices.len();
         let mut out: Vec<[f64; 2]> = Vec::new();
@@ -173,8 +177,7 @@ impl Curve {
             if self.segment_reversed(index) {
                 points.reverse();
             }
-            if let (Some(first), Some(vertex)) =
-                (points.first_mut(), polyline.vertices.get(index))
+            if let (Some(first), Some(vertex)) = (points.first_mut(), polyline.vertices.get(index))
             {
                 *first = vertex.position;
             }

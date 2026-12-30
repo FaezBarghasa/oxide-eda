@@ -1040,7 +1040,9 @@ pub fn clip_grid_on_region_2d(
     width: f64,
 ) -> Result<Vec<Vec<Pt2>>, String> {
     if !width.is_finite() || width <= 1e-6 {
-        return Err(format!("grid_on: bar width 'w' must be finite and > 0 (got {width})"));
+        return Err(format!(
+            "grid_on: bar width 'w' must be finite and > 0 (got {width})"
+        ));
     }
     if du.is_none() && dv.is_none() {
         return Err("grid_on: specify at least one spacing ('du' and/or 'dv')".into());
@@ -1081,7 +1083,11 @@ pub fn clip_grid_on_region_2d(
     let span = (u_max - u_min).max(v_max - v_min).max(width);
     let pad = span * 0.05 + width;
 
-    let collect_bars = |step: Option<f64>, lo: f64, hi: f64, label: &str| -> Result<Vec<f64>, String> {
+    let collect_bars = |step: Option<f64>,
+                        lo: f64,
+                        hi: f64,
+                        label: &str|
+     -> Result<Vec<f64>, String> {
         let Some(s) = step else {
             return Ok(Vec::new());
         };

@@ -223,8 +223,14 @@ impl SheetPart {
     }
 
     fn validate(&self) -> Result<f64> {
-        if !self.width.is_finite() || self.width <= 1e-3 || !self.depth.is_finite() || self.depth <= 1e-3 {
-            return Err(SheetError::InvalidParam("width and depth must be > 0".into()));
+        if !self.width.is_finite()
+            || self.width <= 1e-3
+            || !self.depth.is_finite()
+            || self.depth <= 1e-3
+        {
+            return Err(SheetError::InvalidParam(
+                "width and depth must be > 0".into(),
+            ));
         }
         if !self.thickness.is_finite() || self.thickness <= 1e-3 {
             return Err(SheetError::InvalidParam("thickness must be > 0".into()));
@@ -291,7 +297,9 @@ impl FlatPattern {
     pub fn to_r12_dxf(&self) -> String {
         let mut s = String::with_capacity(4096);
         // Header + Layers table
-        s.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n");
+        s.push_str(
+            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n",
+        );
         s.push_str("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n4\n");
         for (layer, color) in [("CUT", 7), ("HOLE", 3), ("BEND_UP", 1), ("BEND_DOWN", 5)] {
             s.push_str(&format!(
@@ -757,7 +765,8 @@ pub fn fold(part: &SheetPart) -> Result<FoldedSheet> {
         ));
     }
 
-    let mut solid = sculta_core::primitives::make_box(x_max - x_min, y_max - y_min, part.thickness, 1);
+    let mut solid =
+        sculta_core::primitives::make_box(x_max - x_min, y_max - y_min, part.thickness, 1);
     solid.translate(Vec3::new(
         0.5 * (x_min + x_max),
         0.5 * (y_min + y_max),
@@ -772,22 +781,74 @@ pub fn fold(part: &SheetPart) -> Result<FoldedSheet> {
             FlangeEdge::East => {
                 let s0 = if has_s { -hd + corner_relief } else { -hd };
                 let s1 = if has_n { hd - corner_relief } else { hd };
-                make_bent_flange_solid(FlangeGeom { edge_pos: hw, sign_x: 1.0, span_min: s0, span_max: s1, thickness: part.thickness, r_in: r, length: f.length, angle_deg: f.angle_deg, swap_xy: false }, op_id)
+                make_bent_flange_solid(
+                    FlangeGeom {
+                        edge_pos: hw,
+                        sign_x: 1.0,
+                        span_min: s0,
+                        span_max: s1,
+                        thickness: part.thickness,
+                        r_in: r,
+                        length: f.length,
+                        angle_deg: f.angle_deg,
+                        swap_xy: false,
+                    },
+                    op_id,
+                )
             }
             FlangeEdge::West => {
                 let s0 = if has_s { -hd + corner_relief } else { -hd };
                 let s1 = if has_n { hd - corner_relief } else { hd };
-                make_bent_flange_solid(FlangeGeom { edge_pos: -hw, sign_x: -1.0, span_min: s0, span_max: s1, thickness: part.thickness, r_in: r, length: f.length, angle_deg: f.angle_deg, swap_xy: false }, op_id)
+                make_bent_flange_solid(
+                    FlangeGeom {
+                        edge_pos: -hw,
+                        sign_x: -1.0,
+                        span_min: s0,
+                        span_max: s1,
+                        thickness: part.thickness,
+                        r_in: r,
+                        length: f.length,
+                        angle_deg: f.angle_deg,
+                        swap_xy: false,
+                    },
+                    op_id,
+                )
             }
             FlangeEdge::North => {
                 let s0 = if has_w { -hw + corner_relief } else { -hw };
                 let s1 = if has_e { hw - corner_relief } else { hw };
-                make_bent_flange_solid(FlangeGeom { edge_pos: hd, sign_x: 1.0, span_min: s0, span_max: s1, thickness: part.thickness, r_in: r, length: f.length, angle_deg: f.angle_deg, swap_xy: true }, op_id)
+                make_bent_flange_solid(
+                    FlangeGeom {
+                        edge_pos: hd,
+                        sign_x: 1.0,
+                        span_min: s0,
+                        span_max: s1,
+                        thickness: part.thickness,
+                        r_in: r,
+                        length: f.length,
+                        angle_deg: f.angle_deg,
+                        swap_xy: true,
+                    },
+                    op_id,
+                )
             }
             FlangeEdge::South => {
                 let s0 = if has_w { -hw + corner_relief } else { -hw };
                 let s1 = if has_e { hw - corner_relief } else { hw };
-                make_bent_flange_solid(FlangeGeom { edge_pos: -hd, sign_x: -1.0, span_min: s0, span_max: s1, thickness: part.thickness, r_in: r, length: f.length, angle_deg: f.angle_deg, swap_xy: true }, op_id)
+                make_bent_flange_solid(
+                    FlangeGeom {
+                        edge_pos: -hd,
+                        sign_x: -1.0,
+                        span_min: s0,
+                        span_max: s1,
+                        thickness: part.thickness,
+                        r_in: r,
+                        length: f.length,
+                        angle_deg: f.angle_deg,
+                        swap_xy: true,
+                    },
+                    op_id,
+                )
             }
         };
         op_id += 1;

@@ -36,9 +36,12 @@ pub(crate) fn set_with_capacity<K>(n: usize) -> FastSet<K> {
 
 /// `bytes` as little-endian words, the last one filled up with zeros.
 pub(crate) fn le_words(bytes: &[u8]) -> impl Iterator<Item = u64> + '_ {
-    bytes
-        .chunks(8)
-        .map(|chunk| chunk.iter().rev().fold(0, |word, &byte| (word << 8) | u64::from(byte)))
+    bytes.chunks(8).map(|chunk| {
+        chunk
+            .iter()
+            .rev()
+            .fold(0, |word, &byte| (word << 8) | u64::from(byte))
+    })
 }
 
 /// Multiplicative hasher taking one machine word per step.
@@ -111,7 +114,11 @@ mod tests {
         let cells = (0i64..65_536).map(|i| (i % 64, i / 64 % 64, i / 4096 - 8));
         let hashes: HashSet<u64> = cells.map(|cell| Unseeded.hash_one(cell)).collect();
         assert_eq!(hashes.len(), 65_536, "every cell has a hash of its own");
-        let buckets = hashes.iter().map(|hash| hash & 0xFFFF).collect::<HashSet<_>>().len();
+        let buckets = hashes
+            .iter()
+            .map(|hash| hash & 0xFFFF)
+            .collect::<HashSet<_>>()
+            .len();
         assert!(buckets > 36_000, "only {buckets} of 65536 buckets used");
     }
 
@@ -120,7 +127,10 @@ mod tests {
         let words = |bytes: &[u8]| le_words(bytes).collect::<Vec<_>>();
         assert!(words(&[]).is_empty());
         assert_eq!(words(&[1, 2, 3]), [0x03_0201]);
-        assert_eq!(words(&[1, 0, 0, 0, 0, 0, 0, 0x80, 9]), [0x8000_0000_0000_0001, 9]);
+        assert_eq!(
+            words(&[1, 0, 0, 0, 0, 0, 0, 0x80, 9]),
+            [0x8000_0000_0000_0001, 9]
+        );
     }
 
     #[test]

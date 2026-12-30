@@ -235,9 +235,15 @@ mod imp {
         /// matching `px[c] = (px[c] as f32 * factor) as u8` bit-for-bit.
         #[inline]
         pub fn scale_rgb4(self, dst: &mut [u8]) {
-            const R_IDX: [u8; 16] = [0, 255, 255, 255, 3, 255, 255, 255, 6, 255, 255, 255, 9, 255, 255, 255];
-            const G_IDX: [u8; 16] = [1, 255, 255, 255, 4, 255, 255, 255, 7, 255, 255, 255, 10, 255, 255, 255];
-            const B_IDX: [u8; 16] = [2, 255, 255, 255, 5, 255, 255, 255, 8, 255, 255, 255, 11, 255, 255, 255];
+            const R_IDX: [u8; 16] = [
+                0, 255, 255, 255, 3, 255, 255, 255, 6, 255, 255, 255, 9, 255, 255, 255,
+            ];
+            const G_IDX: [u8; 16] = [
+                1, 255, 255, 255, 4, 255, 255, 255, 7, 255, 255, 255, 10, 255, 255, 255,
+            ];
+            const B_IDX: [u8; 16] = [
+                2, 255, 255, 255, 5, 255, 255, 255, 8, 255, 255, 255, 11, 255, 255, 255,
+            ];
             const PACK: [u8; 16] = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0, 0, 0, 0];
             assert!(dst.len() >= 12);
             let tail4 = u32::from_ne_bytes([dst[8], dst[9], dst[10], dst[11]]);
@@ -496,7 +502,11 @@ mod imp {
                 .chunks_exact_mut(4)
                 .zip(rgb[x * 3..].chunks_exact(3).zip(&alpha[x..]))
             {
-                let pixel = if a == 0 { [0; 4] } else { [color[0], color[1], color[2], a] };
+                let pixel = if a == 0 {
+                    [0; 4]
+                } else {
+                    [color[0], color[1], color[2], a]
+                };
                 d[0] = pixel[0].wrapping_sub(left[0]);
                 d[1] = pixel[1].wrapping_sub(left[1]);
                 d[2] = pixel[2].wrapping_sub(left[2]);
@@ -707,7 +717,10 @@ mod imp {
             let gu = u32x4_trunc_sat_f32x4(g.max(zero).min(c255).0);
             let bu = u32x4_trunc_sat_f32x4(b.max(zero).min(c255).0);
             let rgb = v128_or(ru, v128_or(i32x4_shl(gu, 8), i32x4_shl(bu, 16)));
-            let packed = i8x16_swizzle(rgb, i8x16(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0, 0, 0, 0));
+            let packed = i8x16_swizzle(
+                rgb,
+                i8x16(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0, 0, 0, 0),
+            );
             let mut tmp = [0u8; 16];
             // SAFETY: `tmp` is a 16-byte stack array.
             unsafe { v128_store(tmp.as_mut_ptr().cast::<v128>(), packed) };
@@ -1323,10 +1336,18 @@ mod imp {
             let ga = g.max(zero).min(c255).0;
             let ba = b.max(zero).min(c255).0;
             [
-                ra[0] as u8, ga[0] as u8, ba[0] as u8,
-                ra[1] as u8, ga[1] as u8, ba[1] as u8,
-                ra[2] as u8, ga[2] as u8, ba[2] as u8,
-                ra[3] as u8, ga[3] as u8, ba[3] as u8,
+                ra[0] as u8,
+                ga[0] as u8,
+                ba[0] as u8,
+                ra[1] as u8,
+                ga[1] as u8,
+                ba[1] as u8,
+                ra[2] as u8,
+                ga[2] as u8,
+                ba[2] as u8,
+                ra[3] as u8,
+                ga[3] as u8,
+                ba[3] as u8,
             ]
         }
 
@@ -1414,11 +1435,12 @@ fn sub_filter_rgba_scalar(rgb: &[u8], alpha: &[u8], dst: &mut [u8]) {
     assert_eq!(rgb.len(), alpha.len() * 3);
     assert_eq!(dst.len(), alpha.len() * 4);
     let mut left = [0u8; 4];
-    for (d, (color, &a)) in dst
-        .chunks_exact_mut(4)
-        .zip(rgb.chunks_exact(3).zip(alpha))
-    {
-        let pixel = if a == 0 { [0; 4] } else { [color[0], color[1], color[2], a] };
+    for (d, (color, &a)) in dst.chunks_exact_mut(4).zip(rgb.chunks_exact(3).zip(alpha)) {
+        let pixel = if a == 0 {
+            [0; 4]
+        } else {
+            [color[0], color[1], color[2], a]
+        };
         d[0] = pixel[0].wrapping_sub(left[0]);
         d[1] = pixel[1].wrapping_sub(left[1]);
         d[2] = pixel[2].wrapping_sub(left[2]);
@@ -1554,10 +1576,8 @@ pub(crate) fn fill_rgb_span(span: &mut [u8], r: u8, g: u8, b: u8) {
     #[cfg(not(target_arch = "aarch64"))]
     {
         let pat = [
-            r, g, b, r, g, b, r, g, b, r, g, b,
-            r, g, b, r, g, b, r, g, b, r, g, b,
-            r, g, b, r, g, b, r, g, b, r, g, b,
-            r, g, b, r, g, b, r, g, b, r, g, b,
+            r, g, b, r, g, b, r, g, b, r, g, b, r, g, b, r, g, b, r, g, b, r, g, b, r, g, b, r, g,
+            b, r, g, b, r, g, b, r, g, b, r, g, b, r, g, b, r, g, b,
         ];
         let mut chunks = span.chunks_exact_mut(48);
         for dst in &mut chunks {
@@ -1661,7 +1681,11 @@ mod tests {
             assert_eq!(m.is_empty(), bits == 0, "bits={bits}");
             assert_eq!(m.is_all(), bits == 0xF, "bits={bits}");
             for lane in 0..4 {
-                assert_eq!(m.lane(lane), (bits & (1 << lane)) != 0, "bits={bits} lane={lane}");
+                assert_eq!(
+                    m.lane(lane),
+                    (bits & (1 << lane)) != 0,
+                    "bits={bits} lane={lane}"
+                );
             }
         }
         let zero = F32x4::splat(0.0);
@@ -1710,11 +1734,15 @@ mod tests {
             rng ^= rng << 17;
             let mut src = [0xAAu8; 16];
             for b in &mut src[2..14] {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                rng = rng
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 *b = (rng >> 56) as u8;
             }
             let factors: [f32; 4] = std::array::from_fn(|_| {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                rng = rng
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 0.68 + 0.32 * ((rng >> 40) as f32 / ((1u32 << 24) as f32))
             });
             let mut expected = src;
@@ -1736,7 +1764,13 @@ mod tests {
         for w in 0..=67usize {
             let rgb: Vec<u8> = (0..w * 3).map(|i| ((i * 73 + 19) & 0xFF) as u8).collect();
             let alpha: Vec<u8> = (0..w)
-                .map(|i| if i % 5 == 0 || i % 7 == 1 { 0 } else { ((i * 41 + 1) & 0xFF).max(1) as u8 })
+                .map(|i| {
+                    if i % 5 == 0 || i % 7 == 1 {
+                        0
+                    } else {
+                        ((i * 41 + 1) & 0xFF).max(1) as u8
+                    }
+                })
                 .collect();
 
             let mut got_rgb = vec![0xCCu8; w * 3];
@@ -1773,7 +1807,10 @@ mod tests {
             let zbuf: Vec<f32> = (0..w).map(|i| zvals[(i * 3 + w) % zvals.len()]).collect();
             let mut got_a = vec![0xAAu8; w];
             zbuf_to_alpha_mask(&zbuf, &mut got_a);
-            let exp_a: Vec<u8> = zbuf.iter().map(|&z| if z < 2.0 { 255 } else { 0 }).collect();
+            let exp_a: Vec<u8> = zbuf
+                .iter()
+                .map(|&z| if z < 2.0 { 255 } else { 0 })
+                .collect();
             assert_eq!(got_a, exp_a, "zbuf_to_alpha_mask mismatch w={w}");
         }
 

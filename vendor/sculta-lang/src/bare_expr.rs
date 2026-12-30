@@ -8,7 +8,9 @@ pub(crate) fn discarded_expr_error(line: usize, head: Option<(&str, &str, bool)>
     let fix = match head {
         Some((part, op, more)) => {
             let rest = if more { " | ..." } else { "" };
-            format!("prefix the statement with '{part} = ' (e.g. '{part} = {part} | {op}(...){rest}')")
+            format!(
+                "prefix the statement with '{part} = ' (e.g. '{part} = {part} | {op}(...){rest}')"
+            )
         }
         None => "give it a part name (e.g. 'name = ...')".to_string(),
     };
@@ -33,7 +35,10 @@ pub(crate) fn mark_operands(
     if refined_reads.is_empty() {
         return;
     }
-    let dst_box = scene.try_get_part(dst).map(|m| m.aabb()).filter(|b| b.is_valid());
+    let dst_box = scene
+        .try_get_part(dst)
+        .map(|m| m.aabb())
+        .filter(|b| b.is_valid());
     for name in refined_reads.drain(..) {
         let (Some(dst_box), Some(src)) = (dst_box, scene.try_get_part(&name)) else {
             continue;

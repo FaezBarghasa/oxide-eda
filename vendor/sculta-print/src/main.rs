@@ -916,7 +916,9 @@ fn run_profiles(args: &[String]) -> Result<ExitCode, CliErr> {
                 i += 1;
             }
             _ => {
-                return Err(CliErr::usage(format!("unknown argument '{raw}' for profiles")));
+                return Err(CliErr::usage(format!(
+                    "unknown argument '{raw}' for profiles"
+                )));
             }
         }
     }

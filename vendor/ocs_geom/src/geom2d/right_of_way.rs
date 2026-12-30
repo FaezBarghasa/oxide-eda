@@ -104,7 +104,10 @@ fn crossings(p: &Piece, a: Vec2, b: Vec2) -> Vec<(f64, f64)> {
         }
         let t = (a - p.0).cross(e) / den;
         let u = (a - p.0).cross(r) / den;
-        return ((-1e-9..=1.0 + 1e-9).contains(&t) && (-1e-9..=1.0 + 1e-9).contains(&u)).then_some((t.clamp(0.0, 1.0), u.clamp(0.0, 1.0))).into_iter().collect();
+        return ((-1e-9..=1.0 + 1e-9).contains(&t) && (-1e-9..=1.0 + 1e-9).contains(&u))
+            .then_some((t.clamp(0.0, 1.0), u.clamp(0.0, 1.0)))
+            .into_iter()
+            .collect();
     }
     let (c, r, s, w) = arc(p);
     // |a + e u − c| = r.
@@ -144,7 +147,8 @@ fn on_path(path: &[Piece], p: Vec2) -> bool {
             (a + e * t).distance(p) < 1e-6
         } else {
             let (c, r, _, _) = arc(piece);
-            (c.distance(p) - r).abs() < 1e-6 && crossings(piece, c, p + (p - c)).iter().any(|_| true)
+            (c.distance(p) - r).abs() < 1e-6
+                && crossings(piece, c, p + (p - c)).iter().any(|_| true)
         }
     })
 }
@@ -169,7 +173,15 @@ fn turn(a: Vec2, b: Vec2) -> f64 {
 /// leaving into the line along `u`, the boundary going away from the
 /// alignment along `w` (with `room` of it): the points (and bulges) that
 /// replace the end, outward first.
-fn cleanup(at: Vec2, u: Vec2, w: Vec2, room: f64, line_room: f64, radius: f64, how: RowCleanup) -> Option<(Vec2, Vec2, f64)> {
+fn cleanup(
+    at: Vec2,
+    u: Vec2,
+    w: Vec2,
+    room: f64,
+    line_room: f64,
+    radius: f64,
+    how: RowCleanup,
+) -> Option<(Vec2, Vec2, f64)> {
     if how == RowCleanup::None || radius <= 0.0 {
         return None;
     }
@@ -195,13 +207,21 @@ fn cleanup(at: Vec2, u: Vec2, w: Vec2, room: f64, line_room: f64, radius: f64, h
 /// boundary, cleaned up at both ends; a line that would end on another
 /// alignment (a parcel at an alignment crossing) is not made. Each line is
 /// its points with the bulge to the next.
-pub fn right_of_way_lines(alignments: &[Vec<Piece>], ring: &[Vec2], row: &RightOfWay) -> Vec<Vec<(Vec2, f64)>> {
+pub fn right_of_way_lines(
+    alignments: &[Vec<Piece>],
+    ring: &[Vec2],
+    row: &RightOfWay,
+) -> Vec<Vec<(Vec2, f64)>> {
     let mut lines = Vec::new();
     for path in alignments {
         for side in [1.0, -1.0] {
             for piece in row_lines(path, ring, side * row.offset, side, row) {
                 let ends = [piece[0].0, piece[piece.len() - 1].0];
-                if ends.iter().any(|p| alignments.iter().any(|other| !std::ptr::eq(other, path) && on_path(other, *p))) {
+                if ends.iter().any(|p| {
+                    alignments
+                        .iter()
+                        .any(|other| !std::ptr::eq(other, path) && on_path(other, *p))
+                }) {
                     continue;
                 }
                 lines.push(piece);
@@ -213,7 +233,13 @@ pub fn right_of_way_lines(alignments: &[Vec<Piece>], ring: &[Vec2], row: &RightO
 
 /// The right of way lines of one alignment (pieces) on one side inside
 /// the parcel `ring` (counterclockwise, closed).
-fn row_lines(path: &[Piece], ring: &[Vec2], d: f64, side: f64, row: &RightOfWay) -> Vec<Vec<(Vec2, f64)>> {
+fn row_lines(
+    path: &[Piece],
+    ring: &[Vec2],
+    d: f64,
+    side: f64,
+    row: &RightOfWay,
+) -> Vec<Vec<(Vec2, f64)>> {
     // The alignment offset: each piece offset, joined end to end.
     let mut off: Vec<Piece> = path.iter().filter_map(|p| offset(p, d)).collect();
     for k in 1..off.len() {
@@ -251,7 +277,11 @@ fn row_lines(path: &[Piece], ring: &[Vec2], d: f64, side: f64, row: &RightOfWay)
             if t1 - t0 < 1e-12 {
                 continue;
             }
-            let bulge = if p.2 == 0.0 { 0.0 } else { (4.0 * p.2.atan() * (t1 - t0) / 4.0).tan() };
+            let bulge = if p.2 == 0.0 {
+                0.0
+            } else {
+                (4.0 * p.2.atan() * (t1 - t0) / 4.0).tan()
+            };
             points.push((point_at(&p, t0), bulge));
             if k == b.0 {
                 points.push((point_at(&p, t1), 0.0));
@@ -263,13 +293,23 @@ fn row_lines(path: &[Piece], ring: &[Vec2], d: f64, side: f64, row: &RightOfWay)
         // Away from the alignment: the offset side.
         let away = |k: usize, t: f64| left(tangent_at(&path[k.min(path.len() - 1)], t)) * side;
         let edge_dir = |e: usize, away: Vec2| {
-            let v = (ring[(e + 1) % n] - ring[e]).normalize().unwrap_or_default();
-            if v.dot(away) >= 0.0 { v } else { -v }
+            let v = (ring[(e + 1) % n] - ring[e])
+                .normalize()
+                .unwrap_or_default();
+            if v.dot(away) >= 0.0 {
+                v
+            } else {
+                -v
+            }
         };
         let room = |e: usize, u: f64, w: Vec2| {
             let v = ring[(e + 1) % n] - ring[e];
             let len = v.length();
-            if w.dot(v) >= 0.0 { (1.0 - u) * len } else { u * len }
+            if w.dot(v) >= 0.0 {
+                (1.0 - u) * len
+            } else {
+                u * len
+            }
         };
         let first_len = points[0].0.distance(points[1].0);
         let last = points.len() - 1;
@@ -280,8 +320,32 @@ fn row_lines(path: &[Piece], ring: &[Vec2], d: f64, side: f64, row: &RightOfWay)
         let ub = -tangent_at(&off[b.0], b.1);
         let wb = edge_dir(b.2, away(b.0, b.1));
         let straight = |k: usize| off[k].2 == 0.0;
-        let start = straight(a.0).then(|| cleanup(points[0].0, ua, wa, room(a.2, a.3, wa), first_len, row.boundary_radius, row.boundary_cleanup)).flatten();
-        let end = straight(b.0).then(|| cleanup(points[last].0, ub, wb, room(b.2, b.3, wb), last_len, row.boundary_radius, row.boundary_cleanup)).flatten();
+        let start = straight(a.0)
+            .then(|| {
+                cleanup(
+                    points[0].0,
+                    ua,
+                    wa,
+                    room(a.2, a.3, wa),
+                    first_len,
+                    row.boundary_radius,
+                    row.boundary_cleanup,
+                )
+            })
+            .flatten();
+        let end = straight(b.0)
+            .then(|| {
+                cleanup(
+                    points[last].0,
+                    ub,
+                    wb,
+                    room(b.2, b.3, wb),
+                    last_len,
+                    row.boundary_radius,
+                    row.boundary_cleanup,
+                )
+            })
+            .flatten();
         if let Some((g1, g2, bulge)) = end {
             // Along the line to g2, then the arc out to g1 (reversed turn).
             points[last] = (g2, -bulge);
@@ -307,26 +371,53 @@ mod tests {
         let other = vec![(Vec2::new(150.0, -50.0), Vec2::new(150.0, 250.0), 0.0)];
         assert!(on_path(&other, Vec2::new(150.0, 120.0)));
         assert!(!on_path(&other, Vec2::new(200.0, 120.0)));
-        let curve = vec![(Vec2::new(100.0, 0.0), Vec2::new(0.0, 100.0), (std::f64::consts::FRAC_PI_2 / 4.0).tan())];
-        let mid = Vec2::new(100.0 * std::f64::consts::FRAC_1_SQRT_2, 100.0 * std::f64::consts::FRAC_1_SQRT_2);
+        let curve = vec![(
+            Vec2::new(100.0, 0.0),
+            Vec2::new(0.0, 100.0),
+            (std::f64::consts::FRAC_PI_2 / 4.0).tan(),
+        )];
+        let mid = Vec2::new(
+            100.0 * std::f64::consts::FRAC_1_SQRT_2,
+            100.0 * std::f64::consts::FRAC_1_SQRT_2,
+        );
         assert!(on_path(&curve, mid) && !on_path(&curve, -mid));
     }
 
     #[test]
     fn a_square_parcel_gets_filleted_lines() {
-        let ring = vec![Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0), Vec2::new(100.0, 200.0), Vec2::new(0.0, 200.0)];
+        let ring = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(100.0, 0.0),
+            Vec2::new(100.0, 200.0),
+            Vec2::new(0.0, 200.0),
+        ];
         let path = vec![(Vec2::new(-50.0, 100.0), Vec2::new(150.0, 100.0), 0.0)];
-        let row = RightOfWay { offset: 20.0, boundary_radius: 20.0, boundary_cleanup: RowCleanup::Fillet, alignment_radius: 20.0, alignment_cleanup: RowCleanup::Fillet };
+        let row = RightOfWay {
+            offset: 20.0,
+            boundary_radius: 20.0,
+            boundary_cleanup: RowCleanup::Fillet,
+            alignment_radius: 20.0,
+            alignment_cleanup: RowCleanup::Fillet,
+        };
         let up = row_lines(&path, &ring, 20.0, 1.0, &row);
         assert_eq!(up.len(), 1);
         let l = &up[0];
         // (0,140) arc to (20,120), line to (80,120), arc to (100,140).
         let close = |p: Vec2, x: f64, y: f64| (p.x - x).abs() < 1e-6 && (p.y - y).abs() < 1e-6;
-        assert!(close(l[0].0, 0.0, 140.0) && close(l[1].0, 20.0, 120.0) && close(l[2].0, 80.0, 120.0) && close(l[3].0, 100.0, 140.0), "{l:?}");
+        assert!(
+            close(l[0].0, 0.0, 140.0)
+                && close(l[1].0, 20.0, 120.0)
+                && close(l[2].0, 80.0, 120.0)
+                && close(l[3].0, 100.0, 140.0),
+            "{l:?}"
+        );
         // Quarter arcs bending towards the lot's corner.
         assert!((l[0].1.abs() - (std::f64::consts::FRAC_PI_8).tan()).abs() < 1e-9);
         assert!(l[0].1 > 0.0 && l[2].1 > 0.0, "{l:?}");
         let down = row_lines(&path, &ring, -20.0, -1.0, &row);
-        assert!(close(down[0][0].0, 0.0, 60.0) && close(down[0][1].0, 20.0, 80.0), "{down:?}");
+        assert!(
+            close(down[0][0].0, 0.0, 60.0) && close(down[0][1].0, 20.0, 80.0),
+            "{down:?}"
+        );
     }
 }

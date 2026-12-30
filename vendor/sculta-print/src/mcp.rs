@@ -247,7 +247,8 @@ fn resolve_common(
 ) -> std::result::Result<CommonResolved, String> {
     let input = opt_str_arg(args, &["input", "path", "file", "code", "script"])?
         .ok_or_else(|| "missing 'input' string".to_string())?;
-    let printer_id = opt_str_arg(args, &["printer", "printer_id", "profile"])?.unwrap_or(DEFAULT_PRINTER_ID);
+    let printer_id =
+        opt_str_arg(args, &["printer", "printer_id", "profile"])?.unwrap_or(DEFAULT_PRINTER_ID);
     let printer = get_printer(printer_id)
         .ok_or_else(|| PrintError::UnknownPrinter(printer_id.to_string()).to_string())?;
     let material = match opt_str_arg(args, &["material", "material_id", "filament"])? {
@@ -282,7 +283,10 @@ fn resolve_common(
 }
 
 /// Refuse the whole call, before anything is read or written, if any output is outside the roots.
-fn check_out_paths(roots: &[PathBuf], paths: &[Option<&String>]) -> std::result::Result<(), String> {
+fn check_out_paths(
+    roots: &[PathBuf],
+    paths: &[Option<&String>],
+) -> std::result::Result<(), String> {
     for p in paths.iter().flatten() {
         sculta_core::fs_roots::check_inside_roots(roots, p, "output path")?;
     }
@@ -333,7 +337,8 @@ fn handle_print_check(
     args: &Value,
     roots: &[PathBuf],
 ) -> std::result::Result<(String, Option<Vec<u8>>), String> {
-    let heatmap_out = opt_nonempty_str_arg(args, &["heatmap_out"], "heatmap_out")?.map(str::to_string);
+    let heatmap_out =
+        opt_nonempty_str_arg(args, &["heatmap_out"], "heatmap_out")?.map(str::to_string);
     check_out_paths(roots, &[heatmap_out.as_ref()])?;
     let placement = match opt_str_arg(args, &["placement"])? {
         Some(p) => PlacementMode::parse(p)?,
@@ -382,7 +387,8 @@ fn handle_print_check(
         heatmap_out,
         spec_report,
     );
-    let text = serde_json::to_string(&out).map_err(|e| format!("json serialization failed: {e}"))?;
+    let text =
+        serde_json::to_string(&out).map_err(|e| format!("json serialization failed: {e}"))?;
     Ok((text, heatmap_png))
 }
 
@@ -390,8 +396,10 @@ fn handle_print_prep(
     args: &Value,
     roots: &[PathBuf],
 ) -> std::result::Result<(String, Option<Vec<u8>>), String> {
-    let out_path = opt_nonempty_str_arg(args, &["out", "output", "out_path"], "out")?.map(str::to_string);
-    let heatmap_out = opt_nonempty_str_arg(args, &["heatmap_out"], "heatmap_out")?.map(str::to_string);
+    let out_path =
+        opt_nonempty_str_arg(args, &["out", "output", "out_path"], "out")?.map(str::to_string);
+    let heatmap_out =
+        opt_nonempty_str_arg(args, &["heatmap_out"], "heatmap_out")?.map(str::to_string);
     check_out_paths(roots, &[out_path.as_ref(), heatmap_out.as_ref()])?;
     let resolved = resolve_common(args, roots, out_path.as_deref())?;
 
@@ -408,9 +416,10 @@ fn handle_print_prep(
             scale_to_mm: 1.0,
             ..Default::default()
         };
-        let output = resolved.refined_mm.as_ref().map(|r| {
-            r.oriented_like(&orient_res, resolved.printer, &DfmOptions::default())
-        });
+        let output = resolved
+            .refined_mm
+            .as_ref()
+            .map(|r| r.oriented_like(&orient_res, resolved.printer, &DfmOptions::default()));
         let bytes = output
             .as_ref()
             .unwrap_or(&oriented)
@@ -453,7 +462,8 @@ fn handle_print_prep(
         out: out_path,
         heatmap_out,
     };
-    let text = serde_json::to_string(&out).map_err(|e| format!("json serialization failed: {e}"))?;
+    let text =
+        serde_json::to_string(&out).map_err(|e| format!("json serialization failed: {e}"))?;
     Ok((text, heatmap_png))
 }
 
@@ -480,9 +490,9 @@ fn handle_print_export(args: &Value, roots: &[PathBuf]) -> std::result::Result<S
             .loaded_mm
             .auto_orient_mm(resolved.printer, resolved.material, &dfm_opts)
             .map_err(|e| e.to_string())?;
-        resolved
-            .refined_mm
-            .map_or(oriented, |r| r.oriented_like(&found, resolved.printer, &dfm_opts))
+        resolved.refined_mm.map_or(oriented, |r| {
+            r.oriented_like(&found, resolved.printer, &dfm_opts)
+        })
     } else {
         resolved.refined_mm.unwrap_or(resolved.loaded_mm)
     };
@@ -499,7 +509,12 @@ fn handle_print_export(args: &Value, roots: &[PathBuf]) -> std::result::Result<S
             },
         )
     } else {
-        compute_checked_pose(bb.min.to_array(), bb.max.to_array(), resolved.printer, &dfm_opts)
+        compute_checked_pose(
+            bb.min.to_array(),
+            bb.max.to_array(),
+            resolved.printer,
+            &dfm_opts,
+        )
     };
     let build_transform_mm = if checked_pose.transform_3mf.is_some() {
         Some(checked_pose.translation_mm)
@@ -566,12 +581,16 @@ fn handle_print_profiles(args: &Value, roots: &[PathBuf]) -> std::result::Result
             .get("nominal_shaft_diameter_mm")
             .or_else(|| fit_map.get("shaft_mm"))
             .and_then(Value::as_f64)
-            .ok_or_else(|| "'fit.nominal_shaft_diameter_mm' (or 'shaft_mm') is required".to_string())?;
+            .ok_or_else(|| {
+                "'fit.nominal_shaft_diameter_mm' (or 'shaft_mm') is required".to_string()
+            })?;
         let clearance = fit_map
             .get("radial_clearance_mm")
             .or_else(|| fit_map.get("clearance_mm"))
             .and_then(Value::as_f64)
-            .ok_or_else(|| "'fit.radial_clearance_mm' (or 'clearance_mm') is required".to_string())?;
+            .ok_or_else(|| {
+                "'fit.radial_clearance_mm' (or 'clearance_mm') is required".to_string()
+            })?;
         let orient_str = fit_map
             .get("orientation")
             .and_then(Value::as_str)
@@ -587,8 +606,7 @@ fn handle_print_profiles(args: &Value, roots: &[PathBuf]) -> std::result::Result
             shaft,
             clearance,
         )?;
-        return serde_json::to_string(&res)
-            .map_err(|e| format!("json serialization failed: {e}"));
+        return serde_json::to_string(&res).map_err(|e| format!("json serialization failed: {e}"));
     }
     let tech = match opt_str_arg(args, &["tech", "technology"])? {
         Some(t) => Some(parse_tech(t).map_err(|e| e.to_string())?),
@@ -600,7 +618,11 @@ fn handle_print_profiles(args: &Value, roots: &[PathBuf]) -> std::result::Result
     let full = match detail.trim().to_ascii_lowercase().as_str() {
         "summary" => false,
         "full" => true,
-        other => return Err(format!("'detail' must be 'summary' or 'full', got '{other}'")),
+        other => {
+            return Err(format!(
+                "'detail' must be 'summary' or 'full', got '{other}'"
+            ))
+        }
     };
 
     if printer_filter.is_some() || material_filter.is_some() {
@@ -902,7 +924,10 @@ fn append_journal(
         .and_then(Value::as_str)
         .unwrap_or("");
     let args_bytes = serde_json::to_string(args).map(|s| s.len()).unwrap_or(0);
-    let code_bytes = args.get("input").and_then(Value::as_str).map_or(0, str::len);
+    let code_bytes = args
+        .get("input")
+        .and_then(Value::as_str)
+        .map_or(0, str::len);
     let summary = text.lines().next().unwrap_or("");
     let entry = json!({
         "rec": format!("r{rec_seq}"),
@@ -926,7 +951,10 @@ fn append_journal(
             "is_retry": is_retry,
         },
     });
-    let mut file = OpenOptions::new().create(true).append(true).open(log_path)?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)?;
     writeln!(file, "{entry}")
 }
 
@@ -992,7 +1020,10 @@ pub fn run_mcp_stdio_with_roots_and_log(
                     ) {
                         if !journal_warned {
                             journal_warned = true;
-                            eprintln!("WARN: could not write MCP journal '{}': {err}", lp.display());
+                            eprintln!(
+                                "WARN: could not write MCP journal '{}': {err}",
+                                lp.display()
+                            );
                         }
                     }
                 }

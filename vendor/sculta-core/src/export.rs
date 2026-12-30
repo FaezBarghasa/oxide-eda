@@ -153,7 +153,11 @@ struct TextureTable {
 }
 
 /// Position of the first item accepted by `same`, appending `make()` when there is none.
-fn find_or_push<T>(list: &mut Vec<T>, same: impl Fn(&T) -> bool, make: impl FnOnce() -> T) -> usize {
+fn find_or_push<T>(
+    list: &mut Vec<T>,
+    same: impl Fn(&T) -> bool,
+    make: impl FnOnce() -> T,
+) -> usize {
     list.iter().position(same).unwrap_or_else(|| {
         list.push(make());
         list.len() - 1
@@ -302,7 +306,11 @@ fn normalize_f32_unit(n: [f32; 3], fallback: impl FnOnce() -> [f32; 3], yup: boo
         let len = (x * x + y * y + z * z).sqrt();
         (len.is_finite() && len > 1e-6).then(|| [x, y, z].map(|c| (c / len) as f32))
     }
-    let up = if yup { [0.0, 1.0, 0.0] } else { [0.0, 0.0, 1.0] };
+    let up = if yup {
+        [0.0, 1.0, 0.0]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
     unit(n).or_else(|| unit(fallback())).unwrap_or(up)
 }
 
@@ -372,7 +380,12 @@ fn scene_glb_cache_does_not_pin_sources_or_block_concurrent_exports() {
 
     let cache = SceneGlbCache::default();
     let export = |mesh: &Arc<PolyMesh>| {
-        let node = SceneExportNode { name: "p", group: None, mesh, trs: Trs::IDENTITY };
+        let node = SceneExportNode {
+            name: "p",
+            group: None,
+            mesh,
+            trs: Trs::IDENTITY,
+        };
         write_grouped_scene_glb(
             &[node],
             Unit::Meter,
@@ -945,10 +958,7 @@ fn pack_glb_primitives_with_mode(
                     let v = mesh.verts[vi] * scale;
                     let p = conv(v);
                     let n = normalize_f32_unit(conv(n_c), fallback_n, yup);
-                    let key: PlainKey = (
-                        p.map(weld_pos_bits),
-                        pack_weld_normal(n),
-                    );
+                    let key: PlainKey = (p.map(weld_pos_bits), pack_weld_normal(n));
                     if (keys.len() + 1) * 2 > slots.len() {
                         let new_cap = (slots.len() * 2).max(64);
                         let new_mask = new_cap - 1;
@@ -1315,12 +1325,7 @@ fn pack_glb_primitives_with_mode(
                 } else {
                     p.map(weld_pos_bits)
                 };
-                let key = (
-                    pos_key,
-                    pack_weld_normal(n),
-                    uv_key,
-                    col_key,
-                );
+                let key = (pos_key, pack_weld_normal(n), uv_key, col_key);
                 tri_idx[slot] = grp.weld(key, p, n, uv_opt, col_opt);
             }
             if grp.add_triangle(tri_idx) {
@@ -1491,7 +1496,6 @@ pub fn write_glb_bytes(mesh: &PolyMesh, yup: bool) -> Result<Vec<u8>, String> {
     write_glb_bytes_with_unit(mesh, yup, Unit::Meter)
 }
 
-
 /// Export a `PolyMesh` authored in `unit` to binary glTF 2.0 (`.glb`) bytes in metres.
 pub fn write_glb_bytes_with_unit(
     mesh: &PolyMesh,
@@ -1624,7 +1628,10 @@ impl GlbBody {
             self.views,
             r#"{comma}{{"buffer":0,"byteOffset":{start},"byteLength":{size},"target":{target}}}"#
         );
-        let _ = write!(self.accessors, r#"{comma}{{"bufferView":{index},{format}}}"#);
+        let _ = write!(
+            self.accessors,
+            r#"{comma}{{"bufferView":{index},{format}}}"#
+        );
         self.len += 1;
         index
     }
@@ -1764,7 +1771,10 @@ pub(crate) fn write_named_glb_bytes(
         });
         look.push(("materials", slots.collect()));
     } else if prims.iter().any(prim_has_translucent_vcolor) {
-        look.push(("materials", serde_json::json!([build_vcolor_blend_material()])));
+        look.push((
+            "materials",
+            serde_json::json!([build_vcolor_blend_material()]),
+        ));
     }
     if !textures.images.is_empty() {
         let [views, images, samplers, texs] = textures.write(&mut body.bin, body.len);
@@ -1813,7 +1823,12 @@ pub(crate) fn write_named_glb_bytes(
             ),
         )
     };
-    let GlbBody { bin, views, accessors, .. } = body;
+    let GlbBody {
+        bin,
+        views,
+        accessors,
+        ..
+    } = body;
     let mut json_bytes = format!(
         r#"{{"asset":{{"version":"2.0","generator":"sculta-core 0.4","extras":{{"sculta_yup":{}{}}}}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":{name_json}{}}}],"meshes":[{{"name":{name_json},"primitives":[{}]{mesh_ext}}}]{}{},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}]}}"#,
         yup_flag,
@@ -2244,16 +2259,22 @@ pub(crate) fn write_grouped_scene_glb(
         proto_to_gltf_mesh[pi] = Some(mid);
         if let Some(entries) = next.as_deref_mut().filter(|m| m.len() < 1024) {
             let size = packed.capacity() * std::mem::size_of::<PackedGlbPrim>()
-                + packed.iter().map(PackedGlbPrim::buffer_bytes).sum::<usize>();
+                + packed
+                    .iter()
+                    .map(PackedGlbPrim::buffer_bytes)
+                    .sum::<usize>();
             if size <= remaining {
                 remaining -= size;
-                entries.insert(key, CachedGeometry {
-                    source: Arc::downgrade(arc_mesh),
-                    unit,
-                    yup: opts.yup,
-                    by_corner: opts.by_corner,
-                    primitives: packed,
-                });
+                entries.insert(
+                    key,
+                    CachedGeometry {
+                        source: Arc::downgrade(arc_mesh),
+                        unit,
+                        yup: opts.yup,
+                        by_corner: opts.by_corner,
+                        primitives: packed,
+                    },
+                );
             }
         }
     }
@@ -2664,8 +2685,11 @@ pub(crate) fn write_grouped_scene_glb(
         out.push(b']');
     }
 
-    let est_json =
-        accessors.len() * 128 + bviews.len() * 72 + gltf_meshes.len() * 96 + gltf_nodes.len() * 96 + 256;
+    let est_json = accessors.len() * 128
+        + bviews.len() * 72
+        + gltf_meshes.len() * 96
+        + gltf_nodes.len() * 96
+        + 256;
     let mut json_bytes: Vec<u8> = Vec::with_capacity(est_json);
     json_bytes.extend_from_slice(br#"{"accessors":["#);
     for (i, a) in accessors.iter().enumerate() {
@@ -2693,7 +2717,8 @@ pub(crate) fn write_grouped_scene_glb(
     }
     json_bytes.extend_from_slice(br#"],"asset":{"extras":{"sculta_yup":"#);
     json_bytes.extend_from_slice(if opts.yup { b"true" } else { b"false" });
-    json_bytes.extend_from_slice(br#"},"generator":"sculta-core 0.4","version":"2.0"},"bufferViews":["#);
+    json_bytes
+        .extend_from_slice(br#"},"generator":"sculta-core 0.4","version":"2.0"},"bufferViews":["#);
     for (i, bv) in bviews.iter().enumerate() {
         if i > 0 {
             json_bytes.push(b',');
@@ -2811,7 +2836,8 @@ pub(crate) fn write_grouped_scene_glb(
             if !first_field {
                 json_bytes.push(b',');
             }
-            json_bytes.extend_from_slice(br#""extensions":{"EXT_mesh_gpu_instancing":{"attributes":{"#);
+            json_bytes
+                .extend_from_slice(br#""extensions":{"EXT_mesh_gpu_instancing":{"attributes":{"#);
             let mut ea_first = true;
             if let Some(r) = ext.rot_acc {
                 json_bytes.extend_from_slice(br#""ROTATION":"#);
@@ -3377,7 +3403,11 @@ fn write_obj_mesh_records(
 ) -> Result<(), String> {
     let base_v = *v_offset;
     for v in &mesh.verts {
-        let (x, y, z) = if yup { (v.x, v.z, -v.y) } else { (v.x, v.y, v.z) };
+        let (x, y, z) = if yup {
+            (v.x, v.z, -v.y)
+        } else {
+            (v.x, v.y, v.z)
+        };
         out.extend_from_slice(b"v ");
         push_fixed6(out, x);
         out.push(b' ');
@@ -3445,7 +3475,11 @@ fn write_obj_mesh_records(
             } else {
                 Vec3::Z
             };
-            let (nx, ny, nz) = if yup { (n.x, n.z, -n.y) } else { (n.x, n.y, n.z) };
+            let (nx, ny, nz) = if yup {
+                (n.x, n.z, -n.y)
+            } else {
+                (n.x, n.y, n.z)
+            };
             let key = [
                 (nx * 1e5).round() as i64,
                 (ny * 1e5).round() as i64,
@@ -3765,7 +3799,13 @@ fn package_3mf_zip_with(est_model_bytes: usize, write_model: impl FnOnce(&mut Ve
     zip[hdr_off + 14..hdr_off + 18].copy_from_slice(&model_crc.to_le_bytes());
     zip[hdr_off + 18..hdr_off + 22].copy_from_slice(&model_len.to_le_bytes());
     zip[hdr_off + 22..hdr_off + 26].copy_from_slice(&model_len.to_le_bytes());
-    push_zip_central_entry(&mut central, model_name, model_crc, model_len, hdr_off as u32);
+    push_zip_central_entry(
+        &mut central,
+        model_name,
+        model_crc,
+        model_len,
+        hdr_off as u32,
+    );
 
     let cd_off = zip.len() as u32;
     let cd_len = central.len() as u32;
@@ -3906,15 +3946,17 @@ fn push_3mf_mesh(out: &mut Vec<u8>, mesh: &PolyMesh) {
         let saved = pos;
         chunk[pos..pos + 11].copy_from_slice(br#"<vertex x=""#);
         pos += 11;
-        let ok = try_write_fixed6_into(&mut chunk, &mut pos, v.x) && {
-            chunk[pos..pos + 5].copy_from_slice(br#"" y=""#);
-            pos += 5;
-            try_write_fixed6_into(&mut chunk, &mut pos, v.y)
-        } && {
-            chunk[pos..pos + 5].copy_from_slice(br#"" z=""#);
-            pos += 5;
-            try_write_fixed6_into(&mut chunk, &mut pos, v.z)
-        };
+        let ok = try_write_fixed6_into(&mut chunk, &mut pos, v.x)
+            && {
+                chunk[pos..pos + 5].copy_from_slice(br#"" y=""#);
+                pos += 5;
+                try_write_fixed6_into(&mut chunk, &mut pos, v.y)
+            }
+            && {
+                chunk[pos..pos + 5].copy_from_slice(br#"" z=""#);
+                pos += 5;
+                try_write_fixed6_into(&mut chunk, &mut pos, v.z)
+            };
         if ok {
             chunk[pos..pos + 3].copy_from_slice(br#""/>"#);
             pos += 3;
@@ -4043,7 +4085,12 @@ pub fn write_scene_3mf_bytes_with_unit(
     let non_empty: Vec<(&str, Cow<'_, PolyMesh>)> = parts
         .iter()
         .filter(|(_, m)| !m.verts.is_empty() && !m.faces.is_empty())
-        .map(|&(name, m)| (name, refine_curved_facets(m, unit.meters_per_unit() * 1000.0)))
+        .map(|&(name, m)| {
+            (
+                name,
+                refine_curved_facets(m, unit.meters_per_unit() * 1000.0),
+            )
+        })
         .collect();
     if non_empty.is_empty() {
         return Err("cannot export empty scene to 3MF".into());
@@ -4109,9 +4156,18 @@ fn step_length_unit(unit: Unit) -> String {
     let si = |prefix: &str| format!("(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT({prefix},.METRE.))");
     let converted = |name: &str, millimetres: f64| {
         vec![
-            (9, format!("(CONVERSION_BASED_UNIT('{name}',#14)LENGTH_UNIT()NAMED_UNIT(#15))")),
-            (14, format!("LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({millimetres}),#16)")),
-            (15, "DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)".to_string()),
+            (
+                9,
+                format!("(CONVERSION_BASED_UNIT('{name}',#14)LENGTH_UNIT()NAMED_UNIT(#15))"),
+            ),
+            (
+                14,
+                format!("LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({millimetres}),#16)"),
+            ),
+            (
+                15,
+                "DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)".to_string(),
+            ),
             (16, si(".MILLI.")),
         ]
     };
@@ -4680,63 +4736,60 @@ fn emit_step_presentation_styles(
     let mut style_cache: SmallVec<[StepStyleEntry; 8]> = SmallVec::new();
     let mut styled_items: SmallVec<[usize; 32]> = SmallVec::new();
 
-    let mut get_psa = |esc: &str,
-                       rgb: [f32; 3],
-                       s: &mut String,
-                       alloc: &mut dyn FnMut() -> usize|
-     -> usize {
-        let r = f64::from(rgb[0]).clamp(0.0, 1.0);
-        let g = f64::from(rgb[1]).clamp(0.0, 1.0);
-        let b = f64::from(rgb[2]).clamp(0.0, 1.0);
-        let rq = (r * 10000.0).round() as i32;
-        let gq = (g * 10000.0).round() as i32;
-        let bq = (b * 10000.0).round() as i32;
-        for (cname, cr, cg, cb, psa_id) in &style_cache {
-            if *cr == rq && *cg == gq && *cb == bq && cname == esc {
-                return *psa_id;
+    let mut get_psa =
+        |esc: &str, rgb: [f32; 3], s: &mut String, alloc: &mut dyn FnMut() -> usize| -> usize {
+            let r = f64::from(rgb[0]).clamp(0.0, 1.0);
+            let g = f64::from(rgb[1]).clamp(0.0, 1.0);
+            let b = f64::from(rgb[2]).clamp(0.0, 1.0);
+            let rq = (r * 10000.0).round() as i32;
+            let gq = (g * 10000.0).round() as i32;
+            let bq = (b * 10000.0).round() as i32;
+            for (cname, cr, cg, cb, psa_id) in &style_cache {
+                if *cr == rq && *cg == gq && *cb == bq && cname == esc {
+                    return *psa_id;
+                }
             }
-        }
-        let col_id = alloc();
-        let fasc_id = alloc();
-        let fas_id = alloc();
-        let ssfa_id = alloc();
-        let sss_id = alloc();
-        let ssu_id = alloc();
-        let psa_id = alloc();
-        s.push('#');
-        push_usize_str(s, col_id);
-        s.push_str("=COLOUR_RGB('");
-        s.push_str(esc);
-        s.push_str("',");
-        let _ = write!(s, "{r:.6},{g:.6},{b:.6}");
-        s.push_str(");\n#");
-        push_usize_str(s, fasc_id);
-        s.push_str("=FILL_AREA_STYLE_COLOUR('',#");
-        push_usize_str(s, col_id);
-        s.push_str(");\n#");
-        push_usize_str(s, fas_id);
-        s.push_str("=FILL_AREA_STYLE('',(#");
-        push_usize_str(s, fasc_id);
-        s.push_str("));\n#");
-        push_usize_str(s, ssfa_id);
-        s.push_str("=SURFACE_STYLE_FILL_AREA(#");
-        push_usize_str(s, fas_id);
-        s.push_str(");\n#");
-        push_usize_str(s, sss_id);
-        s.push_str("=SURFACE_SIDE_STYLE('',(#");
-        push_usize_str(s, ssfa_id);
-        s.push_str("));\n#");
-        push_usize_str(s, ssu_id);
-        s.push_str("=SURFACE_STYLE_USAGE(.BOTH.,#");
-        push_usize_str(s, sss_id);
-        s.push_str(");\n#");
-        push_usize_str(s, psa_id);
-        s.push_str("=PRESENTATION_STYLE_ASSIGNMENT((#");
-        push_usize_str(s, ssu_id);
-        s.push_str("));\n");
-        style_cache.push((esc.to_owned(), rq, gq, bq, psa_id));
-        psa_id
-    };
+            let col_id = alloc();
+            let fasc_id = alloc();
+            let fas_id = alloc();
+            let ssfa_id = alloc();
+            let sss_id = alloc();
+            let ssu_id = alloc();
+            let psa_id = alloc();
+            s.push('#');
+            push_usize_str(s, col_id);
+            s.push_str("=COLOUR_RGB('");
+            s.push_str(esc);
+            s.push_str("',");
+            let _ = write!(s, "{r:.6},{g:.6},{b:.6}");
+            s.push_str(");\n#");
+            push_usize_str(s, fasc_id);
+            s.push_str("=FILL_AREA_STYLE_COLOUR('',#");
+            push_usize_str(s, col_id);
+            s.push_str(");\n#");
+            push_usize_str(s, fas_id);
+            s.push_str("=FILL_AREA_STYLE('',(#");
+            push_usize_str(s, fasc_id);
+            s.push_str("));\n#");
+            push_usize_str(s, ssfa_id);
+            s.push_str("=SURFACE_STYLE_FILL_AREA(#");
+            push_usize_str(s, fas_id);
+            s.push_str(");\n#");
+            push_usize_str(s, sss_id);
+            s.push_str("=SURFACE_SIDE_STYLE('',(#");
+            push_usize_str(s, ssfa_id);
+            s.push_str("));\n#");
+            push_usize_str(s, ssu_id);
+            s.push_str("=SURFACE_STYLE_USAGE(.BOTH.,#");
+            push_usize_str(s, sss_id);
+            s.push_str(");\n#");
+            push_usize_str(s, psa_id);
+            s.push_str("=PRESENTATION_STYLE_ASSIGNMENT((#");
+            push_usize_str(s, ssu_id);
+            s.push_str("));\n");
+            style_cache.push((esc.to_owned(), rq, gq, bq, psa_id));
+            psa_id
+        };
 
     for (info, mesh) in solids {
         if mesh.materials.is_empty() || info.face_mats.is_empty() {
@@ -4846,9 +4899,9 @@ pub fn write_grouped_scene_step_bytes_with_unit(
         })
         .sum::<usize>()
         + 4096;
-    let has_groups = non_empty.iter().any(|(_, g, _)| {
-        g.is_some_and(|p| p.split('/').any(|seg| !seg.trim().is_empty()))
-    });
+    let has_groups = non_empty
+        .iter()
+        .any(|(_, g, _)| g.is_some_and(|p| p.split('/').any(|seg| !seg.trim().is_empty())));
     let is_assembly = non_empty.len() > 1 || has_groups;
     let rep_name = if is_assembly {
         "sculta_scene"
@@ -4913,9 +4966,7 @@ pub fn write_grouped_scene_step_bytes_with_unit(
         while i < n {
             #[cfg(target_arch = "aarch64")]
             {
-                use core::arch::aarch64::{
-                    vceqq_u8, vdupq_n_u8, vld1q_u8, vmaxvq_u8, vorrq_u8,
-                };
+                use core::arch::aarch64::{vceqq_u8, vdupq_n_u8, vld1q_u8, vmaxvq_u8, vorrq_u8};
                 // SAFETY: baseline aarch64 NEON dup.
                 let vhash = unsafe { vdupq_n_u8(b'#') };
                 // SAFETY: baseline aarch64 NEON dup.
@@ -4970,8 +5021,12 @@ pub fn write_grouped_scene_step_bytes_with_unit(
     }
 
     let mut next_id = 20usize;
-    let mut emitted: Vec<(&str, Option<&str>, Vec<crate::step_brep::StepSolidInfo>, &PolyMesh)> =
-        Vec::with_capacity(non_empty.len());
+    let mut emitted: Vec<(
+        &str,
+        Option<&str>,
+        Vec<crate::step_brep::StepSolidInfo>,
+        &PolyMesh,
+    )> = Vec::with_capacity(non_empty.len());
     #[cfg(not(target_arch = "wasm32"))]
     let ran_parallel_step = if non_empty.len() >= 4 && est_f >= 256 {
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -4979,7 +5034,8 @@ pub fn write_grouped_scene_step_bytes_with_unit(
         // Schedule heaviest parts first (descending face count) so large flanges run concurrently
         // on separate threads while remaining threads sweep all lighter parts without tail stalls.
         let mut schedule: Vec<usize> = (0..n_parts).collect();
-        schedule.sort_unstable_by(|&a, &b| non_empty[b].2.faces.len().cmp(&non_empty[a].2.faces.len()));
+        schedule
+            .sort_unstable_by(|&a, &b| non_empty[b].2.faces.len().cmp(&non_empty[a].2.faces.len()));
         let cursor = AtomicUsize::new(0);
         let parts_ref = &non_empty;
         let sched_ref = &schedule;
@@ -5132,7 +5188,11 @@ pub fn write_grouped_scene_step_bytes_with_unit(
 
             if let Some(group_path) = group_opt {
                 let mut prefix = String::new();
-                for seg in group_path.split('/').map(str::trim).filter(|seg| !seg.is_empty()) {
+                for seg in group_path
+                    .split('/')
+                    .map(str::trim)
+                    .filter(|seg| !seg.is_empty())
+                {
                     if !prefix.is_empty() {
                         prefix.push('/');
                     }
@@ -6011,8 +6071,14 @@ mod tests {
         use crate::boolean::{boolean_op, BoolOp};
         use crate::primitives::{make_box, make_cylinder, make_sphere};
         let drill = make_cylinder(0.3, 2.0, 24, 2);
-        let drilled = boolean_op(&make_box(2.0, 1.0, 0.5, 1), &drill, BoolOp::Difference, None, 3)
-            .expect("drilled plate");
+        let drilled = boolean_op(
+            &make_box(2.0, 1.0, 0.5, 1),
+            &drill,
+            BoolOp::Difference,
+            None,
+            3,
+        )
+        .expect("drilled plate");
         let mut sliver = make_box(1.0, 1.0, 1.0, 4);
         let mid = sliver.add_vert((sliver.verts[0] + sliver.verts[1]) * 0.5);
         sliver.add_face(smallvec::smallvec![0, mid, 1], 5, None);
@@ -6024,12 +6090,16 @@ mod tests {
                     plain.materials = vec![Material::default()];
                     // A second material that no face uses switches the plain path off.
                     let mut general = plain.clone();
-                    general.materials.push(Material { name: "unused".into(), ..Default::default() });
+                    general.materials.push(Material {
+                        name: "unused".into(),
+                        ..Default::default()
+                    });
 
                     let a = pack_glb_primitives(&plain, yup, scale);
                     let b = pack_glb_primitives(&general, yup, scale);
                     assert_eq!((a.len(), b.len()), (1, 1));
-                    let bits = |v: &[[f32; 3]]| v.iter().map(|p| p.map(f32::to_bits)).collect::<Vec<_>>();
+                    let bits =
+                        |v: &[[f32; 3]]| v.iter().map(|p| p.map(f32::to_bits)).collect::<Vec<_>>();
                     assert_eq!(bits(&a[0].positions), bits(&b[0].positions));
                     assert_eq!(bits(&a[0].normals), bits(&b[0].normals));
                     assert_eq!(bits(&[a[0].bmin, a[0].bmax]), bits(&[b[0].bmin, b[0].bmax]));
@@ -6411,7 +6481,13 @@ mod tests {
         // Verify all entity ID definitions after #13 are contiguous starting at #20.
         let mut defs: Vec<usize> = step
             .lines()
-            .filter_map(|l| l.strip_prefix('#')?.split_once('=')?.0.parse::<usize>().ok())
+            .filter_map(|l| {
+                l.strip_prefix('#')?
+                    .split_once('=')?
+                    .0
+                    .parse::<usize>()
+                    .ok()
+            })
             .filter(|&id| id >= 20)
             .collect();
         defs.sort_unstable();
@@ -6506,8 +6582,9 @@ mod tests {
         // 2. Boolean flange (all triangles, sharp hole rims) produces valid GLB bytes.
         let plate = crate::primitives::make_box(4.0, 2.0, 0.4, 1);
         let hole = crate::primitives::make_cylinder(0.5, 1.0, 20, 2);
-        let flange = crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
-            .expect("flange");
+        let flange =
+            crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
+                .expect("flange");
         let glb = write_glb_bytes(&flange, true).expect("glb");
         assert!(glb.starts_with(b"glTF"));
     }
@@ -6534,8 +6611,9 @@ mod tests {
         //    generation stamps, hash table growth, and byte-identical output.
         let plate = crate::primitives::make_box(4.0, 2.0, 0.4, 1);
         let hole = crate::primitives::make_cylinder(0.4, 1.0, 20, 2);
-        let flange = crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
-            .expect("flange");
+        let flange =
+            crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
+                .expect("flange");
         let sph = crate::primitives::make_sphere(1.0, 24, 16, 4);
         let bx = crate::primitives::make_box(1.0, 1.0, 1.0, 5);
         let g1 = write_glb_bytes(&flange, true).expect("g1");

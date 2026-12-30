@@ -252,7 +252,8 @@ pub(crate) type CornerColors = [[f32; 4]; 3];
 
 /// The color at barycentric weights `w` of a triangle with corner colors `c`.
 fn mix_corner_colors(w: [f64; 3], c: &CornerColors) -> [f32; 4] {
-    let mix = |k: usize| (w[0] * c[0][k] as f64 + w[1] * c[1][k] as f64 + w[2] * c[2][k] as f64) as f32;
+    let mix =
+        |k: usize| (w[0] * c[0][k] as f64 + w[1] * c[1][k] as f64 + w[2] * c[2][k] as f64) as f32;
     [mix(0), mix(1), mix(2), mix(3)]
 }
 
@@ -263,7 +264,9 @@ pub(crate) fn nearest_corner_color<'a>(
 ) -> Option<[f32; 4]> {
     let mut best: Option<(f64, [f32; 4])> = None;
     for (t, c) in tris {
-        let Some((d, w)) = closest_barycentric_on_tri(p, t) else { continue };
+        let Some((d, w)) = closest_barycentric_on_tri(p, t) else {
+            continue;
+        };
         if best.is_none_or(|(bd, _)| d < bd) {
             best = Some((d, mix_corner_colors(w, c)));
         }
@@ -284,7 +287,8 @@ pub(crate) struct CornerColorField {
 impl CornerColorField {
     /// `None` when no face of `mesh` has a color per corner.
     pub(crate) fn of(mesh: &PolyMesh) -> Option<Self> {
-        let colored = |f: &crate::mesh::Face| !f.colors.is_empty() && f.colors.len() == f.verts.len();
+        let colored =
+            |f: &crate::mesh::Face| !f.colors.is_empty() && f.colors.len() == f.verts.len();
         if !mesh.faces.iter().any(colored) {
             return None;
         }
@@ -293,7 +297,13 @@ impl CornerColorField {
         for (fi, f) in mesh.faces.iter().enumerate() {
             for t in mesh.triangulate_face_corners(fi) {
                 let [a, b, c] = t.map(|ci| mesh.verts[f.verts[ci]]);
-                tris.push(FastTri { v: [a, b, c], aabb: Aabb { min: a.min(b).min(c), max: a.max(b).max(c) } });
+                tris.push(FastTri {
+                    v: [a, b, c],
+                    aabb: Aabb {
+                        min: a.min(b).min(c),
+                        max: a.max(b).max(c),
+                    },
+                });
                 colors.push(colored(f).then(|| t.map(|ci| f.colors[ci])));
             }
         }
@@ -460,14 +470,26 @@ fn tri_tri_closest_bounded(
     }
     // Edge-to-edge checks (9) with precomputed edge AABBs and per-edge coarse prune against `bb2`
     let e2_bb = [
-        Aabb { min: t2[0].min(t2[1]), max: t2[0].max(t2[1]) },
-        Aabb { min: t2[1].min(t2[2]), max: t2[1].max(t2[2]) },
-        Aabb { min: t2[2].min(t2[0]), max: t2[2].max(t2[0]) },
+        Aabb {
+            min: t2[0].min(t2[1]),
+            max: t2[0].max(t2[1]),
+        },
+        Aabb {
+            min: t2[1].min(t2[2]),
+            max: t2[1].max(t2[2]),
+        },
+        Aabb {
+            min: t2[2].min(t2[0]),
+            max: t2[2].max(t2[0]),
+        },
     ];
     for i in 0..3 {
         let a0 = t1[i];
         let a1 = t1[if i + 1 < 3 { i + 1 } else { 0 }];
-        let e1_bb = Aabb { min: a0.min(a1), max: a0.max(a1) };
+        let e1_bb = Aabb {
+            min: a0.min(a1),
+            max: a0.max(a1),
+        };
         if aabb_dist_sq(&e1_bb, bb2) >= best_d2 {
             continue;
         }
@@ -529,35 +551,42 @@ impl SpatialBvh {
 
     /// Branch-and-bound closest triangle search against `ta`, updating `best` in place.
     /// Returns `true` if exact contact (`d2 == 0.0`) is found.
-    fn closest_to_tri(&self, tris_b: &[FastTri], ta: &FastTri, best: &mut (f64, Vec3, Vec3)) -> bool {
+    fn closest_to_tri(
+        &self,
+        tris_b: &[FastTri],
+        ta: &FastTri,
+        best: &mut (f64, Vec3, Vec3),
+    ) -> bool {
         let mut best_d2 = best.0;
-        self.0.traverse_closest(&ta.aabb, &mut best_d2, false, |leaf, cur_best_d2| {
-            for &bi in leaf {
-                let tb = &tris_b[bi as usize];
-                let lb = aabb_dist_sq(&ta.aabb, &tb.aabb);
-                if lb >= *cur_best_d2 {
-                    continue;
-                }
-                if lb == 0.0 {
-                    if let Some(p) =
-                        piercing_point(&ta.v, &tb.v).or_else(|| piercing_point(&tb.v, &ta.v))
-                    {
-                        *best = (0.0, p, p);
-                        *cur_best_d2 = 0.0;
-                        return true;
+        self.0
+            .traverse_closest(&ta.aabb, &mut best_d2, false, |leaf, cur_best_d2| {
+                for &bi in leaf {
+                    let tb = &tris_b[bi as usize];
+                    let lb = aabb_dist_sq(&ta.aabb, &tb.aabb);
+                    if lb >= *cur_best_d2 {
+                        continue;
+                    }
+                    if lb == 0.0 {
+                        if let Some(p) =
+                            piercing_point(&ta.v, &tb.v).or_else(|| piercing_point(&tb.v, &ta.v))
+                        {
+                            *best = (0.0, p, p);
+                            *cur_best_d2 = 0.0;
+                            return true;
+                        }
+                    }
+                    let cand =
+                        tri_tri_closest_bounded(&ta.v, &ta.aabb, &tb.v, &tb.aabb, *cur_best_d2);
+                    if cand.0 < *cur_best_d2 {
+                        *best = cand;
+                        *cur_best_d2 = cand.0;
+                        if *cur_best_d2 == 0.0 {
+                            return true;
+                        }
                     }
                 }
-                let cand = tri_tri_closest_bounded(&ta.v, &ta.aabb, &tb.v, &tb.aabb, *cur_best_d2);
-                if cand.0 < *cur_best_d2 {
-                    *best = cand;
-                    *cur_best_d2 = cand.0;
-                    if *cur_best_d2 == 0.0 {
-                        return true;
-                    }
-                }
-            }
-            false
-        })
+                false
+            })
     }
 
     fn query_overlap(&self, q: &Aabb, out: &mut Vec<u32>) {
@@ -569,20 +598,21 @@ impl SpatialBvh {
         let pbb = Aabb { min: p, max: p };
         let mut best_d2 = f64::INFINITY;
         let mut best = None;
-        self.0.traverse_closest(&pbb, &mut best_d2, false, |leaf, cur| {
-            for &ti in leaf {
-                let t = &tris[ti as usize];
-                if aabb_dist_sq(&pbb, &t.aabb) >= *cur {
-                    continue;
+        self.0
+            .traverse_closest(&pbb, &mut best_d2, false, |leaf, cur| {
+                for &ti in leaf {
+                    let t = &tris[ti as usize];
+                    if aabb_dist_sq(&pbb, &t.aabb) >= *cur {
+                        continue;
+                    }
+                    let d2 = (closest_pt_on_tri(p, t.v[0], t.v[1], t.v[2]) - p).len_sq();
+                    if d2 < *cur {
+                        *cur = d2;
+                        best = Some(ti as usize);
+                    }
                 }
-                let d2 = (closest_pt_on_tri(p, t.v[0], t.v[1], t.v[2]) - p).len_sq();
-                if d2 < *cur {
-                    *cur = d2;
-                    best = Some(ti as usize);
-                }
-            }
-            false
-        });
+                false
+            });
         best
     }
 
@@ -644,7 +674,9 @@ fn closest_surfaces_with_bvh(
                 continue;
             }
             if lower_bound == 0.0 {
-                if let Some(p) = piercing_point(&ta.v, &tb.v).or_else(|| piercing_point(&tb.v, &ta.v)) {
+                if let Some(p) =
+                    piercing_point(&ta.v, &tb.v).or_else(|| piercing_point(&tb.v, &ta.v))
+                {
                     return (0.0, p, p);
                 }
             }
@@ -671,7 +703,9 @@ fn compute_component_reps(mesh: &PolyMesh) -> Vec<Vec3> {
     let mut checked = vec![false; parents.len()];
     let mut reps = Vec::new();
     for face in &mesh.faces {
-        let Some(&vertex) = face.verts.first() else { continue };
+        let Some(&vertex) = face.verts.first() else {
+            continue;
+        };
         let id = dsu_find(&mut parents, vertex as u32) as usize;
         if !std::mem::replace(&mut checked[id], true) {
             reps.push(mesh.verts[vertex]);
@@ -737,18 +771,25 @@ pub fn clearance(a: &PolyMesh, b: &PolyMesh) -> ClearanceReport {
         }
         let ta0 = &tris_a[best_ia];
         let tb0 = &tris_b[best_ib];
-        let seed_d2 = tri_tri_closest_bounded(&ta0.v, &ta0.aabb, &tb0.v, &tb0.aabb, f64::INFINITY).0;
+        let seed_d2 =
+            tri_tri_closest_bounded(&ta0.v, &ta0.aabb, &tb0.v, &tb0.aabb, f64::INFINITY).0;
         if seed_d2 > 0.0 && seed_d2.is_finite() {
             let cand_b: Vec<FastTri> = tris_b
                 .iter()
                 .filter(|tb| aabb_dist_sq(&tb.aabb, &bba) <= seed_d2)
-                .map(|tb| FastTri { v: tb.v, aabb: tb.aabb })
+                .map(|tb| FastTri {
+                    v: tb.v,
+                    aabb: tb.aabb,
+                })
                 .collect();
             if !cand_b.is_empty() && cand_b.len() * 2 < tris_b.len() {
                 let cand_a: Vec<FastTri> = tris_a
                     .iter()
                     .filter(|ta| aabb_dist_sq(&ta.aabb, &bbb) <= seed_d2)
-                    .map(|ta| FastTri { v: ta.v, aabb: ta.aabb })
+                    .map(|ta| FastTri {
+                        v: ta.v,
+                        aabb: ta.aabb,
+                    })
                     .collect();
                 let cand_bvh = if cand_b.len() > 24 && cand_a.len() > 8 {
                     Some(SpatialBvh::build(&cand_b))
@@ -802,7 +843,11 @@ pub fn clearance(a: &PolyMesh, b: &PolyMesh) -> ClearanceReport {
     };
 
     ClearanceReport {
-        min_distance: if intersecting || flush_contact { 0.0 } else { d2.sqrt() },
+        min_distance: if intersecting || flush_contact {
+            0.0
+        } else {
+            d2.sqrt()
+        },
         intersecting,
         flush_contact,
         closest_a: pa.to_array(),
@@ -829,9 +874,17 @@ fn canonical_cyl_axis(a: Vec3) -> Vec3 {
     }
     let (ax, ay, az) = (u.x.abs(), u.y.abs(), u.z.abs());
     let sign = if az >= ay && az >= ax {
-        if u.z < 0.0 { -1.0 } else { 1.0 }
+        if u.z < 0.0 {
+            -1.0
+        } else {
+            1.0
+        }
     } else if ay >= ax {
-        if u.y < 0.0 { -1.0 } else { 1.0 }
+        if u.y < 0.0 {
+            -1.0
+        } else {
+            1.0
+        }
     } else if u.x < 0.0 {
         -1.0
     } else {
@@ -865,8 +918,7 @@ fn extract_analytic_cylinders(mesh: &PolyMesh) -> Vec<AnalyticCylRecord> {
             continue;
         }
         let axis = canonical_cyl_axis(raw_axis);
-        let Some((t_min, t_max)) =
-            cylinder_axial_span(mesh, &g.faces, origin, axis, radius, diag)
+        let Some((t_min, t_max)) = cylinder_axial_span(mesh, &g.faces, origin, axis, radius, diag)
         else {
             continue;
         };
@@ -970,91 +1022,90 @@ pub fn clearance_analytic(a: &PolyMesh, b: &PolyMesh) -> AnalyticClearanceReport
     };
 
     let mut best: Option<MatchCandidate> = None;
-    let mut consider = |bore_list: &[AnalyticCylRecord],
-                        shaft_list: &[AnalyticCylRecord],
-                        bore_on_a: bool| {
-        for (bi, bore) in bore_list.iter().enumerate() {
-            if !bore.is_bore {
-                continue;
-            }
-            for (si, shaft) in shaft_list.iter().enumerate() {
-                if shaft.is_bore {
+    let mut consider =
+        |bore_list: &[AnalyticCylRecord], shaft_list: &[AnalyticCylRecord], bore_on_a: bool| {
+            for (bi, bore) in bore_list.iter().enumerate() {
+                if !bore.is_bore {
                     continue;
                 }
-                if bore.axis.dot(shaft.axis).abs() < 1.0 - 1e-5 {
-                    continue;
-                }
-                let u = bore.axis;
-                // Re-project shaft axial bounds onto bore's canonical axis `u` (handles opposite signs).
-                let sign = if bore.axis.dot(shaft.axis) >= 0.0 {
-                    1.0
-                } else {
-                    -1.0
-                };
-                let (st0, st1) = if sign > 0.0 {
-                    (shaft.t_min, shaft.t_max)
-                } else {
-                    (-shaft.t_max, -shaft.t_min)
-                };
-                let t0 = bore.t_min.max(st0);
-                let t1 = bore.t_max.min(st1);
-                if t1 - t0 <= 1e-9 {
-                    continue;
-                }
-                let delta = shaft.origin - bore.origin;
-                let perp = delta - u * delta.dot(u);
-                let axis_offset = perp.len();
-                if axis_offset >= bore.radius {
-                    continue;
-                }
-                let r_lo = bore.radius.min(shaft.radius);
-                let r_hi = bore.radius.max(shaft.radius);
-                if is_shielded(bore_list, bi, u, bore.origin, t0, t1, r_lo, r_hi)
-                    || is_shielded(shaft_list, si, u, bore.origin, t0, t1, r_lo, r_hi)
-                {
-                    continue;
-                }
+                for (si, shaft) in shaft_list.iter().enumerate() {
+                    if shaft.is_bore {
+                        continue;
+                    }
+                    if bore.axis.dot(shaft.axis).abs() < 1.0 - 1e-5 {
+                        continue;
+                    }
+                    let u = bore.axis;
+                    // Re-project shaft axial bounds onto bore's canonical axis `u` (handles opposite signs).
+                    let sign = if bore.axis.dot(shaft.axis) >= 0.0 {
+                        1.0
+                    } else {
+                        -1.0
+                    };
+                    let (st0, st1) = if sign > 0.0 {
+                        (shaft.t_min, shaft.t_max)
+                    } else {
+                        (-shaft.t_max, -shaft.t_min)
+                    };
+                    let t0 = bore.t_min.max(st0);
+                    let t1 = bore.t_max.min(st1);
+                    if t1 - t0 <= 1e-9 {
+                        continue;
+                    }
+                    let delta = shaft.origin - bore.origin;
+                    let perp = delta - u * delta.dot(u);
+                    let axis_offset = perp.len();
+                    if axis_offset >= bore.radius {
+                        continue;
+                    }
+                    let r_lo = bore.radius.min(shaft.radius);
+                    let r_hi = bore.radius.max(shaft.radius);
+                    if is_shielded(bore_list, bi, u, bore.origin, t0, t1, r_lo, r_hi)
+                        || is_shielded(shaft_list, si, u, bore.origin, t0, t1, r_lo, r_hi)
+                    {
+                        continue;
+                    }
 
-                let radius_diff = (bore.radius - shaft.radius).abs();
-                let signed_gap = bore.radius - shaft.radius - axis_offset;
-                let t_mid = 0.5 * (t0 + t1);
-                let c_bore = bore.origin + u * (t_mid - bore.origin.dot(u));
-                let c_shaft = shaft.origin + u * (t_mid - shaft.origin.dot(u));
-                let radial_dir = if axis_offset > 1e-12 {
-                    (c_shaft - c_bore).normalized()
-                } else {
-                    ortho_ref_dir(u, None)
-                };
-                let p_bore = c_bore + radial_dir * bore.radius;
-                let p_shaft = c_shaft + radial_dir * shaft.radius;
-                let (closest_a, closest_b) = if bore_on_a {
-                    (p_bore, p_shaft)
-                } else {
-                    (p_shaft, p_bore)
-                };
+                    let radius_diff = (bore.radius - shaft.radius).abs();
+                    let signed_gap = bore.radius - shaft.radius - axis_offset;
+                    let t_mid = 0.5 * (t0 + t1);
+                    let c_bore = bore.origin + u * (t_mid - bore.origin.dot(u));
+                    let c_shaft = shaft.origin + u * (t_mid - shaft.origin.dot(u));
+                    let radial_dir = if axis_offset > 1e-12 {
+                        (c_shaft - c_bore).normalized()
+                    } else {
+                        ortho_ref_dir(u, None)
+                    };
+                    let p_bore = c_bore + radial_dir * bore.radius;
+                    let p_shaft = c_shaft + radial_dir * shaft.radius;
+                    let (closest_a, closest_b) = if bore_on_a {
+                        (p_bore, p_shaft)
+                    } else {
+                        (p_shaft, p_bore)
+                    };
 
-                let cand = MatchCandidate {
-                    bore_radius: bore.radius,
-                    shaft_radius: shaft.radius,
-                    radius_diff,
-                    axis_offset,
-                    signed_gap,
-                    closest_a,
-                    closest_b,
-                    bore_on_a,
-                    bore_idx: bi,
-                    shaft_idx: si,
-                };
-                let replace = match &best {
-                    None => true,
-                    Some(prev) => cand.signed_gap < prev.signed_gap,
-                };
-                if replace {
-                    best = Some(cand);
+                    let cand = MatchCandidate {
+                        bore_radius: bore.radius,
+                        shaft_radius: shaft.radius,
+                        radius_diff,
+                        axis_offset,
+                        signed_gap,
+                        closest_a,
+                        closest_b,
+                        bore_on_a,
+                        bore_idx: bi,
+                        shaft_idx: si,
+                    };
+                    let replace = match &best {
+                        None => true,
+                        Some(prev) => cand.signed_gap < prev.signed_gap,
+                    };
+                    if replace {
+                        best = Some(cand);
+                    }
                 }
             }
-        }
-    };
+        };
 
     consider(&cyls_a, &cyls_b, true);
     consider(&cyls_b, &cyls_a, false);
@@ -1062,14 +1113,14 @@ pub fn clearance_analytic(a: &PolyMesh, b: &PolyMesh) -> AnalyticClearanceReport
     if let Some(m) = best {
         let scale = m.bore_radius.max(m.shaft_radius).max(1e-12);
         let contact_eps = 1e-12 * scale;
-        let (mut intersecting, mut flush_contact, mut min_distance) =
-            if m.signed_gap < -contact_eps {
-                (true, false, 0.0)
-            } else if m.signed_gap <= contact_eps {
-                (false, true, 0.0)
-            } else {
-                (false, false, m.signed_gap)
-            };
+        let (mut intersecting, mut flush_contact, mut min_distance) = if m.signed_gap < -contact_eps
+        {
+            (true, false, 0.0)
+        } else if m.signed_gap <= contact_eps {
+            (false, true, 0.0)
+        } else {
+            (false, false, m.signed_gap)
+        };
         let mut closest_a = m.closest_a.to_array();
         let mut closest_b = m.closest_b.to_array();
 
@@ -1085,8 +1136,8 @@ pub fn clearance_analytic(a: &PolyMesh, b: &PolyMesh) -> AnalyticClearanceReport
                 (b, a, &cyls_b[m.bore_idx], &cyls_a[m.shaft_idx])
             };
             let chord_clearance = bore_rec.inner_poly_r - m.axis_offset;
-            let safe_r = (chord_clearance - 2.0 * m.signed_gap.max(0.0))
-                .min(chord_clearance * 0.99);
+            let safe_r =
+                (chord_clearance - 2.0 * m.signed_gap.max(0.0)).min(chord_clearance * 0.99);
             let need_shrink = m.shaft_radius > safe_r && chord_clearance > 1e-6 * scale;
             let shrunk_shaft: Option<PolyMesh> = if need_shrink {
                 let target_r = safe_r.max(0.5 * chord_clearance).max(1e-6 * scale);
@@ -1128,12 +1179,8 @@ pub fn clearance_analytic(a: &PolyMesh, b: &PolyMesh) -> AnalyticClearanceReport
             } else if whole.min_distance < min_distance {
                 // Exclude distance solely between the matched bore and shaft cylindrical walls
                 // when `shrunk_shaft` wasn't needed (those already use the exact analytic gap).
-                let non_cyl_dist = non_coaxial_min_dist(
-                    bore_mesh,
-                    &bore_rec.faces,
-                    shaft_check,
-                    &shaft_rec.faces,
-                );
+                let non_cyl_dist =
+                    non_coaxial_min_dist(bore_mesh, &bore_rec.faces, shaft_check, &shaft_rec.faces);
                 if let Some((d, pb, ps)) = non_cyl_dist {
                     if d < min_distance {
                         min_distance = d;
@@ -1243,7 +1290,9 @@ fn non_coaxial_min_dist(
             }
         }
     }
-    best_d2.is_finite().then_some((best_d2.sqrt(), best_pa, best_pb))
+    best_d2
+        .is_finite()
+        .then_some((best_d2.sqrt(), best_pa, best_pb))
 }
 
 /// Pairwise assembly contact classification for Layer A deterministic critique.
@@ -1277,7 +1326,12 @@ pub struct PartContact {
 
 /// Returns an inward-side witness point along an edge of `edges` if that edge strictly pierces
 /// the interior of `face` (rejecting coplanar or boundary-edge grazes such as a flush pin in a bore).
-fn strict_piercing_witness(edges: &[Vec3; 3], face: &[Vec3; 3], eps: f64, nudge: f64) -> Option<Vec3> {
+fn strict_piercing_witness(
+    edges: &[Vec3; 3],
+    face: &[Vec3; 3],
+    eps: f64,
+    nudge: f64,
+) -> Option<Vec3> {
     let normal = (face[1] - face[0]).cross(face[2] - face[0]);
     let nlen = normal.len();
     if nlen < 1e-14 {
@@ -1323,16 +1377,17 @@ fn has_deep_penetration(
     let eps = (1e-4 * scale).max(1e-9);
     let nudge = (2e-4 * scale).max(1e-7);
     let min_clear_sq = (eps * 0.25) * (eps * 0.25);
-    let is_strictly_inside = |p: Vec3, dst: &[FastTri], dst_bvh: &SpatialBvh, dst_bb: &Aabb| -> bool {
-        // Test O(log N) BVH surface clearance before O(N) winding-number integration so flush
-        // contacts reject immediately without running atan2 over all triangles.
-        if !dst_bb.overlaps(&Aabb { min: p, max: p }, 0.0)
-            || dst_bvh.point_within_dist_sq(dst, p, min_clear_sq)
-        {
-            return false;
-        }
-        point_inside_tris(dst, p)
-    };
+    let is_strictly_inside =
+        |p: Vec3, dst: &[FastTri], dst_bvh: &SpatialBvh, dst_bb: &Aabb| -> bool {
+            // Test O(log N) BVH surface clearance before O(N) winding-number integration so flush
+            // contacts reject immediately without running atan2 over all triangles.
+            if !dst_bb.overlaps(&Aabb { min: p, max: p }, 0.0)
+                || dst_bvh.point_within_dist_sq(dst, p, min_clear_sq)
+            {
+                return false;
+            }
+            point_inside_tris(dst, p)
+        };
 
     // 1. BVH-accelerated overlap: only test triangle pairs whose AABBs actually touch.
     let mut cands: Vec<u32> = Vec::with_capacity(32);
@@ -1359,24 +1414,25 @@ fn has_deep_penetration(
         }
     }
     // 2. Check whether any inward-nudged face centroid of A is strictly inside B (catches full containment).
-    let check_centroids = |src: &[FastTri], dst: &[FastTri], dst_bvh: &SpatialBvh, dst_bb: &Aabb| -> bool {
-        for t in src {
-            if aabb_dist_sq(&t.aabb, dst_bb) > 0.0 {
-                continue;
+    let check_centroids =
+        |src: &[FastTri], dst: &[FastTri], dst_bvh: &SpatialBvh, dst_bb: &Aabb| -> bool {
+            for t in src {
+                if aabb_dist_sq(&t.aabb, dst_bb) > 0.0 {
+                    continue;
+                }
+                let c = (t.v[0] + t.v[1] + t.v[2]) * (1.0 / 3.0);
+                let n = (t.v[1] - t.v[0]).cross(t.v[2] - t.v[0]);
+                let nl = n.len();
+                if nl < 1e-14 {
+                    continue;
+                }
+                let p_in = c - n * (nudge / nl);
+                if is_strictly_inside(p_in, dst, dst_bvh, dst_bb) {
+                    return true;
+                }
             }
-            let c = (t.v[0] + t.v[1] + t.v[2]) * (1.0 / 3.0);
-            let n = (t.v[1] - t.v[0]).cross(t.v[2] - t.v[0]);
-            let nl = n.len();
-            if nl < 1e-14 {
-                continue;
-            }
-            let p_in = c - n * (nudge / nl);
-            if is_strictly_inside(p_in, dst, dst_bvh, dst_bb) {
-                return true;
-            }
-        }
-        false
-    };
+            false
+        };
     check_centroids(tris_a, tris_b, bvh_b, bbb) || check_centroids(tris_b, tris_a, bvh_a, bba)
 }
 
@@ -1431,33 +1487,36 @@ fn closest_dist_sq_accel(
         let bvh_a = acc_a.bvh();
         let bvh_b = acc_b.bvh();
         let mut best_d2 = max_d2;
-        bvh_a.0.traverse_closest_pair(&bvh_b.0, &mut best_d2, |la, lb, cur_best_d2| {
-            for &ai in la {
-                let ta = &tris_a[ai as usize];
-                for &bi in lb {
-                    let tb = &tris_b[bi as usize];
-                    let lower = aabb_dist_sq(&ta.aabb, &tb.aabb);
-                    if lower >= *cur_best_d2 {
-                        continue;
-                    }
-                    if lower == 0.0
-                        && (piercing_point(&ta.v, &tb.v).is_some()
-                            || piercing_point(&tb.v, &ta.v).is_some())
-                    {
-                        *cur_best_d2 = 0.0;
-                        return true;
-                    }
-                    let cand = tri_tri_closest_bounded(&ta.v, &ta.aabb, &tb.v, &tb.aabb, *cur_best_d2);
-                    if cand.0 < *cur_best_d2 {
-                        *cur_best_d2 = cand.0;
-                        if *cur_best_d2 < stop_eps2 {
+        bvh_a
+            .0
+            .traverse_closest_pair(&bvh_b.0, &mut best_d2, |la, lb, cur_best_d2| {
+                for &ai in la {
+                    let ta = &tris_a[ai as usize];
+                    for &bi in lb {
+                        let tb = &tris_b[bi as usize];
+                        let lower = aabb_dist_sq(&ta.aabb, &tb.aabb);
+                        if lower >= *cur_best_d2 {
+                            continue;
+                        }
+                        if lower == 0.0
+                            && (piercing_point(&ta.v, &tb.v).is_some()
+                                || piercing_point(&tb.v, &ta.v).is_some())
+                        {
+                            *cur_best_d2 = 0.0;
                             return true;
+                        }
+                        let cand =
+                            tri_tri_closest_bounded(&ta.v, &ta.aabb, &tb.v, &tb.aabb, *cur_best_d2);
+                        if cand.0 < *cur_best_d2 {
+                            *cur_best_d2 = cand.0;
+                            if *cur_best_d2 < stop_eps2 {
+                                return true;
+                            }
                         }
                     }
                 }
-            }
-            false
-        });
+                false
+            });
         return best_d2;
     }
     let bvh_b = if tris_b.len() > 24 && tris_a.len() > 8 {
@@ -1594,7 +1653,8 @@ pub fn classify_contact(
     let intersecting = d2 < contact_eps * contact_eps
         || (d2.is_finite()
             && bba.overlaps(&bbb, 0.0)
-            && (has_contained_component(a, &tris_b, &bbb) || has_contained_component(b, &tris_a, &bba)));
+            && (has_contained_component(a, &tris_b, &bbb)
+                || has_contained_component(b, &tris_a, &bba)));
 
     if !intersecting {
         let min_dist = d2.sqrt();
@@ -1854,7 +1914,11 @@ pub fn align_mesh(mesh: &mut PolyMesh, axis: char, mode: &str, target: f64) -> R
         "min" | "bottom" | "left" | "front" | "lo" => mn,
         "max" | "top" | "right" | "back" | "hi" => mx,
         "center" | "mid" | "middle" => 0.5 * (mn + mx),
-        _ => return Err(format!("invalid align mode '{mode}' (use min, center, max)")),
+        _ => {
+            return Err(format!(
+                "invalid align mode '{mode}' (use min, center, max)"
+            ))
+        }
     };
     let delta = target - cur;
     match axis.to_ascii_lowercase() {
@@ -1977,7 +2041,11 @@ pub fn swing_clearance(
                 samples_tested: samples.len(),
             });
         }
-        let dist = if rep.flush_contact { 0.0 } else { rep.min_distance };
+        let dist = if rep.flush_contact {
+            0.0
+        } else {
+            rep.min_distance
+        };
         if dist < best_clear {
             best_clear = dist;
             worst_param = ang;
@@ -1987,7 +2055,11 @@ pub fn swing_clearance(
     }
 
     Ok(SweepClearanceReport {
-        min_clearance: if best_clear.is_finite() { best_clear } else { 0.0 },
+        min_clearance: if best_clear.is_finite() {
+            best_clear
+        } else {
+            0.0
+        },
         colliding,
         worst_param,
         hit_point,
@@ -2037,7 +2109,11 @@ pub fn slide_clearance(
                 samples_tested: samples.len(),
             });
         }
-        let d = if rep.flush_contact { 0.0 } else { rep.min_distance };
+        let d = if rep.flush_contact {
+            0.0
+        } else {
+            rep.min_distance
+        };
         if d < best_clear {
             best_clear = d;
             worst_param = t;
@@ -2046,7 +2122,11 @@ pub fn slide_clearance(
     }
 
     Ok(SweepClearanceReport {
-        min_clearance: if best_clear.is_finite() { best_clear } else { 0.0 },
+        min_clearance: if best_clear.is_finite() {
+            best_clear
+        } else {
+            0.0
+        },
         colliding: false,
         worst_param,
         hit_point,
@@ -2105,9 +2185,16 @@ mod p25_spatial_tests {
             assert_eq!(r_ref.0, expect, "dx={dx}");
             assert_eq!(r_acc.0, r_ref.0, "kind mismatch at dx={dx}");
             assert_eq!(r_fast.0, r_ref.0, "fast kind mismatch at dx={dx}");
-            assert!((r_acc.1 - r_ref.1).abs() <= 1e-12, "dist mismatch at dx={dx}");
+            assert!(
+                (r_acc.1 - r_ref.1).abs() <= 1e-12,
+                "dist mismatch at dx={dx}"
+            );
             if expect != ContactKind::Disjoint {
-                assert_eq!(r_fast.1.to_bits(), r_ref.1.to_bits(), "fast dist mismatch at dx={dx}");
+                assert_eq!(
+                    r_fast.1.to_bits(),
+                    r_ref.1.to_bits(),
+                    "fast dist mismatch at dx={dx}"
+                );
             }
         }
     }
@@ -2140,7 +2227,10 @@ mod p25_spatial_tests {
             let brute = closest_surfaces_with_bvh(&tris_a, &tris_b, None, &b.aabb());
             if dx > 2.0 {
                 assert!(!rep.intersecting && !rep.flush_contact);
-                assert!((rep.min_distance - brute.0.sqrt()).abs() <= 1e-12, "dx={dx}");
+                assert!(
+                    (rep.min_distance - brute.0.sqrt()).abs() <= 1e-12,
+                    "dx={dx}"
+                );
             } else if (dx - 2.0).abs() < 1e-9 {
                 assert!(rep.flush_contact && !rep.intersecting);
             } else {
@@ -2149,8 +2239,12 @@ mod p25_spatial_tests {
             // Also verify compact 32-byte SIMD `traverse_closest_pair` directly.
             let acc_a = ContactAccel::build(&a, a.aabb());
             let acc_b = ContactAccel::build(&b, b.aabb());
-            let d2_dual = closest_dist_sq_accel(&acc_a, &a.aabb(), &acc_b, &b.aabb(), 0.0, f64::INFINITY);
-            assert!((d2_dual - brute.0).abs() <= 1e-12, "dual bvh mismatch at dx={dx}");
+            let d2_dual =
+                closest_dist_sq_accel(&acc_a, &a.aabb(), &acc_b, &b.aabb(), 0.0, f64::INFINITY);
+            assert!(
+                (d2_dual - brute.0).abs() <= 1e-12,
+                "dual bvh mismatch at dx={dx}"
+            );
         }
     }
 }

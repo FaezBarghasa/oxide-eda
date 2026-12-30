@@ -696,7 +696,9 @@ fn test_strict_patterns_zero_vol_and_scale_invariant_csg() {
         assert!(sv.add_torus("z5", ring, tube, 16, 8, Vec3::ZERO).is_err());
     }
     for r in [1.0, 2.0] {
-        assert!(sculta_core::primitives::make_torus(1.0, r, 16, 8, 1).faces.is_empty());
+        assert!(sculta_core::primitives::make_torus(1.0, r, 16, 8, 1)
+            .faces
+            .is_empty());
     }
     assert!(sculta_core::primitives::make_extrude_2d(
         &[(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)],
@@ -1001,8 +1003,12 @@ fn test_rim_breaking_scallop_cuts() {
     // A thick ring (outer radius 0.9, bore 0.55) with seven shallow scallops in its rim.
     let mut base_s = Scene::new();
     base_s.strict_manifold = true;
-    base_s.add_cyl("ring", 0.9, 0.5, 48, Vec3::ZERO, 'z').unwrap();
-    base_s.add_cyl("bore", 0.55, 0.7, 48, Vec3::ZERO, 'z').unwrap();
+    base_s
+        .add_cyl("ring", 0.9, 0.5, 48, Vec3::ZERO, 'z')
+        .unwrap();
+    base_s
+        .add_cyl("bore", 0.55, 0.7, 48, Vec3::ZERO, 'z')
+        .unwrap();
     base_s
         .boolean_parts("ring", "bore", BoolOp::Difference, false)
         .unwrap();
@@ -1309,7 +1315,14 @@ fn test_shell_preserves_walls_on_notches_and_holes() {
     let mut s = Scene::new();
     s.strict_manifold = true;
     let (step_vol, step_area) = tray(9.6, 16.0, 0.15, 0.8);
-    let step = [(0.0, 0.0), (5.0, 0.0), (5.0, 1.2), (2.0, 1.2), (2.0, 3.0), (0.0, 3.0)];
+    let step = [
+        (0.0, 0.0),
+        (5.0, 0.0),
+        (5.0, 1.2),
+        (2.0, 1.2),
+        (2.0, 3.0),
+        (0.0, 3.0),
+    ];
     s.add_extrude_2d("step", &step, 0.0, 0.8).unwrap();
     let l_inv = s.shell("step", 0.15, true).unwrap();
     assert!(l_inv.is_valid_solid(), "step invalid: {l_inv:?}");
@@ -1353,7 +1366,11 @@ fn test_shell_preserves_walls_on_notches_and_holes() {
     );
     let u_sec = s.section_z("tee", 0.45).unwrap();
     assert_eq!(u_sec.loops, 2, "tee section: {u_sec:?}");
-    assert!((u_sec.area - tee_area).abs() < 1e-3, "tee section area={}", u_sec.area);
+    assert!(
+        (u_sec.area - tee_area).abs() < 1e-3,
+        "tee section area={}",
+        u_sec.area
+    );
 
     // 3. Box with a through-hole: 4x4x1 minus cyl(r=0.5), shelled by 0.1 -> ~3.237 with 0.1 wall around hole
     s.add_box("holed", 4.0, 4.0, 1.0, Vec3::ZERO).unwrap();
@@ -1896,7 +1913,11 @@ fn test_glb_analytic_surfaces_and_quads_roundtrip() {
 
     // 1a. Quad-authored meshes (box + torus) preserve 100% of 4-vertex quad faces + AnalyticSurfaces
     let torus_quad = make_torus(0.8, 0.25, 24, 16, 1);
-    let torus_orig_quads = torus_quad.faces.iter().filter(|f| f.verts.len() == 4).count();
+    let torus_orig_quads = torus_quad
+        .faces
+        .iter()
+        .filter(|f| f.verts.len() == 4)
+        .count();
     assert_eq!(torus_orig_quads, 24 * 16);
     let torus_glb = write_glb_bytes(&torus_quad, true).expect("export torus glb");
     let torus_rt = read_glb_bytes(&torus_glb).expect("re-import torus glb");
@@ -1914,8 +1935,14 @@ fn test_glb_analytic_surfaces_and_quads_roundtrip() {
     let glb = write_glb_bytes(&flange, true).expect("export glb");
     let rt = read_glb_bytes(&glb).expect("re-import glb");
     let rt_inv = MeshInvariants::compute(&rt);
-    assert!(rt_inv.is_valid_solid() && rt_inv.genus == 1, "expected valid genus-1 solid: {rt_inv:?}");
-    assert!(!rt.surfaces.is_empty(), "analytic surfaces must round-trip through GLB extras");
+    assert!(
+        rt_inv.is_valid_solid() && rt_inv.genus == 1,
+        "expected valid genus-1 solid: {rt_inv:?}"
+    );
+    assert!(
+        !rt.surfaces.is_empty(),
+        "analytic surfaces must round-trip through GLB extras"
+    );
 
     let mut tagged_faces = 0usize;
     for (fi, f) in rt.faces.iter().enumerate() {
@@ -1938,7 +1965,11 @@ fn test_glb_analytic_surfaces_and_quads_roundtrip() {
             );
         }
     }
-    assert_eq!(tagged_faces, rt.faces.len(), "every face on booleaned flange should retain its AnalyticSurface");
+    assert_eq!(
+        tagged_faces,
+        rt.faces.len(),
+        "every face on booleaned flange should retain its AnalyticSurface"
+    );
 
     // 2. Multi-part scene with translated cone, sphere, and torus prototypes
     let cone = Arc::new(make_cone(0.6, 0.2, 1.0, 24, 4));
@@ -1958,10 +1989,18 @@ fn test_glb_analytic_surfaces_and_quads_roundtrip() {
     assert_eq!(parts.len(), 3);
     for (pname, pmesh) in &parts {
         let inv = MeshInvariants::compute(pmesh);
-        assert!(inv.is_valid_solid(), "part {pname} invalid after round-trip: {inv:?}");
-        assert!(!pmesh.surfaces.is_empty(), "part {pname} lost analytic surfaces");
+        assert!(
+            inv.is_valid_solid(),
+            "part {pname} invalid after round-trip: {inv:?}"
+        );
+        assert!(
+            !pmesh.surfaces.is_empty(),
+            "part {pname} lost analytic surfaces"
+        );
         for f in &pmesh.faces {
-            let sr = f.surface.unwrap_or_else(|| panic!("part {pname} face missing SurfaceRef"));
+            let sr = f
+                .surface
+                .unwrap_or_else(|| panic!("part {pname} face missing SurfaceRef"));
             let surf = &pmesh.surfaces[sr.id as usize];
             for &vi in &f.verts {
                 let sd = surf.signed_distance(pmesh.verts[vi]).abs();

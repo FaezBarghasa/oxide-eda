@@ -28,10 +28,18 @@ cloud_hull = hull([(0, 0, 0), (2, 0, 0), (0, 2, 0), (0, 0, 2), (0.5, 0.5, 0.5)])
         assert_eq!(inv.genus, 0, "{n} convex hull must have genus 0");
     }
     // Volume of stadium slot hull: cylinder + 3.0 * 1.0 * 1.0 prism ≈ pi*0.25 + 3.0 = 3.785
-    assert!((inv_slot.volume - 3.78).abs() < 0.05, "vol={}", inv_slot.volume);
+    assert!(
+        (inv_slot.volume - 3.78).abs() < 0.05,
+        "vol={}",
+        inv_slot.volume
+    );
     assert!((inv_slot.volume - inv_piped.volume).abs() < 1e-6);
     // Tetrahedron of edge 2 has volume 8 / 6 = 1.3333...
-    assert!((inv_cloud.volume - (8.0 / 6.0)).abs() < 1e-6, "vol={}", inv_cloud.volume);
+    assert!(
+        (inv_cloud.volume - (8.0 / 6.0)).abs() < 1e-6,
+        "vol={}",
+        inv_cloud.volume
+    );
 }
 
 /// Regression for #340: `revolve()` accepts `spline(...)`, 2D `bezier(...)`, and 2D/3D `bspline(...)`.
@@ -87,7 +95,11 @@ p = box(fact(3), hypot(3, 4), lerp(1, 3, 0.5))
     let obs = eval_script_typed(&mut scene, Dialect::Pipe, script).expect("pipe expr script");
     assert!(obs.ok);
     let inv = MeshInvariants::compute(scene.get_part("p").unwrap());
-    assert!((inv.volume - 60.0).abs() < 1e-6, "6 * 5 * 2 = 60, got {}", inv.volume);
+    assert!(
+        (inv.volume - 60.0).abs() < 1e-6,
+        "6 * 5 * 2 = 60, got {}",
+        inv.volume
+    );
 }
 
 /// Regression for #780: 2D profile helpers `rrect`, `superellipse`, `lens`, `ellipse`.
@@ -135,13 +147,19 @@ sleeve = nurbs_surface([
     let vault = scene.get_part("vault").unwrap();
     let inv_p = MeshInvariants::compute(vault);
     let inv_s = MeshInvariants::compute(scene.get_part("sleeve").unwrap());
-    assert!(inv_p.is_valid_solid(), "vault must be watertight: {inv_p:?}");
+    assert!(
+        inv_p.is_valid_solid(),
+        "vault must be watertight: {inv_p:?}"
+    );
     // Without the weights the middle of the arc would rise to 3.75 instead of 3.
     for v in &vault.verts {
         let r = v.x.hypot(v.z);
         assert!((r - 3.0).abs() < 0.12 + 0.01, "{v:?} is {r} from the axis");
     }
-    assert!(inv_s.is_valid_solid(), "sleeve must be watertight: {inv_s:?}");
+    assert!(
+        inv_s.is_valid_solid(),
+        "sleeve must be watertight: {inv_s:?}"
+    );
     assert_eq!(inv_s.genus, 1, "wrapped sleeve must be genus 1");
 }
 
@@ -162,8 +180,14 @@ wheel  = gear(30, module=2, h=10, bore=5, helix=-15) | rot(0, 0, 180 / 30) | mov
     let w = scene.get_part("wheel").unwrap();
     let inv_p = MeshInvariants::compute(p);
     let inv_w = MeshInvariants::compute(w);
-    assert!(inv_p.is_valid_solid(), "pinion must be watertight: {inv_p:?}");
-    assert!(inv_w.is_valid_solid(), "wheel must be watertight: {inv_w:?}");
+    assert!(
+        inv_p.is_valid_solid(),
+        "pinion must be watertight: {inv_p:?}"
+    );
+    assert!(
+        inv_w.is_valid_solid(),
+        "wheel must be watertight: {inv_w:?}"
+    );
     assert_eq!(inv_p.genus, 1, "bored helical pinion must have genus 1");
     assert_eq!(inv_w.genus, 1, "bored helical wheel must have genus 1");
     // Compare triangle count vs deform("twist") (which was ~17,408 tris for the pinion):

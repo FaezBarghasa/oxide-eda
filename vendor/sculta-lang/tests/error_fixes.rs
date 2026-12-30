@@ -151,7 +151,10 @@ fn repair_does_not_touch_the_scene_or_working_scripts() {
 #[test]
 fn issue_902_repair_verifies_hints_without_filesystem_imports() {
     let mut s = scene();
-    assert!(s.allow_fs_import, "fresh Scene allows disk imports by default");
+    assert!(
+        s.allow_fs_import,
+        "fresh Scene allows disk imports by default"
+    );
     let e = eval_script(
         &mut s,
         Dialect::Pipe,
@@ -166,7 +169,10 @@ fn issue_902_repair_verifies_hints_without_filesystem_imports() {
         e.contains("next: line 2:") && e.contains("filesystem import disabled"),
         "expected sandboxed load() diagnostic on line 2, got: {e}"
     );
-    assert!(s.allow_fs_import, "real scene permissions must remain unchanged");
+    assert!(
+        s.allow_fs_import,
+        "real scene permissions must remain unchanged"
+    );
     assert!(s.part_names().is_empty(), "real scene must stay clean");
 
     // Even when a real file exists on disk, speculative hint verification must not read it.

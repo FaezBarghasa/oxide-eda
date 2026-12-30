@@ -204,7 +204,7 @@ pub fn is_invariant_violation_err(err: &str) -> bool {
 }
 
 /// Formal GBNF grammar for zero-syntax-error constrained decoding (llama.cpp / XGrammar / vLLM).
-pub const SPEC_PIPE_GBNF: &str = include_str!("../../../grammar/sculta_pipe.gbnf");
+pub const SPEC_PIPE_GBNF: &str = include_str!("../grammar/sculta_pipe.gbnf");
 
 /// Concise reference for Sculta-Pipe (~485 o200k tokens).
 /// Keeps core MCP tool schemas strictly under 800 tokens; advanced topics load on demand via `spec_topic`.
@@ -438,7 +438,8 @@ mod tests {
 
     #[test]
     fn units_statement_reaches_scene_text_and_exports() {
-        let has = |bytes: &[u8], text: &str| bytes.windows(text.len()).any(|w| w == text.as_bytes());
+        let has =
+            |bytes: &[u8], text: &str| bytes.windows(text.len()).any(|w| w == text.as_bytes());
         for (dialect, src) in [
             (Dialect::Pipe, "units(\"mm\")\np = box(10, 20, 30)"),
             (Dialect::Pipe, "p = box(10, 20, 30)\nunits(unit=\"MM\")"),
@@ -448,9 +449,15 @@ mod tests {
             assert_eq!(s.unit, sculta_core::Unit::Millimeter, "{src}");
             assert!(obs.text.contains("unit=mm"), "{src}: {}", obs.text);
             let mesh = s.get_part("p").unwrap();
-            assert!(has(&s.export_mesh_bytes(mesh, "step").unwrap(), ".MILLI."), "{src}");
             assert!(
-                has(&s.export_mesh_bytes(mesh, "3mf").unwrap(), "unit=\"millimeter\""),
+                has(&s.export_mesh_bytes(mesh, "step").unwrap(), ".MILLI."),
+                "{src}"
+            );
+            assert!(
+                has(
+                    &s.export_mesh_bytes(mesh, "3mf").unwrap(),
+                    "unit=\"millimeter\""
+                ),
                 "{src}"
             );
         }
@@ -470,13 +477,21 @@ mod tests {
             (Dialect::Pipe, "units()", "missing unit name"),
             (Dialect::Compact, "units", "units requires NAME"),
             // The unit is already set when the second line fails.
-            (Dialect::Pipe, "units(\"in\")\nq = box(1, 1, nope=2)", "'nope'"),
+            (
+                Dialect::Pipe,
+                "units(\"in\")\nq = box(1, 1, nope=2)",
+                "'nope'",
+            ),
         ] {
             let Err(problem) = eval_script(&mut s, dialect, src) else {
                 panic!("{src}: must fail");
             };
             assert!(problem.contains(expected), "{src}: {problem}");
-            assert_eq!(s.unit, sculta_core::Unit::Meter, "{src}: the unit is restored");
+            assert_eq!(
+                s.unit,
+                sculta_core::Unit::Meter,
+                "{src}: the unit is restored"
+            );
         }
     }
 
@@ -629,32 +644,47 @@ mod tests {
     fn test_documented_limits_and_actionable_limit_errors() {
         assert!(SPEC_PIPE.contains("Limits:"), "{SPEC_PIPE}");
         let lim = spec_topic("limits").expect("limits topic");
-        assert!(lim.contains("4,096") && lim.contains("200,000") && lim.contains("512"), "{lim}");
+        assert!(
+            lim.contains("4,096") && lim.contains("200,000") && lim.contains("512"),
+            "{lim}"
+        );
 
         let mut s = Scene::new();
         s.max_statements = 2;
         let e_stmt = eval_script(&mut s, Dialect::Pipe, "a=1\nb=2\nc=3").unwrap_err();
         assert!(
-            e_stmt.contains("maximum statement limit (2)") && e_stmt.contains("split across multiple eval calls"),
+            e_stmt.contains("maximum statement limit (2)")
+                && e_stmt.contains("split across multiple eval calls"),
             "{e_stmt}"
         );
 
         let mut s2 = Scene::new();
-        let e_arr = eval_script(&mut s2, Dialect::Pipe, "p = box(1,1,1) | array(257, step=(2,0,0))").unwrap_err();
+        let e_arr = eval_script(
+            &mut s2,
+            Dialect::Pipe,
+            "p = box(1,1,1) | array(257, step=(2,0,0))",
+        )
+        .unwrap_err();
         assert!(
             e_arr.contains("exceeds limit (256)") && e_arr.contains("inst(proto, at=[...])"),
             "{e_arr}"
         );
 
-        let e_rad = eval_script(&mut s2, Dialect::Pipe, "p = box(1,1,1) | radial(257, r=5)").unwrap_err();
+        let e_rad =
+            eval_script(&mut s2, Dialect::Pipe, "p = box(1,1,1) | radial(257, r=5)").unwrap_err();
         assert!(
-            e_rad.contains("exceeds limit (256)") && e_rad.contains("inst(proto, at=[...], rot=[...])"),
+            e_rad.contains("exceeds limit (256)")
+                && e_rad.contains("inst(proto, at=[...], rot=[...])"),
             "{e_rad}"
         );
 
         s2.max_faces_per_part = 500;
-        let e_sub = eval_script(&mut s2, Dialect::Pipe, "p = sphere(1, segs=16, rings=12) | subsurf(2)")
-            .unwrap_err();
+        let e_sub = eval_script(
+            &mut s2,
+            Dialect::Pipe,
+            "p = sphere(1, segs=16, rings=12) | subsurf(2)",
+        )
+        .unwrap_err();
         assert!(
             e_sub.contains("max_faces_per_part") && e_sub.contains("Lower levels"),
             "{e_sub}"

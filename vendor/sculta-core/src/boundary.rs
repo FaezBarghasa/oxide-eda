@@ -22,7 +22,11 @@ pub struct WindingPlan {
 
 #[inline]
 fn undir_edge(a: usize, b: usize) -> (usize, usize) {
-    if a < b { (a, b) } else { (b, a) }
+    if a < b {
+        (a, b)
+    } else {
+        (b, a)
+    }
 }
 
 /// Compute a strict read-only relative winding plan for indexed polygon `loops` without
@@ -91,9 +95,7 @@ fn build_winding_plan(loops: &[&[usize]], strict: bool) -> Result<WindingPlan, S
             let (f1, d1) = list[1];
             if f0 == f1 {
                 if strict {
-                    return Err(format!(
-                        "winding_plan: face {f0} reuses edge ({u}, {v})"
-                    ));
+                    return Err(format!("winding_plan: face {f0} reuses edge ({u}, {v})"));
                 }
                 continue;
             }

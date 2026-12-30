@@ -135,5 +135,4 @@ mod tests {
         other.add(2.0, false);
         other.revert(&snapshot);
     }
-
 }

@@ -31,7 +31,11 @@ pub(crate) fn dsu_union(parent: &mut [u32], a: u32, b: u32) {
 
 // A root always points to itself, even before path compression.
 fn dsu_root_count(parent: &[u32]) -> usize {
-    parent.iter().enumerate().filter(|&(i, &p)| p as usize == i).count()
+    parent
+        .iter()
+        .enumerate()
+        .filter(|&(i, &p)| p as usize == i)
+        .count()
 }
 
 // Convert bucket sizes to write cursors. After filling, each cursor is its bucket's end.
@@ -500,11 +504,7 @@ impl MeshInvariants {
         }
     }
 
-    fn compute_impl_with_dsu(
-        mesh: &PolyMesh,
-        certified: bool,
-        cert_p: &mut [u32],
-    ) -> Option<Self> {
+    fn compute_impl_with_dsu(mesh: &PolyMesh, certified: bool, cert_p: &mut [u32]) -> Option<Self> {
         let verts = mesh.verts.len();
         let faces = mesh.faces.len();
         let mut nan_verts = 0usize;
@@ -560,7 +560,11 @@ impl MeshInvariants {
             if p == u32::MAX {
                 parent[vi] = root;
             } else {
-                let other = if parent[p as usize] == p { p } else { dsu_find(parent, p) };
+                let other = if parent[p as usize] == p {
+                    p
+                } else {
+                    dsu_find(parent, p)
+                };
                 if other != root {
                     parent[other as usize] = root;
                 }
@@ -761,320 +765,333 @@ impl MeshInvariants {
             }
         }
 
-        let (edges, boundary_edges, non_manifold_edges, non_manifold_verts, components) = if certified {
-            // Edge-manifold and closed: each undirected edge is exactly two of the half-edges.
-            // Pinch-free: faces sharing a vertex are edge-connected through its single fan, so
-            // vertex connectivity (already fused into the single face pass above) gives components.
-            if topo_invalid_faces > 0 || nan_verts > 0 || half_edge_total % 2 != 0 {
-                return None;
-            }
-            let n_comp = dsu_root_count(cert_p);
-            (half_edge_total / 2, 0, 0, 0, n_comp)
-        } else if all_valid_tris {
-            // Triangle-only single-buffer path (#818): pack each half-edge into one u64
-            // `(hi << 32) | ((3*fi + e) << 1) | fwd`, scatter straight into its `lo` bucket,
-            // and compute edge counts, winding, components, and vertex-star manifoldness in one walk.
-            for k in 0..verts {
-                bucket_start[k + 1] += bucket_start[k];
-            }
-            let total_he = bucket_start[verts] as usize;
-            let mut grouped: Vec<u64> = vec![0; total_he];
-            {
-                let mut fill = bucket_start[..verts].to_vec();
-                for (fi, f) in mesh.faces.iter().enumerate() {
-                    let fv = &f.verts;
-                    let base_c = (fi * 3) as u64;
-                    for e in 0..3usize {
-                        let u = fv[e];
-                        let v = fv[(e + 1) % 3];
-                        let (lo, hi, fwd) = if u < v { (u, v, 1u64) } else { (v, u, 0u64) };
-                        let slot = fill[lo] as usize;
-                        fill[lo] += 1;
-                        grouped[slot] = ((hi as u64) << 32) | ((base_c + e as u64) << 1) | fwd;
+        let (edges, boundary_edges, non_manifold_edges, non_manifold_verts, components) =
+            if certified {
+                // Edge-manifold and closed: each undirected edge is exactly two of the half-edges.
+                // Pinch-free: faces sharing a vertex are edge-connected through its single fan, so
+                // vertex connectivity (already fused into the single face pass above) gives components.
+                if topo_invalid_faces > 0 || nan_verts > 0 || half_edge_total % 2 != 0 {
+                    return None;
+                }
+                let n_comp = dsu_root_count(cert_p);
+                (half_edge_total / 2, 0, 0, 0, n_comp)
+            } else if all_valid_tris {
+                // Triangle-only single-buffer path (#818): pack each half-edge into one u64
+                // `(hi << 32) | ((3*fi + e) << 1) | fwd`, scatter straight into its `lo` bucket,
+                // and compute edge counts, winding, components, and vertex-star manifoldness in one walk.
+                for k in 0..verts {
+                    bucket_start[k + 1] += bucket_start[k];
+                }
+                let total_he = bucket_start[verts] as usize;
+                let mut grouped: Vec<u64> = vec![0; total_he];
+                {
+                    let mut fill = bucket_start[..verts].to_vec();
+                    for (fi, f) in mesh.faces.iter().enumerate() {
+                        let fv = &f.verts;
+                        let base_c = (fi * 3) as u64;
+                        for e in 0..3usize {
+                            let u = fv[e];
+                            let v = fv[(e + 1) % 3];
+                            let (lo, hi, fwd) = if u < v { (u, v, 1u64) } else { (v, u, 0u64) };
+                            let slot = fill[lo] as usize;
+                            fill[lo] += 1;
+                            grouped[slot] = ((hi as u64) << 32) | ((base_c + e as u64) << 1) | fwd;
+                        }
                     }
                 }
-            }
 
-            let mut face_parent: Vec<u32> = (0..faces as u32).collect();
-            let mut corner_parent: Vec<u32> = (0..(faces * 3) as u32).collect();
-            let mut edges = 0usize;
-            let mut boundary_edges = 0usize;
-            let mut non_manifold_edges = 0usize;
+                let mut face_parent: Vec<u32> = (0..faces as u32).collect();
+                let mut corner_parent: Vec<u32> = (0..(faces * 3) as u32).collect();
+                let mut edges = 0usize;
+                let mut boundary_edges = 0usize;
+                let mut non_manifold_edges = 0usize;
 
-            #[inline]
-            fn edge_corners(packed: u64) -> (u32, u32, u32) {
-                let c = ((packed >> 1) & 0x7FFF_FFFF) as u32;
-                let fwd = (packed & 1) != 0;
-                let fi = c / 3;
-                let e = c % 3;
-                let c_next = fi * 3 + if e == 2 { 0 } else { e + 1 };
-                if fwd {
-                    (fi, c, c_next)
-                } else {
-                    (fi, c_next, c)
-                }
-            }
-
-            for k in 0..verts {
-                let s = bucket_start[k] as usize;
-                let e = bucket_start[k + 1] as usize;
-                if s == e {
-                    continue;
-                }
-                let bucket = &mut grouped[s..e];
-                if bucket.len() > 1 {
-                    bucket.sort_unstable();
-                }
-                let mut i = 0;
-                let blen = bucket.len();
-                while i < blen {
-                    let hi0 = bucket[i] >> 32;
-                    let (f0, lo_c0, hi_c0) = edge_corners(bucket[i]);
-                    let mut dir_sum: i32 = if (bucket[i] & 1) != 0 { 1 } else { -1 };
-                    let mut intra_face_self_pair = false;
-                    let mut j = i + 1;
-                    while j < blen && (bucket[j] >> 32) == hi0 {
-                        let (fj, lo_cj, hi_cj) = edge_corners(bucket[j]);
-                        dir_sum += if (bucket[j] & 1) != 0 { 1 } else { -1 };
-                        if fj == f0 {
-                            intra_face_self_pair = true;
-                        }
-                        dsu_union(&mut face_parent, f0, fj);
-                        dsu_union(&mut corner_parent, lo_c0, lo_cj);
-                        dsu_union(&mut corner_parent, hi_c0, hi_cj);
-                        j += 1;
-                    }
-                    edges += 1;
-                    let run = j - i;
-                    if intra_face_self_pair {
-                        non_manifold_edges += 1;
-                        consistent_winding = false;
-                    } else if run == 1 {
-                        boundary_edges += 1;
-                    } else if run == 2 {
-                        if dir_sum != 0 {
-                            consistent_winding = false;
-                        }
+                #[inline]
+                fn edge_corners(packed: u64) -> (u32, u32, u32) {
+                    let c = ((packed >> 1) & 0x7FFF_FFFF) as u32;
+                    let fwd = (packed & 1) != 0;
+                    let fi = c / 3;
+                    let e = c % 3;
+                    let c_next = fi * 3 + if e == 2 { 0 } else { e + 1 };
+                    if fwd {
+                        (fi, c, c_next)
                     } else {
-                        non_manifold_edges += 1;
-                        consistent_winding = false;
-                    }
-                    i = j;
-                }
-            }
-            drop(grouped);
-
-            // Reuse `bucket_start` as per-vertex first corner-fan root (`u32::MAX` = unseen,
-            // `u32::MAX - 1` = already counted as non-manifold vertex).
-            const UNSEEN: u32 = u32::MAX;
-            const MARKED_NM: u32 = u32::MAX - 1;
-            bucket_start.truncate(verts);
-            bucket_start.fill(UNSEEN);
-            let mut non_manifold_verts = 0usize;
-            for (fi, f) in mesh.faces.iter().enumerate() {
-                let base_c = (fi * 3) as u32;
-                for (e, &vi) in f.verts.iter().enumerate() {
-                    let r = dsu_find(&mut corner_parent, base_c + e as u32);
-                    let slot = &mut bucket_start[vi];
-                    if *slot == UNSEEN {
-                        *slot = r;
-                    } else if *slot != MARKED_NM && *slot != r {
-                        *slot = MARKED_NM;
-                        non_manifold_verts += 1;
+                        (fi, c_next, c)
                     }
                 }
-            }
 
-            let mut components = 0usize;
-            for fi in 0..faces as u32 {
-                if dsu_find(&mut face_parent, fi) == fi {
-                    components += 1;
-                }
-            }
-            (edges, boundary_edges, non_manifold_edges, non_manifold_verts, components)
-        } else {
-            // General polygon / invalid-face path: single bucketed edge buffer (no duplicate copy, #818).
-            for k in 0..verts {
-                bucket_start[k + 1] += bucket_start[k];
-            }
-            let total_he = bucket_start[verts] as usize;
-            let mut grouped: Vec<(u32, u32, i8)> = vec![(0, 0, 0); total_he];
-            let mut corner_count: Vec<u32> = vec![0; verts];
-            {
-                let mut fill = bucket_start[..verts].to_vec();
-                for (fi, f) in mesh.faces.iter().enumerate() {
-                    let fv = &f.verts;
-                    let n = fv.len();
-                    if fv.iter().any(|&vi| vi >= verts) {
+                for k in 0..verts {
+                    let s = bucket_start[k] as usize;
+                    let e = bucket_start[k + 1] as usize;
+                    if s == e {
                         continue;
                     }
-                    let fi32 = fi as u32;
-                    let mut face_edges = 0usize;
-                    for i in 0..n {
-                        let u = fv[i];
-                        let v = fv[(i + 1) % n];
-                        if u == v {
-                            continue;
-                        }
-                        face_edges += 1;
-                        let (lo, hi, dir) = if u < v { (u, v, 1i8) } else { (v, u, -1i8) };
-                        let slot = fill[lo] as usize;
-                        fill[lo] += 1;
-                        grouped[slot] = (hi as u32, fi32, dir);
+                    let bucket = &mut grouped[s..e];
+                    if bucket.len() > 1 {
+                        bucket.sort_unstable();
                     }
-                    if n >= 3 && face_edges >= 3 {
-                        if face_edges == n {
-                            for &vi in fv {
-                                corner_count[vi] += 1;
+                    let mut i = 0;
+                    let blen = bucket.len();
+                    while i < blen {
+                        let hi0 = bucket[i] >> 32;
+                        let (f0, lo_c0, hi_c0) = edge_corners(bucket[i]);
+                        let mut dir_sum: i32 = if (bucket[i] & 1) != 0 { 1 } else { -1 };
+                        let mut intra_face_self_pair = false;
+                        let mut j = i + 1;
+                        while j < blen && (bucket[j] >> 32) == hi0 {
+                            let (fj, lo_cj, hi_cj) = edge_corners(bucket[j]);
+                            dir_sum += if (bucket[j] & 1) != 0 { 1 } else { -1 };
+                            if fj == f0 {
+                                intra_face_self_pair = true;
+                            }
+                            dsu_union(&mut face_parent, f0, fj);
+                            dsu_union(&mut corner_parent, lo_c0, lo_cj);
+                            dsu_union(&mut corner_parent, hi_c0, hi_cj);
+                            j += 1;
+                        }
+                        edges += 1;
+                        let run = j - i;
+                        if intra_face_self_pair {
+                            non_manifold_edges += 1;
+                            consistent_winding = false;
+                        } else if run == 1 {
+                            boundary_edges += 1;
+                        } else if run == 2 {
+                            if dir_sum != 0 {
+                                consistent_winding = false;
                             }
                         } else {
-                            for i in 0..n {
-                                if fv[i] != fv[(i + 1) % n] {
-                                    corner_count[fv[i]] += 1;
+                            non_manifold_edges += 1;
+                            consistent_winding = false;
+                        }
+                        i = j;
+                    }
+                }
+                drop(grouped);
+
+                // Reuse `bucket_start` as per-vertex first corner-fan root (`u32::MAX` = unseen,
+                // `u32::MAX - 1` = already counted as non-manifold vertex).
+                const UNSEEN: u32 = u32::MAX;
+                const MARKED_NM: u32 = u32::MAX - 1;
+                bucket_start.truncate(verts);
+                bucket_start.fill(UNSEEN);
+                let mut non_manifold_verts = 0usize;
+                for (fi, f) in mesh.faces.iter().enumerate() {
+                    let base_c = (fi * 3) as u32;
+                    for (e, &vi) in f.verts.iter().enumerate() {
+                        let r = dsu_find(&mut corner_parent, base_c + e as u32);
+                        let slot = &mut bucket_start[vi];
+                        if *slot == UNSEEN {
+                            *slot = r;
+                        } else if *slot != MARKED_NM && *slot != r {
+                            *slot = MARKED_NM;
+                            non_manifold_verts += 1;
+                        }
+                    }
+                }
+
+                let mut components = 0usize;
+                for fi in 0..faces as u32 {
+                    if dsu_find(&mut face_parent, fi) == fi {
+                        components += 1;
+                    }
+                }
+                (
+                    edges,
+                    boundary_edges,
+                    non_manifold_edges,
+                    non_manifold_verts,
+                    components,
+                )
+            } else {
+                // General polygon / invalid-face path: single bucketed edge buffer (no duplicate copy, #818).
+                for k in 0..verts {
+                    bucket_start[k + 1] += bucket_start[k];
+                }
+                let total_he = bucket_start[verts] as usize;
+                let mut grouped: Vec<(u32, u32, i8)> = vec![(0, 0, 0); total_he];
+                let mut corner_count: Vec<u32> = vec![0; verts];
+                {
+                    let mut fill = bucket_start[..verts].to_vec();
+                    for (fi, f) in mesh.faces.iter().enumerate() {
+                        let fv = &f.verts;
+                        let n = fv.len();
+                        if fv.iter().any(|&vi| vi >= verts) {
+                            continue;
+                        }
+                        let fi32 = fi as u32;
+                        let mut face_edges = 0usize;
+                        for i in 0..n {
+                            let u = fv[i];
+                            let v = fv[(i + 1) % n];
+                            if u == v {
+                                continue;
+                            }
+                            face_edges += 1;
+                            let (lo, hi, dir) = if u < v { (u, v, 1i8) } else { (v, u, -1i8) };
+                            let slot = fill[lo] as usize;
+                            fill[lo] += 1;
+                            grouped[slot] = (hi as u32, fi32, dir);
+                        }
+                        if n >= 3 && face_edges >= 3 {
+                            if face_edges == n {
+                                for &vi in fv {
+                                    corner_count[vi] += 1;
+                                }
+                            } else {
+                                for i in 0..n {
+                                    if fv[i] != fv[(i + 1) % n] {
+                                        corner_count[fv[i]] += 1;
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            let mut parent: Vec<u32> = (0..faces as u32).collect();
-            let mut edges = 0usize;
-            let mut boundary_edges = 0usize;
-            let mut non_manifold_edges = 0usize;
+                let mut parent: Vec<u32> = (0..faces as u32).collect();
+                let mut edges = 0usize;
+                let mut boundary_edges = 0usize;
+                let mut non_manifold_edges = 0usize;
 
-            for k in 0..verts {
-                let s = bucket_start[k] as usize;
-                let e = bucket_start[k + 1] as usize;
-                if s == e {
-                    continue;
-                }
-                let bucket = &mut grouped[s..e];
-                if bucket.len() > 1 {
-                    bucket.sort_unstable();
-                }
-                let mut i = 0;
-                let blen = bucket.len();
-                while i < blen {
-                    let v = bucket[i].0;
-                    let f0 = bucket[i].1;
-                    let mut j = i + 1;
-                    let mut dir_sum = bucket[i].2 as i32;
-                    let mut intra_face_self_pair = false;
-                    while j < blen && bucket[j].0 == v {
-                        dir_sum += bucket[j].2 as i32;
-                        if bucket[j].1 == f0 {
-                            intra_face_self_pair = true;
-                        }
-                        dsu_union(&mut parent, f0, bucket[j].1);
-                        j += 1;
+                for k in 0..verts {
+                    let s = bucket_start[k] as usize;
+                    let e = bucket_start[k + 1] as usize;
+                    if s == e {
+                        continue;
                     }
-                    edges += 1;
-                    let run = j - i;
-                    if intra_face_self_pair {
-                        non_manifold_edges += 1;
-                        consistent_winding = false;
-                    } else if run == 1 {
-                        boundary_edges += 1;
-                    } else if run == 2 {
-                        if dir_sum != 0 {
+                    let bucket = &mut grouped[s..e];
+                    if bucket.len() > 1 {
+                        bucket.sort_unstable();
+                    }
+                    let mut i = 0;
+                    let blen = bucket.len();
+                    while i < blen {
+                        let v = bucket[i].0;
+                        let f0 = bucket[i].1;
+                        let mut j = i + 1;
+                        let mut dir_sum = bucket[i].2 as i32;
+                        let mut intra_face_self_pair = false;
+                        while j < blen && bucket[j].0 == v {
+                            dir_sum += bucket[j].2 as i32;
+                            if bucket[j].1 == f0 {
+                                intra_face_self_pair = true;
+                            }
+                            dsu_union(&mut parent, f0, bucket[j].1);
+                            j += 1;
+                        }
+                        edges += 1;
+                        let run = j - i;
+                        if intra_face_self_pair {
+                            non_manifold_edges += 1;
+                            consistent_winding = false;
+                        } else if run == 1 {
+                            boundary_edges += 1;
+                        } else if run == 2 {
+                            if dir_sum != 0 {
+                                consistent_winding = false;
+                            }
+                        } else {
+                            non_manifold_edges += 1;
                             consistent_winding = false;
                         }
-                    } else {
-                        non_manifold_edges += 1;
-                        consistent_winding = false;
+                        i = j;
                     }
-                    i = j;
                 }
-            }
-            drop(grouped);
+                drop(grouped);
 
-            // O(V + F) flat-array vertex-star (link) manifoldness check:
-            // every vertex used by >= 2 faces must have all incident corners in one edge-connected fan.
-            let mut cursor = corner_count;
-            let total = bucket_starts(&mut cursor);
-            let mut corners = vec![(0u32, 0u32); total];
-            let mut dedup_buf: SmallVec<[usize; 8]> = SmallVec::new();
-            for f in &mesh.faces {
-                let fv = &f.verts;
-                let n = fv.len();
-                if n < 3 || fv.iter().any(|&vi| vi >= verts) {
-                    continue;
-                }
-                let has_consec_dup = (0..n).any(|k| fv[k] == fv[(k + 1) % n]);
-                if !has_consec_dup {
-                    for k in 0..n {
-                        let prev = fv[if k == 0 { n - 1 } else { k - 1 }] as u32;
-                        let v = fv[k];
-                        let next = fv[if k + 1 == n { 0 } else { k + 1 }] as u32;
-                        let pos = cursor[v] as usize;
-                        cursor[v] += 1;
-                        corners[pos] = (prev, next);
+                // O(V + F) flat-array vertex-star (link) manifoldness check:
+                // every vertex used by >= 2 faces must have all incident corners in one edge-connected fan.
+                let mut cursor = corner_count;
+                let total = bucket_starts(&mut cursor);
+                let mut corners = vec![(0u32, 0u32); total];
+                let mut dedup_buf: SmallVec<[usize; 8]> = SmallVec::new();
+                for f in &mesh.faces {
+                    let fv = &f.verts;
+                    let n = fv.len();
+                    if n < 3 || fv.iter().any(|&vi| vi >= verts) {
+                        continue;
                     }
-                } else {
-                    dedup_buf.clear();
-                    for k in 0..n {
-                        if fv[k] != fv[(k + 1) % n] {
-                            dedup_buf.push(fv[k]);
-                        }
-                    }
-                    let dn = dedup_buf.len();
-                    if dn >= 3 {
-                        for k in 0..dn {
-                            let prev = dedup_buf[if k == 0 { dn - 1 } else { k - 1 }] as u32;
-                            let v = dedup_buf[k];
-                            let next = dedup_buf[if k + 1 == dn { 0 } else { k + 1 }] as u32;
+                    let has_consec_dup = (0..n).any(|k| fv[k] == fv[(k + 1) % n]);
+                    if !has_consec_dup {
+                        for k in 0..n {
+                            let prev = fv[if k == 0 { n - 1 } else { k - 1 }] as u32;
+                            let v = fv[k];
+                            let next = fv[if k + 1 == n { 0 } else { k + 1 }] as u32;
                             let pos = cursor[v] as usize;
                             cursor[v] += 1;
                             corners[pos] = (prev, next);
                         }
-                    }
-                }
-            }
-
-            let mut non_manifold_verts = 0usize;
-            // One-based positions distinguish this fan from earlier fans without clearing slots.
-            let mut first_corner = vec![0u32; verts];
-            let mut v_parent: Vec<u32> = Vec::with_capacity(32);
-            let mut end = 0;
-            for next in cursor {
-                let start = end;
-                end = next as usize;
-                let deg = end - start;
-                if deg <= 1 {
-                    continue;
-                }
-                let slice = &corners[start..end];
-                if deg == 2 {
-                    let (a0, b0) = slice[0];
-                    let (a1, b1) = slice[1];
-                    if a0 != a1 && a0 != b1 && b0 != a1 && b0 != b1 {
-                        non_manifold_verts += 1;
-                    }
-                    continue;
-                }
-                v_parent.clear();
-                v_parent.extend(0..deg as u32);
-                for (ci, &(a, b)) in slice.iter().enumerate() {
-                    let ci32 = ci as u32;
-                    for nbr in [a, b] {
-                        let first = &mut first_corner[nbr as usize];
-                        if *first <= start as u32 {
-                            *first = start as u32 + ci32 + 1;
-                        } else {
-                            dsu_union(&mut v_parent, *first - start as u32 - 1, ci32);
+                    } else {
+                        dedup_buf.clear();
+                        for k in 0..n {
+                            if fv[k] != fv[(k + 1) % n] {
+                                dedup_buf.push(fv[k]);
+                            }
+                        }
+                        let dn = dedup_buf.len();
+                        if dn >= 3 {
+                            for k in 0..dn {
+                                let prev = dedup_buf[if k == 0 { dn - 1 } else { k - 1 }] as u32;
+                                let v = dedup_buf[k];
+                                let next = dedup_buf[if k + 1 == dn { 0 } else { k + 1 }] as u32;
+                                let pos = cursor[v] as usize;
+                                cursor[v] += 1;
+                                corners[pos] = (prev, next);
+                            }
                         }
                     }
                 }
-                let r0 = dsu_find(&mut v_parent, 0);
-                if (1..deg).any(|ci| dsu_find(&mut v_parent, ci as u32) != r0) {
-                    non_manifold_verts += 1;
-                }
-            }
 
-            let components = dsu_root_count(&parent);
-            (edges, boundary_edges, non_manifold_edges, non_manifold_verts, components)
-        };
+                let mut non_manifold_verts = 0usize;
+                // One-based positions distinguish this fan from earlier fans without clearing slots.
+                let mut first_corner = vec![0u32; verts];
+                let mut v_parent: Vec<u32> = Vec::with_capacity(32);
+                let mut end = 0;
+                for next in cursor {
+                    let start = end;
+                    end = next as usize;
+                    let deg = end - start;
+                    if deg <= 1 {
+                        continue;
+                    }
+                    let slice = &corners[start..end];
+                    if deg == 2 {
+                        let (a0, b0) = slice[0];
+                        let (a1, b1) = slice[1];
+                        if a0 != a1 && a0 != b1 && b0 != a1 && b0 != b1 {
+                            non_manifold_verts += 1;
+                        }
+                        continue;
+                    }
+                    v_parent.clear();
+                    v_parent.extend(0..deg as u32);
+                    for (ci, &(a, b)) in slice.iter().enumerate() {
+                        let ci32 = ci as u32;
+                        for nbr in [a, b] {
+                            let first = &mut first_corner[nbr as usize];
+                            if *first <= start as u32 {
+                                *first = start as u32 + ci32 + 1;
+                            } else {
+                                dsu_union(&mut v_parent, *first - start as u32 - 1, ci32);
+                            }
+                        }
+                    }
+                    let r0 = dsu_find(&mut v_parent, 0);
+                    if (1..deg).any(|ci| dsu_find(&mut v_parent, ci as u32) != r0) {
+                        non_manifold_verts += 1;
+                    }
+                }
+
+                let components = dsu_root_count(&parent);
+                (
+                    edges,
+                    boundary_edges,
+                    non_manifold_edges,
+                    non_manifold_verts,
+                    components,
+                )
+            };
 
         let euler = (verts as i64) - (edges as i64) + (faces as i64);
         let signed_volume = vol6 / 6.0;
@@ -1093,7 +1110,11 @@ impl MeshInvariants {
         let (bmin, bmax, sz) = if bb.is_valid() {
             (bb.min.to_array(), bb.max.to_array(), bb.size().to_array())
         } else {
-            (Vec3::ZERO.to_array(), Vec3::ZERO.to_array(), Vec3::ZERO.to_array())
+            (
+                Vec3::ZERO.to_array(),
+                Vec3::ZERO.to_array(),
+                Vec3::ZERO.to_array(),
+            )
         };
 
         Some(Self {
@@ -1125,10 +1146,7 @@ impl MeshInvariants {
     /// Produces the exact same `(size, volume, genus, watertight_and_nm0)` as [`Self::compute`]
     /// while extracting `face_normals`, `feature_edges`, and `smooth_edges` in ascending `(u, v)`
     /// order using one edge-grouping pass instead of two, and skipping tag histograms.
-    pub(crate) fn compute_for_blueprint(
-        mesh: &PolyMesh,
-        cos_thresh: f64,
-    ) -> BlueprintMeshData {
+    pub(crate) fn compute_for_blueprint(mesh: &PolyMesh, cos_thresh: f64) -> BlueprintMeshData {
         let verts = mesh.verts.len();
         let faces = mesh.faces.len();
         let mut nan_verts = 0usize;
@@ -1474,7 +1492,6 @@ pub(crate) struct BlueprintMeshData {
 }
 
 impl MeshInvariants {
-
     /// `volume / surface_area^1.5`, a number with no unit: 0.068 for a cube, 0.094 for a sphere and
     /// about `thickness / (2.8 * width)` for a sheet. It does not change when the part is scaled, until a
     /// face area stops fitting in an f64 at sizes around 1e77.
@@ -1751,7 +1768,9 @@ pub struct LintReport {
 impl LintReport {
     /// True if any finding has `Warn` severity (excludes advisory `Info` notices).
     pub fn has_warnings(&self) -> bool {
-        self.findings.iter().any(|f| f.severity == LintSeverity::Warn)
+        self.findings
+            .iter()
+            .any(|f| f.severity == LintSeverity::Warn)
     }
 
     /// Compact critique string for `--critique` / `eval` output: returns `None` (0 tokens!) when clean.
@@ -1793,7 +1812,13 @@ impl LintReport {
                 .iter()
                 .map(|c| {
                     if c.min_distance > 0.0 {
-                        format!("{}<->{}={}({:.4})", c.a, c.b, c.kind.as_str(), c.min_distance)
+                        format!(
+                            "{}<->{}={}({:.4})",
+                            c.a,
+                            c.b,
+                            c.kind.as_str(),
+                            c.min_distance
+                        )
                     } else {
                         format!("{}<->{}={}", c.a, c.b, c.kind.as_str())
                     }
@@ -2078,18 +2103,28 @@ mod tests {
             let got = MeshInvariants::check_manifold_closure(m);
             assert_eq!(
                 got,
-                (full.watertight, full.boundary_edges, full.non_manifold_edges),
+                (
+                    full.watertight,
+                    full.boundary_edges,
+                    full.non_manifold_edges
+                ),
                 "check_manifold_closure mismatch on case {idx}"
             );
         }
 
         // Intra-face self-pair `(0, 1)` appearing twice in the same face must report non-manifold.
         let mut self_pair = make_box(2.0, 1.0, 0.5, 3);
-        self_pair.faces.push(Face::new(smallvec::smallvec![0, 1, 2, 1, 0, 3], 0, 3));
+        self_pair
+            .faces
+            .push(Face::new(smallvec::smallvec![0, 1, 2, 1, 0, 3], 0, 3));
         let full_sp = MeshInvariants::compute(&self_pair);
         assert_eq!(
             MeshInvariants::check_manifold_closure(&self_pair),
-            (full_sp.watertight, full_sp.boundary_edges, full_sp.non_manifold_edges)
+            (
+                full_sp.watertight,
+                full_sp.boundary_edges,
+                full_sp.non_manifold_edges
+            )
         );
         assert!(!full_sp.watertight && full_sp.non_manifold_edges > 0);
     }
@@ -2143,10 +2178,15 @@ mod tests {
 
         let cyl = crate::primitives::make_cylinder(3.0, 8.0, 24, 1);
         let inv_cyl = MeshInvariants::compute(&cyl);
-        assert_eq!(inv_cyl.summary_line("peg_0"), ref_summary(&inv_cyl, "peg_0"));
+        assert_eq!(
+            inv_cyl.summary_line("peg_0"),
+            ref_summary(&inv_cyl, "peg_0")
+        );
 
         // Exercise bad flags, negative genus, edge volumes (0, -0.0, tiny < 1e-3, < 1e-2, half-tie, large), and >8 tags.
-        let vols = [0.0, -0.0, 1.23e-5, 0.00456, 0.01, 1.5705, 1.571, 999999.999, 2.5e7];
+        let vols = [
+            0.0, -0.0, 1.23e-5, 0.00456, 0.01, 1.5705, 1.571, 999999.999, 2.5e7,
+        ];
         for (idx, &vol) in vols.iter().enumerate() {
             let mut inv = inv_cyl.clone();
             inv.watertight = idx % 2 == 0;

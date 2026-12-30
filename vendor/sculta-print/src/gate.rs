@@ -5,9 +5,7 @@
 //! multiple requirements can never be satisfied by the same hole.
 
 use crate::bvh::TriBvh;
-use crate::calibration::{
-    resolve_bore_fit, BoreOrientation, FitCalibrationProfile, FitResolution,
-};
+use crate::calibration::{resolve_bore_fit, BoreOrientation, FitCalibrationProfile, FitResolution};
 use sculta_core::features::extract_features;
 use sculta_core::math::Vec3;
 use sculta_core::PolyMesh;
@@ -356,13 +354,7 @@ fn probe_detected_bore(
 
     // 1. Axial through-vs-blind probe: cast rays from `center` and 4 small jitter offsets along +ax and -ax.
     let jitter = (est_radius * 0.15).min(0.25);
-    let offsets = [
-        Vec3::ZERO,
-        u * jitter,
-        -u * jitter,
-        v * jitter,
-        -v * jitter,
-    ];
+    let offsets = [Vec3::ZERO, u * jitter, -u * jitter, v * jitter, -v * jitter];
     let mut pos_hits = Vec::new();
     let mut neg_hits = Vec::new();
     for off in offsets {

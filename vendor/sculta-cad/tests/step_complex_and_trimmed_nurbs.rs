@@ -6,8 +6,12 @@ use sculta_lang::{eval_script, Dialect};
 /// Helper: export a 10x10x10 mm box to STEP and locate the top (+Z) face & its PLANE surface ID.
 fn box_10mm_step_and_top_plane() -> (String, usize) {
     let mut scene = Scene::new();
-    eval_script(&mut scene, Dialect::Pipe, "units(\"mm\")\nb = box(10,10,10)")
-        .expect("eval 10mm box");
+    eval_script(
+        &mut scene,
+        Dialect::Pipe,
+        "units(\"mm\")\nb = box(10,10,10)",
+    )
+    .expect("eval 10mm box");
     let step = String::from_utf8(scene.export_scene_bytes("step").expect("export box STEP"))
         .expect("utf8 STEP");
     // Find the PLANE whose AXIS2_PLACEMENT_3D origin has z=+5 and normal (0,0,1).
@@ -99,7 +103,12 @@ fn issue_768_complex_rational_bspline_surface_imports_watertight() {
         "COMPLEX B-spline box must be watertight, defect: {:?}",
         imported.defect_summary()
     );
-    let name = imported.scene.part_names().into_iter().next().expect("part name");
+    let name = imported
+        .scene
+        .part_names()
+        .into_iter()
+        .next()
+        .expect("part name");
     let mesh = imported.scene.get_part(&name).expect("part mesh");
     let inv = MeshInvariants::compute(mesh);
     assert!(inv.is_valid_solid(), "invalid solid: {inv:?}");
@@ -141,7 +150,12 @@ fn issue_769_trimmed_quadratic_bspline_patch_welds_watertight_with_exact_volume(
         "trimmed B-spline dished box must be watertight (0 boundary edges), defect: {:?}",
         imported.defect_summary()
     );
-    let name = imported.scene.part_names().into_iter().next().expect("part name");
+    let name = imported
+        .scene
+        .part_names()
+        .into_iter()
+        .next()
+        .expect("part name");
     let mesh = imported.scene.get_part(&name).expect("part mesh");
     let inv = MeshInvariants::compute(mesh);
     assert!(inv.is_valid_solid(), "not valid solid: {inv:?}");
@@ -259,7 +273,9 @@ feet = box(5, 3, 8) | array(2, (14, 0, 0)) | move(-60, 9, 0) | group("rig/hardwa
 "#;
     let mut scene = Scene::new();
     eval_script(&mut scene, Dialect::Pipe, src).expect("eval grouped scene");
-    let step_bytes = scene.export_scene_bytes("step").expect("export grouped STEP");
+    let step_bytes = scene
+        .export_scene_bytes("step")
+        .expect("export grouped STEP");
     let summary = inspect_step_bytes(&step_bytes).expect("inspect grouped STEP");
 
     let has_edge = |parent: &str, child: &str| {
@@ -268,19 +284,57 @@ feet = box(5, 3, 8) | array(2, (14, 0, 0)) | move(-60, 9, 0) | group("rig/hardwa
             .iter()
             .any(|n| n.parent == parent && n.child == child)
     };
-    assert!(has_edge("sculta_scene", "rig"), "missing sculta_scene -> rig: {:?}", summary.assembly);
-    assert!(has_edge("rig", "frame"), "missing rig -> frame: {:?}", summary.assembly);
-    assert!(has_edge("frame", "base"), "missing frame -> base: {:?}", summary.assembly);
-    assert!(has_edge("frame", "cap"), "missing frame -> cap: {:?}", summary.assembly);
-    assert!(has_edge("rig", "hardware"), "missing rig -> hardware: {:?}", summary.assembly);
-    assert!(has_edge("hardware", "dowel_0"), "missing hardware -> dowel_0: {:?}", summary.assembly);
-    assert!(has_edge("hardware", "dowel_1"), "missing hardware -> dowel_1: {:?}", summary.assembly);
-    assert!(has_edge("hardware", "feet"), "missing hardware -> feet: {:?}", summary.assembly);
+    assert!(
+        has_edge("sculta_scene", "rig"),
+        "missing sculta_scene -> rig: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("rig", "frame"),
+        "missing rig -> frame: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("frame", "base"),
+        "missing frame -> base: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("frame", "cap"),
+        "missing frame -> cap: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("rig", "hardware"),
+        "missing rig -> hardware: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("hardware", "dowel_0"),
+        "missing hardware -> dowel_0: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("hardware", "dowel_1"),
+        "missing hardware -> dowel_1: {:?}",
+        summary.assembly
+    );
+    assert!(
+        has_edge("hardware", "feet"),
+        "missing hardware -> feet: {:?}",
+        summary.assembly
+    );
 
     // Multi-shell `feet` part must emit distinct `feet_0` and `feet_1` solid names.
     let solid_names: Vec<&str> = summary.solids.iter().map(|s| s.name.as_str()).collect();
-    assert!(solid_names.contains(&"feet_0"), "expected feet_0 in {solid_names:?}");
-    assert!(solid_names.contains(&"feet_1"), "expected feet_1 in {solid_names:?}");
+    assert!(
+        solid_names.contains(&"feet_0"),
+        "expected feet_0 in {solid_names:?}"
+    );
+    assert!(
+        solid_names.contains(&"feet_1"),
+        "expected feet_1 in {solid_names:?}"
+    );
 
     let imported = import_step_bytes(&step_bytes).expect("reimport grouped STEP");
     assert!(

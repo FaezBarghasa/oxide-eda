@@ -107,11 +107,7 @@ END-ISO-10303-21;
         .iter()
         .map(|v| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()])
         .collect();
-    let base_faces: Vec<Vec<usize>> = base_mesh
-        .faces
-        .iter()
-        .map(|f| f.verts.to_vec())
-        .collect();
+    let base_faces: Vec<Vec<usize>> = base_mesh.faces.iter().map(|f| f.verts.to_vec()).collect();
 
     for run in 1..10 {
         let rep = import_step_bytes(step.as_bytes()).expect("repeat import");
@@ -123,7 +119,10 @@ END-ISO-10303-21;
             .collect();
         let faces: Vec<Vec<usize>> = mesh.faces.iter().map(|f| f.verts.to_vec()).collect();
         assert_eq!(verts, base_verts, "vertices differed on run {run}");
-        assert_eq!(faces, base_faces, "face triangulation differed on run {run}");
+        assert_eq!(
+            faces, base_faces,
+            "face triangulation differed on run {run}"
+        );
     }
 }
 
@@ -310,7 +309,12 @@ END-ISO-10303-21;
 
 #[test]
 fn issue_874_off_center_through_hole_imports_watertight() {
-    for (hx, hy, r) in [(0.0, 0.0, 3.0), (5.0, 4.0, 3.0), (-8.0, -6.0, 3.0), (12.0, -9.0, 2.5)] {
+    for (hx, hy, r) in [
+        (0.0, 0.0, 3.0),
+        (5.0, 4.0, 3.0),
+        (-8.0, -6.0, 3.0),
+        (12.0, -9.0, 2.5),
+    ] {
         let step = occt_plate_with_offset_through_hole_step(hx, hy, r);
         let imported = import_step_bytes(step.as_bytes()).expect("import plate");
         assert!(
@@ -442,7 +446,11 @@ END-ISO-10303-21;
     let inv = MeshInvariants::compute(mesh);
     assert!(inv.is_valid_solid(), "invalid solid: {inv:?}");
     let sz = mesh.aabb().size();
-    assert!((sz.x - 10.0).abs() < 1e-3, "expected size_x=10, got {}", sz.x);
+    assert!(
+        (sz.x - 10.0).abs() < 1e-3,
+        "expected size_x=10, got {}",
+        sz.x
+    );
     assert!((sz.y - 4.0).abs() < 1e-2, "expected size_y=4, got {}", sz.y);
     assert!((sz.z - 3.0).abs() < 1e-3, "expected size_z=3, got {}", sz.z);
     let vol = mesh.signed_volume();
@@ -667,7 +675,9 @@ bracket = box(40, 24, t, z0=0) | add(_flange)
 "#,
     )
     .expect("eval bent flange");
-    let step_flange = s_flange.export_scene_bytes("step").expect("export flange STEP");
+    let step_flange = s_flange
+        .export_scene_bytes("step")
+        .expect("export flange STEP");
     let imp_flange = import_step_bytes(&step_flange).expect("import flange STEP");
     assert!(
         imp_flange.is_watertight(),
@@ -676,7 +686,11 @@ bracket = box(40, 24, t, z0=0) | add(_flange)
         imp_flange.open_parts,
     );
     let v_orig = s_flange.get_part("bracket").unwrap().signed_volume();
-    let v_imp = imp_flange.scene.get_part("bracket").unwrap().signed_volume();
+    let v_imp = imp_flange
+        .scene
+        .get_part("bracket")
+        .unwrap()
+        .signed_volume();
     assert!(
         (v_imp - v_orig).abs() < 1.0,
         "bent flange volume mismatch: orig={v_orig:.2}, imp={v_imp:.2}"
@@ -690,7 +704,9 @@ bracket = box(40, 24, t, z0=0) | add(_flange)
         "units(\"mm\")\nhub = cyl(2.5, 14) | add(cyl(2.5, 14, axis=x)) | add(cyl(2.5, 14, axis=y))",
     )
     .expect("eval 3 crossing cylinders");
-    let step_cross = s_cross.export_scene_bytes("step").expect("export 3-cyl STEP");
+    let step_cross = s_cross
+        .export_scene_bytes("step")
+        .expect("export 3-cyl STEP");
     let text_cross = std::str::from_utf8(&step_cross).expect("utf8");
     assert!(text_cross.contains("MANIFOLD_SOLID_BREP"));
     assert!(!text_cross.contains("NaN"));
@@ -705,8 +721,12 @@ fn test_issue_911_step_dedup_and_budgets() {
 
     // 1. 50,000 repeated references to one triangular ADVANCED_FACE in CLOSED_SHELL must
     //    produce 1 triangle (not 50,000) and finish in milliseconds.
-    let repeated_faces = std::iter::repeat_n("#20", 50_000).collect::<Vec<_>>().join(",");
-    let repeated_bounds = std::iter::repeat_n("#19", 256).collect::<Vec<_>>().join(",");
+    let repeated_faces = std::iter::repeat_n("#20", 50_000)
+        .collect::<Vec<_>>()
+        .join(",");
+    let repeated_bounds = std::iter::repeat_n("#19", 256)
+        .collect::<Vec<_>>()
+        .join(",");
     let repeated_edges = "#16,#17,#18,#16,#17,#18";
     let step = format!(
         r#"ISO-10303-21;

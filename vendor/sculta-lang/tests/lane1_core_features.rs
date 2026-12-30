@@ -8,11 +8,10 @@ fn minimal_png_1x1() -> Vec<u8> {
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, // PNG sig
         0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', // IHDR
         0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, // 1x1
-        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
-        0x00, 0x00, 0x00, 0x0A, b'I', b'D', b'A', b'T', // IDAT
-        0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01,
-        0x0D, 0x0A, 0x2D, 0xB4,
-        0x00, 0x00, 0x00, 0x00, b'I', b'E', b'N', b'D', // IEND
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, b'I', b'D',
+        b'A', b'T', // IDAT
+        0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+        0x00, 0x00, 0x00, b'I', b'E', b'N', b'D', // IEND
         0xAE, 0x42, 0x60, 0x82,
     ]
 }
@@ -40,7 +39,7 @@ fn synthetic_minimal_ttf() -> Vec<u8> {
         push_i16(&mut g, y1);
         push_u16(&mut g, 3); // endPtsOfContours[0] = 3 (4 points)
         push_u16(&mut g, 0); // instructionLength
-        // Flags: all 4 points on-curve (0x01), 16-bit deltas (no short/same flags)
+                             // Flags: all 4 points on-curve (0x01), 16-bit deltas (no short/same flags)
         g.extend_from_slice(&[0x01, 0x01, 0x01, 0x01]);
         // Points: (x0,y0) -> (x0,y1) -> (x1,y1) -> (x1,y0)
         // x deltas: x0, 0, x1-x0, 0
@@ -107,12 +106,12 @@ fn synthetic_minimal_ttf() -> Vec<u8> {
     push_u16(&mut fmt4, 4); // searchRange
     push_u16(&mut fmt4, 1); // entrySelector
     push_u16(&mut fmt4, 2); // rangeShift
-    // endCode: 0x0048, 0x0069, 0xFFFF
+                            // endCode: 0x0048, 0x0069, 0xFFFF
     for v in [0x0048u16, 0x0069, 0xFFFF] {
         push_u16(&mut fmt4, v);
     }
     push_u16(&mut fmt4, 0); // reservedPad
-    // startCode
+                            // startCode
     for v in [0x0048u16, 0x0069, 0xFFFF] {
         push_u16(&mut fmt4, v);
     }
@@ -242,7 +241,11 @@ fn issue_466_internal_bevel_and_worm_gears() {
         let inv = scene.get_invariants(name).expect("missing gear part");
         assert!(inv.watertight, "{name} not watertight: {inv:?}");
         assert_eq!(inv.non_manifold_edges, 0, "{name} non-manifold");
-        assert!(inv.volume > 10.0, "{name} unexpectedly tiny volume {}", inv.volume);
+        assert!(
+            inv.volume > 10.0,
+            "{name} unexpectedly tiny volume {}",
+            inv.volume
+        );
     }
     // Internal ring gear must have a central hole (genus >= 1)
     assert!(scene.get_invariants("ring").unwrap().genus >= 1);
@@ -289,7 +292,8 @@ fn issue_471_mat_texture_and_emissive_glb_roundtrip() {
     assert!(panel.materials[0].emissive_tex.is_some());
 
     let glb = sculta_core::export::export_mesh_bytes(panel, "glb").expect("glb export failed");
-    let reimported = sculta_core::import::import_mesh_bytes(&glb, "glb").expect("glb import failed");
+    let reimported =
+        sculta_core::import::import_mesh_bytes(&glb, "glb").expect("glb import failed");
     assert!(
         reimported
             .materials
@@ -321,7 +325,11 @@ fn issue_386_truetype_text3d_and_cff_rejection() {
     let warns = scene.take_warnings();
     assert!(warns.is_empty(), "unexpected warnings: {warns:?}");
 
-    let err = eval_pipe(&mut scene, r#"bad = text3d("Hi", 2.0, 0.4, font="bad.otf")"#).unwrap_err();
+    let err = eval_pipe(
+        &mut scene,
+        r#"bad = text3d("Hi", 2.0, 0.4, font="bad.otf")"#,
+    )
+    .unwrap_err();
     assert!(
         err.contains("CFF") || err.contains("TrueType"),
         "expected CFF/TrueType error, got: {err}"
@@ -345,7 +353,10 @@ fn issue_779_offset_and_conform_surface_detail() {
     let base_vol = scene.get_invariants("base").unwrap().volume;
     let s_inv = scene.get_invariants("swollen").unwrap();
     assert!(s_inv.watertight, "offset mesh not watertight: {s_inv:?}");
-    assert!(s_inv.volume > base_vol * 1.4, "expected offset to enlarge volume");
+    assert!(
+        s_inv.volume > base_vol * 1.4,
+        "expected offset to enlarge volume"
+    );
 
     let badge = scene.get_part("badge").unwrap();
     let b_inv = scene.get_invariants("badge").unwrap();
@@ -353,7 +364,11 @@ fn issue_779_offset_and_conform_surface_detail() {
     assert_eq!(b_inv.non_manifold_edges, 0);
     assert!(b_inv.volume > 0.05);
     // Badge should lie near the top of the r=3 sphere (z > 2.5)
-    assert!(badge.aabb().max.z > 2.8, "badge did not conform to dome top: {:?}", badge.aabb());
+    assert!(
+        badge.aabb().max.z > 2.8,
+        "badge did not conform to dome top: {:?}",
+        badge.aabb()
+    );
 }
 
 #[test]
@@ -369,17 +384,19 @@ fn issue_338_vector_pdf_blueprint_export() {
     .expect("flange failed");
 
     let flange = scene.get_part("flange").unwrap();
-    let pdf = sculta_core::export::export_mesh_bytes_with_unit(
-        flange,
-        "pdf",
-        Unit::Millimeter,
-    )
-    .expect("PDF blueprint export failed");
+    let pdf = sculta_core::export::export_mesh_bytes_with_unit(flange, "pdf", Unit::Millimeter)
+        .expect("PDF blueprint export failed");
     let text = String::from_utf8_lossy(&pdf);
     assert!(text.starts_with("%PDF-1.4"), "missing PDF header");
     assert!(text.contains("%%EOF"), "missing PDF EOF");
-    assert!(text.contains(" m ") && text.contains(" l S\n"), "missing vector paths in PDF");
-    assert!(text.contains(" Tj ET\n"), "missing dimension/title text in PDF");
+    assert!(
+        text.contains(" m ") && text.contains(" l S\n"),
+        "missing vector paths in PDF"
+    );
+    assert!(
+        text.contains(" Tj ET\n"),
+        "missing dimension/title text in PDF"
+    );
 }
 
 #[test]

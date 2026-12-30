@@ -60,7 +60,10 @@ a_drop = capsule(0.6, 1.4, segs=28, at=(-1.4, 0.3, 1)) | smooth(50)
     for (fi, corners) in tri_cn.iter().enumerate().take(tri_ramp_end) {
         let fn0 = tri.face_normal(fi);
         for &n in corners {
-            assert!((n - fn0).len() < 1e-9, "triangulated flat ramp face {fi} bent");
+            assert!(
+                (n - fn0).len() < 1e-9,
+                "triangulated flat ramp face {fi} bent"
+            );
         }
     }
     assert!(
@@ -176,7 +179,10 @@ fn pchip_scales_is_monotone_and_rejects_invalid_inputs() {
         "p = tube([(0,0,0),(0,0,2)], r=0.2, cap=\"pointy\")",
     )
     .unwrap_err();
-    assert!(err.contains("unknown cap style"), "unexpected cap err: {err}");
+    assert!(
+        err.contains("unknown cap style"),
+        "unexpected cap err: {err}"
+    );
 
     // #770: a tendril that swells and then thins out over five scales along seven path points, and the
     // same with a twist. Also mutual exclusion between scales= and scale_end=.

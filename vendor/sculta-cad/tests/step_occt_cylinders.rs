@@ -283,10 +283,13 @@ fn occt_plate_with_through_hole_imports_watertight() {
         (vol - 6728.76).abs() < 15.0,
         "expected volume near 6728.76 mm^3, got {vol}"
     );
-    let has_cyl_r5 = mesh.surfaces.iter().any(|s| {
-        matches!(s, AnalyticSurface::Cylinder { radius, .. } if (*radius - 5.0).abs() < 1e-9)
-    });
-    assert!(has_cyl_r5, "analytic cylinder surface R=5 must be preserved");
+    let has_cyl_r5 = mesh.surfaces.iter().any(
+        |s| matches!(s, AnalyticSurface::Cylinder { radius, .. } if (*radius - 5.0).abs() < 1e-9),
+    );
+    assert!(
+        has_cyl_r5,
+        "analytic cylinder surface R=5 must be preserved"
+    );
 }
 
 #[test]
@@ -312,7 +315,10 @@ fn occt_standalone_cylinder_with_seam_imports_watertight() {
         let has_cyl_r5 = mesh.surfaces.iter().any(|s| {
             matches!(s, AnalyticSurface::Cylinder { radius, .. } if (*radius - 5.0).abs() < 1e-9)
         });
-        assert!(has_cyl_r5, "analytic cylinder surface R=5 must be preserved");
+        assert!(
+            has_cyl_r5,
+            "analytic cylinder surface R=5 must be preserved"
+        );
     }
 }
 
@@ -378,8 +384,5 @@ END-ISO-10303-21;
     assert!(MeshInvariants::compute(mesh).is_valid_solid());
     // True volume: (1/3) * pi * 5^2 * 10 = 261.80 mm^3 (24-gon ~ 258.82).
     let vol = mesh.signed_volume();
-    assert!(
-        (vol - 258.82).abs() < 10.0,
-        "unexpected cone volume {vol}"
-    );
+    assert!((vol - 258.82).abs() < 10.0, "unexpected cone volume {vol}");
 }

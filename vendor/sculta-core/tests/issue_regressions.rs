@@ -1,13 +1,16 @@
 //! Kernel invariant tests for multi-shell overlap checks, extreme-ratio CSG,
 //! self-intersection guards, exact inset geometry, text3d glyph validation, and revolve bounds.
-use sculta_core::boolean::{check_overlapping_components, has_overlapping_components, OverlapCheck};
+use sculta_core::boolean::{
+    check_overlapping_components, has_overlapping_components, OverlapCheck,
+};
 use sculta_core::{math::Vec3, MeshInvariants, PolyMesh, Scene};
 use std::time::Instant;
 
 /// Add the tetrahedron with the base `a`, `b`, `c` to `m`, faces outward whatever the winding given.
 fn add_tet(m: &mut PolyMesh, a: Vec3, b: Vec3, c: Vec3, tip: Vec3) {
     let [a, b, c, tip] = [a, b, c, tip].map(|corner| m.add_vert(corner));
-    let height = (m.verts[tip] - m.verts[a]).dot((m.verts[b] - m.verts[a]).cross(m.verts[c] - m.verts[a]));
+    let height =
+        (m.verts[tip] - m.verts[a]).dot((m.verts[b] - m.verts[a]).cross(m.verts[c] - m.verts[a]));
     // Seen from the tip the base has to run counter-clockwise.
     let base = if height > 0.0 { [a, b, c] } else { [a, c, b] };
     for i in 0..3 {
@@ -39,7 +42,9 @@ fn sliver_mesh(n: usize) -> PolyMesh {
 
 /// N tetrahedra 0.5 to 0.6 in size, one in each cell of a unit grid, at jittered positions.
 fn loose_shell_mesh(n: usize) -> PolyMesh {
-    let side = (1..).find(|s: &usize| s.pow(3) >= n).expect("some cube holds n cells");
+    let side = (1..)
+        .find(|s: &usize| s.pow(3) >= n)
+        .expect("some cube holds n cells");
     let mut state = 0x2545_F491_4F6C_DD1Du64;
     let mut rnd = || {
         state ^= state << 13;
@@ -56,7 +61,13 @@ fn loose_shell_mesh(n: usize) -> PolyMesh {
             l as f64 + rnd() * 0.2,
         );
         let size = 0.5 + 0.1 * rnd();
-        add_tet(&mut m, o, o + Vec3::X * size, o + Vec3::Y * size, o + Vec3::Z * size);
+        add_tet(
+            &mut m,
+            o,
+            o + Vec3::X * size,
+            o + Vec3::Y * size,
+            o + Vec3::Z * size,
+        );
     }
     m
 }
@@ -234,26 +245,41 @@ fn a_unit_drill_goes_through_a_block_of_any_size() {
         let at = Vec3::new(0.25 * size, -0.125 * size, 0.0);
         let mut shop = Scene::new();
         shop.strict_manifold = true;
-        shop.add_box("block", size, size, size, Vec3::ZERO).expect("block");
-        shop.add_cyl("drill", 1.0, 1.5 * size, 12, at, 'z').expect("drill");
+        shop.add_box("block", size, size, size, Vec3::ZERO)
+            .expect("block");
+        shop.add_cyl("drill", 1.0, 1.5 * size, 12, at, 'z')
+            .expect("drill");
         let drilled = shop.boolean_parts("block", "drill", BoolOp::Difference, false);
         let drilled = drilled.unwrap_or_else(|e| panic!("size {size:e}: {e}"));
-        assert_eq!((drilled.genus, drilled.degenerate_faces), (1, 0), "size {size:e}");
+        assert_eq!(
+            (drilled.genus, drilled.degenerate_faces),
+            (1, 0),
+            "size {size:e}"
+        );
 
         // The rims of the hole are the drill's own two outlines, one on each side of the block.
         let block = shop.get_part("block").expect("block");
         let mut rims = [0, 0];
         for v in &block.verts {
             if (v.x - at.x).hypot(v.y - at.y) < 2.0 {
-                assert!(((v.x - at.x).hypot(v.y - at.y) - 1.0).abs() < 1e-3, "size {size:e}: {v:?}");
-                assert!((v.z.abs() - 0.5 * size).abs() < 1e-12 * size, "size {size:e}: {v:?}");
+                assert!(
+                    ((v.x - at.x).hypot(v.y - at.y) - 1.0).abs() < 1e-3,
+                    "size {size:e}: {v:?}"
+                );
+                assert!(
+                    (v.z.abs() - 0.5 * size).abs() < 1e-12 * size,
+                    "size {size:e}: {v:?}"
+                );
                 rims[usize::from(v.z > 0.0)] += 1;
             }
         }
         assert_eq!(rims, [12, 12], "size {size:e}");
         let (whole, chips) = (size.powi(3), DRILL_AREA * size);
         let error = whole - chips - drilled.volume;
-        assert!(error.abs() <= 1e-3 * chips + 1e-12 * whole, "size {size:e}: {error:e} of {chips:e}");
+        assert!(
+            error.abs() <= 1e-3 * chips + 1e-12 * whole,
+            "size {size:e}: {error:e} of {chips:e}"
+        );
         size *= 10.0;
     }
 }
@@ -265,17 +291,31 @@ fn millimetre_plate_small_hole_is_clean() {
     let (area, thickness, radius, sides) = (420.0 * 260.0, 3.0, 0.4, 24);
     let mut scene = Scene::new();
     scene.strict_manifold = true;
-    scene.add_box("sheet", 420.0, 260.0, thickness, Vec3::ZERO).expect("sheet");
+    scene
+        .add_box("sheet", 420.0, 260.0, thickness, Vec3::ZERO)
+        .expect("sheet");
     let at = Vec3::new(-61.0, 37.0, 0.0);
-    scene.add_cyl("drill", radius, 8.0, sides, at, 'z').expect("drill");
+    scene
+        .add_cyl("drill", radius, 8.0, sides, at, 'z')
+        .expect("drill");
     let drilled = scene
         .boolean_parts("sheet", "drill", BoolOp::Difference, false)
         .expect("drill the sheet");
-    assert_eq!((drilled.genus, drilled.degenerate_faces), (1, 0), "one hole and no slivers");
+    assert_eq!(
+        (drilled.genus, drilled.degenerate_faces),
+        (1, 0),
+        "one hole and no slivers"
+    );
     let hole = 0.5 * sides as f64 * radius * radius * (std::f64::consts::TAU / sides as f64).sin();
     let expected = (area - hole) * thickness;
-    assert!((drilled.volume - expected).abs() < 1e-6, "volume {}, not {expected}", drilled.volume);
-    assert!(!has_self_intersections(scene.get_part("sheet").expect("sheet")));
+    assert!(
+        (drilled.volume - expected).abs() < 1e-6,
+        "volume {}, not {expected}",
+        drilled.volume
+    );
+    assert!(!has_self_intersections(
+        scene.get_part("sheet").expect("sheet")
+    ));
 }
 
 #[test]
@@ -316,7 +356,10 @@ fn strict_rejects_single_shell_self_intersection() {
         }
     }
     let shape = MeshInvariants::compute(&twisted);
-    assert_eq!((shape.components, shape.non_manifold_edges, shape.watertight), (1, 0, true));
+    assert_eq!(
+        (shape.components, shape.non_manifold_edges, shape.watertight),
+        (1, 0, true)
+    );
     // The check between shells has nothing to compare; the one within a shell finds it.
     assert!(has_self_intersections(&twisted));
     assert_eq!(check_overlapping_components(&twisted), OverlapCheck::Clear);
@@ -328,14 +371,20 @@ fn strict_rejects_single_shell_self_intersection() {
         (scene, stored)
     };
     let (_, refused) = store(true);
-    let reason = refused.expect_err("a strict scene takes no such part").to_string();
+    let reason = refused
+        .expect_err("a strict scene takes no such part")
+        .to_string();
     assert!(reason.contains("self-intersecting"), "{reason}");
 
     let (scene, kept) = store(false);
     kept.expect("a permissive scene takes it");
     let report = scene.observe(0.0, None);
     assert!(!report.ok, "a part that crosses itself was called good");
-    assert!(report.warnings.concat().contains("self-intersecting"), "{:?}", report.warnings);
+    assert!(
+        report.warnings.concat().contains("self-intersecting"),
+        "{:?}",
+        report.warnings
+    );
 }
 
 #[test]
@@ -369,33 +418,61 @@ fn a_negative_extrude_takes_material_away_from_any_side() {
             } else {
                 min[axis] += depth;
             }
-            for (got, want) in stored.bbox_min.iter().chain(&stored.bbox_max).zip(min.iter().chain(&max)) {
+            for (got, want) in stored
+                .bbox_min
+                .iter()
+                .chain(&stored.bbox_max)
+                .zip(min.iter().chain(&max))
+            {
                 assert!((got - want).abs() < 1e-9, "{side:?} by {depth}: {stored:?}");
             }
             let left = sides.iter().product::<f64>() * (1.0 - share);
-            assert!((stored.volume - left).abs() < 1e-9, "{side:?} by {depth}: volume {}", stored.volume);
+            assert!(
+                (stored.volume - left).abs() < 1e-9,
+                "{side:?} by {depth}: volume {}",
+                stored.volume
+            );
 
-            let direct = extrude_faces(&block, &side, -depth, None, 2).expect("the same without a scene");
-            assert!((direct.signed_volume() - left).abs() < 1e-9 && !has_self_intersections(&direct), "{side:?}");
+            let direct =
+                extrude_faces(&block, &side, -depth, None, 2).expect("the same without a scene");
+            assert!(
+                (direct.signed_volume() - left).abs() < 1e-9 && !has_self_intersections(&direct),
+                "{side:?}"
+            );
         }
         // Through the whole block, or beyond it.
         for depth in [thickness, 2.0 * thickness] {
             let refusals = [
-                scene_with_block().extrude("block", &side, -depth, None).map(drop).map_err(|e| e.to_string()),
+                scene_with_block()
+                    .extrude("block", &side, -depth, None)
+                    .map(drop)
+                    .map_err(|e| e.to_string()),
                 extrude_faces(&block, &side, -depth, None, 2).map(drop),
             ];
             for refusal in refusals {
                 let why = refusal.expect_err("nothing would be left");
-                assert!(why.contains("extrude") && why.contains(&format!("-{depth}")), "{side:?}: {why}");
+                assert!(
+                    why.contains("extrude") && why.contains(&format!("-{depth}")),
+                    "{side:?}: {why}"
+                );
             }
         }
     }
 
     // The floor of a recess, pushed further down, makes a pocket with straight walls.
     let mut scene = scene_with_block();
-    let recess = scene.inset("block", &FaceSelector::Top, 0.25, 0.0).expect("inset").volume;
-    let pocket = scene.extrude("block", &FaceSelector::Tag("inner".into()), -0.75, None).expect("pocket");
-    assert!((recess - pocket.volume - 2.5 * 1.5 * 0.75).abs() < 1e-9, "volume {}", pocket.volume);
+    let recess = scene
+        .inset("block", &FaceSelector::Top, 0.25, 0.0)
+        .expect("inset")
+        .volume;
+    let pocket = scene
+        .extrude("block", &FaceSelector::Tag("inner".into()), -0.75, None)
+        .expect("pocket");
+    assert!(
+        (recess - pocket.volume - 2.5 * 1.5 * 0.75).abs() < 1e-9,
+        "volume {}",
+        pocket.volume
+    );
     assert_eq!(pocket.bbox_max[2], 0.75, "the rim stays where it was");
 }
 
@@ -404,7 +481,9 @@ fn extrude_zero_distance_is_rejected() {
     use sculta_core::selector::FaceSelector;
     let mut scene = Scene::new();
     scene.strict_manifold = true;
-    scene.add_box("plinth", 3.0, 2.0, 0.5, Vec3::ZERO).expect("plinth");
+    scene
+        .add_box("plinth", 3.0, 2.0, 0.5, Vec3::ZERO)
+        .expect("plinth");
     let before = std::sync::Arc::clone(scene.get_part("plinth").expect("plinth"));
     for side in [FaceSelector::Right, FaceSelector::Top] {
         for nothing in [-0.0, 0.0] {
@@ -413,11 +492,18 @@ fn extrude_zero_distance_is_rejected() {
             for word in ["non-zero", "extrude"] {
                 assert!(refusal.contains(word), "{side:?} by {nothing:?}: {refusal}");
             }
-            assert!(scene.extrude("plinth", &side, nothing, None).is_err(), "{side:?} by {nothing:?}");
+            assert!(
+                scene.extrude("plinth", &side, nothing, None).is_err(),
+                "{side:?} by {nothing:?}"
+            );
         }
     }
     let after = scene.get_part("plinth").expect("the part is still there");
-    assert_eq!((after.faces.len(), &after.verts), (6, &before.verts), "refusals change nothing");
+    assert_eq!(
+        (after.faces.len(), &after.verts),
+        (6, &before.verts),
+        "refusals change nothing"
+    );
 }
 
 #[test]
@@ -759,7 +845,10 @@ fn a_segment_too_short_for_its_miter_is_a_named_error() {
         [
             ("tube:", make_tube(path, REACH, 12, false, 1)),
             ("sweep:", make_sweep(&SQUARE_R02, path, false, 1)),
-            ("sweep:", make_sweep_advanced(&SQUARE_R02, path, 1.0, 0.0, false, 1)),
+            (
+                "sweep:",
+                make_sweep_advanced(&SQUARE_R02, path, 1.0, 0.0, false, 1),
+            ),
         ]
     };
     let turn_at = xyz(1.0, 2.0, 0.0);
@@ -769,7 +858,11 @@ fn a_segment_too_short_for_its_miter_is_a_named_error() {
     };
     // After the corner comes either the free end, or a second turn to the same side. Such a segment
     // has a miter at each end and needs twice the length.
-    for (turn, counts) in [(60.0, &[1.0, 2.0][..]), (90.0, &[1.0, 2.0]), (120.0, &[1.0])] {
+    for (turn, counts) in [
+        (60.0, &[1.0, 2.0][..]),
+        (90.0, &[1.0, 2.0]),
+        (120.0, &[1.0]),
+    ] {
         for &miters in counts {
             let needed = miters * REACH * f64::to_radians(turn / 2.0).tan();
             let path = |length: f64| {
@@ -781,13 +874,22 @@ fn a_segment_too_short_for_its_miter_is_a_named_error() {
                 path
             };
             for (name, built) in build(&path(1.05 * needed)) {
-                let solid = built.unwrap_or_else(|e| panic!("{turn} degrees, room for {miters} miters: {e}"));
-                assert!(MeshInvariants::compute(&solid).is_valid_solid(), "{name} {turn} degrees");
+                let solid = built
+                    .unwrap_or_else(|e| panic!("{turn} degrees, room for {miters} miters: {e}"));
+                assert!(
+                    MeshInvariants::compute(&solid).is_valid_solid(),
+                    "{name} {turn} degrees"
+                );
             }
             for (name, built) in build(&path(0.95 * needed)) {
-                let why = built.map(drop).expect_err("a segment without room for its miters");
+                let why = built
+                    .map(drop)
+                    .expect_err("a segment without room for its miters");
                 let named = why.starts_with(name) && why.contains("self-intersects");
-                assert!(named && why.contains("the segment from (1, 2, 0) to ("), "{turn} degrees: {why}");
+                assert!(
+                    named && why.contains("the segment from (1, 2, 0) to ("),
+                    "{turn} degrees: {why}"
+                );
             }
         }
     }
@@ -809,14 +911,34 @@ fn cut_or_intersect_with_empty_result_never_returns_a_skin() {
     let covered = [
         ("a brick and itself", brick(), brick()),
         ("a pillar and itself", pillar(), pillar()),
-        ("flush at the bottom", brick(), moved(make_box(4.0, 2.0, 3.0, 1), Vec3::Z)),
-        ("a pillar in a block of its height", pillar(), make_box(1.5, 1.5, 2.0, 1)),
+        (
+            "flush at the bottom",
+            brick(),
+            moved(make_box(4.0, 2.0, 3.0, 1), Vec3::Z),
+        ),
+        (
+            "a pillar in a block of its height",
+            pillar(),
+            make_box(1.5, 1.5, 2.0, 1),
+        ),
     ];
     let apart = [
         ("side by side", brick(), moved(brick(), Vec3::X * 3.0)),
-        ("one on the other, offset", brick(), moved(brick(), Vec3::new(1.0, 0.5, -1.0))),
-        ("edge to edge", brick(), moved(brick(), Vec3::new(3.0, 1.5, 0.0))),
-        ("a pillar on a brick", pillar(), moved(brick(), Vec3::Z * 1.5)),
+        (
+            "one on the other, offset",
+            brick(),
+            moved(brick(), Vec3::new(1.0, 0.5, -1.0)),
+        ),
+        (
+            "edge to edge",
+            brick(),
+            moved(brick(), Vec3::new(3.0, 1.5, 0.0)),
+        ),
+        (
+            "a pillar on a brick",
+            pillar(),
+            moved(brick(), Vec3::Z * 1.5),
+        ),
         ("far away", brick(), moved(pillar(), Vec3::Y * 9.0)),
     ];
     let cuts = covered.iter().map(|case| (BoolOp::Difference, case));
@@ -829,8 +951,14 @@ fn cut_or_intersect_with_empty_result_never_returns_a_skin() {
         scene.strict_manifold = true;
         scene.set_part("a", a.clone()).expect("a");
         scene.set_part("b", b.clone()).expect("b");
-        let refusal = scene.boolean_parts("a", "b", op, true).map(drop).map_err(|e| e.to_string());
-        assert!(refusal.as_ref().is_err_and(|e| e.contains("empty result")), "{op:?}, {why}: {refusal:?}");
+        let refusal = scene
+            .boolean_parts("a", "b", op, true)
+            .map(drop)
+            .map_err(|e| e.to_string());
+        assert!(
+            refusal.as_ref().is_err_and(|e| e.contains("empty result")),
+            "{op:?}, {why}: {refusal:?}"
+        );
         assert_eq!(scene.part_names().len(), 2, "{op:?}, {why}");
     }
 }
@@ -845,23 +973,48 @@ fn inset_border_is_exactly_amount_wide_on_every_side() {
     let regular = |n: usize, r: f64| {
         let corner = std::f64::consts::TAU / n as f64;
         let area = 0.5 * n as f64 * r * r * corner.sin();
-        [area, 2.0 * n as f64 * r * (0.5 * corner).sin(), n as f64 * (0.5 * corner).tan()]
+        [
+            area,
+            2.0 * n as f64 * r * (0.5 * corner).sin(),
+            n as f64 * (0.5 * corner).tan(),
+        ]
     };
     const HEIGHT: f64 = 1.0;
     for (what, prism, [area, perimeter, corners]) in [
-        ("a long block", make_box(4.0, 1.0, HEIGHT, 1), [4.0, 10.0, 4.0]),
-        ("a triangle", make_cylinder(1.5, HEIGHT, 3, 1), regular(3, 1.5)),
-        ("a hexagon", make_cylinder(1.0, HEIGHT, 6, 1), regular(6, 1.0)),
+        (
+            "a long block",
+            make_box(4.0, 1.0, HEIGHT, 1),
+            [4.0, 10.0, 4.0],
+        ),
+        (
+            "a triangle",
+            make_cylinder(1.5, HEIGHT, 3, 1),
+            regular(3, 1.5),
+        ),
+        (
+            "a hexagon",
+            make_cylinder(1.0, HEIGHT, 6, 1),
+            regular(6, 1.0),
+        ),
     ] {
-        let top = prism.faces.iter().find(|f| f.has_tag("top")).expect("a top");
+        let top = prism
+            .faces
+            .iter()
+            .find(|f| f.has_tag("top"))
+            .expect("a top");
         let outline: Vec<Vec3> = top.verts.iter().map(|&v| prism.verts[v]).collect();
         // A recess, a raised panel, and a flat border so narrow that clamping would show.
         for (width, depth) in [(0.3, -0.5), (0.125, 0.25), (1e-4, 0.0)] {
             let what = format!("{what}, {width} wide and {depth} deep");
             let bordered = inset_faces(&prism, &FaceSelector::Top, width, depth, 2).expect(&what);
             let mut inner = bordered.faces.iter().filter(|f| f.has_tag("inner"));
-            let panel = inner.next().unwrap_or_else(|| panic!("{what}: no inner face"));
-            assert!(inner.next().is_none() && panel.verts.len() == outline.len(), "{what}");
+            let panel = inner
+                .next()
+                .unwrap_or_else(|| panic!("{what}: no inner face"));
+            assert!(
+                inner.next().is_none() && panel.verts.len() == outline.len(),
+                "{what}"
+            );
             for &v in &panel.verts {
                 let p = bordered.verts[v];
                 assert!((p.z - 0.5 * HEIGHT - depth).abs() < 1e-12, "{what}: {p:?}");
@@ -873,7 +1026,10 @@ fn inset_border_is_exactly_amount_wide_on_every_side() {
                     .collect();
                 to_sides.sort_by(f64::total_cmp);
                 // A corner of the panel is as far from both of its sides, and from no side nearer.
-                assert!(to_sides[..2].iter().all(|d| (d - width).abs() < 1e-12), "{what}: {to_sides:?}");
+                assert!(
+                    to_sides[..2].iter().all(|d| (d - width).abs() < 1e-12),
+                    "{what}: {to_sides:?}"
+                );
             }
 
             // The slanted walls make the area change evenly from the rim to the panel.
@@ -881,13 +1037,25 @@ fn inset_border_is_exactly_amount_wide_on_every_side() {
             let mut scene = Scene::new();
             scene.strict_manifold = true;
             scene.set_part("prism", prism.clone()).expect("a prism");
-            let solid = scene.inset("prism", &FaceSelector::Top, width, depth).expect(&what);
-            assert!((solid.volume - (area * HEIGHT + step)).abs() < 1e-9, "{what}: volume {}", solid.volume);
+            let solid = scene
+                .inset("prism", &FaceSelector::Top, width, depth)
+                .expect(&what);
+            assert!(
+                (solid.volume - (area * HEIGHT + step)).abs() < 1e-9,
+                "{what}: volume {}",
+                solid.volume
+            );
             if depth != 0.0 {
                 let half = area - perimeter * width / 2.0 + corners * width * width / 4.0;
-                let cut = scene.section_z("prism", 0.5 * (HEIGHT + depth)).expect("a section");
+                let cut = scene
+                    .section_z("prism", 0.5 * (HEIGHT + depth))
+                    .expect("a section");
                 let expected = if depth < 0.0 { area - half } else { half };
-                assert!((cut.area - expected).abs() < 1e-6, "{what}: section {} not {expected}", cut.area);
+                assert!(
+                    (cut.area - expected).abs() < 1e-6,
+                    "{what}: section {} not {expected}",
+                    cut.area
+                );
             }
         }
     }
@@ -916,14 +1084,21 @@ fn inset_that_cannot_fit_or_is_not_positive_is_an_error() {
 fn text3d_names_unsupported_characters() {
     use sculta_core::primitives::make_text_3d;
     // Letters, digits, the punctuation of labels, and Latin-1 letters with accents (#760).
-    for label in ["Lid 12-3.4_5:6", "\u{dc}ber gro\u{df}", "\u{e7}\u{e3}o \u{f1}", "A!B"] {
+    for label in [
+        "Lid 12-3.4_5:6",
+        "\u{dc}ber gro\u{df}",
+        "\u{e7}\u{e3}o \u{f1}",
+        "A!B",
+    ] {
         let solid = make_text_3d(label, 0.5, 0.1, 1).unwrap_or_else(|e| panic!("{label}: {e}"));
         assert!(!solid.faces.is_empty(), "{label}");
     }
     // Currency, Cyrillic, Japanese and a pictogram, first one at a time and then all in one label.
     let foreign = ['\u{20ac}', '\u{42f}', '\u{3042}', '\u{1f600}'];
-    let mut labels: Vec<(String, &[char])> =
-        foreign.iter().map(|c| (format!("OK {c} 7"), std::slice::from_ref(c))).collect();
+    let mut labels: Vec<(String, &[char])> = foreign
+        .iter()
+        .map(|c| (format!("OK {c} 7"), std::slice::from_ref(c)))
+        .collect();
     labels.push((foreign.iter().collect(), &foreign));
     for (label, unknown) in labels {
         let why = make_text_3d(&label, 0.5, 0.1, 1).expect_err(&label);
@@ -949,7 +1124,11 @@ fn a_loft_takes_each_elevation_once() {
     // The same section at every elevation: a prism with the area 1/2 (3 x 2) of the kite.
     for elevations in [&[0.0, 2.0][..], &[-1.0, 0.25, 1.0]] {
         let prism = loft(elevations).unwrap_or_else(|e| panic!("{elevations:?}: {e}"));
-        assert!((prism.signed_volume() - 3.0 * 2.0).abs() < 1e-9, "{elevations:?}: {}", prism.signed_volume());
+        assert!(
+            (prism.signed_volume() - 3.0 * 2.0).abs() < 1e-9,
+            "{elevations:?}: {}",
+            prism.signed_volume()
+        );
     }
     // Next to each other, with another one between, and at the end.
     for (elevations, repeated) in [
@@ -958,8 +1137,14 @@ fn a_loft_takes_each_elevation_once() {
         (&[0.0, 1.0, 2.0, 2.0], "2"),
     ] {
         let why = loft(elevations).expect_err("two sections at one elevation");
-        assert!(why.contains("loft requires distinct section elevations"), "{why}");
-        assert!(why.contains(&format!("z={repeated} is repeated")), "{elevations:?}: {why}");
+        assert!(
+            why.contains("loft requires distinct section elevations"),
+            "{why}"
+        );
+        assert!(
+            why.contains(&format!("z={repeated} is repeated")),
+            "{elevations:?}: {why}"
+        );
     }
 }
 
@@ -967,7 +1152,14 @@ fn a_loft_takes_each_elevation_once() {
 fn revolve_rejects_negative_and_non_finite_radii() {
     use sculta_core::primitives::make_revolve;
     // Half the outline of a bottle, from the axis back to the axis.
-    let bottle = [(0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.25, 2.5), (0.25, 3.0), (0.0, 3.0)];
+    let bottle = [
+        (0.0, 0.0),
+        (1.0, 0.0),
+        (1.0, 2.0),
+        (0.25, 2.5),
+        (0.25, 3.0),
+        (0.0, 3.0),
+    ];
     assert!(make_revolve(&bottle, 24, 1).is_ok());
     for i in 0..bottle.len() {
         let with = |radius: Option<f64>, z: Option<f64>| {
@@ -976,10 +1168,19 @@ fn revolve_rejects_negative_and_non_finite_radii() {
             make_revolve(&spoiled, 24, 1)
         };
         let why = with(Some(-0.125), None).expect_err("a point beyond the axis");
-        assert!(why.starts_with("revolve:") && why.contains("negative radius"), "{why}");
-        assert!(why.contains(&format!("point {i}")), "point {i} is not named: {why}");
+        assert!(
+            why.starts_with("revolve:") && why.contains("negative radius"),
+            "{why}"
+        );
+        assert!(
+            why.contains(&format!("point {i}")),
+            "point {i} is not named: {why}"
+        );
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert!(with(Some(bad), None).is_err() && with(None, Some(bad)).is_err(), "point {i}: {bad}");
+            assert!(
+                with(Some(bad), None).is_err() && with(None, Some(bad)).is_err(),
+                "point {i}: {bad}"
+            );
         }
     }
 }
@@ -1199,7 +1400,8 @@ fn bisect_preserves_the_open_boundary_of_a_missing_face() {
     use sculta_core::remesh::bisect_mesh;
     let cap_verts = |m: &PolyMesh| -> Vec<Vec3> {
         let caps = m.faces.iter().filter(|f| f.has_tag("bisect_cap"));
-        caps.flat_map(|f| f.verts.iter().map(|&v| m.verts[v])).collect()
+        caps.flat_map(|f| f.verts.iter().map(|&v| m.verts[v]))
+            .collect()
     };
 
     // A 4 x 2 x 6 block, and the same block without its floor.
@@ -1207,39 +1409,75 @@ fn bisect_preserves_the_open_boundary_of_a_missing_face() {
     block.add_certificates(false, true);
     let mut bell = block.clone();
     bell.faces.retain(|f| !f.has_tag("bottom"));
-    assert!(!bell.manifold_certified(), "the certificate belongs to the closed block");
+    assert!(
+        !bell.manifold_certified(),
+        "the certificate belongs to the closed block"
+    );
     assert_eq!(MeshInvariants::compute(&bell).boundary_edges, 4);
 
     // The plane x = 1 crosses the opening. Areas: roof + end wall + two side walls.
-    for (above, area, volume) in [(true, 2.0 + 12.0 + 12.0, 12.0), (false, 6.0 + 12.0 + 36.0, 36.0)] {
+    for (above, area, volume) in [
+        (true, 2.0 + 12.0 + 12.0, 12.0),
+        (false, 6.0 + 12.0 + 36.0, 36.0),
+    ] {
         let piece = bisect_mesh(&bell, Vec3::X, 1.0, above, 2).expect("cut the bell");
         let seen = MeshInvariants::compute(&piece);
-        assert!(!seen.watertight && seen.boundary_edges > 0, "above={above}: {seen:?}");
-        assert!(seen.consistent_winding && seen.non_manifold_edges == 0, "above={above}: {seen:?}");
-        assert!((seen.surface_area - area).abs() < 1e-9, "above={above}: area {}", seen.surface_area);
-        assert!(cap_verts(&piece).is_empty(), "above={above}: an open shell gets no cap");
+        assert!(
+            !seen.watertight && seen.boundary_edges > 0,
+            "above={above}: {seen:?}"
+        );
+        assert!(
+            seen.consistent_winding && seen.non_manifold_edges == 0,
+            "above={above}: {seen:?}"
+        );
+        assert!(
+            (seen.surface_area - area).abs() < 1e-9,
+            "above={above}: area {}",
+            seen.surface_area
+        );
+        assert!(
+            cap_verts(&piece).is_empty(),
+            "above={above}: an open shell gets no cap"
+        );
         let side = if above { seen.bbox_min } else { seen.bbox_max };
         assert_eq!(side[0], 1.0, "above={above}: the piece ends at the plane");
 
         let piece = bisect_mesh(&block, Vec3::X, 1.0, above, 2).expect("cut the block");
         let seen = MeshInvariants::compute(&piece);
-        assert!(seen.watertight && seen.non_manifold_edges == 0, "above={above}: {seen:?}");
-        assert!((seen.volume - volume).abs() < 1e-9, "above={above}: volume {}", seen.volume);
+        assert!(
+            seen.watertight && seen.non_manifold_edges == 0,
+            "above={above}: {seen:?}"
+        );
+        assert!(
+            (seen.volume - volume).abs() < 1e-9,
+            "above={above}: volume {}",
+            seen.volume
+        );
         let cap = cap_verts(&piece);
-        assert!(!cap.is_empty() && cap.iter().all(|v| v.x == 1.0), "above={above}: {cap:?}");
+        assert!(
+            !cap.is_empty() && cap.iter().all(|v| v.x == 1.0),
+            "above={above}: {cap:?}"
+        );
     }
 
     // Across z = 1, the lower piece is a sleeve with both ends open: four walls of height 4.
     let sleeve = bisect_mesh(&bell, Vec3::Z, 1.0, false, 2).expect("lower piece");
     let seen = MeshInvariants::compute(&sleeve);
     assert!(!seen.watertight && seen.boundary_edges > 0, "{seen:?}");
-    assert!((seen.surface_area - 48.0).abs() < 1e-9, "area {}", seen.surface_area);
+    assert!(
+        (seen.surface_area - 48.0).abs() < 1e-9,
+        "area {}",
+        seen.surface_area
+    );
     assert!(cap_verts(&sleeve).is_empty());
 
     // The upper piece has lost the opening altogether, so a cap makes it a solid of height 2.
     let lid = bisect_mesh(&bell, Vec3::Z, 1.0, true, 2).expect("upper piece");
     let seen = MeshInvariants::compute(&lid);
-    assert!(seen.watertight && (seen.volume - 16.0).abs() < 1e-9, "{seen:?}");
+    assert!(
+        seen.watertight && (seen.volume - 16.0).abs() < 1e-9,
+        "{seen:?}"
+    );
     assert!(!cap_verts(&lid).is_empty());
 }
 
@@ -1686,12 +1924,18 @@ struct OnePrimitive {
 
 impl OnePrimitive {
     /// Store little-endian values of `width` components each and return the accessor's index.
-    fn add<const N: usize>(&mut self, component: u32, width: usize, values: impl Iterator<Item = [u8; N]>) -> usize {
+    fn add<const N: usize>(
+        &mut self,
+        component: u32,
+        width: usize,
+        values: impl Iterator<Item = [u8; N]>,
+    ) -> usize {
         let from = self.bin.len();
         self.bin.extend(values.flatten());
         let length = self.bin.len() - from;
         self.bin.resize(self.bin.len().next_multiple_of(4), 0);
-        self.views.push(serde_json::json!({ "buffer": 0, "byteOffset": from, "byteLength": length }));
+        self.views
+            .push(serde_json::json!({ "buffer": 0, "byteOffset": from, "byteLength": length }));
         self.accessors.push(serde_json::json!({
             "bufferView": self.accessors.len(),
             "componentType": component,
@@ -1718,7 +1962,14 @@ impl OnePrimitive {
         let le = |n: usize| u32::try_from(n).expect("a small file").to_le_bytes();
         let total = 28 + doc.len() + self.bin.len();
         let head = [*b"glTF", le(2), le(total), le(doc.len()), *b"JSON"].concat();
-        [head, doc.into_bytes(), le(self.bin.len()).to_vec(), b"BIN\0".to_vec(), self.bin].concat()
+        [
+            head,
+            doc.into_bytes(),
+            le(self.bin.len()).to_vec(),
+            b"BIN\0".to_vec(),
+            self.bin,
+        ]
+        .concat()
     }
 }
 
@@ -1728,12 +1979,25 @@ fn glb_import_accepts_indexed_and_nonindexed_triangle_strips() {
     const UNSIGNED_SHORT: u32 = 5123;
     // The tips of an octahedron, and one strip over its eight faces. It starts with a repeated
     // tip, and turns at two others: 13 entries make 11 triangles, three of them without area.
-    let tips = [[1.0f32, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]];
+    let tips = [
+        [1.0f32, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
     let strip = [0u16, 0, 2, 5, 1, 3, 1, 4, 2, 4, 0, 3, 5];
     // A colour and a place on the texture that follow from the position. Colours are linear in the
     // file and sRGB in the mesh.
     let color_at = |p: [f32; 3]| p.map(|c| 0.5 + 0.5 * c);
-    let to_srgb = |c: f32| if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+    let to_srgb = |c: f32| {
+        if c <= 0.003_130_8 {
+            12.92 * c
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        }
+    };
     let texture_at = |[x, y, z]: [f32; 3]| [0.5 + 0.25 * x + 0.125 * z, 0.5 + 0.25 * y];
 
     let import = |points: &[[f32; 3]], order: Option<&[u16]>| {
@@ -1741,29 +2005,48 @@ fn glb_import_accepts_indexed_and_nonindexed_triangle_strips() {
         let mut file = OnePrimitive::default();
         let mut primitive = serde_json::json!({ "mode": 5 });
         if let Some(order) = order {
-            primitive["indices"] = file.add(UNSIGNED_SHORT, 1, order.iter().map(|i| i.to_le_bytes())).into();
+            primitive["indices"] = file
+                .add(UNSIGNED_SHORT, 1, order.iter().map(|i| i.to_le_bytes()))
+                .into();
         }
         primitive["attributes"] = serde_json::json!({
             "TEXCOORD_0": file.add(FLOAT, 2, points.iter().flat_map(|&p| texture_at(p)).map(bytes)),
             "COLOR_0": file.add(FLOAT, 3, points.iter().flat_map(|&p| color_at(p)).map(bytes)),
             "POSITION": file.add(FLOAT, 3, points.iter().flatten().copied().map(bytes)),
         });
-        sculta_core::import::read_glb_bytes_with_opts(&file.finish(&primitive), Some(false)).expect("a triangle strip")
+        sculta_core::import::read_glb_bytes_with_opts(&file.finish(&primitive), Some(false))
+            .expect("a triangle strip")
     };
     let spelled_out: Vec<[f32; 3]> = strip.iter().map(|&i| tips[usize::from(i)]).collect();
-    for (how, mesh) in [("by index", import(&tips, Some(&strip))), ("spelled out", import(&spelled_out, None))] {
+    for (how, mesh) in [
+        ("by index", import(&tips, Some(&strip))),
+        ("spelled out", import(&spelled_out, None)),
+    ] {
         let solid = MeshInvariants::compute(&mesh);
-        assert!(solid.watertight && solid.consistent_winding, "{how}: {solid:?}");
+        assert!(
+            solid.watertight && solid.consistent_winding,
+            "{how}: {solid:?}"
+        );
         assert_eq!((solid.faces, mesh.verts.len()), (8, tips.len()), "{how}");
         // Two pyramids over a square of area 2, with height 1.
-        assert!((solid.signed_volume - 4.0 / 3.0).abs() < 1e-9, "{how}: {}", solid.signed_volume);
+        assert!(
+            (solid.signed_volume - 4.0 / 3.0).abs() < 1e-9,
+            "{how}: {}",
+            solid.signed_volume
+        );
         for face in &mesh.faces {
             assert_eq!((face.uvs.len(), face.colors.len()), (3, 3), "{how}");
             for ((&v, uv), color) in face.verts.iter().zip(&face.uvs).zip(&face.colors) {
                 let p = mesh.verts[v].to_array().map(|c| c as f32);
                 let [s, t] = texture_at(p);
                 assert_eq!(*uv, [s, 1.0 - t], "{how}: the image is upside down in glTF");
-                assert!(color.iter().zip(color_at(p).map(to_srgb)).all(|(got, want)| (got - want).abs() < 1e-6), "{how}: {color:?}");
+                assert!(
+                    color
+                        .iter()
+                        .zip(color_at(p).map(to_srgb))
+                        .all(|(got, want)| (got - want).abs() < 1e-6),
+                    "{how}: {color:?}"
+                );
             }
         }
     }
@@ -1778,34 +2061,48 @@ fn exporters() -> [(&'static str, Export); 2] {
     let mut scene = Scene::new();
     scene.set_part("block", block.clone()).expect("a box");
     [
-        ("export", Box::new(move |ext| sculta_core::export::export_mesh_bytes(&block, ext))),
-        ("scene export", Box::new(move |ext| scene.export_scene_bytes(ext).map_err(|e| e.to_string()))),
+        (
+            "export",
+            Box::new(move |ext| sculta_core::export::export_mesh_bytes(&block, ext)),
+        ),
+        (
+            "scene export",
+            Box::new(move |ext| scene.export_scene_bytes(ext).map_err(|e| e.to_string())),
+        ),
     ]
 }
 
 /// The extensions between "(supported: " and ")" in an error, without their dots.
 fn supported_in(error: &str) -> Vec<String> {
-    let (_, list) = error.split_once("(supported: ").unwrap_or_else(|| panic!("no list in: {error}"));
+    let (_, list) = error
+        .split_once("(supported: ")
+        .unwrap_or_else(|| panic!("no list in: {error}"));
     let (list, _) = list.split_once(')').expect("the end of the list");
-    list.split(", ").map(|ext| ext.trim_start_matches('.').to_owned()).collect()
+    list.split(", ")
+        .map(|ext| ext.trim_start_matches('.').to_owned())
+        .collect()
 }
 
 #[test]
 fn every_extension_that_an_export_error_lists_can_be_written() {
     let common = [
-        "glb", "gltf", "obj", "stl", "3mf", "ply", "off", "usda", "usdz", "dae", "amf", "x3d", "wrl", "vox", "dxf",
-        "step", "stp",
+        "glb", "gltf", "obj", "stl", "3mf", "ply", "off", "usda", "usdz", "dae", "amf", "x3d",
+        "wrl", "vox", "dxf", "step", "stp",
     ];
     for ((kind, export), pictures) in exporters().into_iter().zip([&[][..], &["png", "svg"]]) {
         let listed = supported_in(&export("fbx").expect_err("no FBX writer"));
         for ext in common.iter().chain(pictures) {
-            assert!(listed.iter().any(|l| l == ext), "{kind}: .{ext} is not in {listed:?}");
+            assert!(
+                listed.iter().any(|l| l == ext),
+                "{kind}: .{ext} is not in {listed:?}"
+            );
         }
         for ext in &listed {
             // In lower case, in capitals, and as a word.
             let word = format!("{}{}", ext[..1].to_uppercase(), &ext[1..]);
             for spelling in [ext.clone(), ext.to_uppercase(), word] {
-                let file = export(&spelling).unwrap_or_else(|e| panic!("{kind} to {spelling}: {e}"));
+                let file =
+                    export(&spelling).unwrap_or_else(|e| panic!("{kind} to {spelling}: {e}"));
                 assert!(!file.is_empty(), "{kind} to {spelling}");
             }
         }
@@ -1834,13 +2131,25 @@ fn an_unsupported_extension_is_led_to_the_closest_supported_one() {
         for (ext, closest) in routes {
             let why = export(ext).expect_err("an unsupported extension");
             let plain = ext.trim_start_matches('.').to_lowercase();
-            assert!(why.contains(&format!("unsupported {kind} extension '.{plain}'")), "{kind} to {ext:?}: {why}");
-            let offered = why.split_once("Closest supported format is .").map(|(_, rest)| rest);
+            assert!(
+                why.contains(&format!("unsupported {kind} extension '.{plain}'")),
+                "{kind} to {ext:?}: {why}"
+            );
+            let offered = why
+                .split_once("Closest supported format is .")
+                .map(|(_, rest)| rest);
             match closest {
-                Some(target) => assert!(offered.is_some_and(|o| o.starts_with(&format!("{target}."))), "{kind}: {why}"),
+                Some(target) => assert!(
+                    offered.is_some_and(|o| o.starts_with(&format!("{target}."))),
+                    "{kind}: {why}"
+                ),
                 None => assert_eq!(offered, None, "{kind} to {ext:?}: {why}"),
             }
-            assert_eq!(why.contains("Blender"), plain == "fbx", "only FBX has a detour: {why}");
+            assert_eq!(
+                why.contains("Blender"),
+                plain == "fbx",
+                "only FBX has a detour: {why}"
+            );
         }
     }
 }
@@ -1852,7 +2161,10 @@ fn a_refused_export_to_a_path_names_the_route_and_leaves_no_file() {
     let by_mesh = sculta_core::export::export_mesh(&block, &path).expect_err("no FBX writer");
     let mut scene = Scene::new();
     scene.set_part("block", block).expect("a box");
-    let by_scene = scene.export_scene_path(&path).expect_err("no FBX writer").to_string();
+    let by_scene = scene
+        .export_scene_path(&path)
+        .expect_err("no FBX writer")
+        .to_string();
     for why in [&by_mesh, &by_scene] {
         assert!(why.contains("Closest supported format is .glb."), "{why}");
     }
@@ -1890,12 +2202,24 @@ fn issue_795_scale_invariant_selectors_and_uppercase_coord_axes() {
 
     let top_mm = EdgeSelector::TopRim.select(&stepped_mm);
     let top_m = EdgeSelector::TopRim.select(&stepped_m);
-    assert_eq!(top_m.len(), top_mm.len(), "top_rim count should match m vs mm");
-    assert_eq!(top_m.len(), 4, "only the 4 top-ledge rim edges should match");
+    assert_eq!(
+        top_m.len(),
+        top_mm.len(),
+        "top_rim count should match m vs mm"
+    );
+    assert_eq!(
+        top_m.len(),
+        4,
+        "only the 4 top-ledge rim edges should match"
+    );
 
     let bot_mm = EdgeSelector::BottomRim.select(&stepped_mm);
     let bot_m = EdgeSelector::BottomRim.select(&stepped_m);
-    assert_eq!(bot_m.len(), bot_mm.len(), "bottom_rim count should match m vs mm");
+    assert_eq!(
+        bot_m.len(),
+        bot_mm.len(),
+        "bottom_rim count should match m vs mm"
+    );
 
     // 3. Uppercase coordinate selectors work both via parse_simple and direct CoordGt/CoordLt.
     let cube = make_box(2.0, 2.0, 2.0, 1);
@@ -1904,13 +2228,24 @@ fn issue_795_scale_invariant_selectors_and_uppercase_coord_axes() {
     assert_eq!(x_hi, x_lo);
     assert_eq!(x_hi.len(), 1);
     let y_hi = FaceSelector::parse_simple("Y<0").unwrap().select(&cube);
-    assert_eq!(y_hi, FaceSelector::parse_simple("y<0").unwrap().select(&cube));
     assert_eq!(
-        FaceSelector::CoordGt { axis: 'X', val: 0.0 }.select(&cube),
+        y_hi,
+        FaceSelector::parse_simple("y<0").unwrap().select(&cube)
+    );
+    assert_eq!(
+        FaceSelector::CoordGt {
+            axis: 'X',
+            val: 0.0
+        }
+        .select(&cube),
         x_lo
     );
     assert_eq!(
-        FaceSelector::CoordLt { axis: 'Y', val: 0.0 }.select(&cube),
+        FaceSelector::CoordLt {
+            axis: 'Y',
+            val: 0.0
+        }
+        .select(&cube),
         y_hi
     );
 }
@@ -1922,7 +2257,9 @@ fn issue_825_importers_share_single_imported_tag_allocation() {
     use sculta_core::primitives::make_box;
 
     let cube = make_box(2.0, 2.0, 2.0, 1);
-    for ext in ["obj", "stl", "glb", "gltf", "3mf", "ply", "off", "dae", "amf", "x3d", "wrl", "usda"] {
+    for ext in [
+        "obj", "stl", "glb", "gltf", "3mf", "ply", "off", "dae", "amf", "x3d", "wrl", "usda",
+    ] {
         let bytes = export_mesh_bytes(&cube, ext).unwrap_or_else(|e| panic!("export {ext}: {e}"));
         let mesh = import_mesh_bytes(&bytes, ext).unwrap_or_else(|e| panic!("import {ext}: {e}"));
         assert!(mesh.faces.len() >= 6, "{ext}: expected multiple faces");
@@ -2069,8 +2406,14 @@ fn issue_799_inset_merges_coplanar_regions_on_boolean_and_bisected_faces() {
     // 3. Concave L-shaped boolean-triangulated top face.
     let mut notch = make_box(1.0, 1.0, 2.0, 2);
     notch.translate(Vec3::new(0.5, 0.5, 0.0));
-    let l_plate = boolean_op(&make_box(2.0, 2.0, 1.0, 1), &notch, BoolOp::Difference, None, 3)
-        .expect("L-plate");
+    let l_plate = boolean_op(
+        &make_box(2.0, 2.0, 1.0, 1),
+        &notch,
+        BoolOp::Difference,
+        None,
+        3,
+    )
+    .expect("L-plate");
     let l_inset = inset_faces(&l_plate, &top_sel, 0.05, -0.05, 4).expect("concave L inset");
     let l_inv = MeshInvariants::compute(&l_inset);
     assert!(l_inv.watertight && l_inv.non_manifold_edges == 0 && l_inv.boundary_edges == 0);
@@ -2085,7 +2428,10 @@ fn issue_799_inset_merges_coplanar_regions_on_boolean_and_bisected_faces() {
 /// Two triangles that share the edge from `(0, 0, 0)` to `(3, 1, 0)`, folded along it by `fold`
 /// radians, behind a third triangle that touches neither.
 fn hinge(fold: f64) -> PolyMesh {
-    let (pin, side) = (Vec3::new(3.0, 1.0, 0.0), Vec3::new(-1.0, 3.0, 0.0).normalized());
+    let (pin, side) = (
+        Vec3::new(3.0, 1.0, 0.0),
+        Vec3::new(-1.0, 3.0, 0.0).normalized(),
+    );
     let mut m = PolyMesh::new();
     m.verts = vec![
         Vec3::new(9.0, 0.0, 0.0),
@@ -2105,15 +2451,26 @@ fn hinge(fold: f64) -> PolyMesh {
 #[test]
 fn planar_triangle_joins_pair_the_two_sides_of_a_flat_hinge() {
     let flat = hinge(0.0);
-    let joins = flat.planar_triangle_joins(&[0, 1, 2], 0.01).expect("three triangles");
-    let [join] = joins[..] else { panic!("one pair expected: {joins:?}") };
+    let joins = flat
+        .planar_triangle_joins(&[0, 1, 2], 0.01)
+        .expect("three triangles");
+    let [join] = joins[..] else {
+        panic!("one pair expected: {joins:?}")
+    };
     assert_eq!(join.faces, [1, 2]);
     // Each corner of the quad is named twice: as a vertex, and as a corner of one of the faces.
-    assert_eq!(join.corners.map(|(face, corner)| flat.faces[face].verts[corner]), join.verts);
+    assert_eq!(
+        join.corners
+            .map(|(face, corner)| flat.faces[face].verts[corner]),
+        join.verts
+    );
     let quad = join.verts.map(|v| flat.verts[v]);
     for i in 0..4 {
         let (at, next, after) = (quad[i], quad[(i + 1) % 4], quad[(i + 2) % 4]);
-        assert!((next - at).cross(after - next).z > 0.0, "not convex and counter-clockwise: {quad:?}");
+        assert!(
+            (next - at).cross(after - next).z > 0.0,
+            "not convex and counter-clockwise: {quad:?}"
+        );
     }
     // Half the product of the diagonals: the hinge, and the two tips at distance 1 from it.
     let area = 0.5 * (quad[2] - quad[0]).cross(quad[3] - quad[1]).z;
@@ -2128,15 +2485,25 @@ fn planar_triangle_joins_need_a_fold_below_the_limit_and_equal_attributes() {
     };
     for fold in [0.0, 0.03, 0.4, 1.2] {
         for m in [hinge(fold), hinge(-fold)] {
-            assert!(joined(&m, fold + 1e-3), "a fold of {fold} is below the limit");
-            assert!(!joined(&m, (fold - 1e-3).max(0.0)), "a fold of {fold} is not");
+            assert!(
+                joined(&m, fold + 1e-3),
+                "a fold of {fold} is below the limit"
+            );
+            assert!(
+                !joined(&m, (fold - 1e-3).max(0.0)),
+                "a fold of {fold} is not"
+            );
         }
     }
 
     // UVs projected from above agree on the hinge. Then one thing at a time is spoiled on face 2,
     // whose corners 1 and 2 lie on the hinge.
     let mut mapped = hinge(0.0);
-    let from_above: Vec<[f32; 2]> = mapped.verts.iter().map(|p| [p.x as f32 / 9.0, p.y as f32 / 9.0]).collect();
+    let from_above: Vec<[f32; 2]> = mapped
+        .verts
+        .iter()
+        .map(|p| [p.x as f32 / 9.0, p.y as f32 / 9.0])
+        .collect();
     for face in &mut mapped.faces {
         face.uvs = face.verts.iter().map(|&v| from_above[v]).collect();
     }
@@ -2146,18 +2513,30 @@ fn planar_triangle_joins_need_a_fold_below_the_limit_and_equal_attributes() {
         joined(&m, 0.01)
     };
     assert!(spoiled(&|_| ()), "the UVs agree on the hinge");
-    assert!(spoiled(&|f| f.uvs[0][0] += 0.5), "the tip is not on the hinge");
+    assert!(
+        spoiled(&|f| f.uvs[0][0] += 0.5),
+        "the tip is not on the hinge"
+    );
     for end in [1, 2] {
-        assert!(!spoiled(&|f| f.uvs[end][1] += 0.125), "a UV seam at corner {end}");
+        assert!(
+            !spoiled(&|f| f.uvs[end][1] += 0.125),
+            "a UV seam at corner {end}"
+        );
     }
     assert!(!spoiled(&|f| f.uvs.clear()), "UVs on one face only");
     assert!(!spoiled(&|f| f.mat_id = 3), "two materials");
 
     let flat = hinge(0.0);
     for limit in [-1e-3, f64::NAN, f64::INFINITY] {
-        assert!(flat.planar_triangle_joins(&[1, 2], limit).is_err(), "limit {limit}");
+        assert!(
+            flat.planar_triangle_joins(&[1, 2], limit).is_err(),
+            "limit {limit}"
+        );
     }
-    assert!(flat.planar_triangle_joins(&[1, 3], 0.01).is_err(), "face 3 does not exist");
+    assert!(
+        flat.planar_triangle_joins(&[1, 3], 0.01).is_err(),
+        "face 3 does not exist"
+    );
 }
 
 #[test]
@@ -2173,12 +2552,31 @@ fn issue_818_invariants_tri_fast_path_matches_general_path() {
         with_quad.append_mesh(&qbox);
         let inv_gen = MeshInvariants::compute(&with_quad);
         assert_eq!(inv_tri.edges + 12, inv_gen.edges, "{label}: edges");
-        assert_eq!(inv_tri.boundary_edges, inv_gen.boundary_edges, "{label}: boundary");
-        assert_eq!(inv_tri.non_manifold_edges, inv_gen.non_manifold_edges, "{label}: nm_edges");
-        assert_eq!(inv_tri.non_manifold_verts, inv_gen.non_manifold_verts, "{label}: nm_verts");
-        assert_eq!(inv_tri.consistent_winding, inv_gen.consistent_winding, "{label}: cw");
-        assert_eq!(inv_tri.components + 1, inv_gen.components, "{label}: components");
-        assert_eq!(inv_tri.watertight, inv_gen.watertight, "{label}: watertight");
+        assert_eq!(
+            inv_tri.boundary_edges, inv_gen.boundary_edges,
+            "{label}: boundary"
+        );
+        assert_eq!(
+            inv_tri.non_manifold_edges, inv_gen.non_manifold_edges,
+            "{label}: nm_edges"
+        );
+        assert_eq!(
+            inv_tri.non_manifold_verts, inv_gen.non_manifold_verts,
+            "{label}: nm_verts"
+        );
+        assert_eq!(
+            inv_tri.consistent_winding, inv_gen.consistent_winding,
+            "{label}: cw"
+        );
+        assert_eq!(
+            inv_tri.components + 1,
+            inv_gen.components,
+            "{label}: components"
+        );
+        assert_eq!(
+            inv_tri.watertight, inv_gen.watertight,
+            "{label}: watertight"
+        );
     };
 
     // 1. Closed triangulated box.
@@ -2236,16 +2634,28 @@ fn issue_829_pinched_vertex_skips_bad_edge_diagnosis_with_identical_message() {
 
     let mut strict_scene = Scene::new();
     strict_scene.strict_manifold = true;
-    let err = strict_scene.set_part("p", pinched.clone()).unwrap_err().to_string();
-    assert!(err.contains("NMV=1") && err.contains("B=0") && err.contains("NM=0"), "{err}");
-    assert!(!err.contains("bad edge"), "pinched vertex has no bad edges: {err}");
+    let err = strict_scene
+        .set_part("p", pinched.clone())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("NMV=1") && err.contains("B=0") && err.contains("NM=0"),
+        "{err}"
+    );
+    assert!(
+        !err.contains("bad edge"),
+        "pinched vertex has no bad edges: {err}"
+    );
 
     let mut loose = Scene::new();
     loose.set_part("p", pinched).unwrap();
     let obs = loose.observe(0.0, None);
     assert!(!obs.ok);
     let w = obs.warnings.join(" | ");
-    assert!(w.contains("invalid solid") && !w.contains("bad edge"), "{w}");
+    assert!(
+        w.contains("invalid solid") && !w.contains("bad edge"),
+        "{w}"
+    );
 }
 
 #[test]
@@ -2267,7 +2677,11 @@ fn issue_828_817_823_self_intersection_predicates_and_bvh_self_walk_agree() {
         }
     }
     for (label, m) in [("quad_box", &qbox), ("tri_box", &tbox)] {
-        assert_eq!(check_self_intersections_with_witness(m, SELF_INTERSECTION_BUDGET).0, OverlapCheck::Clear, "{label}");
+        assert_eq!(
+            check_self_intersections_with_witness(m, SELF_INTERSECTION_BUDGET).0,
+            OverlapCheck::Clear,
+            "{label}"
+        );
         let all_pairs: Vec<(usize, usize)> = (0..m.faces.len())
             .flat_map(|i| ((i + 1)..m.faces.len()).map(move |j| (i, j)))
             .collect();
@@ -2292,7 +2706,10 @@ fn issue_828_817_823_self_intersection_predicates_and_bvh_self_walk_agree() {
     assert!(face_pairs_self_intersect(&crossing, &rev_pairs));
 
     // Invalid, self, and out-of-range pairs report false without panicking.
-    assert!(!face_pairs_self_intersect(&crossing, &[(0, 0), (999, 0), (0, 999)]));
+    assert!(!face_pairs_self_intersect(
+        &crossing,
+        &[(0, 0), (999, 0), (0, 999)]
+    ));
 
     // Subdivided clean mesh (~6k tris) clears cleanly through the zero-Tri-copy BVH self-walk.
     let dense = sculta_core::ops::subsurf_catmull_clark(&qbox, 4, 2);
@@ -2312,7 +2729,10 @@ fn issue_826_827_stl_binary_and_ascii_fast_paths_preserve_weld_and_errors() {
     let bin = write_stl_binary_bytes(&cube).expect("write binary STL");
     let loaded = read_stl_bytes(&bin).expect("binary STL");
     let inv = MeshInvariants::compute(&loaded);
-    assert!(inv.watertight && inv.verts == 8 && inv.faces == 12, "{inv:?}");
+    assert!(
+        inv.watertight && inv.verts == 8 && inv.faces == 12,
+        "{inv:?}"
+    );
 
     // Binary STL with -0.0 and +0.0 welds them to the same vertex.
     let mut neg_zero_bin = vec![0u8; 84 + 50];
@@ -2393,9 +2813,14 @@ fn issue_820_indexed_triangles_export_and_glb_roundtrip() {
 fn shelling_gears_with_narrow_tooth_necks_keeps_a_solid() {
     use sculta_core::ops::shell_solid;
     // Gears, and walls for which the inward offset of a tooth pinches off at its neck.
-    let gears = [(20, 0.3, 0.074..=0.088), (8, 0.5, 0.089..=0.097), (12, 0.5, 0.095..=0.103)];
+    let gears = [
+        (20, 0.3, 0.074..=0.088),
+        (8, 0.5, 0.089..=0.097),
+        (12, 0.5, 0.095..=0.103),
+    ];
     for (teeth, height, necks) in gears {
-        let gear = sculta_core::primitives::make_gear(teeth, 0.1, height, 20.0, 0.0, 1).expect("gear");
+        let gear =
+            sculta_core::primitives::make_gear(teeth, 0.1, height, 20.0, 0.0, 1).expect("gear");
         let solid_gear = MeshInvariants::compute(&gear).volume;
         let (from, to) = necks.into_inner();
         let material = |open_top: bool| -> Vec<f64> {
@@ -2403,19 +2828,29 @@ fn shelling_gears_with_narrow_tooth_necks_keeps_a_solid() {
             walls
                 .map(|wall| {
                     let what = format!("{teeth} teeth, wall {wall:.4}, open top: {open_top}");
-                    let hollow = shell_solid(&gear, wall, open_top, 2).unwrap_or_else(|e| panic!("{what}: {e}"));
+                    let hollow = shell_solid(&gear, wall, open_top, 2)
+                        .unwrap_or_else(|e| panic!("{what}: {e}"));
                     let seen = MeshInvariants::compute(&hollow);
                     let defects = (seen.boundary_edges, seen.non_manifold_edges);
-                    assert!(seen.watertight && seen.consistent_winding && defects == (0, 0), "{what}: {seen:?}");
+                    assert!(
+                        seen.watertight && seen.consistent_winding && defects == (0, 0),
+                        "{what}: {seen:?}"
+                    );
                     seen.volume
                 })
                 .collect()
         };
         let (cup, closed) = (material(true), material(false));
         for volume in cup.iter().chain(&closed) {
-            assert!(*volume > 0.0 && *volume < solid_gear, "{teeth} teeth: {volume} of {solid_gear}");
+            assert!(
+                *volume > 0.0 && *volume < solid_gear,
+                "{teeth} teeth: {volume} of {solid_gear}"
+            );
         }
-        assert!(cup.is_sorted(), "{teeth} teeth: a thicker wall has less material: {cup:?}");
+        assert!(
+            cup.is_sorted(),
+            "{teeth} teeth: a thicker wall has less material: {cup:?}"
+        );
     }
 }
 
@@ -2440,13 +2875,23 @@ fn issue_763_many_vertex_360pt_knob_boolean_exact_without_shift() {
         let (res, nudges) =
             with_tool_nudge_report(|| boolean_op(&plate, &knob, BoolOp::Union, None, 3))
                 .expect("360-pt union");
-        assert!(nudges.is_empty(), "shift={shift} used tool nudge: {nudges:?}");
+        assert!(
+            nudges.is_empty(),
+            "shift={shift} used tool nudge: {nudges:?}"
+        );
         let inv = MeshInvariants::compute(&res);
         assert!(
-            inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0 && inv.genus == 0,
+            inv.watertight
+                && inv.non_manifold_edges == 0
+                && inv.boundary_edges == 0
+                && inv.genus == 0,
             "shift={shift}: {inv:?}"
         );
-        assert!((inv.volume - 3001.789).abs() < 0.05, "shift={shift} vol={}", inv.volume);
+        assert!(
+            (inv.volume - 3001.789).abs() < 0.05,
+            "shift={shift} vol={}",
+            inv.volume
+        );
     }
 
     // Cut through-hole with 240-pt lobed outline also succeeds cleanly without shift.
@@ -2491,7 +2936,10 @@ fn issue_788_symmetric_bevel_miter_creases_and_2x_ssaa() {
         },
     )
     .expect("iso 25");
-    assert_eq!(def_png, explicit_25, "default should draw all 31.4 deg planar bevel miters");
+    assert_eq!(
+        def_png, explicit_25,
+        "default should draw all 31.4 deg planar bevel miters"
+    );
 
     let suppressed_40 = render_view_png_with_options(
         &m,
@@ -2503,7 +2951,10 @@ fn issue_788_symmetric_bevel_miter_creases_and_2x_ssaa() {
         },
     )
     .expect("iso 40");
-    assert_ne!(def_png, suppressed_40, "31.4 deg miter edges must visibly render at default");
+    assert_ne!(
+        def_png, suppressed_40,
+        "31.4 deg miter edges must visibly render at default"
+    );
 
     // Opt-in 2x SSAA produces a valid PNG of the same 256x256 dimensions and softens jagged edges.
     let aa_png = render_view_png_with_options(
@@ -2520,7 +2971,10 @@ fn issue_788_symmetric_bevel_miter_creases_and_2x_ssaa() {
     let w = u32::from_be_bytes(aa_png[16..20].try_into().unwrap());
     let h = u32::from_be_bytes(aa_png[20..24].try_into().unwrap());
     assert_eq!((w, h), (256, 256));
-    assert_ne!(def_png, aa_png, "2x SSAA must produce antialiased output distinct from 1x");
+    assert_ne!(
+        def_png, aa_png,
+        "2x SSAA must produce antialiased output distinct from 1x"
+    );
 }
 
 #[test]
@@ -2560,14 +3014,21 @@ fn issue_845_obj_import_handles_cr_only_records() {
 
     // One quad, with each of the three record endings that OBJ files use.
     for eol in ["\n", "\r\n", "\r"] {
-        let mut obj = ["v 0 0 0.5", "v 2.5 0 0.5", "v 2.5 1.5 0.5", "v 0 1.5 0.5", "f 1 2 3 4"]
-            .join(eol);
+        let mut obj = [
+            "v 0 0 0.5",
+            "v 2.5 0 0.5",
+            "v 2.5 1.5 0.5",
+            "v 0 1.5 0.5",
+            "f 1 2 3 4",
+        ]
+        .join(eol);
         obj.push_str(eol);
         let mesh = read_obj_bytes(obj.as_bytes()).unwrap_or_else(|e| panic!("eol={eol:?}: {e}"));
         assert_eq!(mesh.verts.len(), 4, "eol={eol:?}");
         assert_eq!(mesh.faces.len(), 1, "eol={eol:?}");
 
-        let parts = read_obj_parts(obj.as_bytes()).unwrap_or_else(|e| panic!("parts eol={eol:?}: {e}"));
+        let parts =
+            read_obj_parts(obj.as_bytes()).unwrap_or_else(|e| panic!("parts eol={eol:?}: {e}"));
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].1.faces.len(), 1);
     }
@@ -2595,7 +3056,8 @@ fn issue_838_839_bevel_all_skips_flat_diagonals_and_rim_warns_skipped_holes() {
 
     // #838: EdgeSelector::All and Horizontal skip coplanar (<2 deg) triangulation diagonals,
     // so bevel(all) matches bevel(sharp) on a holed plate.
-    let (bev_all, _) = bevel_edges_with_warning(&plate, &EdgeSelector::All, 0.02, 1, 2).expect("all");
+    let (bev_all, _) =
+        bevel_edges_with_warning(&plate, &EdgeSelector::All, 0.02, 1, 2).expect("all");
     let (bev_sharp, _) =
         bevel_edges_with_warning(&plate, &EdgeSelector::Sharp { min_deg: 35.0 }, 0.02, 1, 2)
             .expect("sharp");
@@ -2616,14 +3078,20 @@ fn issue_838_839_bevel_all_skips_flat_diagonals_and_rim_warns_skipped_holes() {
     // #839: top_rim / bottom_rim / outer_rim report a helpful warning when skipping hole rims.
     for (sel, expected_sel, expected_hint) in [
         (EdgeSelector::TopRim, "top_rim", "between(top, sides)"),
-        (EdgeSelector::BottomRim, "bottom_rim", "between(bottom, sides)"),
+        (
+            EdgeSelector::BottomRim,
+            "bottom_rim",
+            "between(bottom, sides)",
+        ),
         (EdgeSelector::OuterRim, "outer_rim", "between(top, sides)"),
     ] {
         let (m, warn) = bevel_edges_with_warning(&plate, &sel, 0.02, 1, 4).expect("rim bevel");
         assert!(MeshInvariants::compute(&m).watertight);
         let msg = warn.expect("expected skipped-hole warning");
         assert!(
-            msg.contains(expected_sel) && msg.contains("skipped 1 hole rim") && msg.contains(expected_hint),
+            msg.contains(expected_sel)
+                && msg.contains("skipped 1 hole rim")
+                && msg.contains(expected_hint),
             "unexpected warning: {msg}"
         );
     }
@@ -2638,9 +3106,21 @@ fn extrusion_holes_must_be_inside_and_apart() {
     };
     let outline = square(0.0, 0.0, 4.0);
     for (case, holes, phrase) in [
-        ("outside", vec![square(5.0, 1.0, 1.0)], "hole 0 must lie strictly inside"),
-        ("touching", vec![square(3.0, 1.0, 1.0)], "hole 0 must lie strictly inside"),
-        ("crossing", vec![square(3.5, 1.0, 1.0)], "hole 0 must lie strictly inside"),
+        (
+            "outside",
+            vec![square(5.0, 1.0, 1.0)],
+            "hole 0 must lie strictly inside",
+        ),
+        (
+            "touching",
+            vec![square(3.0, 1.0, 1.0)],
+            "hole 0 must lie strictly inside",
+        ),
+        (
+            "crossing",
+            vec![square(3.5, 1.0, 1.0)],
+            "hole 0 must lie strictly inside",
+        ),
         (
             "overlapping",
             vec![square(1.0, 1.0, 1.0), square(1.5, 1.5, 1.0)],
@@ -2651,7 +3131,11 @@ fn extrusion_holes_must_be_inside_and_apart() {
             vec![square(1.0, 1.0, 1.0), square(2.0, 1.0, 1.0)],
             "holes 0 and 1 overlap",
         ),
-        ("nested", vec![square(1.0, 1.0, 2.0), square(1.5, 1.5, 0.5)], "holes 0 and 1 overlap"),
+        (
+            "nested",
+            vec![square(1.0, 1.0, 2.0), square(1.5, 1.5, 0.5)],
+            "holes 0 and 1 overlap",
+        ),
     ] {
         let err = make_extrude_2d_with_holes(&outline, &holes, 0.0, 1.0, 1).expect_err(case);
         assert!(err.contains(phrase), "{case}: {err}");
@@ -2701,17 +3185,17 @@ fn issue_850_facets_mitred_roof_winding_check_and_tags() {
     assert_eq!(ridge_z.len(), 2, "ridge_z={ridge_z:?}");
     let z_lo = ridge_z[0].min(ridge_z[1]);
     let z_hi = ridge_z[0].max(ridge_z[1]);
-    assert!((z_hi - (ridge_height + expected_dz)).abs() < 1e-9, "z_hi={z_hi}");
-    assert!((z_lo - (ridge_height - expected_dz)).abs() < 1e-9, "z_lo={z_lo}");
+    assert!(
+        (z_hi - (ridge_height + expected_dz)).abs() < 1e-9,
+        "z_hi={z_hi}"
+    );
+    assert!(
+        (z_lo - (ridge_height - expected_dz)).abs() < 1e-9,
+        "z_lo={z_lo}"
+    );
 
-    assert_eq!(
-        roof.faces.iter().filter(|f| f.has_tag("west")).count(),
-        2
-    );
-    assert_eq!(
-        roof.faces.iter().filter(|f| f.has_tag("east")).count(),
-        2
-    );
+    assert_eq!(roof.faces.iter().filter(|f| f.has_tag("west")).count(), 2);
+    assert_eq!(roof.faces.iter().filter(|f| f.has_tag("east")).count(), 2);
 
     // Reversed winding on face 1 must error naming both faces.
     let bad_faces = vec![vec![0, 2, 3, 1], vec![3, 5, 4, 2]];
@@ -2741,8 +3225,15 @@ fn issue_852_grid_on_faces_clips_leaning_tapered_and_holed_faces() {
         Vec3::new(5.0, 1.0, 6.0),
         Vec3::new(1.0, 1.0, 6.0),
     ];
-    let panel = make_facets(&pts, &[vec![0, 1, 2, 3]], Some(0.1), -1.0, Some(&["facade".into()]), 1)
-        .expect("leaning panel");
+    let panel = make_facets(
+        &pts,
+        &[vec![0, 1, 2, 3]],
+        Some(0.1),
+        -1.0,
+        Some(&["facade".into()]),
+        1,
+    )
+    .expect("leaning panel");
     let opts = FaceGridOptions {
         du: Some(1.5),
         dv: Some(2.0),

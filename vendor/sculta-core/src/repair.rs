@@ -339,9 +339,9 @@ pub fn repair_mesh(mesh: &PolyMesh, opts: &RepairOptions) -> (PolyMesh, RepairRe
                 (0..n)
                     .filter(|&i| {
                         let k = undir_edge(ring[i], ring[(i + 1) % n]);
-                        edge_faces
-                            .get(&k)
-                            .is_some_and(|list| list.iter().filter(|&&f| !drop_face[f]).count() <= 1)
+                        edge_faces.get(&k).is_some_and(|list| {
+                            list.iter().filter(|&&f| !drop_face[f]).count() <= 1
+                        })
                     })
                     .count()
             };

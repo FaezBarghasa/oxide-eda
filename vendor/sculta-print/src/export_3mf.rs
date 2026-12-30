@@ -198,7 +198,10 @@ fn build_huffman_lengths(freqs: &[u32], max_bits: usize) -> Vec<u8> {
         return lens;
     }
 
-    let mut scaled: Vec<u64> = active_indices.iter().map(|&i| u64::from(freqs[i])).collect();
+    let mut scaled: Vec<u64> = active_indices
+        .iter()
+        .map(|&i| u64::from(freqs[i]))
+        .collect();
 
     for _iter in 0..64 {
         struct Node {
@@ -258,7 +261,8 @@ fn build_huffman_lengths(freqs: &[u32], max_bits: usize) -> Vec<u8> {
 
     // Fallback flat balanced assignment (never reached for <=286 symbols with max_bits >= 9 or <=19 with max_bits >= 5)
     let mut lens = vec![0u8; n];
-    let bits = (active_indices.len().next_power_of_two().trailing_zeros() as usize).clamp(1, max_bits);
+    let bits =
+        (active_indices.len().next_power_of_two().trailing_zeros() as usize).clamp(1, max_bits);
     for sym in active_indices.drain(..) {
         lens[sym] = bits as u8;
     }
@@ -379,10 +383,7 @@ fn encode_block(w: &mut LsbBitWriter, raw: &[u8], tokens: &[LzToken], is_final: 
         .rev()
         .find(|&i| lit_lens[i - 1] > 0)
         .unwrap_or(257);
-    let hdist_count = (1..=30)
-        .rev()
-        .find(|&i| dist_lens[i - 1] > 0)
-        .unwrap_or(1);
+    let hdist_count = (1..=30).rev().find(|&i| dist_lens[i - 1] > 0).unwrap_or(1);
 
     let mut combined_lens = Vec::with_capacity(hlit_count + hdist_count);
     combined_lens.extend_from_slice(&lit_lens[..hlit_count]);
@@ -487,9 +488,7 @@ fn encode_block(w: &mut LsbBitWriter, raw: &[u8], tokens: &[LzToken], is_final: 
 
 #[inline]
 fn hash3(data: &[u8], pos: usize) -> usize {
-    (((data[pos] as usize) << 10)
-        ^ ((data[pos + 1] as usize) << 5)
-        ^ (data[pos + 2] as usize))
+    (((data[pos] as usize) << 10) ^ ((data[pos + 1] as usize) << 5) ^ (data[pos + 2] as usize))
         & (HASH_SIZE - 1)
 }
 
@@ -975,10 +974,7 @@ fn export_3mf_parts(
             }
             model_xml.push_str("</vertices><triangles>");
             for [a, b, c] in &sub_tris {
-                let _ = write!(
-                    model_xml,
-                    r#"<triangle v1="{a}" v2="{b}" v3="{c}"/>"#
-                );
+                let _ = write!(model_xml, r#"<triangle v1="{a}" v2="{b}" v3="{c}"/>"#);
             }
             model_xml.push_str("</triangles></mesh></object>");
 
@@ -1008,11 +1004,7 @@ fn export_3mf_parts(
             xml_escape(part_name)
         );
         for sm in &submeshes {
-            let _ = write!(
-                model_xml,
-                r#"<component objectid="{}"/>"#,
-                sm.sub_obj_id
-            );
+            let _ = write!(model_xml, r#"<component objectid="{}"/>"#, sm.sub_obj_id);
         }
         model_xml.push_str("</components></object>");
 
@@ -1182,9 +1174,7 @@ fn export_3mf_parts(
         .map_err(|e| PrintError::Export(e.to_string()))?;
 
     // Step 7: Metadata/plate_1.json
-    let shift_vec = build_shift
-        .map(Vec3::from_array)
-        .unwrap_or(Vec3::ZERO);
+    let shift_vec = build_shift.map(Vec3::from_array).unwrap_or(Vec3::ZERO);
     let mut full_bb = Aabb::empty();
     for asm in &assemblies {
         if asm.bbox.is_valid() {
@@ -1240,7 +1230,10 @@ fn export_3mf_parts(
         ("_rels/.rels", rels.as_bytes()),
         ("3D/3dmodel.model", model_xml.as_bytes()),
         ("Metadata/model_settings.config", model_settings.as_bytes()),
-        ("Metadata/project_settings.config", project_settings.as_bytes()),
+        (
+            "Metadata/project_settings.config",
+            project_settings.as_bytes(),
+        ),
         ("Metadata/plate_1.json", plate_json.as_bytes()),
         ("Metadata/Slic3r_PE_model.config", prusa_config.as_bytes()),
     ];
@@ -1523,10 +1516,11 @@ pub(crate) mod tests {
                             break;
                         } else {
                             let li = sym - 257;
-                            let len = usize::from(LEN_BASE[li]) + r.read_bits(LEN_EXTRA[li]) as usize;
+                            let len =
+                                usize::from(LEN_BASE[li]) + r.read_bits(LEN_EXTRA[li]) as usize;
                             let dsym = dist_tree.decode(&mut r);
-                            let dist =
-                                usize::from(DIST_BASE[dsym]) + r.read_bits(DIST_EXTRA[dsym]) as usize;
+                            let dist = usize::from(DIST_BASE[dsym])
+                                + r.read_bits(DIST_EXTRA[dsym]) as usize;
                             for _ in 0..len {
                                 let b = out[out.len() - dist];
                                 out.push(b);
@@ -1559,7 +1553,8 @@ pub(crate) mod tests {
             .rposition(|w| w == 0x0605_4B50u32.to_le_bytes())
             .expect("missing EOCD");
         let entries_total = u16::from_le_bytes([zip[eocd_off + 10], zip[eocd_off + 11]]) as usize;
-        let cd_off = u32::from_le_bytes(zip[eocd_off + 16..eocd_off + 20].try_into().unwrap()) as usize;
+        let cd_off =
+            u32::from_le_bytes(zip[eocd_off + 16..eocd_off + 20].try_into().unwrap()) as usize;
 
         let mut map = BTreeMap::new();
         let mut p = cd_off;

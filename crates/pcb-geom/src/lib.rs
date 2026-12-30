@@ -16,6 +16,7 @@ pub mod ratsnest;
 pub mod rtree;
 pub mod soa_arena;
 pub mod unigraph;
+pub mod vendor_bridge;
 
 use oxide_types::routing_hud::{LookAheadSegment, compute_lookahead_45};
 use oxide_types::schematic::Point;

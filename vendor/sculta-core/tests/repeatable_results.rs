@@ -34,7 +34,11 @@ fn hull_faces_keep_their_order() {
         })
         .collect();
     let faces = assert_repeats(|| face_lists(&convex_hull_points(&points, 1).expect("hull")));
-    assert_eq!(faces.len(), 2 * points.len() - 4, "every point is a corner of the hull");
+    assert_eq!(
+        faces.len(),
+        2 * points.len() - 4,
+        "every point is a corner of the hull"
+    );
 }
 
 #[test]
@@ -65,7 +69,10 @@ fn repair_fills_touching_holes_the_same_way() {
         }
     }
     let repaired = assert_repeats(|| face_lists(&repair_mesh(&grid, &RepairOptions::default()).0));
-    assert!(repaired.len() > grid.faces.len(), "the holes should be filled");
+    assert!(
+        repaired.len() > grid.faces.len(),
+        "the holes should be filled"
+    );
 }
 
 /// A strip of quads joined with a half twist has no consistent winding, so some faces must clash.
@@ -94,7 +101,10 @@ fn one_sided_strips_get_the_same_winding_and_error() {
     for face in &strip {
         mesh.add_face(face.clone(), 0, None);
     }
-    let options = RepairOptions { fill_holes: false, ..RepairOptions::default() };
+    let options = RepairOptions {
+        fill_holes: false,
+        ..RepairOptions::default()
+    };
     assert_repeats(|| face_lists(&repair_mesh(&mesh, &options).0));
 }
 
@@ -117,7 +127,12 @@ fn dae_without_a_position_input_reads_the_first_source() {
     );
     let size = assert_repeats(|| {
         let (_, _, parts) = read_dae_parts(dae.as_bytes()).expect("read dae");
-        parts[0].1.verts.iter().map(|v| v.x.max(v.y).max(v.z)).fold(0.0, f64::max)
+        parts[0]
+            .1
+            .verts
+            .iter()
+            .map(|v| v.x.max(v.y).max(v.z))
+            .fold(0.0, f64::max)
     });
     assert_eq!(size, 1.0, "the first source has size 1");
 }

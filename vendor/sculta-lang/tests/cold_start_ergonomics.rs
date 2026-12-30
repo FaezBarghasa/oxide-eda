@@ -22,14 +22,21 @@ fn run(script: &str) -> Result<Scene, String> {
 
 /// The values of several expressions, all worked out in one script.
 fn values<T: AsRef<str>>(expressions: &[T]) -> Vec<f64> {
-    let lines = expressions.iter().enumerate().map(|(i, e)| format!("v{i} = {}\n", e.as_ref()));
+    let lines = expressions
+        .iter()
+        .enumerate()
+        .map(|(i, e)| format!("v{i} = {}\n", e.as_ref()));
     let script: String = lines.collect();
     let scene = run(&script).unwrap_or_else(|why| panic!("{why} in\n{script}"));
-    (0..expressions.len()).map(|i| scene.get_scalar(&format!("v{i}")).expect("a number")).collect()
+    (0..expressions.len())
+        .map(|i| scene.get_scalar(&format!("v{i}")).expect("a number"))
+        .collect()
 }
 
 fn err(script: &str) -> String {
-    run(script).err().unwrap_or_else(|| panic!("accepted: {script}"))
+    run(script)
+        .err()
+        .unwrap_or_else(|| panic!("accepted: {script}"))
 }
 #[test]
 fn double_slash_floors_like_python() {
@@ -53,12 +60,25 @@ fn double_slash_floors_like_python() {
         }
     }
     for ((quotient, got), want) in quotients.iter().zip(values(&quotients)).zip(expected) {
-        assert_eq!(got.to_bits(), want.to_bits(), "{quotient} is {got:?}, not {want:?}");
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "{quotient} is {got:?}, not {want:?}"
+        );
     }
 
     // Spot checks against a Python prompt. It binds like `*` and `/`, from left to right, and
     // closer than `+` but not as close as a sign.
-    let known = ["7 // 2", "-7 // 2", "1.0 // 0.1", "-1.0 // 0.1", "1 + 7 // 2", "8 / 2 // 2", "7 // 2 * 3", "9 - 7 // -2"];
+    let known = [
+        "7 // 2",
+        "-7 // 2",
+        "1.0 // 0.1",
+        "-1.0 // 0.1",
+        "1 + 7 // 2",
+        "8 / 2 // 2",
+        "7 // 2 * 3",
+        "9 - 7 // -2",
+    ];
     assert_eq!(values(&known), [3.0, -4.0, 9.0, -10.0, 4.0, 2.0, 9.0, 13.0]);
 }
 
@@ -78,9 +98,13 @@ fn double_slash_starts_no_comment() {
         assert_eq!(err(script), format!("line {line}: {why}"), "{script}");
     }
     // In a comment or a string it is only text.
-    let scene = run("half = 9 // 2 # 9 // 0\nlid = box(1, 1, half) | mat(\"oak // oiled\")").expect("a box");
+    let scene = run("half = 9 // 2 # 9 // 0\nlid = box(1, 1, half) | mat(\"oak // oiled\")")
+        .expect("a box");
     assert_eq!(scene.get_scalar("half"), Some(4.0));
-    assert_eq!(scene.get_part("lid").expect("lid").materials[0].name, "oak // oiled");
+    assert_eq!(
+        scene.get_part("lid").expect("lid").materials[0].name,
+        "oak // oiled"
+    );
 }
 
 #[test]
@@ -102,7 +126,10 @@ fn plus_joins_two_lists_and_nothing_else() {
     let s_pipe = run("u = [box(1, 1, 1)] + [cyl(0.5, 1, at=(2, 0, 0))] | union()")
         .expect("valid test scene");
     let inv_pipe = MeshInvariants::compute(s_pipe.get_part("u").expect("u part"));
-    assert!(inv_pipe.watertight && inv_pipe.components == 2, "{inv_pipe:?}");
+    assert!(
+        inv_pipe.watertight && inv_pipe.components == 2,
+        "{inv_pipe:?}"
+    );
 
     let s_fn =
         run("u = union([box(1, 1, 1)] + [cyl(0.5, 1, at=(2, 0, 0))])").expect("valid test scene");
@@ -118,9 +145,13 @@ fn plus_joins_two_lists_and_nothing_else() {
     );
     assert_eq!(err("v = [1] - [2]"), "line 1: arithmetic: expected number");
     for (left, right) in [(300, 300), (512, 1)] {
-        let src = format!("a = [i for i in range({left})]\nb = [i for i in range({right})]\nc = a + b");
+        let src =
+            format!("a = [i for i in range({left})]\nb = [i for i in range({right})]\nc = a + b");
         let e = err(&src);
-        assert!(e.contains("exceeds limit (512)") && e.contains(&(left + right).to_string()), "{e}");
+        assert!(
+            e.contains("exceeds limit (512)") && e.contains(&(left + right).to_string()),
+            "{e}"
+        );
     }
 }
 #[test]
@@ -152,7 +183,10 @@ fn comprehensions_loop_over_any_list() {
     );
 
     let e = err("v = [x for x in 123]");
-    assert!(e.contains("expected 'range(...)' or list after 'in'") && e.contains("123"), "{e}");
+    assert!(
+        e.contains("expected 'range(...)' or list after 'in'") && e.contains("123"),
+        "{e}"
+    );
 
     let big_lit = format!("[{}]", vec!["0"; 2049].join(", "));
     let e_len = err(&format!("v = [x for x in {big_lit}]"));
@@ -168,7 +202,12 @@ fn comprehension_names_unpack_tuples() {
     assert_eq!(inv.components, 4);
     assert!((inv.volume - 4.0 * 0.027).abs() < 1e-9, "{inv:?}");
     let bb = panes.aabb();
-    for (got, want) in [(bb.min.x, -0.45), (bb.max.x, 1.45), (bb.min.z, -0.5), (bb.max.z, 1.6)] {
+    for (got, want) in [
+        (bb.min.x, -0.45),
+        (bb.max.x, 1.45),
+        (bb.min.z, -0.5),
+        (bb.max.z, 1.6),
+    ] {
         assert!((got - want).abs() < 1e-9, "{bb:?}");
     }
 
@@ -177,15 +216,24 @@ fn comprehension_names_unpack_tuples() {
     .expect("valid test scene");
     let u = s_bare.get_part("u").expect("u part");
     let inv = MeshInvariants::compute(u);
-    assert!(inv.components == 3 && (inv.volume - 7.0).abs() < 1e-9, "{inv:?}");
+    assert!(
+        inv.components == 3 && (inv.volume - 7.0).abs() < 1e-9,
+        "{inv:?}"
+    );
     let top = u.aabb().max;
-    assert!((top.z - 4.0).abs() < 1e-9 && (top.y - 3.5).abs() < 1e-9, "{top:?}");
+    assert!(
+        (top.z - 4.0).abs() < 1e-9 && (top.y - 3.5).abs() < 1e-9,
+        "{top:?}"
+    );
     let s_trail =
         run("u = union([box(1, 1, 1, at=(x, 0, z)) for (\n    x,\n    z,\n) in [(0, 0), (2, 1)]])")
             .expect("valid test scene");
     let ut = s_trail.get_part("u").expect("u part");
     let top = ut.aabb().max;
-    assert!((top.x - 2.5).abs() < 1e-9 && (top.z - 1.5).abs() < 1e-9, "{top:?}");
+    assert!(
+        (top.x - 2.5).abs() < 1e-9 && (top.z - 1.5).abs() < 1e-9,
+        "{top:?}"
+    );
     assert_eq!(MeshInvariants::compute(ut).components, 2);
     let s_one = run("u = union([box(w, 1, 1, at=(w, 0, 0)) for (w,) in [(1,), (3,)]])")
         .expect("valid test scene");
@@ -198,15 +246,40 @@ fn comprehension_names_unpack_tuples() {
     assert!(e.contains("unknown identifier 'w'"), "{e}");
 
     for (src, want) in [
-        ("[x for (x,) in [5]]", "element 1 of 1 is number '5', expected 1 value"),
-        ("[a for (a, b) in [(1, 2), (1, 2, 3)]]", "element 2 of 2 has 3 values, expected 2"),
-        ("[a for a, b in [(0, 0), 5]]", "element 2 of 2 is number '5', expected 2 values"),
-        ("[a for a, b in range(3)]", "element 1 of 3 is number '0', expected 2 values"),
-        ("[x for (x, x) in [(1, 2)]]", "loop variable 'x' is named twice"),
-        ("[x for x, in [(1,)]]", "expected loop variable name after ',', got identifier 'in'"),
-        ("[z for (1, z) in [(1, 2)]]", "expected loop variable name after '(', got number '1'"),
+        (
+            "[x for (x,) in [5]]",
+            "element 1 of 1 is number '5', expected 1 value",
+        ),
+        (
+            "[a for (a, b) in [(1, 2), (1, 2, 3)]]",
+            "element 2 of 2 has 3 values, expected 2",
+        ),
+        (
+            "[a for a, b in [(0, 0), 5]]",
+            "element 2 of 2 is number '5', expected 2 values",
+        ),
+        (
+            "[a for a, b in range(3)]",
+            "element 1 of 3 is number '0', expected 2 values",
+        ),
+        (
+            "[x for (x, x) in [(1, 2)]]",
+            "loop variable 'x' is named twice",
+        ),
+        (
+            "[x for x, in [(1,)]]",
+            "expected loop variable name after ',', got identifier 'in'",
+        ),
+        (
+            "[z for (1, z) in [(1, 2)]]",
+            "expected loop variable name after '(', got number '1'",
+        ),
     ] {
-        assert_eq!(err(&format!("v = {src}")), format!("line 1: list comprehension: {want}"), "{src}");
+        assert_eq!(
+            err(&format!("v = {src}")),
+            format!("line 1: list comprehension: {want}"),
+            "{src}"
+        );
     }
 }
 #[test]
@@ -217,7 +290,12 @@ fn a_for_statement_is_pointed_to_the_comprehension() {
         ("for i in range(3)", "line 1:"),
     ] {
         let e = err(src);
-        for needle in [line, "[expr for x in range(n)]", "[expr for x in list]", "union"] {
+        for needle in [
+            line,
+            "[expr for x in range(n)]",
+            "[expr for x in list]",
+            "union",
+        ] {
             assert!(e.contains(needle), "{src:?} lacks {needle:?}: {e}");
         }
     }

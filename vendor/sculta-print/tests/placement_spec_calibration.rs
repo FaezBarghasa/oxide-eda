@@ -59,7 +59,10 @@ fn issue_876_fixed_placement_nozzle_reach_and_3mf_pose() {
 
     // Dual fixed boundary from #876: center at X=30.4 (min X=20.4) fails; X=30.5 (min X=20.5) passes.
     let rep_30_4 = load_box_at(30.4).audit(x2d_dual, pla, &fixed_opts);
-    assert!(!rep_30_4.printable, "center X=30.4 (min 20.4) must fail dual");
+    assert!(
+        !rep_30_4.printable,
+        "center X=30.4 (min 20.4) must fail dual"
+    );
     let rep_30_5 = load_box_at(30.5).audit(x2d_dual, pla, &fixed_opts);
     assert!(
         rep_30_5.printable,
@@ -69,7 +72,10 @@ fn issue_876_fixed_placement_nozzle_reach_and_3mf_pose() {
 
     // Negative X coordinates (center X=-5 => min X=-15) must fail fixed mode even on primary X2D.
     let rep_neg = load_box_at(-5.0).audit(x2d, pla, &fixed_opts);
-    assert!(!rep_neg.printable, "negative coordinates must fail fixed mode");
+    assert!(
+        !rep_neg.printable,
+        "negative coordinates must fail fixed mode"
+    );
     assert_eq!(
         rep_neg.checks.get("build_volume"),
         Some(&DfmCheckStatus::Fail)
@@ -130,9 +136,8 @@ fn issue_881_bore_spec_position_diameter_through_blind_and_1to1_matching() {
     .expect("valid spec");
 
     // 1. A 44 x 26 x 8 plate with a Ø7 through hole at (-9, 3.5), as specified, passes.
-    let good = build_stl_mesh(
-        "units(\"mm\")\npart = box(44, 26, 8) | cut(cyl(3.5, 10), at=(-9, 3.5, 0))",
-    );
+    let good =
+        build_stl_mesh("units(\"mm\")\npart = box(44, 26, 8) | cut(cyl(3.5, 10), at=(-9, 3.5, 0))");
     let r_good = verify_spec_on_mesh(&good, &spec, None);
     assert!(r_good.passed, "expected pass: {r_good:?}");
     assert_eq!(r_good.passed_count, 1);
@@ -149,14 +154,17 @@ fn issue_881_bore_spec_position_diameter_through_blind_and_1to1_matching() {
     assert_eq!(f.status, FeatureCheckStatus::Fail);
     assert_eq!(f.units, "mm");
     let errs = f.errors.as_ref().expect("errors");
-    assert!((errs.delta_mm[1] - 1.5).abs() < 0.05, "expected +1.5 mm Y delta, got {:?}", errs.delta_mm);
+    assert!(
+        (errs.delta_mm[1] - 1.5).abs() < 0.05,
+        "expected +1.5 mm Y delta, got {:?}",
+        errs.delta_mm
+    );
     assert!((errs.position_error_mm - 1.5).abs() < 0.05);
 
     // 3. A pocket in the right place, 5 mm deep in the 8 mm plate, fails the `through`
     //    requirement, and passes a matching `blind` depth requirement.
-    let blind = build_stl_mesh(
-        "units(\"mm\")\npart = box(44, 26, 8) | cut(cyl(3.5, 10), at=(-9, 3.5, 4))",
-    );
+    let blind =
+        build_stl_mesh("units(\"mm\")\npart = box(44, 26, 8) | cut(cyl(3.5, 10), at=(-9, 3.5, 4))");
     let r_blind_vs_through = verify_spec_on_mesh(&blind, &spec, None);
     assert!(!r_blind_vs_through.passed);
     let fb = &r_blind_vs_through.features[0];
@@ -184,7 +192,10 @@ fn issue_881_bore_spec_position_diameter_through_blind_and_1to1_matching() {
     )
     .expect("blind spec");
     let r_blind_ok = verify_spec_on_mesh(&blind, &blind_spec, None);
-    assert!(r_blind_ok.passed, "expected blind spec pass: {r_blind_ok:?}");
+    assert!(
+        r_blind_ok.passed,
+        "expected blind spec pass: {r_blind_ok:?}"
+    );
 
     // 4. Two requirements cannot both be satisfied by the same measured hole.
     let dup_spec = SpecContract::from_json_str(
@@ -286,7 +297,11 @@ fn issue_882_measured_fit_allowances_and_orientation_isolation() {
     assert_eq!(h_miss.diametral_correction_mm, None);
     assert!((h_miss.target_finished_bore_diameter_mm - 10.30).abs() < 1e-12);
     assert!((h_miss.compensated_cutter_diameter_mm - 10.30).abs() < 1e-12);
-    assert!(h_miss.note.as_deref().unwrap_or("").contains("missing calibration"));
+    assert!(h_miss
+        .note
+        .as_deref()
+        .unwrap_or("")
+        .contains("missing calibration"));
 
     // 4. End-to-end calibrated bore spec verification on an exported mesh cut at Ø10.50 mm.
     let mut s = Scene::new();
@@ -320,7 +335,10 @@ fn issue_882_measured_fit_allowances_and_orientation_isolation() {
         calibration: Some(&profile),
     };
     let rep = verify_spec_on_mesh(mesh, &cal_spec, Some(ctx));
-    assert!(rep.passed, "calibrated 10.50 mm cutter bore must pass: {rep:?}");
+    assert!(
+        rep.passed,
+        "calibrated 10.50 mm cutter bore must pass: {rep:?}"
+    );
     let fit = rep.features[0].fit.as_ref().expect("fit report");
     assert!((fit.target_finished_bore_diameter_mm - 10.30).abs() < 1e-12);
     assert!((fit.compensated_cutter_diameter_mm - 10.50).abs() < 1e-12);

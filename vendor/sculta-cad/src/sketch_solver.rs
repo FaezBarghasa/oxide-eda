@@ -264,9 +264,21 @@ impl Slot {
 }
 
 enum EntitySlots {
-    Point { x: Slot, y: Slot },
-    Circle { x: Slot, y: Slot, r: Slot },
-    Rect { cx: Slot, cy: Slot, w: Slot, h: Slot },
+    Point {
+        x: Slot,
+        y: Slot,
+    },
+    Circle {
+        x: Slot,
+        y: Slot,
+        r: Slot,
+    },
+    Rect {
+        cx: Slot,
+        cy: Slot,
+        w: Slot,
+        h: Slot,
+    },
 }
 
 fn eval_ref_xy(
@@ -379,17 +391,13 @@ fn eval_constraint_residuals(
                 out.push((yb - ya).abs() - value);
             }
         }
-        SketchConstraint::SymmetricX {
-            a, b, axis_x, ..
-        } => {
+        SketchConstraint::SymmetricX { a, b, axis_x, .. } => {
             let (xa, ya) = eval_ref_xy(map, a, vars)?;
             let (xb, yb) = eval_ref_xy(map, b, vars)?;
             out.push(0.5 * (xa + xb) - axis_x);
             out.push(ya - yb);
         }
-        SketchConstraint::SymmetricY {
-            a, b, axis_y, ..
-        } => {
+        SketchConstraint::SymmetricY { a, b, axis_y, .. } => {
             let (xa, ya) = eval_ref_xy(map, a, vars)?;
             let (xb, yb) = eval_ref_xy(map, b, vars)?;
             out.push(0.5 * (ya + yb) - axis_y);
@@ -404,9 +412,7 @@ fn eval_constraint_residuals(
             let r = eval_circle_r(map, circle, vars)?;
             out.push(r - value);
         }
-        SketchConstraint::TangentCircles {
-            a, b, internal, ..
-        } => {
+        SketchConstraint::TangentCircles { a, b, internal, .. } => {
             let ra_ref = EntityRef {
                 entity: a.clone(),
                 anchor: None,
@@ -593,11 +599,8 @@ pub fn solve_sketch(spec: &SketchSpec) -> crate::Result<SketchSolveResult> {
         slots.insert(ent.id().to_string(), es);
     }
 
-    let driving: Vec<&SketchConstraint> = spec
-        .constraints
-        .iter()
-        .filter(|c| c.is_driving())
-        .collect();
+    let driving: Vec<&SketchConstraint> =
+        spec.constraints.iter().filter(|c| c.is_driving()).collect();
 
     let eval_all = |x: &[f64]| -> std::result::Result<(Vec<f64>, Vec<String>), String> {
         let mut r = Vec::new();

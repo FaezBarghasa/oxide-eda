@@ -1174,7 +1174,10 @@ mod tests {
         assert_eq!(get_printer("x2d").unwrap().id, "bambu_x2d");
         assert_eq!(get_printer("bambu-x2d").unwrap().id, "bambu_x2d");
         assert_eq!(get_printer("x2d_dual").unwrap().id, "bambu_x2d_dual");
-        assert_eq!(get_printer("bambu_x2d_shared").unwrap().id, "bambu_x2d_dual");
+        assert_eq!(
+            get_printer("bambu_x2d_shared").unwrap().id,
+            "bambu_x2d_dual"
+        );
         assert!(get_printer("nonexistent").is_none());
 
         assert_eq!(get_material("pa-cf").unwrap().id, "PA_CF");

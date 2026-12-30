@@ -376,10 +376,7 @@ pub struct SmoothSpan {
 
 impl SmoothSpan {
     #[inline]
-    pub(crate) fn same_policy(
-        a: (Option<f64>, bool),
-        b: (Option<f64>, bool),
-    ) -> bool {
+    pub(crate) fn same_policy(a: (Option<f64>, bool), b: (Option<f64>, bool)) -> bool {
         a.1 == b.1
             && match (a.0, b.0) {
                 (None, None) => true,
@@ -635,11 +632,23 @@ impl Clone for Face {
         Self {
             verts: SmallVec::from_slice(&self.verts),
             lineage: self.lineage,
-            tags: if self.tags.is_empty() { SmallVec::new() } else { self.tags.clone() },
+            tags: if self.tags.is_empty() {
+                SmallVec::new()
+            } else {
+                self.tags.clone()
+            },
             op_id: self.op_id,
             mat_id: self.mat_id,
-            uvs: if self.uvs.is_empty() { Vec::new() } else { self.uvs.clone() },
-            colors: if self.colors.is_empty() { Vec::new() } else { self.colors.clone() },
+            uvs: if self.uvs.is_empty() {
+                Vec::new()
+            } else {
+                self.uvs.clone()
+            },
+            colors: if self.colors.is_empty() {
+                Vec::new()
+            } else {
+                self.colors.clone()
+            },
             surface: self.surface,
         }
     }
@@ -937,7 +946,9 @@ fn check_quad_surface(
     if report.boundary_edges + report.inconsistent_edges + report.overused_edges > 0
         || !report.disconnected_fans.is_empty()
     {
-        return Err("unsubdivide_plan: the quads do not form a closed, consistently wound surface".into());
+        return Err(
+            "unsubdivide_plan: the quads do not form a closed, consistently wound surface".into(),
+        );
     }
 
     let mut neighbours: Vec<Vec<usize>> = vec![Vec::new(); vert_count];
@@ -948,7 +959,9 @@ fn check_quad_surface(
         }
     }
     if neighbours.get(seed).is_none_or(Vec::is_empty) {
-        return Err(format!("unsubdivide_plan: vertex {seed} is not on the surface"));
+        return Err(format!(
+            "unsubdivide_plan: vertex {seed} is not on the surface"
+        ));
     }
     let mut reached = vec![false; vert_count];
     reached[seed] = true;
@@ -1123,7 +1136,9 @@ impl GeomHasher {
     #[inline(always)]
     pub(crate) fn word(&mut self, x: u64) {
         self.a = (self.a.rotate_left(23) ^ x).wrapping_mul(Self::K0);
-        self.b = (self.b ^ x.rotate_left(31)).wrapping_mul(Self::K1).rotate_left(29);
+        self.b = (self.b ^ x.rotate_left(31))
+            .wrapping_mul(Self::K1)
+            .rotate_left(29);
     }
 
     #[inline(always)]
@@ -1167,18 +1182,10 @@ impl GeomHasher {
             k = k.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
             k ^ (k >> 33)
         };
-        let lo = fmix(
-            self.a
-                ^ self.c.rotate_left(17)
-                ^ self.e.rotate_left(11)
-                ^ self.g.rotate_left(37),
-        );
-        let hi = fmix(
-            self.b
-                ^ self.d.rotate_left(23)
-                ^ self.f.rotate_left(29)
-                ^ self.h.rotate_left(41),
-        );
+        let lo =
+            fmix(self.a ^ self.c.rotate_left(17) ^ self.e.rotate_left(11) ^ self.g.rotate_left(37));
+        let hi =
+            fmix(self.b ^ self.d.rotate_left(23) ^ self.f.rotate_left(29) ^ self.h.rotate_left(41));
         (u128::from(lo) << 64) | u128::from(hi)
     }
 }
@@ -1273,7 +1280,11 @@ impl PolyMesh {
                 surface,
             } = face;
             let repeated = previous_tags == Some(tags.as_slice());
-            let tag_word = if repeated { SAME_TAGS } else { tags.len() as u64 };
+            let tag_word = if repeated {
+                SAME_TAGS
+            } else {
+                tags.len() as u64
+            };
             let surface_word = surface.map_or(0, |s| {
                 1 | (u64::from(s.same_sense) << 1) | (u64::from(s.id) << 2)
             });
@@ -1646,7 +1657,9 @@ impl PolyMesh {
         for pair in fpairs.by_ref() {
             let fv0 = pair[0].verts.as_slice();
             let fv1 = pair[1].verts.as_slice();
-            if let (Some([a0, a1, a2, a3]), Some([b0, b1, b2, b3])) = (pack_face4(fv0), pack_face4(fv1)) {
+            if let (Some([a0, a1, a2, a3]), Some([b0, b1, b2, b3])) =
+                (pack_face4(fv0), pack_face4(fv1))
+            {
                 // Hash both faces in parallel across lanes a..d and e..h (2x ILP).
                 h.words4(a0, a1, a2, a3);
                 h.words4_hi(b0, b1, b2, b3);
@@ -1664,13 +1677,15 @@ impl PolyMesh {
     /// True if this exact geometry was proven free of self-intersections (by the full check or
     /// incrementally by a boolean from a certified operand). Costs one fingerprint pass.
     pub fn self_intersection_certified(&self) -> bool {
-        self.si_cert.is_some_and(|c| c == self.geometry_fingerprint())
+        self.si_cert
+            .is_some_and(|c| c == self.geometry_fingerprint())
     }
 
     /// True if this exact geometry was proven a closed, consistently oriented 2-manifold without
     /// pinched vertices (see `manifold_cert`). Costs one fingerprint pass.
     pub fn manifold_certified(&self) -> bool {
-        self.manifold_cert.is_some_and(|c| c == self.geometry_fingerprint())
+        self.manifold_cert
+            .is_some_and(|c| c == self.geometry_fingerprint())
     }
 
     /// `(self_intersection_certified(), manifold_certified())` for one fingerprint pass.
@@ -1760,9 +1775,7 @@ impl PolyMesh {
                     .map_or((self.smooth_angle_deg, self.weighted_normals), |s| {
                         (s.smooth_angle_deg, s.weighted_normals)
                     });
-                let ct = ang
-                    .filter(|&deg| deg > 0.0)
-                    .map(smooth_cosine);
+                let ct = ang.filter(|&deg| deg > 0.0).map(smooth_cosine);
                 if ct.is_some() {
                     any_s = true;
                     if wt {
@@ -2013,149 +2026,146 @@ impl PolyMesh {
         // Group edge-connected coplanar faces (`dihedral < ~0.08°`) with matching bevel-ness and
         // smoothing span so boolean triangulation into uneven sliver triangles never skews planar
         // CAD shading normals.
-        let (face_eff_n, face_eff_area): (Vec<Vec3>, Vec<f64>) =
-            if weighted && nf > 0 {
-                // Group IDs are seed indices below nf. Larger values represent
-                // unassigned primary, bevel, degenerate, and unweighted faces, respectively.
-                let mut group = group_init;
-                let mut eff_n = face_n;
-                let mut eff_a: Vec<f64> = Vec::with_capacity(nf);
-                let mut queue = Vec::with_capacity(16);
-                let eff_a_buf = eff_a.spare_capacity_mut();
-                for seed in 0..nf {
-                    let pending = group[seed];
-                    if pending < nf_u32 {
-                        continue;
-                    }
-                    let seed_u32 = seed as u32;
-                    group[seed] = seed_u32;
-                    let n_seed = eff_n[seed];
-                    if pending == degenerate {
-                        eff_a_buf[seed].write(raw_area[seed]);
-                        eff_n[seed] = Vec3::ZERO;
-                        continue;
-                    }
-                    if pending == unweighted {
-                        eff_a_buf[seed].write(raw_area[seed]);
-                        continue;
-                    }
-                    let sid_seed = if has_spans { face_span_id[seed] } else { 0 };
-                    let mut sum_a = 0.0;
-                    let mut sum_n = Vec3::ZERO;
-                    queue.push(seed);
-                    while let Some(cur) = queue.pop() {
-                        let a = raw_area[cur];
-                        sum_a += a;
-                        sum_n += eff_n[cur] * a;
-                        if all_tris {
-                            let [v0, v1, v2] = tri_verts[cur];
-                            let i0 = incident(v0 as usize);
-                            let i1 = incident(v1 as usize);
-                            let i2 = incident(v2 as usize);
-                            for (u32_u, iu, u32_v, iv) in [
-                                (v0, i0, v1, i1),
-                                (v1, i1, v2, i2),
-                                (v2, i2, v0, i0),
-                            ] {
-                                if u32_u == u32_v {
-                                    continue;
-                                }
-                                let (fan, other) = if iu.len() <= iv.len() {
-                                    (iu, u32_v)
-                                } else {
-                                    (iv, u32_u)
-                                };
-                                for &(nb, _) in fan {
-                                    let nb = nb as usize;
-                                    if group[nb] == pending
-                                        && (!has_spans || face_span_id[nb] == sid_seed)
+        let (face_eff_n, face_eff_area): (Vec<Vec3>, Vec<f64>) = if weighted && nf > 0 {
+            // Group IDs are seed indices below nf. Larger values represent
+            // unassigned primary, bevel, degenerate, and unweighted faces, respectively.
+            let mut group = group_init;
+            let mut eff_n = face_n;
+            let mut eff_a: Vec<f64> = Vec::with_capacity(nf);
+            let mut queue = Vec::with_capacity(16);
+            let eff_a_buf = eff_a.spare_capacity_mut();
+            for seed in 0..nf {
+                let pending = group[seed];
+                if pending < nf_u32 {
+                    continue;
+                }
+                let seed_u32 = seed as u32;
+                group[seed] = seed_u32;
+                let n_seed = eff_n[seed];
+                if pending == degenerate {
+                    eff_a_buf[seed].write(raw_area[seed]);
+                    eff_n[seed] = Vec3::ZERO;
+                    continue;
+                }
+                if pending == unweighted {
+                    eff_a_buf[seed].write(raw_area[seed]);
+                    continue;
+                }
+                let sid_seed = if has_spans { face_span_id[seed] } else { 0 };
+                let mut sum_a = 0.0;
+                let mut sum_n = Vec3::ZERO;
+                queue.push(seed);
+                while let Some(cur) = queue.pop() {
+                    let a = raw_area[cur];
+                    sum_a += a;
+                    sum_n += eff_n[cur] * a;
+                    if all_tris {
+                        let [v0, v1, v2] = tri_verts[cur];
+                        let i0 = incident(v0 as usize);
+                        let i1 = incident(v1 as usize);
+                        let i2 = incident(v2 as usize);
+                        for (u32_u, iu, u32_v, iv) in
+                            [(v0, i0, v1, i1), (v1, i1, v2, i2), (v2, i2, v0, i0)]
+                        {
+                            if u32_u == u32_v {
+                                continue;
+                            }
+                            let (fan, other) = if iu.len() <= iv.len() {
+                                (iu, u32_v)
+                            } else {
+                                (iv, u32_u)
+                            };
+                            for &(nb, _) in fan {
+                                let nb = nb as usize;
+                                if group[nb] == pending
+                                    && (!has_spans || face_span_id[nb] == sid_seed)
+                                {
+                                    let [ta, tb, tc] = tri_verts[nb];
+                                    if (ta == other || tb == other || tc == other)
+                                        && n_seed.dot(eff_n[nb]) >= 1.0 - 1e-6
                                     {
-                                        let [ta, tb, tc] = tri_verts[nb];
-                                        if (ta == other || tb == other || tc == other)
-                                            && n_seed.dot(eff_n[nb]) >= 1.0 - 1e-6
-                                        {
-                                            group[nb] = seed_u32;
-                                            queue.push(nb);
-                                        }
+                                        group[nb] = seed_u32;
+                                        queue.push(nb);
                                     }
                                 }
                             }
-                        } else {
-                            let verts = &self.faces[cur].verts;
-                            let m = verts.len();
-                            for i in 0..m {
-                                let u = verts[i];
-                                let v = verts[if i + 1 < m { i + 1 } else { 0 }];
-                                if u == v {
-                                    continue;
-                                }
-                                // Scan the smaller endpoint fan in face order. The other
-                                // vertex must be adjacent, since it could lie on a diagonal.
-                                let iu = incident(u);
-                                let iv = incident(v);
-                                let (fan, other) = if iu.len() <= iv.len() {
-                                    (iu, v)
-                                } else {
-                                    (iv, u)
-                                };
-                                for &(nb, corner) in fan {
-                                    let nb = nb as usize;
-                                    if group[nb] == pending
-                                        && (!has_spans || face_span_id[nb] == sid_seed)
-                                        && n_seed.dot(eff_n[nb]) >= 1.0 - 1e-6
-                                    {
-                                        let ring = &self.faces[nb].verts;
-                                        // Every pair of distinct triangle vertices is an edge.
-                                        let adjacent = if let &[a, b, c] = ring.as_slice() {
-                                            a == other || b == other || c == other
-                                        } else {
-                                            let at = corner as usize - face_offsets[nb];
-                                            let prev = if at == 0 { ring.len() - 1 } else { at - 1 };
-                                            let next = if at + 1 == ring.len() { 0 } else { at + 1 };
-                                            ring[prev] == other || ring[next] == other
-                                        };
-                                        if adjacent {
-                                            group[nb] = seed_u32;
-                                            queue.push(nb);
-                                        }
+                        }
+                    } else {
+                        let verts = &self.faces[cur].verts;
+                        let m = verts.len();
+                        for i in 0..m {
+                            let u = verts[i];
+                            let v = verts[if i + 1 < m { i + 1 } else { 0 }];
+                            if u == v {
+                                continue;
+                            }
+                            // Scan the smaller endpoint fan in face order. The other
+                            // vertex must be adjacent, since it could lie on a diagonal.
+                            let iu = incident(u);
+                            let iv = incident(v);
+                            let (fan, other) = if iu.len() <= iv.len() {
+                                (iu, v)
+                            } else {
+                                (iv, u)
+                            };
+                            for &(nb, corner) in fan {
+                                let nb = nb as usize;
+                                if group[nb] == pending
+                                    && (!has_spans || face_span_id[nb] == sid_seed)
+                                    && n_seed.dot(eff_n[nb]) >= 1.0 - 1e-6
+                                {
+                                    let ring = &self.faces[nb].verts;
+                                    // Every pair of distinct triangle vertices is an edge.
+                                    let adjacent = if let &[a, b, c] = ring.as_slice() {
+                                        a == other || b == other || c == other
+                                    } else {
+                                        let at = corner as usize - face_offsets[nb];
+                                        let prev = if at == 0 { ring.len() - 1 } else { at - 1 };
+                                        let next = if at + 1 == ring.len() { 0 } else { at + 1 };
+                                        ring[prev] == other || ring[next] == other
+                                    };
+                                    if adjacent {
+                                        group[nb] = seed_u32;
+                                        queue.push(nb);
                                     }
                                 }
                             }
                         }
                     }
-                    // The flood fill consumed the seed's original normal. No later
-                    // group can visit it, so its slot can hold the group result.
-                    eff_a_buf[seed].write(sum_a.max(1e-12));
-                    eff_n[seed] = if sum_n.len_sq() > 1e-18 {
-                        sum_n.normalized()
-                    } else {
-                        n_seed
-                    };
                 }
-                let mut shared = false;
-                for (fi, &seed_u32) in group.iter().enumerate() {
-                    let seed = seed_u32 as usize;
-                    if fi != seed {
-                        eff_n[fi] = eff_n[seed];
-                        // SAFETY: `seed < fi` (assigned by an earlier outer-loop iteration) so
-                        // `eff_a_buf[seed]` was already initialized above.
-                        let sa = unsafe { eff_a_buf[seed].assume_init() };
-                        eff_a_buf[fi].write(sa);
-                        shared = true;
-                    }
+                // The flood fill consumed the seed's original normal. No later
+                // group can visit it, so its slot can hold the group result.
+                eff_a_buf[seed].write(sum_a.max(1e-12));
+                eff_n[seed] = if sum_n.len_sq() > 1e-18 {
+                    sum_n.normalized()
+                } else {
+                    n_seed
+                };
+            }
+            let mut shared = false;
+            for (fi, &seed_u32) in group.iter().enumerate() {
+                let seed = seed_u32 as usize;
+                if fi != seed {
+                    eff_n[fi] = eff_n[seed];
+                    // SAFETY: `seed < fi` (assigned by an earlier outer-loop iteration) so
+                    // `eff_a_buf[seed]` was already initialized above.
+                    let sa = unsafe { eff_a_buf[seed].assume_init() };
+                    eff_a_buf[fi].write(sa);
+                    shared = true;
                 }
-                // SAFETY: Every face `fi` is either its own seed (written in the flood-fill loop)
-                // or copied from its already-initialized seed in the propagation loop above.
-                unsafe { eff_a.set_len(nf) };
-                if shared {
-                    // Singleton groups have no shared results to cache.
-                    shared_groups = Some(group);
-                }
-                (eff_n, eff_a)
-            } else {
-                // Only weighted smoothing reads effective areas.
-                (face_n, Vec::new())
-            };
+            }
+            // SAFETY: Every face `fi` is either its own seed (written in the flood-fill loop)
+            // or copied from its already-initialized seed in the propagation loop above.
+            unsafe { eff_a.set_len(nf) };
+            if shared {
+                // Singleton groups have no shared results to cache.
+                shared_groups = Some(group);
+            }
+            (eff_n, eff_a)
+        } else {
+            // Only weighted smoothing reads effective areas.
+            (face_n, Vec::new())
+        };
 
         // Lazily compute each face's area- and angle-weighted corner normals only when a vertex
         // actually blends across >= 2 distinct face normals, skipping `sqrt`/`acos` for all flat
@@ -2201,8 +2211,9 @@ impl PolyMesh {
         if eager {
             for (fi, f) in self.faces.iter().enumerate() {
                 if !fn_is_valid(fi) || (has_spans && face_cos_thresh[fi].is_none()) {
-                    corner_weighted_n
-                        .resize_with(face_offsets[fi + 1], || std::mem::MaybeUninit::new(Vec3::ZERO));
+                    corner_weighted_n.resize_with(face_offsets[fi + 1], || {
+                        std::mem::MaybeUninit::new(Vec3::ZERO)
+                    });
                     continue;
                 }
                 let fn0 = face_eff_n[fi];
@@ -2247,93 +2258,99 @@ impl PolyMesh {
                             incoming = -outgoing;
                             p = q;
                         }
-                        corner_weighted_n.push(std::mem::MaybeUninit::new(
-                            corner_angle_weighted(fn0, w_base, incoming, closing),
-                        ));
+                        corner_weighted_n.push(std::mem::MaybeUninit::new(corner_angle_weighted(
+                            fn0, w_base, incoming, closing,
+                        )));
                     }
                 }
             }
         }
         let mut face_weighted_done: Vec<bool> = Vec::new();
-        let ensure_face_weighted = |fi: usize,
-                                    corner_weighted_n: &mut Vec<std::mem::MaybeUninit<Vec3>>,
-                                    face_weighted_done: &mut Vec<bool>| {
-            if corner_weighted_n.is_empty() {
-                corner_weighted_n.reserve_exact(total_corners);
-                // SAFETY: `MaybeUninit<Vec3>` requires no initialization; every read below is
-                // guarded by `face_weighted_done[fi]`, which is set only after writing `off..off+k`.
-                unsafe { corner_weighted_n.set_len(total_corners) };
-                face_weighted_done.resize(nf, false);
-            }
-            if face_weighted_done[fi] {
-                return;
-            }
-            face_weighted_done[fi] = true;
-            let off = if all_tris { fi * 3 } else { face_offsets[fi] };
-            if !fn_is_valid(fi) {
-                for slot in &mut corner_weighted_n[off..face_offsets[fi + 1]] {
-                    slot.write(Vec3::ZERO);
+        let ensure_face_weighted =
+            |fi: usize,
+             corner_weighted_n: &mut Vec<std::mem::MaybeUninit<Vec3>>,
+             face_weighted_done: &mut Vec<bool>| {
+                if corner_weighted_n.is_empty() {
+                    corner_weighted_n.reserve_exact(total_corners);
+                    // SAFETY: `MaybeUninit<Vec3>` requires no initialization; every read below is
+                    // guarded by `face_weighted_done[fi]`, which is set only after writing `off..off+k`.
+                    unsafe { corner_weighted_n.set_len(total_corners) };
+                    face_weighted_done.resize(nf, false);
                 }
-                return;
-            }
-            let fn0 = face_eff_n[fi];
-            let w_base = if face_wt(fi) { face_eff_area[fi] } else { 1.0 };
-            if all_tris {
-                let [a, b, c] = tri_verts[fi];
-                let (a, b, c) = (
-                    self.verts[a as usize],
-                    self.verts[b as usize],
-                    self.verts[c as usize],
-                );
-                let ab = (b - a).normalized();
-                let bc = (c - b).normalized();
-                let ca = (a - c).normalized();
-                corner_weighted_n[off].write(corner_angle_weighted(fn0, w_base, -ca, ab));
-                corner_weighted_n[off + 1].write(corner_angle_weighted(fn0, w_base, -ab, bc));
-                corner_weighted_n[off + 2].write(corner_angle_weighted(fn0, w_base, -bc, ca));
-                return;
-            }
-            let f = &self.faces[fi];
-            match *f.verts.as_slice() {
-                [a, b, c] => {
-                    let (a, b, c) = (self.verts[a], self.verts[b], self.verts[c]);
+                if face_weighted_done[fi] {
+                    return;
+                }
+                face_weighted_done[fi] = true;
+                let off = if all_tris { fi * 3 } else { face_offsets[fi] };
+                if !fn_is_valid(fi) {
+                    for slot in &mut corner_weighted_n[off..face_offsets[fi + 1]] {
+                        slot.write(Vec3::ZERO);
+                    }
+                    return;
+                }
+                let fn0 = face_eff_n[fi];
+                let w_base = if face_wt(fi) { face_eff_area[fi] } else { 1.0 };
+                if all_tris {
+                    let [a, b, c] = tri_verts[fi];
+                    let (a, b, c) = (
+                        self.verts[a as usize],
+                        self.verts[b as usize],
+                        self.verts[c as usize],
+                    );
                     let ab = (b - a).normalized();
                     let bc = (c - b).normalized();
                     let ca = (a - c).normalized();
                     corner_weighted_n[off].write(corner_angle_weighted(fn0, w_base, -ca, ab));
                     corner_weighted_n[off + 1].write(corner_angle_weighted(fn0, w_base, -ab, bc));
                     corner_weighted_n[off + 2].write(corner_angle_weighted(fn0, w_base, -bc, ca));
+                    return;
                 }
-                [a, b, c, d] => {
-                    let (a, b, c, d) =
-                        (self.verts[a], self.verts[b], self.verts[c], self.verts[d]);
-                    let ab = (b - a).normalized();
-                    let bc = (c - b).normalized();
-                    let cd = (d - c).normalized();
-                    let da = (a - d).normalized();
-                    corner_weighted_n[off].write(corner_angle_weighted(fn0, w_base, -da, ab));
-                    corner_weighted_n[off + 1].write(corner_angle_weighted(fn0, w_base, -ab, bc));
-                    corner_weighted_n[off + 2].write(corner_angle_weighted(fn0, w_base, -bc, cd));
-                    corner_weighted_n[off + 3].write(corner_angle_weighted(fn0, w_base, -cd, da));
-                }
-                _ => {
-                    let k = f.verts.len();
-                    let mut p = self.verts[f.verts[0]];
-                    let closing = (p - self.verts[f.verts[k - 1]]).normalized();
-                    let mut incoming = -closing;
-                    for (ci, &next) in f.verts[1..].iter().enumerate() {
-                        let q = self.verts[next];
-                        let outgoing = (q - p).normalized();
-                        corner_weighted_n[off + ci]
-                            .write(corner_angle_weighted(fn0, w_base, incoming, outgoing));
-                        incoming = -outgoing;
-                        p = q;
+                let f = &self.faces[fi];
+                match *f.verts.as_slice() {
+                    [a, b, c] => {
+                        let (a, b, c) = (self.verts[a], self.verts[b], self.verts[c]);
+                        let ab = (b - a).normalized();
+                        let bc = (c - b).normalized();
+                        let ca = (a - c).normalized();
+                        corner_weighted_n[off].write(corner_angle_weighted(fn0, w_base, -ca, ab));
+                        corner_weighted_n[off + 1]
+                            .write(corner_angle_weighted(fn0, w_base, -ab, bc));
+                        corner_weighted_n[off + 2]
+                            .write(corner_angle_weighted(fn0, w_base, -bc, ca));
                     }
-                    corner_weighted_n[off + k - 1]
-                        .write(corner_angle_weighted(fn0, w_base, incoming, closing));
+                    [a, b, c, d] => {
+                        let (a, b, c, d) =
+                            (self.verts[a], self.verts[b], self.verts[c], self.verts[d]);
+                        let ab = (b - a).normalized();
+                        let bc = (c - b).normalized();
+                        let cd = (d - c).normalized();
+                        let da = (a - d).normalized();
+                        corner_weighted_n[off].write(corner_angle_weighted(fn0, w_base, -da, ab));
+                        corner_weighted_n[off + 1]
+                            .write(corner_angle_weighted(fn0, w_base, -ab, bc));
+                        corner_weighted_n[off + 2]
+                            .write(corner_angle_weighted(fn0, w_base, -bc, cd));
+                        corner_weighted_n[off + 3]
+                            .write(corner_angle_weighted(fn0, w_base, -cd, da));
+                    }
+                    _ => {
+                        let k = f.verts.len();
+                        let mut p = self.verts[f.verts[0]];
+                        let closing = (p - self.verts[f.verts[k - 1]]).normalized();
+                        let mut incoming = -closing;
+                        for (ci, &next) in f.verts[1..].iter().enumerate() {
+                            let q = self.verts[next];
+                            let outgoing = (q - p).normalized();
+                            corner_weighted_n[off + ci]
+                                .write(corner_angle_weighted(fn0, w_base, incoming, outgoing));
+                            incoming = -outgoing;
+                            p = q;
+                        }
+                        corner_weighted_n[off + k - 1]
+                            .write(corner_angle_weighted(fn0, w_base, incoming, closing));
+                    }
                 }
-            }
-        };
+            };
 
         // Area-weighted normal of the valid faces around a vertex, zero without any.
         let normal_around = |vi: usize| -> Vec3 {
@@ -2440,11 +2457,16 @@ impl PolyMesh {
                                 let nfi_u = nfi as usize;
                                 if face_eff_area[nfi_u] * 16.0 >= max_area {
                                     if !eager {
-                                        ensure_face_weighted(nfi_u, &mut corner_weighted_n, &mut face_weighted_done);
+                                        ensure_face_weighted(
+                                            nfi_u,
+                                            &mut corner_weighted_n,
+                                            &mut face_weighted_done,
+                                        );
                                     }
                                     // SAFETY: Either `eager` initialized all corners or `ensure_face_weighted`
                                     // initialized `nfi_u`'s corners (including `corner`).
-                                    acc += unsafe { corner_weighted_n[corner as usize].assume_init() };
+                                    acc +=
+                                        unsafe { corner_weighted_n[corner as usize].assume_init() };
                                 }
                             }
                             if acc.len_sq() > 1e-18 {
@@ -2527,10 +2549,16 @@ impl PolyMesh {
                                     let nfi_u = nfi as usize;
                                     if face_eff_area[nfi_u] * 16.0 >= max_area {
                                         if !eager {
-                                            ensure_face_weighted(nfi_u, &mut corner_weighted_n, &mut face_weighted_done);
+                                            ensure_face_weighted(
+                                                nfi_u,
+                                                &mut corner_weighted_n,
+                                                &mut face_weighted_done,
+                                            );
                                         }
                                         // SAFETY: `corner_weighted_n[c_idx]` was initialized above or in `eager`.
-                                        acc += unsafe { corner_weighted_n[c_idx as usize].assume_init() };
+                                        acc += unsafe {
+                                            corner_weighted_n[c_idx as usize].assume_init()
+                                        };
                                     }
                                 }
                                 // A cancelling sum falls back to the current face normal.
@@ -2568,7 +2596,9 @@ impl PolyMesh {
                                 } else {
                                     max_any_area
                                 };
-                                for (chunk, &(eligible, primary)) in inc.chunks(MASK_BITS).zip(&masks) {
+                                for (chunk, &(eligible, primary)) in
+                                    inc.chunks(MASK_BITS).zip(&masks)
+                                {
                                     let mut m = if use_primary { primary } else { eligible };
                                     while m != 0 {
                                         let (nfi, c_idx) = chunk[m.trailing_zeros() as usize];
@@ -2576,10 +2606,16 @@ impl PolyMesh {
                                         let nfi_u = nfi as usize;
                                         if face_eff_area[nfi_u] * 16.0 >= max_area {
                                             if !eager {
-                                                ensure_face_weighted(nfi_u, &mut corner_weighted_n, &mut face_weighted_done);
+                                                ensure_face_weighted(
+                                                    nfi_u,
+                                                    &mut corner_weighted_n,
+                                                    &mut face_weighted_done,
+                                                );
                                             }
                                             // SAFETY: `corner_weighted_n[c_idx]` was initialized above or in `eager`.
-                                            acc += unsafe { corner_weighted_n[c_idx as usize].assume_init() };
+                                            acc += unsafe {
+                                                corner_weighted_n[c_idx as usize].assume_init()
+                                            };
                                         }
                                     }
                                 }
@@ -2611,10 +2647,16 @@ impl PolyMesh {
                                             && fn0.dot(face_eff_n[nfi]) >= thresh
                                         {
                                             if !eager {
-                                                ensure_face_weighted(nfi, &mut corner_weighted_n, &mut face_weighted_done);
+                                                ensure_face_weighted(
+                                                    nfi,
+                                                    &mut corner_weighted_n,
+                                                    &mut face_weighted_done,
+                                                );
                                             }
                                             // SAFETY: `corner_weighted_n[c_idx]` was initialized above or in `eager`.
-                                            acc += unsafe { corner_weighted_n[c_idx as usize].assume_init() };
+                                            acc += unsafe {
+                                                corner_weighted_n[c_idx as usize].assume_init()
+                                            };
                                         }
                                     }
                                 }
@@ -2729,17 +2771,11 @@ impl PolyMesh {
         // convex chain guarantees every interior vertex lies strictly outside the diagonal.
         let mut strictly_convex_simple = true;
         let mut wrap_count = 0u32;
-        let mut prev_e = (
-            pts2d[0].0 - pts2d[n - 1].0,
-            pts2d[0].1 - pts2d[n - 1].1,
-        );
+        let mut prev_e = (pts2d[0].0 - pts2d[n - 1].0, pts2d[0].1 - pts2d[n - 1].1);
         let mut prev_neg = prev_e.1 < 0.0 || (prev_e.1 == 0.0 && prev_e.0 < 0.0);
         for i in 0..n {
             let next_i = if i + 1 < n { i + 1 } else { 0 };
-            let cur_e = (
-                pts2d[next_i].0 - pts2d[i].0,
-                pts2d[next_i].1 - pts2d[i].1,
-            );
+            let cur_e = (pts2d[next_i].0 - pts2d[i].0, pts2d[next_i].1 - pts2d[i].1);
             let turn = prev_e.0 * cur_e.1 - prev_e.1 * cur_e.0;
             if turn <= 1e-12 {
                 strictly_convex_simple = false;
@@ -3148,9 +3184,12 @@ impl PolyMesh {
                 + newell_edge(e1, e2)
                 + newell_edge(e2, e3)
                 + newell_edge(e3, Vec3::ZERO);
-            let normal = if norm.len_sq() > 1e-30 { norm } else { Vec3::ZERO };
-            let split02_ok = e1.cross(e2).dot(normal) >= 0.0
-                && e2.cross(e3).dot(normal) >= 0.0;
+            let normal = if norm.len_sq() > 1e-30 {
+                norm
+            } else {
+                Vec3::ZERO
+            };
+            let split02_ok = e1.cross(e2).dot(normal) >= 0.0 && e2.cross(e3).dot(normal) >= 0.0;
             let split13_ok = (v2 - v1).cross(v3 - v1).dot(normal) >= 0.0
                 && (v3 - v1).cross(v0 - v1).dot(normal) >= 0.0;
             let use_02 = match (split02_ok, split13_ok) {
@@ -3220,7 +3259,10 @@ impl PolyMesh {
                 let (ang, wt) = self.face_smooth_policy(fi);
                 let end = out.faces.len();
                 if let Some(last) = new_spans.last_mut() {
-                    if SmoothSpan::same_policy((last.smooth_angle_deg, last.weighted_normals), (ang, wt)) {
+                    if SmoothSpan::same_policy(
+                        (last.smooth_angle_deg, last.weighted_normals),
+                        (ang, wt),
+                    ) {
                         last.face_end = end;
                     } else {
                         new_spans.push(SmoothSpan {
@@ -3430,7 +3472,11 @@ impl PolyMesh {
                         + newell_edge(e1, e2)
                         + newell_edge(e2, e3)
                         + newell_edge(e3, Vec3::ZERO);
-                    let normal = if norm.len_sq() > 1e-30 { norm } else { Vec3::ZERO };
+                    let normal = if norm.len_sq() > 1e-30 {
+                        norm
+                    } else {
+                        Vec3::ZERO
+                    };
                     let split02_ok =
                         e1.cross(e2).dot(normal) >= 0.0 && e2.cross(e3).dot(normal) >= 0.0;
                     let split13_ok = (v2 - v1).cross(v3 - v1).dot(normal) >= 0.0
@@ -3801,7 +3847,9 @@ impl PolyMesh {
             let mut any_unsel = false;
             for &vi in &f.verts {
                 if vi >= self.verts.len() {
-                    return Err(format!("masked_shells: face {fi} references out-of-range vertex {vi}"));
+                    return Err(format!(
+                        "masked_shells: face {fi} references out-of-range vertex {vi}"
+                    ));
                 }
                 used_by_face[vi] = true;
                 if mask[vi] {
@@ -3820,9 +3868,7 @@ impl PolyMesh {
             }
         }
         if kept_faces.is_empty() || kept_faces.len() == self.faces.len() {
-            return Err(
-                "masked_shells: mask must select a nonempty proper subset of faces".into(),
-            );
+            return Err("masked_shells: mask must select a nonempty proper subset of faces".into());
         }
 
         let mut kept_verts = Vec::with_capacity(selected_count);
@@ -4045,7 +4091,9 @@ impl PolyMesh {
                 if unit.len() > 1e-12 && len > 0.0 && len.is_finite() {
                     Ok(gradient / len)
                 } else {
-                    Err(format!("radial_vertex_normals: vertex {v} is at the centre"))
+                    Err(format!(
+                        "radial_vertex_normals: vertex {v} is at the centre"
+                    ))
                 }
             })
             .collect()
@@ -4061,10 +4109,14 @@ impl PolyMesh {
         const MAX_STATIONS: f64 = 100_000.0;
         let [from, to] = edge;
         if !radius.is_finite() || radius <= 0.0 {
-            return Err(format!("skin_link_path: radius must be finite and positive (got {radius})"));
+            return Err(format!(
+                "skin_link_path: radius must be finite and positive (got {radius})"
+            ));
         }
         let (Some(&start), Some(&end)) = (self.verts.get(from), self.verts.get(to)) else {
-            return Err(format!("skin_link_path: edge [{from}, {to}] is out of range"));
+            return Err(format!(
+                "skin_link_path: edge [{from}, {to}] is out of range"
+            ));
         };
         let is_side = from != to
             && self.faces.iter().any(|f| {
@@ -4072,12 +4124,16 @@ impl PolyMesh {
                 (0..n).any(|i| edge_key(f.verts[i], f.verts[(i + 1) % n]) == edge_key(from, to))
             });
         if !is_side {
-            return Err(format!("skin_link_path: [{from}, {to}] is not a side of any face"));
+            return Err(format!(
+                "skin_link_path: [{from}, {to}] is not a side of any face"
+            ));
         }
         let span = end - start;
         let length = span.len();
         if !length.is_finite() || length <= 0.0 {
-            return Err(format!("skin_link_path: edge [{from}, {to}] has no usable length"));
+            return Err(format!(
+                "skin_link_path: edge [{from}, {to}] has no usable length"
+            ));
         }
 
         // An edge of exactly five diameters may divide to 4.999999999999999, since neither its
@@ -4249,7 +4305,9 @@ impl PolyMesh {
         let nv = self.verts.len();
         for (vi, p) in self.verts.iter().enumerate() {
             if !p.is_finite() {
-                return Err(format!("weld_selected: vertex {vi} has non-finite position"));
+                return Err(format!(
+                    "weld_selected: vertex {vi} has non-finite position"
+                ));
             }
         }
         let mut sel_flag = vec![false; nv];
@@ -4310,7 +4368,9 @@ impl PolyMesh {
                 *v_slot = new_v;
             }
             if f.verts.len() < 3 {
-                return Err(format!("weld_selected: face {fi} collapsed below 3 corners"));
+                return Err(format!(
+                    "weld_selected: face {fi} collapsed below 3 corners"
+                ));
             }
             for i in 0..f.verts.len() {
                 if f.verts[i + 1..].contains(&f.verts[i]) {
@@ -4375,12 +4435,18 @@ impl PolyMesh {
         // Vertices by height, so that each partner search only visits a slab of the mesh.
         let mut by_height: Vec<usize> = (0..self.verts.len()).collect();
         by_height.sort_unstable_by(|&i, &j| {
-            height(self.verts[i]).total_cmp(&height(self.verts[j])).then(i.cmp(&j))
+            height(self.verts[i])
+                .total_cmp(&height(self.verts[j]))
+                .then(i.cmp(&j))
         });
 
         let blend = |low: f64, high: f64| {
             // Written so that equal inputs and both end factors come back exactly.
-            if factor == 1.0 { high } else { low + (high - low) * factor }
+            if factor == 1.0 {
+                high
+            } else {
+                low + (high - low) * factor
+            }
         };
         selected
             .iter()
@@ -4441,11 +4507,7 @@ impl PolyMesh {
     /// corner moves along the normal by `factor` times its distance: 1 lands on the plane, 0
     /// changes nothing. Fails for a missing face, one with fewer than four corners or without a
     /// defined normal, and non-finite input.
-    pub fn planar_face_positions(
-        &self,
-        face_idx: usize,
-        factor: f64,
-    ) -> Result<Vec<Vec3>, String> {
+    pub fn planar_face_positions(&self, face_idx: usize, factor: f64) -> Result<Vec<Vec3>, String> {
         let face = self
             .faces
             .get(face_idx)
@@ -4467,12 +4529,15 @@ impl PolyMesh {
                 format!("planar_face_positions: face {face_idx} has a missing or non-finite corner")
             })?;
         let (Some(newell), _) = self.newell_and_perimeter(&face.verts) else {
-            return Err(format!("planar_face_positions: face {face_idx} has no defined normal"));
+            return Err(format!(
+                "planar_face_positions: face {face_idx} has no defined normal"
+            ));
         };
         let normal = newell / newell.len();
         // Offsets from the first corner keep precision far from the origin.
         let base = corners[0];
-        let mean = corners.iter().fold(Vec3::ZERO, |sum, &p| sum + (p - base)) / corners.len() as f64;
+        let mean =
+            corners.iter().fold(Vec3::ZERO, |sum, &p| sum + (p - base)) / corners.len() as f64;
         Ok(corners
             .iter()
             .map(|&p| p - normal * ((p - base - mean).dot(normal) * factor))
@@ -4493,10 +4558,14 @@ impl PolyMesh {
         cap_uvs: &[[f32; 2]],
     ) -> Result<[[f32; 2]; 4], String> {
         let Some(cap) = self.faces.get(cap_face) else {
-            return Err(format!("extrusion_wall_uvs: cap face {cap_face} out of range"));
+            return Err(format!(
+                "extrusion_wall_uvs: cap face {cap_face} out of range"
+            ));
         };
         let Some(wall) = self.faces.get(wall_face) else {
-            return Err(format!("extrusion_wall_uvs: wall face {wall_face} out of range"));
+            return Err(format!(
+                "extrusion_wall_uvs: wall face {wall_face} out of range"
+            ));
         };
         if cap_face == wall_face {
             return Err("extrusion_wall_uvs: cap and wall must be distinct faces".into());
@@ -4519,7 +4588,9 @@ impl PolyMesh {
         }
         for (i, &[u, v]) in cap_uvs.iter().enumerate() {
             if !u.is_finite() || !v.is_finite() {
-                return Err(format!("extrusion_wall_uvs: non-finite cap UV at corner {i}"));
+                return Err(format!(
+                    "extrusion_wall_uvs: non-finite cap UV at corner {i}"
+                ));
             }
         }
         // Validate cap UV chart has non-zero 2D signed area (rejects constant or collinear charts).
@@ -4797,11 +4868,10 @@ impl PolyMesh {
         for fi in [f1, f2] {
             let f = &self.faces[fi];
             let n = f.verts.len();
-            let pos = f
-                .verts
-                .iter()
-                .position(|&x| x == rm)
-                .ok_or_else(|| format!("dissolve_short_edge: missing vertex {rm} on face {fi}"))?;
+            let pos =
+                f.verts.iter().position(|&x| x == rm).ok_or_else(|| {
+                    format!("dissolve_short_edge: missing vertex {rm} on face {fi}")
+                })?;
             let prev_i = (pos + n - 1) % n;
             let next_i = (pos + 1) % n;
             let (i_keep, i_other) = if f.verts[prev_i] == keep && f.verts[next_i] == other {
@@ -5017,7 +5087,11 @@ impl PolyMesh {
         for _ in 0..iterations {
             let class = two_colour_quads(&quads, vert_count, keep_vert)?;
             quads = merge_around_removed(&quads, &class)?;
-            survivors.push((0..vert_count).filter(|&v| class[v] == Some(true)).collect());
+            survivors.push(
+                (0..vert_count)
+                    .filter(|&v| class[v] == Some(true))
+                    .collect(),
+            );
         }
         // Each pass checked its input; this checks the last result, or the input of zero passes.
         check_quad_surface(&quads, vert_count, keep_vert)?;
@@ -5051,7 +5125,9 @@ impl PolyMesh {
                         let s: &str = a;
                         if s.as_ptr() == last_ptr && s.len() == last_len {
                             by_ptr[last_idx].1 += 1;
-                        } else if let Some(idx) = by_ptr.iter().position(|(k, _)| std::ptr::eq(*k, s)) {
+                        } else if let Some(idx) =
+                            by_ptr.iter().position(|(k, _)| std::ptr::eq(*k, s))
+                        {
                             by_ptr[idx].1 += 1;
                             last_ptr = s.as_ptr();
                             last_len = s.len();
@@ -5260,7 +5336,11 @@ pub(crate) fn weld_remap(verts: &[Vec3], tol: f64) -> WeldRemap {
         let use_x = all_finite && span_x > 0.0 && span_x.is_finite();
         let use_y = !use_x && all_finite && same_x_bits && span_y > 0.0 && span_y.is_finite();
         if use_x || use_y {
-            let (base_v, span) = if use_x { (min_vx, span_x) } else { (min_vy, span_y) };
+            let (base_v, span) = if use_x {
+                (min_vx, span_x)
+            } else {
+                (min_vy, span_y)
+            };
             #[inline]
             fn bucket_sort_linear<const BUCKETS: usize>(
                 verts: &[Vec3],
@@ -5526,7 +5606,10 @@ mod triangulation_tests {
             dart2.add_vert(p);
         }
         dart2.add_face(vec![0, 1, 2, 3], 1, None);
-        assert_eq!(dart2.triangulate_face(0).as_slice(), &[[1, 2, 3], [1, 3, 0]]);
+        assert_eq!(
+            dart2.triangulate_face(0).as_slice(),
+            &[[1, 2, 3], [1, 3, 0]]
+        );
 
         // Tiny sub-1e-15 degenerate quad falls back to shorter diagonal without NaN.
         let mut tiny = PolyMesh::new();
@@ -5605,8 +5688,14 @@ mod triangulation_tests {
         let shared = Tag::from("shared_side");
         m.add_face_with_tag(vec![0, 2, 1], 1, Some(&shared));
         m.add_face_with_tag(vec![0, 1, 3], 1, Some(&shared));
-        assert_eq!(m.faces[0].tags.first().map(|t| t.as_ref()), Some("shared_side"));
-        assert_eq!(m.faces[1].tags.first().map(|t| t.as_ref()), Some("shared_side"));
+        assert_eq!(
+            m.faces[0].tags.first().map(|t| t.as_ref()),
+            Some("shared_side")
+        );
+        assert_eq!(
+            m.faces[1].tags.first().map(|t| t.as_ref()),
+            Some("shared_side")
+        );
     }
 
     #[test]
@@ -5705,7 +5794,9 @@ mod triangulation_tests {
 
         let mut rng = 0x517C_C1B7_2722_0A95u64;
         let mut next_f = || {
-            rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            rng = rng
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (((rng >> 11) as f64) / ((1u64 << 53) as f64)) * 2.0 - 1.0
         };
         // Exercise 256-bucket (300), 1024-bucket (1200), and 2048-bucket (4500) paths.
@@ -5730,7 +5821,9 @@ mod triangulation_tests {
             }
         }
         // Planar YZ slice with identical x bits (hits `use_y`) and mixed -0.0/+0.0 x bits (must NOT use_y).
-        let yz_same: Vec<Vec3> = (0..260).map(|i| Vec3::new(1.5, ((i * 37) % 260) as f64 * 0.01, 0.0)).collect();
+        let yz_same: Vec<Vec3> = (0..260)
+            .map(|i| Vec3::new(1.5, ((i * 37) % 260) as f64 * 0.01, 0.0))
+            .collect();
         let got_same = weld_remap(&yz_same, 1e-5);
         let (exp_v, exp_r) = ref_weld(&yz_same, 1e-5);
         assert_eq!(got_same.remap, exp_r);
@@ -5814,10 +5907,15 @@ mod triangulation_tests {
 
     #[test]
     fn tag_interning_and_histogram_last_ptr_cache_exact() {
-        for name in ["top", "bottom", "front", "back", "left", "right", "side", "cap", "inner", "outer"] {
+        for name in [
+            "top", "bottom", "front", "back", "left", "right", "side", "cap", "inner", "outer",
+        ] {
             let a = Tag::from(name);
             let b = Tag::from(name);
-            assert!(std::ptr::eq(a.as_str(), b.as_str()), "built-in tag '{name}' must share static Arc");
+            assert!(
+                std::ptr::eq(a.as_str(), b.as_str()),
+                "built-in tag '{name}' must share static Arc"
+            );
         }
         let custom = Tag::from("custom_flange_tag");
         assert_eq!(custom.as_str(), "custom_flange_tag");
@@ -5831,7 +5929,9 @@ mod triangulation_tests {
         // Verify overflow (>32 distinct tags) + repeated runs match naive counts.
         let mut m = crate::primitives::make_box(1.0, 1.0, 1.0, 2);
         for i in 0..40 {
-            m.faces[0].tags.push(Tag::from(format!("extra_{i}").as_str()));
+            m.faces[0]
+                .tags
+                .push(Tag::from(format!("extra_{i}").as_str()));
         }
         let mut naive = BTreeMap::new();
         for f in &m.faces {
@@ -5846,8 +5946,19 @@ mod triangulation_tests {
     fn static_tag_variants_ord_hash_serde_and_sphere_histogram() {
         use std::collections::HashSet;
         for name in [
-            "top", "bottom", "front", "back", "left", "right", "side", "cap", "inner", "outer",
-            "surface", "bevel", "bevel_corner",
+            "top",
+            "bottom",
+            "front",
+            "back",
+            "left",
+            "right",
+            "side",
+            "cap",
+            "inner",
+            "outer",
+            "surface",
+            "bevel",
+            "bevel_corner",
         ] {
             let from_str = Tag::from(name);
             let from_string = Tag::from(name.to_string());
@@ -5925,8 +6036,9 @@ mod triangulation_tests {
         // adding a dummy 4-vert face? No, verify exact unit normals & group consistency on flange.
         let plate = crate::primitives::make_box(4.0, 2.0, 0.4, 1);
         let hole = crate::primitives::make_cylinder(0.5, 1.0, 20, 2);
-        let flange = crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
-            .expect("flange");
+        let flange =
+            crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
+                .expect("flange");
         assert!(flange.faces.iter().all(|f| f.verts.len() == 3));
         let (ns, offs) = flange.compute_corner_normals_flat();
         assert_eq!(offs.len(), flange.faces.len() + 1);
@@ -5936,8 +6048,14 @@ mod triangulation_tests {
     #[test]
     fn corner_normals_right_angle_acos_and_lazy_bevel_degen_paths_are_exact() {
         // Confirm IEEE-754 bit identity behind the right-angle `dot == 0.0` shortcut.
-        assert_eq!((0.0_f64).acos().to_bits(), std::f64::consts::FRAC_PI_2.to_bits());
-        assert_eq!((-0.0_f64).acos().to_bits(), std::f64::consts::FRAC_PI_2.to_bits());
+        assert_eq!(
+            (0.0_f64).acos().to_bits(),
+            std::f64::consts::FRAC_PI_2.to_bits()
+        );
+        assert_eq!(
+            (-0.0_f64).acos().to_bits(),
+            std::f64::consts::FRAC_PI_2.to_bits()
+        );
 
         // 1. All-triangle cylinder with orthogonal wall triangles (`all_in_bounds = true`, `!any_bevel`).
         let mut cyl = crate::primitives::make_cylinder(1.0, 2.0, 24, 1).triangulated();
@@ -5970,8 +6088,9 @@ mod triangulation_tests {
         // 4. Coplanar flat cap with shared group interior vertices (`shared_groups` `g0` fast path).
         let plate = crate::primitives::make_box(4.0, 2.0, 0.4, 6);
         let hole = crate::primitives::make_cylinder(0.4, 1.0, 16, 7);
-        let mut cut = crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 8)
-            .expect("plate hole");
+        let mut cut =
+            crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 8)
+                .expect("plate hole");
         cut.smooth_angle_deg = Some(35.0);
         cut.weighted_normals = true;
         let (pns, poffs) = cut.compute_corner_normals_flat();
@@ -6062,7 +6181,11 @@ mod triangulation_tests {
             } else {
                 [[1, 2, 3], [1, 3, 0]]
             };
-            assert_eq!(m.triangulate_face_corners(0).as_slice(), &exp, "corners {label}");
+            assert_eq!(
+                m.triangulate_face_corners(0).as_slice(),
+                &exp,
+                "corners {label}"
+            );
             assert_eq!(m.triangulate_face(0).as_slice(), &exp, "face {label}");
         }
     }

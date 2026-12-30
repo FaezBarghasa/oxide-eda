@@ -18,9 +18,11 @@ fn parse_glb(bytes: &[u8]) -> (serde_json::Value, &[u8]) {
     let json: serde_json::Value =
         serde_json::from_slice(&bytes[20..20 + json_len]).expect("valid glb json");
     let bin_hdr = 20 + json_len;
-    let bin_len =
-        u32::from_le_bytes(bytes[bin_hdr..bin_hdr + 4].try_into().expect("4-byte bin len"))
-            as usize;
+    let bin_len = u32::from_le_bytes(
+        bytes[bin_hdr..bin_hdr + 4]
+            .try_into()
+            .expect("4-byte bin len"),
+    ) as usize;
     (json, &bytes[bin_hdr + 8..bin_hdr + 8 + bin_len])
 }
 
@@ -29,8 +31,13 @@ fn flat_normals_follow_mixed_face_offsets_and_repair_late_degeneracy() {
     let mut mesh = PolyMesh::new();
     mesh.smooth_angle_deg = None;
     mesh.verts = vec![
-        Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z, Vec3::X + Vec3::Z,
-        Vec3::new(2.0, 0.0, 0.5), Vec3::new(0.5, 0.0, 0.0),
+        Vec3::ZERO,
+        Vec3::X,
+        Vec3::Y,
+        Vec3::Z,
+        Vec3::X + Vec3::Z,
+        Vec3::new(2.0, 0.0, 0.5),
+        Vec3::new(0.5, 0.0, 0.0),
     ];
     mesh.add_face(vec![0, 1, 2], 1, None);
     mesh.add_face(vec![0, 3, 4, 1], 2, None);
@@ -46,7 +53,9 @@ fn flat_normals_follow_mixed_face_offsets_and_repair_late_degeneracy() {
     let (repaired, offsets) = mesh.compute_corner_normals_flat();
     assert_eq!(offsets, [0, 3, 7, 12, 15]);
     assert_eq!(&repaired[..12], normals.as_slice());
-    assert!(repaired[12..].iter().all(|n| n.z > 0.0 && (n.len() - 1.0).abs() < 1e-12));
+    assert!(repaired[12..]
+        .iter()
+        .all(|n| n.z > 0.0 && (n.len() - 1.0).abs() < 1e-12));
 }
 
 #[test]
@@ -94,7 +103,8 @@ fn short_faces_keep_fallback_normals_for_missing_vertices() {
     let mut mesh = PolyMesh::new();
     mesh.verts = vec![Vec3::ZERO, Vec3::Y, Vec3::Z];
     mesh.add_face(vec![0, 1, 2], 1, None);
-    mesh.faces.push(sculta_core::Face::new(vec![0, usize::MAX], 2, 0));
+    mesh.faces
+        .push(sculta_core::Face::new(vec![0, usize::MAX], 2, 0));
     mesh.faces.push(sculta_core::Face::new(vec![99], 3, 0));
     for weighted in [true, false] {
         mesh.weighted_normals = weighted;
@@ -179,7 +189,7 @@ fn weighted_quad_shares_coordinates_without_changing_normal_or_area() {
     // affects the relative weights of the nonplanar quad and triangle.
     let expected = (mesh.face_normal(0) * mesh.face_area(0)
         + mesh.face_normal(1) * mesh.face_area(1))
-        .normalized();
+    .normalized();
     let (normals, offsets) = mesh.compute_corner_normals_flat();
     assert_eq!(offsets, [0, 4, 7]);
     for i in [0, 5] {
@@ -283,7 +293,11 @@ fn weighted_normals_keep_the_last_bit_of_a_full_fan() {
         // changing any of the original faces' contributions.
         let start = mesh.verts.len();
         mesh.verts.extend([Vec3::X, Vec3::Y, Vec3::Z]);
-        mesh.add_face(smallvec::smallvec![start, start + 1, start + 2], 2, Some("bevel"));
+        mesh.add_face(
+            smallvec::smallvec![start, start + 1, start + 2],
+            2,
+            Some("bevel"),
+        );
         let (general, _) = mesh.compute_corner_normals_flat();
         assert_eq!(normals, general[..normals.len()]);
     }
@@ -312,7 +326,12 @@ fn weighted_normals_apply_primary_face_across_mask_boundaries() {
 }
 
 /// The raw little-endian f32 components of one tightly packed accessor.
-fn accessor_f32(json: &serde_json::Value, bin: &[u8], accessor: &serde_json::Value, comps: usize) -> Vec<f32> {
+fn accessor_f32(
+    json: &serde_json::Value,
+    bin: &[u8],
+    accessor: &serde_json::Value,
+    comps: usize,
+) -> Vec<f32> {
     let acc = &json["accessors"][accessor.as_u64().expect("accessor index") as usize];
     assert_eq!(acc["componentType"], 5126, "float accessor");
     let view = &json["bufferViews"][acc["bufferView"].as_u64().expect("view index") as usize];
@@ -335,14 +354,23 @@ fn zero_area_slivers_still_get_unit_normals() {
         mesh.smooth_angle_deg = smooth;
         mesh.weighted_normals = smooth.is_some();
         for n in mesh.compute_corner_normals().iter().flatten() {
-            assert!(n.is_finite() && (n.len() - 1.0).abs() <= 1e-6, "{smooth:?}: {n:?}");
+            assert!(
+                n.is_finite() && (n.len() - 1.0).abs() <= 1e-6,
+                "{smooth:?}: {n:?}"
+            );
         }
         let glb = write_glb_bytes(&mesh, true).expect("GLB with a sliver");
         let (json, bin) = parse_glb(&glb);
-        for prim in json["meshes"][0]["primitives"].as_array().expect("primitives") {
+        for prim in json["meshes"][0]["primitives"]
+            .as_array()
+            .expect("primitives")
+        {
             for n in accessor_f32(&json, bin, &prim["attributes"]["NORMAL"], 3).chunks_exact(3) {
                 let len_sq: f32 = n.iter().map(|c| c * c).sum();
-                assert!((len_sq - 1.0).abs() <= 1e-4, "{smooth:?}: exported normal {n:?}");
+                assert!(
+                    (len_sq - 1.0).abs() <= 1e-4,
+                    "{smooth:?}: exported normal {n:?}"
+                );
             }
         }
     }
@@ -354,7 +382,9 @@ fn glb_welds_repeated_corners_but_preserves_seams() {
         let bytes = write_glb_bytes(mesh, true).expect("GLB");
         let (json, _) = parse_glb(&bytes);
         let pos = &json["meshes"][0]["primitives"][0]["attributes"]["POSITION"];
-        json["accessors"][pos.as_u64().unwrap() as usize]["count"].as_u64().unwrap()
+        json["accessors"][pos.as_u64().unwrap() as usize]["count"]
+            .as_u64()
+            .unwrap()
     };
     let mut mesh = PolyMesh::new();
     mesh.verts = vec![Vec3::ZERO, Vec3::X, Vec3::Y];
@@ -380,26 +410,55 @@ fn glb_welds_repeated_corners_but_preserves_seams() {
 
 /// Both primitives of `mesh_i` use their own vertices, 16-bit indices and fewer vertices than indices.
 fn assert_two_welded_u16_primitives(json: &serde_json::Value, mesh_i: usize) {
-    let prims = json["meshes"][mesh_i]["primitives"].as_array().expect("primitives");
+    let prims = json["meshes"][mesh_i]["primitives"]
+        .as_array()
+        .expect("primitives");
     assert_eq!(prims.len(), 2, "one primitive per material");
-    let accessor = |v: &serde_json::Value| &json["accessors"][v.as_u64().expect("accessor") as usize];
+    let accessor =
+        |v: &serde_json::Value| &json["accessors"][v.as_u64().expect("accessor") as usize];
     for prim in prims {
         let indices = accessor(&prim["indices"]);
-        assert_eq!(indices["componentType"], 5123, "small primitives use u16 indices");
-        let verts = accessor(&prim["attributes"]["POSITION"])["count"].as_u64().expect("vertices");
-        assert!(verts < indices["count"].as_u64().expect("indices"), "corners are welded");
+        assert_eq!(
+            indices["componentType"], 5123,
+            "small primitives use u16 indices"
+        );
+        let verts = accessor(&prim["attributes"]["POSITION"])["count"]
+            .as_u64()
+            .expect("vertices");
+        assert!(
+            verts < indices["count"].as_u64().expect("indices"),
+            "corners are welded"
+        );
     }
-    assert_ne!(prims[0]["attributes"]["POSITION"], prims[1]["attributes"]["POSITION"]);
+    assert_ne!(
+        prims[0]["attributes"]["POSITION"],
+        prims[1]["attributes"]["POSITION"]
+    );
 }
 
 #[test]
 fn glb_welds_flat_meshes_into_compact_u16_primitives_per_material() {
     let painted = |mut mesh: PolyMesh, name: &str, color: [f32; 4]| {
-        mesh.assign_material(Material { name: name.into(), color, ..Default::default() }, None);
+        mesh.assign_material(
+            Material {
+                name: name.into(),
+                color,
+                ..Default::default()
+            },
+            None,
+        );
         mesh
     };
-    let mut a = painted(make_cylinder(0.1, 1.0, 16, 1), "steel", [0.6, 0.6, 0.7, 1.0]);
-    a.append_mesh(&painted(make_box(0.4, 0.4, 0.1, 2), "wood", [0.5, 0.3, 0.1, 1.0]));
+    let mut a = painted(
+        make_cylinder(0.1, 1.0, 16, 1),
+        "steel",
+        [0.6, 0.6, 0.7, 1.0],
+    );
+    a.append_mesh(&painted(
+        make_box(0.4, 0.4, 0.1, 2),
+        "wood",
+        [0.5, 0.3, 0.1, 1.0],
+    ));
     // Explicitly test flat raw mesh (smooth_angle_deg = None, no UVs)
     a.smooth_angle_deg = None;
     a.weighted_normals = false;
@@ -413,7 +472,10 @@ fn glb_welds_flat_meshes_into_compact_u16_primitives_per_material() {
     // Round-trip import succeeds with u16 indices and reconstructs 4-gon quads via `quad_tris`
     let rt = read_glb_bytes(&glb).expect("re-import");
     assert!(rt.faces.iter().any(|f| f.verts.len() == 4));
-    assert_eq!(rt.triangulated().faces.len(), arc_a.triangulated().faces.len());
+    assert_eq!(
+        rt.triangulated().faces.len(),
+        arc_a.triangulated().faces.len()
+    );
 }
 
 #[test]
@@ -432,8 +494,16 @@ fn unwrapping_long_tubes_is_repeatable_fold_free_and_fills_the_atlas() {
 
     // A handrail on two posts.
     let mut base = tube(&[(-4.0, 0.85), (-1.5, 0.85), (1.5, 0.35), (4.0, 0.35)]);
-    base = unite(base, make_cylinder(0.032, 0.85, 12, 2), Vec3::new(-3.4, 0.0, 0.445));
-    base = unite(base, make_cylinder(0.032, 0.35, 12, 3), Vec3::new(3.4, 0.0, 0.195));
+    base = unite(
+        base,
+        make_cylinder(0.032, 0.85, 12, 2),
+        Vec3::new(-3.4, 0.0, 0.445),
+    );
+    base = unite(
+        base,
+        make_cylinder(0.032, 0.35, 12, 3),
+        Vec3::new(3.4, 0.0, 0.195),
+    );
     let mut run1 = base.clone();
     let mut run2 = base;
     let first = unwrap_lscm(&mut run1, 45.0, 0.01).expect("first unwrap");
@@ -441,34 +511,68 @@ fn unwrapping_long_tubes_is_repeatable_fold_free_and_fills_the_atlas() {
     assert_eq!(first.charts, second.charts);
     assert!((first.utilization - second.utilization).abs() <= 1e-12);
     assert_eq!((first.inverted_tris, second.inverted_tris), (0, 0));
-    assert!(first.utilization >= 0.25, "utilization {:.3}", first.utilization);
-    assert_eq!(write_glb_bytes(&run1, true).expect("GLB"), write_glb_bytes(&run2, true).expect("GLB"));
+    assert!(
+        first.utilization >= 0.25,
+        "utilization {:.3}",
+        first.utilization
+    );
+    assert_eq!(
+        write_glb_bytes(&run1, true).expect("GLB"),
+        write_glb_bytes(&run2, true).expect("GLB")
+    );
 
     // The same rail with more bends, over four separate foot plates.
-    let mut rail = tube(&[(-4.0, 0.85), (-2.5, 0.85), (-1.0, 0.85), (0.5, 0.60), (2.0, 0.35), (4.0, 0.35)]);
+    let mut rail = tube(&[
+        (-4.0, 0.85),
+        (-2.5, 0.85),
+        (-1.0, 0.85),
+        (0.5, 0.60),
+        (2.0, 0.35),
+        (4.0, 0.35),
+    ]);
     for (i, x) in [-3.4, -1.5, 1.5, 3.4].into_iter().enumerate() {
-        rail = unite(rail, make_box(0.32, 0.42, 0.03, 10 + i as u32), Vec3::new(x, 0.0, 0.015));
+        rail = unite(
+            rail,
+            make_box(0.32, 0.42, 0.03, 10 + i as u32),
+            Vec3::new(x, 0.0, 0.015),
+        );
     }
     let stats = unwrap_lscm(&mut rail, 45.0, 0.01).expect("unwrap rail with plates");
     assert_eq!(stats.inverted_tris, 0);
-    assert!(stats.utilization >= 0.45, "utilization {:.3}", stats.utilization);
+    assert!(
+        stats.utilization >= 0.45,
+        "utilization {:.3}",
+        stats.utilization
+    );
 }
 
 #[test]
 fn every_view_frames_an_elongated_beam() {
     const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
     let beam = make_box(8.0, 0.4, 0.4, 1);
-    assert!(render_quad_png_bytes(&beam, 256).expect("quad call").starts_with(PNG_SIGNATURE));
+    assert!(render_quad_png_bytes(&beam, 256)
+        .expect("quad call")
+        .starts_with(PNG_SIGNATURE));
 
     let mut rendered: Vec<Vec<u8>> = Vec::new();
     for view in ["quad", "front", "back", "right", "left", "top", "iso"] {
         let bytes = render_view_png_bytes(&beam, 256, view).expect("named view");
         assert!(bytes.starts_with(PNG_SIGNATURE), "view '{view}'");
-        assert!(bytes.len() > 1500, "view '{view}' PNG too small ({} bytes)", bytes.len());
+        assert!(
+            bytes.len() > 1500,
+            "view '{view}' PNG too small ({} bytes)",
+            bytes.len()
+        );
         rendered.push(bytes);
     }
-    assert_ne!(rendered[1], rendered[3], "front and right views of 20:1 beam must differ");
-    assert_ne!(rendered[1], rendered[6], "front and iso views of 20:1 beam must differ");
+    assert_ne!(
+        rendered[1], rendered[3],
+        "front and right views of 20:1 beam must differ"
+    );
+    assert_ne!(
+        rendered[1], rendered[6],
+        "front and iso views of 20:1 beam must differ"
+    );
 
     let svg = render_blueprint_svg_string(&beam, "beam").expect("blueprint");
     for label in ["8.000 m", "0.400 m"] {
@@ -485,39 +589,56 @@ fn a_thousand_disjoint_shells_are_checked_quickly_and_exactly() {
     };
     // 25 x 8 x 5 cubes of size 0.4 with gaps of 0.3.
     let mut crowd = PolyMesh::new();
-    for (x, y, z) in (0..25).flat_map(|x| (0..8).flat_map(move |y| (0..5).map(move |z| (x, y, z)))) {
-        crowd.append_mesh(&cube_at(0.4, 0.7 * f64::from(x), 0.7 * f64::from(y), 0.7 * f64::from(z)));
+    for (x, y, z) in (0..25).flat_map(|x| (0..8).flat_map(move |y| (0..5).map(move |z| (x, y, z))))
+    {
+        crowd.append_mesh(&cube_at(
+            0.4,
+            0.7 * f64::from(x),
+            0.7 * f64::from(y),
+            0.7 * f64::from(z),
+        ));
     }
     let clock = Instant::now();
     let overlap = has_overlapping_components(&crowd);
     let spent = clock.elapsed().as_millis();
     assert!(!overlap, "no two of the 1000 cubes meet");
     let allowed = if cfg!(debug_assertions) { 2000 } else { 250 };
-    assert!(spent < allowed, "{spent} ms for 1000 shells, {allowed} ms allowed");
+    assert!(
+        spent < allowed,
+        "{spent} ms for 1000 shells, {allowed} ms allowed"
+    );
 
     // The same answer turns around when one more cube reaches 0.05 into the cube at (8.4, 2.8, 1.4).
     crowd.append_mesh(&cube_at(0.2, 8.65, 2.85, 1.45));
-    assert!(has_overlapping_components(&crowd), "one pair of 1001 overlaps");
+    assert!(
+        has_overlapping_components(&crowd),
+        "one pair of 1001 overlaps"
+    );
 
     // An inward shell well inside another one bounds a void and is no overlap.
     let mut void = cube_at(0.8, 0.3, -0.2, 0.1);
     void.flip_winding();
     let mut casting = cube_at(3.0, 0.0, 0.0, 0.0);
     casting.append_mesh(&void);
-    assert!(!has_overlapping_components(&casting), "the void lies inside the casting");
+    assert!(
+        !has_overlapping_components(&casting),
+        "the void lies inside the casting"
+    );
 }
 
 /// Number of different (position, normal) pairs among the triangle corners of `mesh`, rounded as
 /// finely as the GLB writer does: micrometres for positions, 1e-4 for normals.
 fn distinct_smooth_corners(mesh: &PolyMesh) -> usize {
-    let rounded = |v: Vec3, steps: f64| {
-        [v.x, v.y, v.z].map(|c| (f64::from(c as f32) * steps).round() as i64)
-    };
+    let rounded =
+        |v: Vec3, steps: f64| [v.x, v.y, v.z].map(|c| (f64::from(c as f32) * steps).round() as i64);
     let normals = mesh.compute_corner_normals();
     let mut corners = std::collections::HashSet::new();
     for (face, normals) in mesh.faces.iter().zip(&normals) {
         for (&vert, normal) in face.verts.iter().zip(normals) {
-            assert!((normal.len_sq() - 1.0).abs() < 1e-9, "unit normal, got {normal:?}");
+            assert!(
+                (normal.len_sq() - 1.0).abs() < 1e-9,
+                "unit normal, got {normal:?}"
+            );
             corners.insert((rounded(mesh.verts[vert], 1e6), rounded(*normal, 1e4)));
         }
     }
@@ -531,8 +652,15 @@ fn primitive_attributes(json: &serde_json::Value, index: usize) -> &serde_json::
 
 /// Number of entries in the accessor of attribute `name`, or `None` without that attribute.
 fn attribute_count(json: &serde_json::Value, mesh: usize, name: &str) -> Option<usize> {
-    let accessor = primitive_attributes(json, mesh).get(name)?.as_u64().expect("accessor index");
-    Some(json["accessors"][accessor as usize]["count"].as_u64().expect("count") as usize)
+    let accessor = primitive_attributes(json, mesh)
+        .get(name)?
+        .as_u64()
+        .expect("accessor index");
+    Some(
+        json["accessors"][accessor as usize]["count"]
+            .as_u64()
+            .expect("count") as usize,
+    )
 }
 
 #[test]
@@ -549,28 +677,49 @@ fn test_glb_omits_unused_texcoord0_and_welds_smooth_vertices_without_45deg_split
         mesh.weighted_normals = true;
         let glb = write_glb_bytes(mesh, true).expect("smooth GLB");
         let (json, _) = parse_glb(&glb);
-        assert_eq!(attribute_count(&json, 0, "TEXCOORD_0"), None, "no face has UVs");
+        assert_eq!(
+            attribute_count(&json, 0, "TEXCOORD_0"),
+            None,
+            "no face has UVs"
+        );
         let written = attribute_count(&json, 0, "POSITION").expect("positions");
         assert_eq!(attribute_count(&json, 0, "NORMAL"), Some(written));
-        assert_eq!(written, distinct_smooth_corners(mesh), "one vertex per position and normal");
+        assert_eq!(
+            written,
+            distinct_smooth_corners(mesh),
+            "one vertex per position and normal"
+        );
 
         // Triangles and quads come back whole, larger faces as triangles.
         let back = read_glb_bytes(&glb).expect("import smooth GLB");
         let pieces = |sides: usize| if sides > 4 { sides - 2 } else { 1 };
         let faces: usize = mesh.faces.iter().map(|f| pieces(f.verts.len())).sum();
         assert_eq!(back.faces.len(), faces);
-        assert_eq!(back.triangulated().faces.len(), mesh.triangulated().faces.len());
+        assert_eq!(
+            back.triangulated().faces.len(),
+            mesh.triangulated().faces.len()
+        );
     }
 
     // In a scene each mesh decides for itself.
     let mut crate_box = make_box(1.2, 0.8, 0.6, 3);
     unwrap_lscm(&mut crate_box, 45.0, 0.01).expect("unwrap");
     let (crate_box, ball) = (Arc::new(crate_box), Arc::new(ball));
-    let placed = [("crate", &crate_box, [0.0, 4.0, 0.0]), ("ball", &ball, [0.0; 3])];
+    let placed = [
+        ("crate", &crate_box, [0.0, 4.0, 0.0]),
+        ("ball", &ball, [0.0; 3]),
+    ];
     let scene = write_scene_glb_bytes(&placed, true).expect("scene GLB");
     let (json, _) = parse_glb(&scene);
-    assert!(attribute_count(&json, 0, "TEXCOORD_0").is_some(), "the crate keeps its UVs");
-    assert_eq!(attribute_count(&json, 1, "TEXCOORD_0"), None, "the ball has none");
+    assert!(
+        attribute_count(&json, 0, "TEXCOORD_0").is_some(),
+        "the crate keeps its UVs"
+    );
+    assert_eq!(
+        attribute_count(&json, 1, "TEXCOORD_0"),
+        None,
+        "the ball has none"
+    );
 
     // UVs on one face only: the whole primitive gets an entry per vertex.
     let mut partly = make_box(0.5, 1.5, 1.0, 4);
@@ -588,10 +737,17 @@ fn position_uv_pairs(glb: &[u8]) -> Vec<[i64; 5]> {
     let read = |acc_i: &serde_json::Value, comps: usize| -> Vec<f32> {
         let acc = &json["accessors"][acc_i.as_u64().expect("accessor index") as usize];
         let bv = &json["bufferViews"][acc["bufferView"].as_u64().expect("bufferView") as usize];
-        let off = (bv["byteOffset"].as_u64().unwrap_or(0) + acc["byteOffset"].as_u64().unwrap_or(0)) as usize;
+        let off = (bv["byteOffset"].as_u64().unwrap_or(0) + acc["byteOffset"].as_u64().unwrap_or(0))
+            as usize;
         let n = acc["count"].as_u64().expect("count") as usize * comps;
         (0..n)
-            .map(|i| f32::from_le_bytes(bin[off + 4 * i..off + 4 * i + 4].try_into().expect("4-byte float")))
+            .map(|i| {
+                f32::from_le_bytes(
+                    bin[off + 4 * i..off + 4 * i + 4]
+                        .try_into()
+                        .expect("4-byte float"),
+                )
+            })
             .collect()
     };
     let pos = read(&attrs["POSITION"], 3);
@@ -617,7 +773,11 @@ fn assemble_glb(json: &serde_json::Value, bin: &[u8]) -> Vec<u8> {
     glb.extend_from_slice(b"glTF");
     glb.extend_from_slice(&2u32.to_le_bytes());
     glb.extend_from_slice(&u32::try_from(total).expect("GLB size").to_le_bytes());
-    glb.extend_from_slice(&u32::try_from(json_bytes.len()).expect("JSON size").to_le_bytes());
+    glb.extend_from_slice(
+        &u32::try_from(json_bytes.len())
+            .expect("JSON size")
+            .to_le_bytes(),
+    );
     glb.extend_from_slice(b"JSON");
     glb.extend_from_slice(&json_bytes);
     glb.extend_from_slice(&u32::try_from(bin.len()).expect("BIN size").to_le_bytes());
@@ -641,22 +801,36 @@ fn test_glb_import_keeps_texcoord0_through_a_round_trip() {
     let again = write_glb_bytes(&imported, true).expect("re-export imported box");
     let (json, _) = parse_glb(&again);
     assert!(
-        json["meshes"][0]["primitives"][0]["attributes"].get("TEXCOORD_0").is_some(),
+        json["meshes"][0]["primitives"][0]["attributes"]
+            .get("TEXCOORD_0")
+            .is_some(),
         "re-export writes TEXCOORD_0"
     );
-    assert_eq!(position_uv_pairs(&glb), position_uv_pairs(&again), "UVs survive the round trip");
+    assert_eq!(
+        position_uv_pairs(&glb),
+        position_uv_pairs(&again),
+        "UVs survive the round trip"
+    );
 
     // unorm16 texture coordinates (normalized UNSIGNED_SHORT) decode to value / 65535.
     let (mut json, bin) = parse_glb(&glb);
-    let uv_acc_i = json["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"].as_u64().expect("uv accessor") as usize;
+    let uv_acc_i = json["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]
+        .as_u64()
+        .expect("uv accessor") as usize;
     let bin_bytes = bin.to_vec();
     let floats_acc = json["accessors"][uv_acc_i].clone();
-    let bv = &json["bufferViews"][floats_acc["bufferView"].as_u64().expect("uv bufferView") as usize];
-    let off = (bv["byteOffset"].as_u64().unwrap_or(0) + floats_acc["byteOffset"].as_u64().unwrap_or(0)) as usize;
+    let bv =
+        &json["bufferViews"][floats_acc["bufferView"].as_u64().expect("uv bufferView") as usize];
+    let off = (bv["byteOffset"].as_u64().unwrap_or(0)
+        + floats_acc["byteOffset"].as_u64().unwrap_or(0)) as usize;
     let count = floats_acc["count"].as_u64().expect("uv count") as usize;
     let mut unorm = Vec::with_capacity(count * 4);
     for i in 0..count * 2 {
-        let f = f32::from_le_bytes(bin_bytes[off + 4 * i..off + 4 * i + 4].try_into().expect("uv float"));
+        let f = f32::from_le_bytes(
+            bin_bytes[off + 4 * i..off + 4 * i + 4]
+                .try_into()
+                .expect("uv float"),
+        );
         unorm.extend_from_slice(&((f.clamp(0.0, 1.0) * 65535.0).round() as u16).to_le_bytes());
     }
     let mut new_bin = bin_bytes;
@@ -666,9 +840,12 @@ fn test_glb_import_keeps_texcoord0_through_a_round_trip() {
         new_bin.push(0);
     }
     let bv_count = json["bufferViews"].as_array().expect("bufferViews").len();
-    json["bufferViews"].as_array_mut().expect("bufferViews").push(serde_json::json!({
-        "buffer": 0, "byteOffset": unorm_off, "byteLength": unorm.len()
-    }));
+    json["bufferViews"]
+        .as_array_mut()
+        .expect("bufferViews")
+        .push(serde_json::json!({
+            "buffer": 0, "byteOffset": unorm_off, "byteLength": unorm.len()
+        }));
     json["buffers"][0]["byteLength"] = serde_json::json!(new_bin.len());
     json["accessors"][uv_acc_i] = serde_json::json!({
         "bufferView": bv_count, "componentType": 5123, "normalized": true, "count": count, "type": "VEC2"
@@ -681,13 +858,23 @@ fn test_glb_import_keeps_texcoord0_through_a_round_trip() {
     assert_eq!(a.len(), b.len(), "same welded vertices");
     for (x, y) in a.iter().zip(&b) {
         assert_eq!(x[..3], y[..3], "same positions");
-        assert!((x[3] - y[3]).abs() <= 1 && (x[4] - y[4]).abs() <= 1, "unorm16 UV within one step: {x:?} {y:?}");
+        assert!(
+            (x[3] - y[3]).abs() <= 1 && (x[4] - y[4]).abs() <= 1,
+            "unorm16 UV within one step: {x:?} {y:?}"
+        );
     }
 
     // An accessor without a bufferView holds zeros or sparse data: the mesh loads, without UVs.
-    json["accessors"][uv_acc_i].as_object_mut().expect("uv accessor object").remove("bufferView");
-    let no_view = read_glb_bytes(&assemble_glb(&json, &new_bin)).expect("import UVs without a bufferView");
-    assert!(no_view.faces.iter().all(|f| f.uvs.is_empty()), "no bufferView: no UVs, no error");
+    json["accessors"][uv_acc_i]
+        .as_object_mut()
+        .expect("uv accessor object")
+        .remove("bufferView");
+    let no_view =
+        read_glb_bytes(&assemble_glb(&json, &new_bin)).expect("import UVs without a bufferView");
+    assert!(
+        no_view.faces.iter().all(|f| f.uvs.is_empty()),
+        "no bufferView: no UVs, no error"
+    );
 }
 
 /// A 2 x 2 RGB PNG: red, green, blue and yellow.
@@ -704,12 +891,20 @@ const JPEG_STUB: [u8; 10] = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, b'J', b'F', b'I
 /// An unwrapped block whose only material, "label", has a base-colour and an emissive image.
 fn textured_box() -> PolyMesh {
     let image = |name: &str, mime, bytes: &[u8], sampler| {
-        Some(Texture { name: name.to_owned(), mime, data: Arc::from(bytes), sampler })
+        Some(Texture {
+            name: name.to_owned(),
+            mime,
+            data: Arc::from(bytes),
+            sampler,
+        })
     };
     let mut block = make_box(1.5, 1.0, 0.5, 1);
     unwrap_lscm(&mut block, 45.0, 0.01).expect("a block can be unwrapped");
     block.faces.iter_mut().for_each(|face| face.mat_id = 0);
-    let mut label = Material { name: "label".to_owned(), ..Material::default() };
+    let mut label = Material {
+        name: "label".to_owned(),
+        ..Material::default()
+    };
     label.color = [1.0; 4];
     label.emissive = [1.0; 3];
     // Nearest-pixel filters and clamped edges for one image, nothing stated for the other.
@@ -731,19 +926,30 @@ fn images_in(glb: &[u8]) -> Vec<StoredImage> {
         let view = &doc["bufferViews"][number(image, "bufferView").expect("an embedded image")];
         let from = number(view, "byteOffset").unwrap_or_default();
         let (_, rest) = bin.split_at(from);
-        let mime = image["mimeType"].as_str().expect("an embedded image has a type");
-        found.push((mime.to_owned(), rest[..number(view, "byteLength").expect("a length")].to_vec()));
+        let mime = image["mimeType"]
+            .as_str()
+            .expect("an embedded image has a type");
+        found.push((
+            mime.to_owned(),
+            rest[..number(view, "byteLength").expect("a length")].to_vec(),
+        ));
     }
     found
 }
 
 /// The two images of [`textured_box`] as a file stores them.
 fn label_images() -> [StoredImage; 2] {
-    [("image/png".to_owned(), TINY_PNG.to_vec()), ("image/jpeg".to_owned(), JPEG_STUB.to_vec())]
+    [
+        ("image/png".to_owned(), TINY_PNG.to_vec()),
+        ("image/jpeg".to_owned(), JPEG_STUB.to_vec()),
+    ]
 }
 
 fn label_material(mesh: &PolyMesh) -> &Material {
-    mesh.materials.iter().find(|m| m.name == "label").expect("label material")
+    mesh.materials
+        .iter()
+        .find(|m| m.name == "label")
+        .expect("label material")
 }
 
 #[test]
@@ -752,34 +958,58 @@ fn a_glb_leads_from_each_material_slot_to_its_image_and_sampler() {
     let glb = write_glb_bytes(&block, true).expect("export textured box");
     assert_eq!(images_in(&glb), label_images());
     let (doc, _) = parse_glb(&glb);
-    let at = |path: String| doc.pointer(&path).unwrap_or_else(|| panic!("no {path} in {doc}"));
+    let at = |path: String| {
+        doc.pointer(&path)
+            .unwrap_or_else(|| panic!("no {path} in {doc}"))
+    };
     at("/meshes/0/primitives/0/attributes/TEXCOORD_0".into());
 
     let label = label_material(&block);
     for (slot, source) in [
-        ("pbrMetallicRoughness/baseColorTexture", &label.base_color_tex),
+        (
+            "pbrMetallicRoughness/baseColorTexture",
+            &label.base_color_tex,
+        ),
         ("emissiveTexture", &label.emissive_tex),
     ] {
         let source = source.as_ref().expect("the block has both images");
-        let texture = at(format!("/textures/{}", at(format!("/materials/0/{slot}/index"))));
+        let texture = at(format!(
+            "/textures/{}",
+            at(format!("/materials/0/{slot}/index"))
+        ));
         let image = at(format!("/images/{}", texture["source"]));
         assert_eq!(image["mimeType"], source.mime, "{slot}");
-        assert_eq!(image["name"].as_str().unwrap_or_default(), source.name, "{slot}");
+        assert_eq!(
+            image["name"].as_str().unwrap_or_default(),
+            source.name,
+            "{slot}"
+        );
         // Four zeros mean that nothing was stated, and then the file states nothing either.
-        let sampler = texture.get("sampler").map(|index| at(format!("/samplers/{index}")));
+        let sampler = texture
+            .get("sampler")
+            .map(|index| at(format!("/samplers/{index}")));
         let stated = ["magFilter", "minFilter", "wrapS", "wrapT"].map(|key| {
-            sampler.map_or(0, |sampler| sampler[key].as_u64().unwrap_or_else(|| panic!("{slot}: no {key}")))
+            sampler.map_or(0, |sampler| {
+                sampler[key]
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("{slot}: no {key}"))
+            })
         });
         assert_eq!(stated, source.sampler.map(u64::from), "{slot}");
     }
-    assert_eq!(doc["samplers"].as_array().map(Vec::len), Some(1), "only one image states how it is sampled");
+    assert_eq!(
+        doc["samplers"].as_array().map(Vec::len),
+        Some(1),
+        "only one image states how it is sampled"
+    );
 }
 
 #[test]
 fn imported_images_equal_the_originals_and_scenes_share_them() {
     let slots = |mesh: &PolyMesh| {
         let label = label_material(mesh);
-        [&label.base_color_tex, &label.emissive_tex].map(|image| image.clone().expect("both images"))
+        [&label.base_color_tex, &label.emissive_tex]
+            .map(|image| image.clone().expect("both images"))
     };
     let original = textured_box();
     let mut current = original.clone();
@@ -795,12 +1025,20 @@ fn imported_images_equal_the_originals_and_scenes_share_them() {
     assert_eq!(files[0], files[1], "the samplers changed on the way");
 
     let part = Arc::new(current);
-    let copies = ["near", "middle", "far"].map(|name| (name, &part, [0.0, 2.0 * name.len() as f64, 0.0]));
+    let copies =
+        ["near", "middle", "far"].map(|name| (name, &part, [0.0, 2.0 * name.len() as f64, 0.0]));
     let scene = write_scene_glb_bytes(&copies, true).expect("scene of three copies");
-    assert_eq!(images_in(&scene), label_images(), "each image is written once");
+    assert_eq!(
+        images_in(&scene),
+        label_images(),
+        "each image is written once"
+    );
     let (doc, _) = parse_glb(&scene);
     let materials = doc["materials"].as_array().expect("materials");
-    let textured = materials.iter().filter(|m| m.pointer("/pbrMetallicRoughness/baseColorTexture").is_some());
+    let textured = materials.iter().filter(|m| {
+        m.pointer("/pbrMetallicRoughness/baseColorTexture")
+            .is_some()
+    });
     assert!(textured.count() > 0, "no material uses the image");
 }
 
@@ -808,20 +1046,34 @@ fn imported_images_equal_the_originals_and_scenes_share_them() {
 fn scene_preserves_distinct_texture_samplers() {
     let a = Arc::new(textured_box());
     let mut b = (*a).clone();
-    b.materials[0].base_color_tex.as_mut().expect("albedo").sampler = [9729, 9729, 10497, 10497];
+    b.materials[0]
+        .base_color_tex
+        .as_mut()
+        .expect("albedo")
+        .sampler = [9729, 9729, 10497, 10497];
     let b = Arc::new(b);
     let glb = write_scene_glb_bytes(&[("a", &a, [0.0; 3]), ("b", &b, [3.0, 0.0, 0.0])], true)
         .expect("export differently sampled boxes");
     let (doc, _) = parse_glb(&glb);
     assert_eq!(doc["images"].as_array().expect("images").len(), 2);
-    let filters: Vec<_> = doc["nodes"].as_array().expect("nodes").iter().map(|node| {
-        let mesh = node["mesh"].as_u64().expect("mesh") as usize;
-        let mat = doc["meshes"][mesh]["primitives"][0]["material"].as_u64().expect("material") as usize;
-        let tex = doc["materials"][mat]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
-            .as_u64().expect("base texture") as usize;
-        let sampler = doc["textures"][tex]["sampler"].as_u64().expect("sampler") as usize;
-        doc["samplers"][sampler]["magFilter"].as_u64().expect("filter")
-    }).collect();
+    let filters: Vec<_> = doc["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .map(|node| {
+            let mesh = node["mesh"].as_u64().expect("mesh") as usize;
+            let mat = doc["meshes"][mesh]["primitives"][0]["material"]
+                .as_u64()
+                .expect("material") as usize;
+            let tex = doc["materials"][mat]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+                .as_u64()
+                .expect("base texture") as usize;
+            let sampler = doc["textures"][tex]["sampler"].as_u64().expect("sampler") as usize;
+            doc["samplers"][sampler]["magFilter"]
+                .as_u64()
+                .expect("filter")
+        })
+        .collect();
     assert_eq!(filters, [9728, 9729]);
 }
 
@@ -848,12 +1100,19 @@ fn images_need_uvs_on_export_and_a_usable_format_and_uv_set_on_import() {
     json["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["texCoord"] = 1.into();
     let mut bin = bin.to_vec();
     let jpeg_view = json["images"][1]["bufferView"].as_u64().expect("view") as usize;
-    let jpeg_at = json["bufferViews"][jpeg_view]["byteOffset"].as_u64().expect("offset") as usize;
+    let jpeg_at = json["bufferViews"][jpeg_view]["byteOffset"]
+        .as_u64()
+        .expect("offset") as usize;
     bin[jpeg_at..jpeg_at + 4].copy_from_slice(b"RIFF");
-    let mesh = read_glb_bytes(&assemble_glb(&json, &bin)).expect("unusable images are not an error");
+    let mesh =
+        read_glb_bytes(&assemble_glb(&json, &bin)).expect("unusable images are not an error");
     let label = label_material(&mesh);
     assert!(label.base_color_tex.is_none() && label.emissive_tex.is_none());
-    assert!(label.color.iter().all(|c| (c - 1.0).abs() < 1e-4), "{:?}", label.color);
+    assert!(
+        label.color.iter().all(|c| (c - 1.0).abs() < 1e-4),
+        "{:?}",
+        label.color
+    );
 }
 
 #[test]
@@ -865,47 +1124,85 @@ fn test_glb_import_applies_khr_texture_transform_to_texcoord0() {
     let plain = read_glb_bytes(&glb).expect("import");
     let import = |base: serde_json::Value, emissive: serde_json::Value| {
         let mut json = json.clone();
-        json["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["extensions"]["KHR_texture_transform"] = base;
+        json["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["extensions"]
+            ["KHR_texture_transform"] = base;
         json["materials"][0]["emissiveTexture"]["extensions"]["KHR_texture_transform"] = emissive;
         read_glb_bytes(&assemble_glb(&json, bin)).expect("import with KHR_texture_transform")
     };
-    let label = |m: &PolyMesh| m.materials.iter().find(|m| m.name == "label").expect("label material").clone();
+    let label = |m: &PolyMesh| {
+        m.materials
+            .iter()
+            .find(|m| m.name == "label")
+            .expect("label material")
+            .clone()
+    };
     // Each corner's UV as the file has it (V down), next to the same corner of the plain import.
     let file_uvs = |m: &PolyMesh| -> Vec<([f64; 2], [f64; 2])> {
         assert_eq!(m.faces.len(), plain.faces.len());
-        let uv = |f: &sculta_core::mesh::Face| f.uvs.iter().map(|t| [f64::from(t[0]), 1.0 - f64::from(t[1])]).collect::<Vec<_>>();
-        m.faces.iter().zip(&plain.faces).flat_map(|(a, b)| uv(a).into_iter().zip(uv(b))).collect()
+        let uv = |f: &sculta_core::mesh::Face| {
+            f.uvs
+                .iter()
+                .map(|t| [f64::from(t[0]), 1.0 - f64::from(t[1])])
+                .collect::<Vec<_>>()
+        };
+        m.faces
+            .iter()
+            .zip(&plain.faces)
+            .flat_map(|(a, b)| uv(a).into_iter().zip(uv(b)))
+            .collect()
     };
 
     let xf = serde_json::json!({ "offset": [0.25, -0.5], "rotation": 0.3, "scale": [2.0, 0.5] });
     let moved = import(xf.clone(), xf);
     let (sin, cos) = 0.3f64.sin_cos();
     for (got, [u, v]) in file_uvs(&moved) {
-        let want = [cos * 2.0 * u + sin * 0.5 * v + 0.25, -sin * 2.0 * u + cos * 0.5 * v - 0.5];
-        assert!((got[0] - want[0]).abs() < 1e-5 && (got[1] - want[1]).abs() < 1e-5, "{got:?} != {want:?}");
+        let want = [
+            cos * 2.0 * u + sin * 0.5 * v + 0.25,
+            -sin * 2.0 * u + cos * 0.5 * v - 0.5,
+        ];
+        assert!(
+            (got[0] - want[0]).abs() < 1e-5 && (got[1] - want[1]).abs() < 1e-5,
+            "{got:?} != {want:?}"
+        );
     }
-    assert!(label(&moved).base_color_tex.is_some() && label(&moved).emissive_tex.is_some(), "one transform serves both images");
+    assert!(
+        label(&moved).base_color_tex.is_some() && label(&moved).emissive_tex.is_some(),
+        "one transform serves both images"
+    );
 
     // The extension's own example: "only the lower left quadrant of the source image".
     let quadrant = serde_json::json!({ "offset": [0, 1], "rotation": std::f64::consts::FRAC_PI_2, "scale": [0.5, 0.5] });
     for (got, [u, v]) in file_uvs(&import(quadrant.clone(), quadrant)) {
-        assert!((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v), "unwrap() packs into the unit square");
-        assert!(got[0] > -1e-5 && got[0] < 0.5 + 1e-5 && got[1] > 0.5 - 1e-5 && got[1] < 1.0 + 1e-5, "{got:?}");
+        assert!(
+            (0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v),
+            "unwrap() packs into the unit square"
+        );
+        assert!(
+            got[0] > -1e-5 && got[0] < 0.5 + 1e-5 && got[1] > 0.5 - 1e-5 && got[1] < 1.0 + 1e-5,
+            "{got:?}"
+        );
     }
 
     // An image that samples a different UV set cannot change TEXCOORD_0.
     let other = serde_json::json!({ "texCoord": 1, "offset": [2.0, 3.0] });
     let skipped = import(other.clone(), other);
     assert!(label(&skipped).base_color_tex.is_none() && label(&skipped).emissive_tex.is_none());
-    assert!(file_uvs(&skipped).iter().all(|(got, original)| got == original));
+    assert!(file_uvs(&skipped)
+        .iter()
+        .all(|(got, original)| got == original));
 
     // Faces hold one UV set: it follows the base-colour image, and an emissive image that needs
     // another transform, or that the extension points at TEXCOORD_1, is dropped.
     let scale2 = serde_json::json!({ "scale": [2.0, 2.0] });
-    for emissive in [serde_json::json!({ "scale": [3.0, 3.0] }), serde_json::json!({ "scale": [2.0, 2.0], "texCoord": 1 })] {
+    for emissive in [
+        serde_json::json!({ "scale": [3.0, 3.0] }),
+        serde_json::json!({ "scale": [2.0, 2.0], "texCoord": 1 }),
+    ] {
         let m = import(scale2.clone(), emissive);
         assert!(label(&m).base_color_tex.is_some() && label(&m).emissive_tex.is_none());
-        assert!(file_uvs(&m).iter().all(|(got, [u, v])| (got[0] - 2.0 * u).abs() < 1e-5 && (got[1] - 2.0 * v).abs() < 1e-5));
+        assert!(file_uvs(&m).iter().all(
+            |(got, [u, v])| (got[0] - 2.0 * u).abs() < 1e-5 && (got[1] - 2.0 * v).abs() < 1e-5
+        ));
     }
 }
 
@@ -915,7 +1212,10 @@ fn aliased_images_cannot_make_the_import_copy_more_than_the_file_holds() {
     let glb = write_glb_bytes(&textured_box(), true).expect("textured");
     let (original, bin) = parse_glb(&glb);
     let push_all = |doc: &mut Value, list: &str, items: Vec<Value>| {
-        let list = doc.pointer_mut(list).and_then(Value::as_array_mut).expect("a list");
+        let list = doc
+            .pointer_mut(list)
+            .and_then(Value::as_array_mut)
+            .expect("a list");
         let first = list.len();
         list.extend(items);
         first
@@ -924,9 +1224,12 @@ fn aliased_images_cannot_make_the_import_copy_more_than_the_file_holds() {
     for aliases in [1, 4, 100, 400] {
         let mut doc = original.clone();
         // Every new image names the bytes of the first one, and has a triangle list that shows it.
-        let image = json!({ "mimeType": "image/png", "bufferView": original["images"][0]["bufferView"] });
+        let image =
+            json!({ "mimeType": "image/png", "bufferView": original["images"][0]["bufferView"] });
         let images = push_all(&mut doc, "/images", vec![image; aliases]);
-        let textures = (0..aliases).map(|i| json!({ "source": images + i })).collect();
+        let textures = (0..aliases)
+            .map(|i| json!({ "source": images + i }))
+            .collect();
         let textures = push_all(&mut doc, "/textures", textures);
         let look = |i| json!({ "name": format!("look {i}"), "pbrMetallicRoughness": { "baseColorTexture": { "index": textures + i } } });
         let materials = push_all(&mut doc, "/materials", (0..aliases).map(look).collect());
@@ -935,7 +1238,11 @@ fn aliased_images_cannot_make_the_import_copy_more_than_the_file_holds() {
             primitive["material"] = json!(materials + i);
             primitive
         };
-        push_all(&mut doc, "/meshes/0/primitives", (0..aliases).map(show).collect());
+        push_all(
+            &mut doc,
+            "/meshes/0/primitives",
+            (0..aliases).map(show).collect(),
+        );
 
         let mesh = read_glb_bytes(&assemble_glb(&doc, bin)).expect("import");
         let copies: Vec<usize> = mesh
@@ -946,11 +1253,23 @@ fn aliased_images_cannot_make_the_import_copy_more_than_the_file_holds() {
             .map(|image| image.data.len())
             .collect();
         let copied: usize = copies.iter().sum();
-        assert!(copied <= bin.len(), "{aliases} aliases: {copied} bytes from a file of {}", bin.len());
+        assert!(
+            copied <= bin.len(),
+            "{aliases} aliases: {copied} bytes from a file of {}",
+            bin.len()
+        );
         // Images are only left out once there is no room for another one.
         let all = aliases + 2;
-        assert!(copies.len() == all || copied + TINY_PNG.len() > bin.len(), "{aliases} aliases: {} images", copies.len());
-        assert_eq!(copies.len() == all, all * TINY_PNG.len() < bin.len(), "{aliases} aliases");
+        assert!(
+            copies.len() == all || copied + TINY_PNG.len() > bin.len(),
+            "{aliases} aliases: {} images",
+            copies.len()
+        );
+        assert_eq!(
+            copies.len() == all,
+            all * TINY_PNG.len() < bin.len(),
+            "{aliases} aliases"
+        );
     }
 }
 
@@ -975,10 +1294,14 @@ fn test_auto_smooth_default_propagation_and_smooth_render() {
     let flat_glb = write_glb_bytes(&flat_sphere, true).expect("flat glb");
     let (sjson, _) = parse_glb(&smooth_glb);
     let (fjson, _) = parse_glb(&flat_glb);
-    let smooth_v = sjson["accessors"][sjson["meshes"][0]["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize]["count"]
+    let smooth_v = sjson["accessors"][sjson["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .unwrap() as usize]["count"]
         .as_u64()
         .unwrap();
-    let flat_v = fjson["accessors"][fjson["meshes"][0]["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize]["count"]
+    let flat_v = fjson["accessors"][fjson["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .unwrap() as usize]["count"]
         .as_u64()
         .unwrap();
     assert!(
@@ -1099,7 +1422,11 @@ fn test_concave_loft_alignment_hollow_loft_and_3d_sheet() {
         .collect();
     let canopy = make_sheet(&open_grid, 0.03, false, 3).expect("open 3D sheet");
     let inv_canopy = MeshInvariants::compute(&canopy);
-    assert!(inv_canopy.watertight && inv_canopy.non_manifold_edges == 0 && inv_canopy.boundary_edges == 0);
+    assert!(
+        inv_canopy.watertight
+            && inv_canopy.non_manifold_edges == 0
+            && inv_canopy.boundary_edges == 0
+    );
     assert_eq!(inv_canopy.genus, 0);
     assert!(inv_canopy.signed_volume > 0.0);
     assert!(!has_self_intersections(&canopy));
@@ -1136,7 +1463,10 @@ fn remeshing_a_distant_box_preserves_its_volume_and_winding() {
     let translated = sculta_core::remesh::remesh_voxel(&mesh, 0.15, 1).unwrap();
     let reference_volume = sculta_core::MeshInvariants::compute(&reference).signed_volume;
     let translated_volume = sculta_core::MeshInvariants::compute(&translated).signed_volume;
-    assert!((translated_volume - reference_volume).abs() < 1e-6, "{translated_volume} vs {reference_volume}");
+    assert!(
+        (translated_volume - reference_volume).abs() < 1e-6,
+        "{translated_volume} vs {reference_volume}"
+    );
 
     mesh.translate(Vec3::splat(1e8));
     assert!((mesh.signed_volume() - 1.0).abs() < 1e-9);
@@ -1148,22 +1478,43 @@ fn remeshing_a_distant_box_preserves_its_volume_and_winding() {
 /// transform maps the integer or normalized grid back to metres (gltfpack and
 /// gltf-transform `quantize` both write this layout).
 fn quantized_box_glb(component_type: u32, normalized: bool, corner: [f64; 2]) -> Vec<u8> {
-    let faces: [[u16; 3]; 12] = [[0,2,1],[1,2,3],[4,5,6],[5,7,6],[0,1,4],[1,5,4],[2,6,3],[3,6,7],[0,4,2],[2,4,6],[1,3,5],[3,7,5]];
+    let faces: [[u16; 3]; 12] = [
+        [0, 2, 1],
+        [1, 2, 3],
+        [4, 5, 6],
+        [5, 7, 6],
+        [0, 1, 4],
+        [1, 5, 4],
+        [2, 6, 3],
+        [3, 6, 7],
+        [0, 4, 2],
+        [2, 4, 6],
+        [1, 3, 5],
+        [3, 7, 5],
+    ];
     let mut bin: Vec<u8> = Vec::new();
-    for x in corner { for y in corner { for z in corner {
-        for c in [x, y, z] {
-            match component_type {
-                5120 => bin.push(c as i8 as u8),
-                5121 => bin.push(c as u8),
-                5122 => bin.extend_from_slice(&(c as i16).to_le_bytes()),
-                _ => bin.extend_from_slice(&(c as u16).to_le_bytes()),
+    for x in corner {
+        for y in corner {
+            for z in corner {
+                for c in [x, y, z] {
+                    match component_type {
+                        5120 => bin.push(c as i8 as u8),
+                        5121 => bin.push(c as u8),
+                        5122 => bin.extend_from_slice(&(c as i16).to_le_bytes()),
+                        _ => bin.extend_from_slice(&(c as u16).to_le_bytes()),
+                    }
+                }
+                bin.resize(bin.len().next_multiple_of(4), 0);
             }
         }
-        bin.resize(bin.len().next_multiple_of(4), 0);
-    }}}
+    }
     let stride = bin.len() / 8;
     let istart = bin.len();
-    for f in faces { for i in f { bin.extend_from_slice(&i.to_le_bytes()); } }
+    for f in faces {
+        for i in f {
+            bin.extend_from_slice(&i.to_le_bytes());
+        }
+    }
     // The node scale maps the decoded span onto (2, 4, 6) metres, centred on the origin.
     let unit = match (normalized, component_type) {
         (false, _) => 1.0,
@@ -1189,12 +1540,26 @@ fn quantized_box_glb(component_type: u32, normalized: bool, corner: [f64; 2]) ->
             {"buffer":0,"byteOffset":istart,"byteLength":72,"target":34963}],
         "buffers":[{"byteLength":bin.len()}]});
     let mut js = j.to_string().into_bytes();
-    while js.len() % 4 != 0 { js.push(b' '); }
-    while bin.len() % 4 != 0 { bin.push(0); }
+    while js.len() % 4 != 0 {
+        js.push(b' ');
+    }
+    while bin.len() % 4 != 0 {
+        bin.push(0);
+    }
     let mut out = Vec::new();
-    for v in [0x4654_6C67u32, 2, (12 + 8 + js.len() + 8 + bin.len()) as u32, js.len() as u32, 0x4E4F_534A] { out.extend_from_slice(&v.to_le_bytes()); }
+    for v in [
+        0x4654_6C67u32,
+        2,
+        (12 + 8 + js.len() + 8 + bin.len()) as u32,
+        js.len() as u32,
+        0x4E4F_534A,
+    ] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
     out.extend_from_slice(&js);
-    for v in [bin.len() as u32, 0x004E_4942] { out.extend_from_slice(&v.to_le_bytes()); }
+    for v in [bin.len() as u32, 0x004E_4942] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
     out.extend_from_slice(&bin);
     out
 }
@@ -1202,10 +1567,10 @@ fn quantized_box_glb(component_type: u32, normalized: bool, corner: [f64; 2]) ->
 #[test]
 fn glb_import_reads_quantized_positions() {
     for (ctype, normalized, corner) in [
-        (5123, false, [0.0, 65535.0]),  // gltfpack: unsigned short
+        (5123, false, [0.0, 65535.0]),     // gltfpack: unsigned short
         (5122, true, [-32767.0, 32767.0]), // gltf-transform: normalized short
-        (5120, true, [-127.0, 127.0]),  // normalized byte
-        (5121, false, [0.0, 255.0]),    // unsigned byte
+        (5120, true, [-127.0, 127.0]),     // normalized byte
+        (5121, false, [0.0, 255.0]),       // unsigned byte
     ] {
         let glb = quantized_box_glb(ctype, normalized, corner);
         let mesh = read_glb_bytes(&glb)
@@ -1213,9 +1578,16 @@ fn glb_import_reads_quantized_positions() {
         let inv = sculta_core::invariants::MeshInvariants::compute(&mesh);
         // glTF Y-up (2, 4, 6) becomes Sculta Z-up (2, 6, 4).
         for (got, want) in inv.size.iter().zip([2.0, 6.0, 4.0]) {
-            assert!((got - want).abs() < 1e-9, "componentType {ctype}: size {:?}", inv.size);
+            assert!(
+                (got - want).abs() < 1e-9,
+                "componentType {ctype}: size {:?}",
+                inv.size
+            );
         }
-        assert!(inv.watertight && (inv.volume - 48.0).abs() < 1e-9, "componentType {ctype}: {inv:?}");
+        assert!(
+            inv.watertight && (inv.volume - 48.0).abs() < 1e-9,
+            "componentType {ctype}: {inv:?}"
+        );
     }
 }
 
@@ -1226,7 +1598,10 @@ fn glb_import_names_a_required_compression_extension() {
     for (ext, command) in [
         ("KHR_draco_mesh_compression", recompress),
         ("EXT_meshopt_compression", recompress),
-        ("KHR_meshopt_compression", "gltfpack -i in.glb -o out.glb -noq"),
+        (
+            "KHR_meshopt_compression",
+            "gltfpack -i in.glb -o out.glb -noq",
+        ),
     ] {
         let (mut doc, bin) = parse_glb(&plain);
         doc["extensionsUsed"] = serde_json::json!(["KHR_mesh_quantization", ext]);
@@ -1234,7 +1609,9 @@ fn glb_import_names_a_required_compression_extension() {
         match read_glb_bytes(&assemble_glb(&doc, bin)) {
             Ok(_) => panic!("{ext} is required but the import went ahead"),
             Err(e) => assert!(
-                e.contains(&format!("'{ext}'")) && e.contains("uncompressed") && e.contains(command),
+                e.contains(&format!("'{ext}'"))
+                    && e.contains("uncompressed")
+                    && e.contains(command),
                 "{ext}: {e}"
             ),
         }
@@ -1242,7 +1619,10 @@ fn glb_import_names_a_required_compression_extension() {
         doc["extensionsRequired"] = serde_json::json!(["KHR_mesh_quantization"]);
         let mesh = read_glb_bytes(&assemble_glb(&doc, bin))
             .unwrap_or_else(|e| panic!("{ext} listed only in extensionsUsed: {e}"));
-        assert!((sculta_core::invariants::MeshInvariants::compute(&mesh).volume - 48.0).abs() < 1e-9, "{ext}");
+        assert!(
+            (sculta_core::invariants::MeshInvariants::compute(&mesh).volume - 48.0).abs() < 1e-9,
+            "{ext}"
+        );
     }
 }
 
@@ -1251,7 +1631,10 @@ fn summary_reports_non_finite_vertices() {
     let mut mesh = make_box(1.0, 1.0, 1.0, 1);
     mesh.verts[0].x = f64::NAN;
     let line = sculta_core::MeshInvariants::compute(&mesh).summary_line("box");
-    assert!(line.contains("WT=BAD") && line.contains(" NaN=1 "), "{line}");
+    assert!(
+        line.contains("WT=BAD") && line.contains(" NaN=1 "),
+        "{line}"
+    );
 }
 
 #[test]

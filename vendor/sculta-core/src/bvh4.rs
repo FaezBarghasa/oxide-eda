@@ -147,7 +147,10 @@ struct NodeStack {
 impl NodeStack {
     #[inline]
     fn root() -> Self {
-        Self { nodes: [0; 48], len: 1 }
+        Self {
+            nodes: [0; 48],
+            len: 1,
+        }
     }
 
     #[inline]
@@ -340,7 +343,11 @@ impl Bvh4 {
             for i in 0..len {
                 let c = center_key_of(i);
                 items.push(BuildItem {
-                    k: [f64_to_ord_u64(c.x), f64_to_ord_u64(c.y), f64_to_ord_u64(c.z)],
+                    k: [
+                        f64_to_ord_u64(c.x),
+                        f64_to_ord_u64(c.y),
+                        f64_to_ord_u64(c.z),
+                    ],
                     idx: i as u32,
                 });
             }
@@ -901,8 +908,7 @@ impl Bvh4 {
                 node.count[lane] = len as u32;
                 Self::range_aabb(&items[lo..hi], aabb_of)
             } else {
-                let (c_idx, c_bb) =
-                    Self::build_rec(nodes, &mut items[lo..hi], base + lo, aabb_of);
+                let (c_idx, c_bb) = Self::build_rec(nodes, &mut items[lo..hi], base + lo, aabb_of);
                 node.child[lane] = c_idx;
                 node.count[lane] = 0;
                 c_bb
@@ -956,7 +962,11 @@ impl Bvh4 {
         for i in 0..len {
             let c = center_key_of(i);
             items.push(BuildItem {
-                k: [f64_to_ord_u64(c.x), f64_to_ord_u64(c.y), f64_to_ord_u64(c.z)],
+                k: [
+                    f64_to_ord_u64(c.x),
+                    f64_to_ord_u64(c.y),
+                    f64_to_ord_u64(c.z),
+                ],
                 idx: i as u32,
             });
         }
@@ -1086,7 +1096,11 @@ impl Bvh4 {
             for (i, slot) in spare.iter_mut().enumerate() {
                 let c = center_key_of(i);
                 slot.write(BuildItem {
-                    k: [f64_to_ord_u64(c.x), f64_to_ord_u64(c.y), f64_to_ord_u64(c.z)],
+                    k: [
+                        f64_to_ord_u64(c.x),
+                        f64_to_ord_u64(c.y),
+                        f64_to_ord_u64(c.z),
+                    ],
                     idx: i as u32,
                 });
             }
@@ -1425,8 +1439,8 @@ impl Bvh4 {
             if ca == EMPTY_CHILD {
                 continue;
             }
-            let mut m = Self::bounds_overlap_mask(&rb_pad, &Self::splat_lane(root, a))
-                & (!0u8 << (a + 1));
+            let mut m =
+                Self::bounds_overlap_mask(&rb_pad, &Self::splat_lane(root, a)) & (!0u8 << (a + 1));
             while m != 0 {
                 let b = m.trailing_zeros() as usize;
                 m &= m - 1;
@@ -1487,7 +1501,9 @@ impl Bvh4 {
                     unflushed += 1;
                     if unflushed == 1024 {
                         unflushed = 0;
-                        if total_work.fetch_add(1024, Ordering::Relaxed).saturating_add(1024)
+                        if total_work
+                            .fetch_add(1024, Ordering::Relaxed)
+                            .saturating_add(1024)
                             > pair_budget
                         {
                             budget_hit.store(true, Ordering::Relaxed);
@@ -1622,7 +1638,12 @@ impl Bvh4 {
             return true;
         }
         if let Some(eps_safe) = self.simd_pad_eps(eps) {
-            return self.self_overlap_node_fast(0, eps_safe, F32x4::splat(eps_safe), &mut visit_pair);
+            return self.self_overlap_node_fast(
+                0,
+                eps_safe,
+                F32x4::splat(eps_safe),
+                &mut visit_pair,
+            );
         }
         let eps_up = f64_to_f32_up(eps);
         self.self_overlap_node(0, eps_up, &mut visit_pair)
@@ -1981,7 +2002,10 @@ impl Bvh4 {
         visit: &mut impl FnMut(u32, u32) -> bool,
     ) -> bool {
         let q = *q_leaf;
-        let mut stack = NodeStack { nodes: [0; 48], len: 1 };
+        let mut stack = NodeStack {
+            nodes: [0; 48],
+            len: 1,
+        };
         stack.nodes[0] = nb;
         while let Some(ni) = stack.pop() {
             let node = &self.nodes[ni as usize];
@@ -2844,8 +2868,10 @@ impl Bvh4 {
             return;
         };
 
-        let use_simd =
-            self.f32_dist_safe && coords_fit_f32(origin) && pad.is_finite() && pad.abs() <= F32_DIST_SAFE_LIMIT;
+        let use_simd = self.f32_dist_safe
+            && coords_fit_f32(origin)
+            && pad.is_finite()
+            && pad.abs() <= F32_DIST_SAFE_LIMIT;
         let zero = F32x4::splat(0.0);
         let all_true = zero.ge(zero);
 
@@ -3066,7 +3092,14 @@ mod tests {
 
     #[test]
     fn outward_rounding_is_tight_at_float_boundaries() {
-        for f in [0.0f32, -0.0, f32::MAX, f32::MIN, f32::INFINITY, f32::NEG_INFINITY] {
+        for f in [
+            0.0f32,
+            -0.0,
+            f32::MAX,
+            f32::MIN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ] {
             assert_eq!(f64_to_f32_down(f as f64).to_bits(), f.to_bits());
             assert_eq!(f64_to_f32_up(f as f64).to_bits(), f.to_bits());
         }
@@ -3084,7 +3117,10 @@ mod tests {
 
     #[test]
     fn overlap_and_ray_preserve_leaf_order_for_every_internal_hit_mask() {
-        let bb = Aabb { min: Vec3::ZERO, max: Vec3::splat(1.0) };
+        let bb = Aabb {
+            min: Vec3::ZERO,
+            max: Vec3::splat(1.0),
+        };
         // Four internal children, each covering four consecutive four-index leaves.
         let mut bvh = Bvh4::build(64, |_| bb, |_| Vec3::ZERO);
         assert_eq!(bvh.nodes[0].count, [0; 4]);
@@ -3167,7 +3203,10 @@ mod tests {
     #[test]
     fn mixed_ray_lanes_preserve_leaf_order_and_early_exit() {
         let dir = Vec3::splat(1.0);
-        let bb = Aabb { min: Vec3::ZERO, max: dir };
+        let bb = Aabb {
+            min: Vec3::ZERO,
+            max: dir,
+        };
         let mut bvh = Bvh4::build(64, |_| bb, |_| Vec3::ZERO);
         // Replace two subtrees with their first leaf. Direct hits are visited
         // immediately, then the stack returns the remaining subtrees in reverse.
@@ -3214,7 +3253,11 @@ mod tests {
                 .map(|idx| {
                     let c = centers[idx as usize];
                     BuildItem {
-                        k: [f64_to_ord_u64(c.x), f64_to_ord_u64(c.y), f64_to_ord_u64(c.z)],
+                        k: [
+                            f64_to_ord_u64(c.x),
+                            f64_to_ord_u64(c.y),
+                            f64_to_ord_u64(c.z),
+                        ],
                         idx,
                     }
                 })
@@ -3232,14 +3275,21 @@ mod tests {
 
     #[test]
     fn tied_centers_visit_each_primitive_once_even_when_every_lane_hits() {
-        let bb = Aabb { min: Vec3::ZERO, max: Vec3::splat(1.0) };
+        let bb = Aabb {
+            min: Vec3::ZERO,
+            max: Vec3::splat(1.0),
+        };
         // Trees of size 4, 8, 12 and 16 cover every leaf copy length.
         for len in [0, 1, 2, 3, 4, 5, 8, 12, 16, 17, 65, 4097] {
             let calls = std::cell::Cell::new(0);
-            let bvh = Bvh4::build(len, |_| bb, |_| {
-                calls.set(calls.get() + 1);
-                Vec3::ZERO
-            });
+            let bvh = Bvh4::build(
+                len,
+                |_| bb,
+                |_| {
+                    calls.set(calls.get() + 1);
+                    Vec3::ZERO
+                },
+            );
             assert_eq!(calls.get(), if len > 4 { len } else { 0 });
             let mut hits = Vec::new();
             bvh.query_aabb(&bb, 0.0, &mut hits);
@@ -3294,11 +3344,7 @@ mod tests {
                 }
             })
             .collect();
-        let bvh = Bvh4::build(
-            boxes.len(),
-            |i| boxes[i],
-            |i| boxes[i].min + boxes[i].max,
-        );
+        let bvh = Bvh4::build(boxes.len(), |i| boxes[i], |i| boxes[i].min + boxes[i].max);
 
         let q = Aabb {
             min: Vec3::new(-2.1, -1.8, -3.0),
@@ -3393,7 +3439,11 @@ mod tests {
                 }
             })
             .collect();
-        let bvh = Bvh4::build(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
+        let bvh = Bvh4::build(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
         let eps = 1e-3;
         let mut seen = HashSet::new();
         let ok = bvh.for_each_self_overlap(eps, |i, j| {
@@ -3427,8 +3477,18 @@ mod tests {
         assert_eq!(f32_next_up_bits(0xffc0_1234), 0xffc0_1234);
 
         let samples: [f32; 12] = [
-            0.0, -0.0, 1.0, -1.0, 1e-30, -1e-30, 1e10, -1e10,
-            f32::MIN_POSITIVE, -f32::MIN_POSITIVE, f32::MAX, f32::MIN,
+            0.0,
+            -0.0,
+            1.0,
+            -1.0,
+            1e-30,
+            -1e-30,
+            1e10,
+            -1e10,
+            f32::MIN_POSITIVE,
+            -f32::MIN_POSITIVE,
+            f32::MAX,
+            f32::MIN,
         ];
         let epsilons: [f64; 5] = [0.0, 1e-45, 1e-12, 1e-7, 0.25];
         for &x in &samples {
@@ -3436,8 +3496,14 @@ mod tests {
                 let eu = f64_to_f32_up(eps);
                 let up = f32_pad_up(x, eu);
                 let dn = f32_pad_down(x, eu);
-                assert!(f64::from(up) >= f64::from(x) + eps, "x={x} eps={eps} up={up}");
-                assert!(f64::from(dn) <= f64::from(x) - eps, "x={x} eps={eps} dn={dn}");
+                assert!(
+                    f64::from(up) >= f64::from(x) + eps,
+                    "x={x} eps={eps} up={up}"
+                );
+                assert!(
+                    f64::from(dn) <= f64::from(x) - eps,
+                    "x={x} eps={eps} dn={dn}"
+                );
             }
         }
         assert_eq!(f32_pad_up(f32::NEG_INFINITY, 1e-3), f32::NEG_INFINITY);
@@ -3467,7 +3533,9 @@ mod tests {
     fn build_parallel_and_self_overlap_parallel_match_sequential() {
         let mut seed = 0x517cc1b727220a95u64;
         let mut next_f = || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((seed >> 33) as f64) / ((1u64 << 31) as f64) * 10.0 - 5.0
         };
         let boxes: Vec<Aabb> = (0..1_600)
@@ -3493,17 +3561,48 @@ mod tests {
             for (a, b) in seq.nodes.iter().zip(par.nodes.iter()) {
                 assert_eq!(a.child, b.child, "n={n}");
                 assert_eq!(a.count, b.count, "n={n}");
-                assert_eq!(a.min_x.map(f32::to_bits), b.min_x.map(f32::to_bits), "n={n}");
-                assert_eq!(a.max_x.map(f32::to_bits), b.max_x.map(f32::to_bits), "n={n}");
-                assert_eq!(a.min_y.map(f32::to_bits), b.min_y.map(f32::to_bits), "n={n}");
-                assert_eq!(a.max_y.map(f32::to_bits), b.max_y.map(f32::to_bits), "n={n}");
-                assert_eq!(a.min_z.map(f32::to_bits), b.min_z.map(f32::to_bits), "n={n}");
-                assert_eq!(a.max_z.map(f32::to_bits), b.max_z.map(f32::to_bits), "n={n}");
+                assert_eq!(
+                    a.min_x.map(f32::to_bits),
+                    b.min_x.map(f32::to_bits),
+                    "n={n}"
+                );
+                assert_eq!(
+                    a.max_x.map(f32::to_bits),
+                    b.max_x.map(f32::to_bits),
+                    "n={n}"
+                );
+                assert_eq!(
+                    a.min_y.map(f32::to_bits),
+                    b.min_y.map(f32::to_bits),
+                    "n={n}"
+                );
+                assert_eq!(
+                    a.max_y.map(f32::to_bits),
+                    b.max_y.map(f32::to_bits),
+                    "n={n}"
+                );
+                assert_eq!(
+                    a.min_z.map(f32::to_bits),
+                    b.min_z.map(f32::to_bits),
+                    "n={n}"
+                );
+                assert_eq!(
+                    a.max_z.map(f32::to_bits),
+                    b.max_z.map(f32::to_bits),
+                    "n={n}"
+                );
             }
         }
-        let seq = Bvh4::build(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
-        let par =
-            Bvh4::build_parallel(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
+        let seq = Bvh4::build(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
+        let par = Bvh4::build_parallel(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
 
         let eps = 1e-3;
         let mut seq_pairs = std::collections::HashSet::new();
@@ -3515,7 +3614,10 @@ mod tests {
         let par_pairs = std::sync::Mutex::new(std::collections::HashSet::new());
         let (aborted, count) = par.for_each_self_overlap_parallel(eps, |i, j| {
             let p = if i < j { (i, j) } else { (j, i) };
-            assert!(par_pairs.lock().unwrap().insert(p), "duplicate parallel pair {p:?}");
+            assert!(
+                par_pairs.lock().unwrap().insert(p),
+                "duplicate parallel pair {p:?}"
+            );
             true
         });
         assert!(!aborted);
@@ -3527,14 +3629,20 @@ mod tests {
     fn partition_2way_small_large_and_tied_keys_match_select_nth() {
         let mut s = 0x517c_c1b7_2722_0a95u64;
         let mut next = || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s
         };
         for n in [2usize, 3, 4, 5, 6, 7, 8, 15, 64, 513] {
             for ties in [false, true] {
                 let mut items: Vec<BuildItem> = (0..n)
                     .map(|i| {
-                        let x = if ties { ((next() % 4) as f64) - 2.0 } else { ((next() >> 11) as f64) * 1e-12 };
+                        let x = if ties {
+                            ((next() % 4) as f64) - 2.0
+                        } else {
+                            ((next() >> 11) as f64) * 1e-12
+                        };
                         let y = ((next() >> 11) as f64) * 1e-13;
                         let z = ((next() >> 11) as f64) * 1e-14;
                         BuildItem {
@@ -3563,7 +3671,11 @@ mod tests {
                     a.k[axis].cmp(&b.k[axis]).then_with(|| a.idx.cmp(&b.idx))
                 });
                 let piv = (items[mid].k[axis], items[mid].idx);
-                assert_eq!(piv, (expected[mid].k[axis], expected[mid].idx), "n={n} ties={ties}");
+                assert_eq!(
+                    piv,
+                    (expected[mid].k[axis], expected[mid].idx),
+                    "n={n} ties={ties}"
+                );
                 for it in &items[..mid] {
                     assert!((it.k[axis], it.idx) <= piv, "n={n} ties={ties}");
                 }
@@ -3578,10 +3690,14 @@ mod tests {
     fn partition_2way32_networks_and_quickselect_match_select_nth() {
         let mut s = 0x9e37_79b9_7f4a_7c15u64;
         let mut next = || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s
         };
-        for n in [2usize, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 31, 32, 63, 64, 65, 129, 513] {
+        for n in [
+            2usize, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 31, 32, 63, 64, 65, 129, 513,
+        ] {
             for ties in [false, true] {
                 let mut items: Vec<BuildItem32> = (0..n)
                     .map(|i| {
@@ -3624,7 +3740,11 @@ mod tests {
                 }
                 let mut ids_got: Vec<u32> = items.iter().map(|it| it.idx).collect();
                 ids_got.sort_unstable();
-                assert_eq!(ids_got, (0..n as u32).collect::<Vec<_>>(), "n={n} ties={ties}");
+                assert_eq!(
+                    ids_got,
+                    (0..n as u32).collect::<Vec<_>>(),
+                    "n={n} ties={ties}"
+                );
             }
         }
     }
@@ -3672,22 +3792,48 @@ mod tests {
                 }
             })
             .collect();
-        let seq = Bvh4::build_f32(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
-        let par = Bvh4::build_parallel_f32(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
+        let seq = Bvh4::build_f32(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
+        let par = Bvh4::build_parallel_f32(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
         assert_eq!(seq.indices, par.indices);
         assert_eq!(seq.nodes.len(), par.nodes.len());
         // Fallback path (> 1e30) also stays bit-identical between sequential and parallel.
-        let big_seq = Bvh4::build_f32(boxes.len(), |i| boxes[i], |i| Vec3::new(i as f64 * 1e31, 0.0, 0.0));
-        let big_par = Bvh4::build_parallel_f32(boxes.len(), |i| boxes[i], |i| Vec3::new(i as f64 * 1e31, 0.0, 0.0));
+        let big_seq = Bvh4::build_f32(
+            boxes.len(),
+            |i| boxes[i],
+            |i| Vec3::new(i as f64 * 1e31, 0.0, 0.0),
+        );
+        let big_par = Bvh4::build_parallel_f32(
+            boxes.len(),
+            |i| boxes[i],
+            |i| Vec3::new(i as f64 * 1e31, 0.0, 0.0),
+        );
         assert_eq!(big_seq.indices, big_par.indices);
 
         // Concurrent pair build from splits must be bit-identical to sequential `Bvh4::build`.
         let boxes_b: Vec<Aabb> = boxes.iter().rev().copied().collect();
-        let exp_a = Bvh4::build(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
-        let exp_b = Bvh4::build(boxes_b.len(), |i| boxes_b[i], |i| (boxes_b[i].min + boxes_b[i].max) * 0.5);
+        let exp_a = Bvh4::build(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
+        let exp_b = Bvh4::build(
+            boxes_b.len(),
+            |i| boxes_b[i],
+            |i| (boxes_b[i].min + boxes_b[i].max) * 0.5,
+        );
         let sp_a = Bvh4::prep_split(boxes.len(), |i| (boxes[i].min + boxes[i].max) * 0.5).unwrap();
-        let sp_b = Bvh4::prep_split(boxes_b.len(), |i| (boxes_b[i].min + boxes_b[i].max) * 0.5).unwrap();
-        let (got_a, got_b) = Bvh4::build_pair_from_splits(sp_a, &|i| boxes[i], sp_b, &|i| boxes_b[i]);
+        let sp_b =
+            Bvh4::prep_split(boxes_b.len(), |i| (boxes_b[i].min + boxes_b[i].max) * 0.5).unwrap();
+        let (got_a, got_b) =
+            Bvh4::build_pair_from_splits(sp_a, &|i| boxes[i], sp_b, &|i| boxes_b[i]);
         assert_eq!(got_a.indices, exp_a.indices);
         assert_eq!(got_b.indices, exp_b.indices);
         assert_eq!(got_a.nodes.len(), exp_a.nodes.len());
@@ -3718,15 +3864,21 @@ mod tests {
                 }
             })
             .collect();
-        let bvh = Bvh4::build(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
+        let bvh = Bvh4::build(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
         let eps = 2e-6;
         let eps_safe = bvh.simd_pad_eps(eps).expect("unit-scale boxes fit f32");
         let mut fast_pairs = HashSet::new();
-        assert!(bvh.self_overlap_node_fast(0, eps_safe, F32x4::splat(eps_safe), &mut |i, j| {
-            let p = if i < j { (i, j) } else { (j, i) };
-            assert!(fast_pairs.insert(p), "duplicate fast pair {p:?}");
-            true
-        }));
+        assert!(
+            bvh.self_overlap_node_fast(0, eps_safe, F32x4::splat(eps_safe), &mut |i, j| {
+                let p = if i < j { (i, j) } else { (j, i) };
+                assert!(fast_pairs.insert(p), "duplicate fast pair {p:?}");
+                true
+            })
+        );
         let mut exact_pairs = HashSet::new();
         assert!(bvh.self_overlap_node(0, f64_to_f32_up(eps), &mut |i, j| {
             let p = if i < j { (i, j) } else { (j, i) };
@@ -3739,8 +3891,14 @@ mod tests {
         }
         // Huge coordinates (>1e30) must cleanly fall back to `None`.
         let big = [
-            Aabb { min: Vec3::splat(1e31), max: Vec3::splat(1e31 + 1.0) },
-            Aabb { min: Vec3::splat(1e31 + 0.5), max: Vec3::splat(1e31 + 1.5) },
+            Aabb {
+                min: Vec3::splat(1e31),
+                max: Vec3::splat(1e31 + 1.0),
+            },
+            Aabb {
+                min: Vec3::splat(1e31 + 0.5),
+                max: Vec3::splat(1e31 + 1.5),
+            },
         ];
         let big_bvh = Bvh4::build(2, |i| big[i], |i| big[i].min);
         assert!(big_bvh.simd_pad_eps(eps).is_none());
@@ -3750,7 +3908,9 @@ mod tests {
     fn item32_bounds_matches_scalar_across_lengths_and_extremes() {
         let mut seed = 0xfeed_face_cafe_beefu64;
         let mut nxt = || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (seed >> 32) as u32
         };
         for len in [1usize, 2, 3, 4, 5, 17, 64] {
@@ -3780,7 +3940,9 @@ mod tests {
     fn traverse_pos_ray_inv32_matches_traverse_pos_ray_exact() {
         let mut seed = 0x309e_3779_b97f_4a7cu64;
         let mut next_f = || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (seed as f64 / u64::MAX as f64) * 4.0 - 2.0
         };
         let boxes: Vec<Aabb> = (0..180)
@@ -3792,7 +3954,11 @@ mod tests {
                 }
             })
             .collect();
-        let bvh = Bvh4::build(boxes.len(), |i| boxes[i], |i| (boxes[i].min + boxes[i].max) * 0.5);
+        let bvh = Bvh4::build(
+            boxes.len(),
+            |i| boxes[i],
+            |i| (boxes[i].min + boxes[i].max) * 0.5,
+        );
         let inv_dir = Vec3::new(1.0 / 0.7310552815, 1.0 / 0.5178911243, 1.0 / 0.4442371891);
         let inv_lo = [
             f64_to_f32_down(inv_dir.x * (1.0 - 2.0e-6)),
@@ -3818,10 +3984,12 @@ mod tests {
                 a.extend_from_slice(leaf);
                 true
             }));
-            assert!(bvh.traverse_pos_ray_inv32(p_lo, p_hi, inv_lo, inv_hi, |leaf| {
-                b.extend_from_slice(leaf);
-                true
-            }));
+            assert!(
+                bvh.traverse_pos_ray_inv32(p_lo, p_hi, inv_lo, inv_hi, |leaf| {
+                    b.extend_from_slice(leaf);
+                    true
+                })
+            );
             assert_eq!(a, b, "leaf visit mismatch at p={p:?}");
         }
     }

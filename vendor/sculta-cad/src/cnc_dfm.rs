@@ -268,7 +268,11 @@ pub fn audit_cnc_mesh(part_name: &str, mesh: &PolyMesh, opts: CncOptions) -> Res
         CncCheck {
             id: "watertight_solid",
             status: CncCheckStatus::Pass,
-            summary: format!("closed manifold solid (V={}, F={})", scaled.verts.len(), scaled.faces.len()),
+            summary: format!(
+                "closed manifold solid (V={}, F={})",
+                scaled.verts.len(),
+                scaled.faces.len()
+            ),
             hint: None,
         }
     } else {
@@ -279,12 +283,18 @@ pub fn audit_cnc_mesh(part_name: &str, mesh: &PolyMesh, opts: CncOptions) -> Res
                 "non-watertight mesh (boundary={}, non_manifold={})",
                 inv.boundary_edges, inv.non_manifold_edges
             ),
-            hint: Some("CAM toolpaths require a watertight closed solid; repair open seams first".into()),
+            hint: Some(
+                "CAM toolpaths require a watertight closed solid; repair open seams first".into(),
+            ),
         }
     });
 
     // 2. Bore L/D depth ratio
-    let bores: Vec<_> = feats.cylinders.iter().filter(|c| c.kind == "bore").collect();
+    let bores: Vec<_> = feats
+        .cylinders
+        .iter()
+        .filter(|c| c.kind == "bore")
+        .collect();
     let mut max_ld = 0.0f64;
     let mut worst_bore_desc = String::new();
     for b in &bores {
@@ -292,7 +302,10 @@ pub fn audit_cnc_mesh(part_name: &str, mesh: &PolyMesh, opts: CncOptions) -> Res
             let ld = b.height / b.diameter;
             if ld > max_ld {
                 max_ld = ld;
-                worst_bore_desc = format!("Ø{:.2}mm × {:.2}mm deep (L/D={:.1})", b.diameter, b.height, ld);
+                worst_bore_desc = format!(
+                    "Ø{:.2}mm × {:.2}mm deep (L/D={:.1})",
+                    b.diameter, b.height, ld
+                );
             }
         }
     }
@@ -397,7 +410,10 @@ pub fn audit_cnc_mesh(part_name: &str, mesh: &PolyMesh, opts: CncOptions) -> Res
                 "thin wall_p01={:.2}mm approaches {:?} floor {:.2}mm",
                 wt.p01, opts.material, min_wall_req
             ),
-            hint: Some(format!("target >= {:.2}mm wall thickness for rigid milling", min_wall_req)),
+            hint: Some(format!(
+                "target >= {:.2}mm wall thickness for rigid milling",
+                min_wall_req
+            )),
         },
         Some(wt) => CncCheck {
             id: "thin_wall_chatter",
@@ -637,9 +653,7 @@ fn is_standard_metric_drill(diameter_mm: f64) -> bool {
     }
     // Also accept common ISO metric tap-drill sizes (M2..M12).
     const TAP_DRILLS: [f64; 10] = [1.6, 2.05, 2.5, 3.3, 4.2, 5.0, 6.8, 8.5, 10.2, 12.0];
-    TAP_DRILLS
-        .iter()
-        .any(|&d| (diameter_mm - d).abs() <= 0.03)
+    TAP_DRILLS.iter().any(|&d| (diameter_mm - d).abs() <= 0.03)
 }
 
 fn count_distinct_bore_axes(bores: &[&sculta_core::features::CylindricalFeature]) -> usize {
@@ -681,22 +695,34 @@ fn is_stock_envelope_face(mesh: &PolyMesh, fi: usize, normal: Vec3, bb: &Aabb, t
         return false;
     }
     if normal.x >= NORMAL_COS {
-        return verts.iter().all(|&vi| (mesh.verts[vi].x - bb.max.x).abs() <= tol);
+        return verts
+            .iter()
+            .all(|&vi| (mesh.verts[vi].x - bb.max.x).abs() <= tol);
     }
     if normal.x <= -NORMAL_COS {
-        return verts.iter().all(|&vi| (mesh.verts[vi].x - bb.min.x).abs() <= tol);
+        return verts
+            .iter()
+            .all(|&vi| (mesh.verts[vi].x - bb.min.x).abs() <= tol);
     }
     if normal.y >= NORMAL_COS {
-        return verts.iter().all(|&vi| (mesh.verts[vi].y - bb.max.y).abs() <= tol);
+        return verts
+            .iter()
+            .all(|&vi| (mesh.verts[vi].y - bb.max.y).abs() <= tol);
     }
     if normal.y <= -NORMAL_COS {
-        return verts.iter().all(|&vi| (mesh.verts[vi].y - bb.min.y).abs() <= tol);
+        return verts
+            .iter()
+            .all(|&vi| (mesh.verts[vi].y - bb.min.y).abs() <= tol);
     }
     if normal.z >= NORMAL_COS {
-        return verts.iter().all(|&vi| (mesh.verts[vi].z - bb.max.z).abs() <= tol);
+        return verts
+            .iter()
+            .all(|&vi| (mesh.verts[vi].z - bb.max.z).abs() <= tol);
     }
     if normal.z <= -NORMAL_COS {
-        return verts.iter().all(|&vi| (mesh.verts[vi].z - bb.min.z).abs() <= tol);
+        return verts
+            .iter()
+            .all(|&vi| (mesh.verts[vi].z - bb.min.z).abs() <= tol);
     }
     false
 }
@@ -704,13 +730,7 @@ fn is_stock_envelope_face(mesh: &PolyMesh, fi: usize, normal: Vec3, bb: &Aabb, t
 /// Watertight 2D-projected axis-aligned ray-triangle intersection (`axis` in `0..3`).
 /// Returns `true` iff the ray hits `tri` at `t > t_min`.
 #[inline]
-fn axis_ray_hits_tri(
-    origin: Vec3,
-    axis: usize,
-    positive: bool,
-    t_min: f64,
-    tri: &HitTri,
-) -> bool {
+fn axis_ray_hits_tri(origin: Vec3, axis: usize, positive: bool, t_min: f64, tri: &HitTri) -> bool {
     const BARY_EPS: f64 = 1e-9;
     let (ou, ov, ow, au, av, aw, bu, bv, bw, cu, cv, cw) = match axis {
         0 => (

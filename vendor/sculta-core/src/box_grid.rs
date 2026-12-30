@@ -115,7 +115,9 @@ fn validate_axis_aligned_box(mesh: &PolyMesh, caller: &str) -> Result<ValidBox, 
             }
         }
         let Some((panel_id, axis_idx, sign)) = axis_hit else {
-            return Err(format!("{caller}: face {fi} is not aligned with a box face"));
+            return Err(format!(
+                "{caller}: face {fi} is not aligned with a box face"
+            ));
         };
         if panel_seen[panel_id] {
             return Err(format!("{caller}: duplicate box panel"));
@@ -328,10 +330,34 @@ pub fn sharp_box_grid(
 
     let mut emit_panel_quad = |coords: [(usize, usize, usize); 4], panel_id: usize| {
         let q = [
-            get_vid(&mut out, &mut vid_map, coords[0].0, coords[0].1, coords[0].2),
-            get_vid(&mut out, &mut vid_map, coords[1].0, coords[1].1, coords[1].2),
-            get_vid(&mut out, &mut vid_map, coords[2].0, coords[2].1, coords[2].2),
-            get_vid(&mut out, &mut vid_map, coords[3].0, coords[3].1, coords[3].2),
+            get_vid(
+                &mut out,
+                &mut vid_map,
+                coords[0].0,
+                coords[0].1,
+                coords[0].2,
+            ),
+            get_vid(
+                &mut out,
+                &mut vid_map,
+                coords[1].0,
+                coords[1].1,
+                coords[1].2,
+            ),
+            get_vid(
+                &mut out,
+                &mut vid_map,
+                coords[2].0,
+                coords[2].1,
+                coords[2].2,
+            ),
+            get_vid(
+                &mut out,
+                &mut vid_map,
+                coords[3].0,
+                coords[3].1,
+                coords[3].2,
+            ),
         ];
         let src_fi = vbox.panel_source[panel_id];
         let fi = out.add_face(SmallVec::from_slice(&q), op_id, None);
@@ -342,37 +368,85 @@ pub fn sharp_box_grid(
     // Panel 0 (-X): ix = 0, outward normal (-1, 0, 0)
     for iy in 0..ny {
         for iz in 0..nz {
-            emit_panel_quad([(0, iy, iz), (0, iy, iz + 1), (0, iy + 1, iz + 1), (0, iy + 1, iz)], 0);
+            emit_panel_quad(
+                [
+                    (0, iy, iz),
+                    (0, iy, iz + 1),
+                    (0, iy + 1, iz + 1),
+                    (0, iy + 1, iz),
+                ],
+                0,
+            );
         }
     }
     // Panel 1 (+X): ix = nx, outward normal (+1, 0, 0)
     for iy in 0..ny {
         for iz in 0..nz {
-            emit_panel_quad([(nx, iy, iz), (nx, iy + 1, iz), (nx, iy + 1, iz + 1), (nx, iy, iz + 1)], 1);
+            emit_panel_quad(
+                [
+                    (nx, iy, iz),
+                    (nx, iy + 1, iz),
+                    (nx, iy + 1, iz + 1),
+                    (nx, iy, iz + 1),
+                ],
+                1,
+            );
         }
     }
     // Panel 2 (-Y): iy = 0, outward normal (0, -1, 0)
     for ix in 0..nx {
         for iz in 0..nz {
-            emit_panel_quad([(ix, 0, iz), (ix + 1, 0, iz), (ix + 1, 0, iz + 1), (ix, 0, iz + 1)], 2);
+            emit_panel_quad(
+                [
+                    (ix, 0, iz),
+                    (ix + 1, 0, iz),
+                    (ix + 1, 0, iz + 1),
+                    (ix, 0, iz + 1),
+                ],
+                2,
+            );
         }
     }
     // Panel 3 (+Y): iy = ny, outward normal (0, +1, 0)
     for ix in 0..nx {
         for iz in 0..nz {
-            emit_panel_quad([(ix, ny, iz), (ix, ny, iz + 1), (ix + 1, ny, iz + 1), (ix + 1, ny, iz)], 3);
+            emit_panel_quad(
+                [
+                    (ix, ny, iz),
+                    (ix, ny, iz + 1),
+                    (ix + 1, ny, iz + 1),
+                    (ix + 1, ny, iz),
+                ],
+                3,
+            );
         }
     }
     // Panel 4 (-Z): iz = 0, outward normal (0, 0, -1)
     for ix in 0..nx {
         for iy in 0..ny {
-            emit_panel_quad([(ix, iy, 0), (ix, iy + 1, 0), (ix + 1, iy + 1, 0), (ix + 1, iy, 0)], 4);
+            emit_panel_quad(
+                [
+                    (ix, iy, 0),
+                    (ix, iy + 1, 0),
+                    (ix + 1, iy + 1, 0),
+                    (ix + 1, iy, 0),
+                ],
+                4,
+            );
         }
     }
     // Panel 5 (+Z): iz = nz, outward normal (0, 0, +1)
     for ix in 0..nx {
         for iy in 0..ny {
-            emit_panel_quad([(ix, iy, nz), (ix + 1, iy, nz), (ix + 1, iy + 1, nz), (ix, iy + 1, nz)], 5);
+            emit_panel_quad(
+                [
+                    (ix, iy, nz),
+                    (ix + 1, iy, nz),
+                    (ix + 1, iy + 1, nz),
+                    (ix, iy + 1, nz),
+                ],
+                5,
+            );
         }
     }
 

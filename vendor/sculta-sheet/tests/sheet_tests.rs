@@ -67,8 +67,14 @@ fn unfold_emits_layered_r12_dxf_and_fold_builds_analytic_watertight_step() {
         fp.flat_width
     );
     assert_eq!(fp.bend_lines.len(), 2);
-    assert!(fp.bend_lines.iter().any(|b| b.direction == BendDirection::Up));
-    assert!(fp.bend_lines.iter().any(|b| b.direction == BendDirection::Down));
+    assert!(fp
+        .bend_lines
+        .iter()
+        .any(|b| b.direction == BendDirection::Up));
+    assert!(fp
+        .bend_lines
+        .iter()
+        .any(|b| b.direction == BendDirection::Down));
 
     let dxf = fp.to_r12_dxf();
     assert!(dxf.contains("AC1009"));

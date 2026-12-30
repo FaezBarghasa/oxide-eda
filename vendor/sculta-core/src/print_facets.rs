@@ -59,7 +59,9 @@ fn is_curved(s: &AnalyticSurface) -> bool {
 /// no face needs more. `mm_per_unit` is the printed size of one model unit.
 pub fn refine_curved_facets(mesh: &PolyMesh, mm_per_unit: f64) -> Cow<'_, PolyMesh> {
     let has_curves = mesh.faces.iter().any(|f| {
-        f.surface.and_then(|s| mesh.surfaces.get(s.id as usize)).is_some_and(is_curved)
+        f.surface
+            .and_then(|s| mesh.surfaces.get(s.id as usize))
+            .is_some_and(is_curved)
     });
     let bounds = mesh.aabb();
     if !has_curves || !bounds.is_valid() {
@@ -86,9 +88,8 @@ pub fn refine_curved_facets(mesh: &PolyMesh, mm_per_unit: f64) -> Cow<'_, PolyMe
 
     let refined = work.into_mesh();
     // Thin gaps can close when facets move out to the true surface. Keep the mesh that was checked.
-    let clear = |m: &PolyMesh| {
-        check_self_intersections(m, SELF_INTERSECTION_BUDGET) == OverlapCheck::Clear
-    };
+    let clear =
+        |m: &PolyMesh| check_self_intersections(m, SELF_INTERSECTION_BUDGET) == OverlapCheck::Clear;
     if !clear(&refined) && clear(mesh) {
         return Cow::Borrowed(mesh);
     }
@@ -154,8 +155,10 @@ impl<'a> Refiner<'a> {
         let mut moved = vec![false; self.verts.len()];
         for (v, ids) in incident.iter().enumerate() {
             let seed = self.verts[v];
-            let surfaces: SmallVec<[&AnalyticSurface; 4]> =
-                ids.iter().map(|&id| &self.mesh.surfaces[id as usize]).collect();
+            let surfaces: SmallVec<[&AnalyticSurface; 4]> = ids
+                .iter()
+                .map(|&id| &self.mesh.surfaces[id as usize])
+                .collect();
             let off = |p: Vec3| {
                 surfaces.iter().any(|s| {
                     let d = s.signed_distance(p).abs();
@@ -172,7 +175,9 @@ impl<'a> Refiner<'a> {
                 [a, b, c] => snap_3_surfaces(a, b, c, seed, reach),
                 _ => None,
             };
-            if let Some(p) = target.filter(|&p| p.is_finite() && (p - seed).len() <= reach && !off(p)) {
+            if let Some(p) =
+                target.filter(|&p| p.is_finite() && (p - seed).len() <= reach && !off(p))
+            {
                 self.verts[v] = p;
                 moved[v] = true;
             }
@@ -207,7 +212,8 @@ impl<'a> Refiner<'a> {
             return None;
         }
         let on = |p: Vec3| {
-            s.signed_distance(p).abs() <= self.on_surface && t.signed_distance(p).abs() <= self.on_surface
+            s.signed_distance(p).abs() <= self.on_surface
+                && t.signed_distance(p).abs() <= self.on_surface
         };
         let (pa, pb) = (self.verts[a], self.verts[b]);
         if !on(pa) || !on(pb) {
@@ -221,9 +227,16 @@ impl<'a> Refiner<'a> {
         };
         // On a sphere or torus the inside of a triangle strays a third further than its edges.
         let doubly_curved = |s: &AnalyticSurface| {
-            matches!(s, AnalyticSurface::Sphere { .. } | AnalyticSurface::Torus { .. })
+            matches!(
+                s,
+                AnalyticSurface::Sphere { .. } | AnalyticSurface::Torus { .. }
+            )
         };
-        let limit = if doubly_curved(s) || doubly_curved(t) { 0.75 } else { 1.0 } * self.tolerance;
+        let limit = if doubly_curved(s) || doubly_curved(t) {
+            0.75
+        } else {
+            1.0
+        } * self.tolerance;
         ((target - middle).len() > limit && target.is_finite() && on(target)).then_some(target)
     }
 
@@ -234,7 +247,10 @@ impl<'a> Refiner<'a> {
             map_with_capacity(self.tris.len() * 3 / 2);
         for t in &self.tris {
             for k in 0..3 {
-                sides.entry(edge(t.v[k], t.v[(k + 1) % 3])).or_default().push(t.surface);
+                sides
+                    .entry(edge(t.v[k], t.v[(k + 1) % 3]))
+                    .or_default()
+                    .push(t.surface);
             }
         }
         let mut points: FastMap<Edge, Vec3> = FastMap::default();
@@ -258,15 +274,24 @@ impl<'a> Refiner<'a> {
                     continue;
                 }
                 let corners = t.v.map(|v| self.verts[v]);
-                let at = |i: usize| if i < 3 { corners[i] } else { middles[i - 3].unwrap_or(corners[0]) };
-                let upright = self.children(t, at, middles.map(|m| m.is_some())).iter().all(|c| {
-                    let p = c.map(at);
-                    let normal = self.cross(p);
-                    t.surface.is_some_and(|s| {
-                        let centre = (p[0] + p[1] + p[2]) / 3.0;
-                        normal.dot(self.surface(s).oriented_normal(centre, s.same_sense)) > 0.0
-                    })
-                });
+                let at = |i: usize| {
+                    if i < 3 {
+                        corners[i]
+                    } else {
+                        middles[i - 3].unwrap_or(corners[0])
+                    }
+                };
+                let upright = self
+                    .children(t, at, middles.map(|m| m.is_some()))
+                    .iter()
+                    .all(|c| {
+                        let p = c.map(at);
+                        let normal = self.cross(p);
+                        t.surface.is_some_and(|s| {
+                            let centre = (p[0] + p[1] + p[2]) / 3.0;
+                            normal.dot(self.surface(s).oriented_normal(centre, s.same_sense)) > 0.0
+                        })
+                    });
                 if !upright {
                     folded.extend(edges.into_iter().filter(|e| points.contains_key(e)));
                 }
@@ -297,7 +322,13 @@ impl<'a> Refiner<'a> {
                     })
                 })
             });
-            let index = |i: usize| if i < 3 { t.v[i] } else { middles[i - 3].unwrap_or(t.v[0]) };
+            let index = |i: usize| {
+                if i < 3 {
+                    t.v[i]
+                } else {
+                    middles[i - 3].unwrap_or(t.v[0])
+                }
+            };
             let children = self.children(t, |i| self.verts[index(i)], middles.map(|m| m.is_some()));
             tris.extend(children.into_iter().map(|c| t.with(c.map(index))));
         }
@@ -338,8 +369,11 @@ impl<'a> Refiner<'a> {
                 };
                 let (first, second) = (gap(ab, c), gap(b, ca));
                 let equally_close = (first.0 - second.0).abs() <= self.on_surface;
-                let use_first =
-                    if equally_close { first.1 <= second.1 } else { first.0 < second.0 };
+                let use_first = if equally_close {
+                    first.1 <= second.1
+                } else {
+                    first.0 < second.0
+                };
                 if use_first {
                     out.extend([[ab, b, c], [ab, c, ca]]);
                 } else {
@@ -384,7 +418,9 @@ fn follows_surface(mesh: &PolyMesh, s: SurfaceRef, v: [usize; 3], diagonal: f64)
     let [a, b, c] = v.map(|v| mesh.verts[v]);
     let cross = (b - a).cross(c - a);
     let area_sq = cross.len_sq();
-    [a, b, c].iter().all(|&p| in_surface_band(surface, p, inside, outside))
+    [a, b, c]
+        .iter()
+        .all(|&p| in_surface_band(surface, p, inside, outside))
         && area_sq > 0.0
         && tri_normal_aligned(surface, s.same_sense, cross, area_sq, a, b, c)
 }

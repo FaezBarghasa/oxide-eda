@@ -185,10 +185,7 @@ impl VertexCapCharts {
                         f.verts.len()
                     ));
                 }
-                if f.colors
-                    .iter()
-                    .any(|c| c.iter().any(|&v| !v.is_finite()))
-                {
+                if f.colors.iter().any(|c| c.iter().any(|&v| !v.is_finite())) {
                     return Err(format!("bevel charts: non-finite color on face {fi}"));
                 }
             }
@@ -389,9 +386,8 @@ impl VertexCapCharts {
                 let c1 = f.colors[idx[1]];
                 let c2 = f.colors[idx[2]];
                 return std::array::from_fn(|k| {
-                    (w[0] * f64::from(c0[k])
-                        + w[1] * f64::from(c1[k])
-                        + w[2] * f64::from(c2[k])) as f32
+                    (w[0] * f64::from(c0[k]) + w[1] * f64::from(c1[k]) + w[2] * f64::from(c2[k]))
+                        as f32
                 });
             }
         }
@@ -399,9 +395,7 @@ impl VertexCapCharts {
             let rel = q - chart.origin;
             let x = rel.dot(chart.e1);
             let y = rel.dot(chart.e2);
-            return std::array::from_fn(|k| {
-                (aff[k][0] + aff[k][1] * x + aff[k][2] * y) as f32
-            });
+            return std::array::from_fn(|k| (aff[k][0] + aff[k][1] * x + aff[k][2] * y) as f32);
         }
         f.colors.first().copied().unwrap_or([1.0; 4])
     }
@@ -427,7 +421,9 @@ impl VertexCapCharts {
         quads: &[[Vec3; 4]],
     ) -> Result<Vec<StripSample>, String> {
         let Some(&[f0, f1]) = self.edge_faces.get(&edge_key(u, v)).map(|f| f.as_slice()) else {
-            return Err(format!("strip_samples: edge ({u}, {v}) does not have two faces"));
+            return Err(format!(
+                "strip_samples: edge ({u}, {v}) does not have two faces"
+            ));
         };
         if quads.is_empty() {
             return Err("strip_samples: no quads".into());
@@ -494,7 +490,9 @@ impl VertexCapCharts {
         let ring = &self.faces[fi].verts;
         let forward = (0..ring.len()).any(|i| ring[i] == u && ring[(i + 1) % ring.len()] == v);
         let edge = (self.verts[v] - self.verts[u]).normalized();
-        self.charts[fi].normal.cross(if forward { edge } else { -edge })
+        self.charts[fi]
+            .normal
+            .cross(if forward { edge } else { -edge })
     }
 
     /// Sample UVs and colours at `(face, point)` places. A layer the mesh lacks gives an empty list.
@@ -530,9 +528,7 @@ impl VertexCapCharts {
                 return Err(format!("strip_layer_mask: missing edge ({u}, {v})"));
             };
             if inc.len() != 2 {
-                return Err(format!(
-                    "strip_layer_mask: non-manifold edge ({u}, {v})"
-                ));
+                return Err(format!("strip_layer_mask: non-manifold edge ({u}, {v})"));
             }
             seams.push(!self.edge_is_uv_continuous(u, v));
             vert_edges.entry(u).or_default().push(ei);
@@ -582,12 +578,19 @@ impl VertexCapCharts {
         }
         let mut by_vertex: HashMap<usize, (usize, Vec<Subset>)> = HashMap::new();
         for (i, corner) in corners.iter().enumerate() {
-            let &BevelUvCorner { out_vert, src_vert, src_face, uv } = corner;
+            let &BevelUvCorner {
+                out_vert,
+                src_vert,
+                src_face,
+                uv,
+            } = corner;
             if !uv.iter().all(|c| c.is_finite()) {
                 return Err(format!("merge_corner_uvs: corner {i} has a non-finite UV"));
             }
             let Some(face) = self.faces.get(src_face) else {
-                return Err(format!("merge_corner_uvs: source face {src_face} does not exist"));
+                return Err(format!(
+                    "merge_corner_uvs: source face {src_face} does not exist"
+                ));
             };
             if !face.verts.contains(&src_vert) {
                 return Err(format!(
@@ -607,7 +610,10 @@ impl VertexCapCharts {
             };
             match subsets.iter_mut().find(same_island) {
                 Some(subset) => subset.members.push(i),
-                None => subsets.push(Subset { original, members: vec![i] }),
+                None => subsets.push(Subset {
+                    original,
+                    members: vec![i],
+                }),
             }
         }
         for subset in by_vertex.into_values().flat_map(|(_, subsets)| subsets) {
@@ -615,7 +621,11 @@ impl VertexCapCharts {
                 continue;
             }
             let mean = [0, 1].map(|axis| {
-                let sum: f64 = subset.members.iter().map(|&i| f64::from(corners[i].uv[axis])).sum();
+                let sum: f64 = subset
+                    .members
+                    .iter()
+                    .map(|&i| f64::from(corners[i].uv[axis]))
+                    .sum();
                 (sum / subset.members.len() as f64) as f32
             });
             for i in subset.members {
@@ -693,7 +703,11 @@ impl VertexCapCharts {
         for k in 0..m {
             let (here, before) = (beside[k], beside[(k + m - 1) % m]);
             // Faces i and i + 1 meet at spoke i + 1.
-            let spoke = spokes[if (before + 1) % m == here { here } else { before }];
+            let spoke = spokes[if (before + 1) % m == here {
+                here
+            } else {
+                before
+            }];
             let seam = !self.edge_is_uv_continuous(v, spoke);
             let sector = &grid[k * per_sector..(k + 1) * per_sector];
             let (block, joining) = sector.split_at(half * half);
@@ -702,12 +716,23 @@ impl VertexCapCharts {
             out.extend(joining.iter().map(|q| {
                 let place = |&p: &Vec3| {
                     let edge = (self.verts[v], self.verts[spoke]);
-                    (face, if seam { nearest_on_segment(p, edge.0, edge.1) } else { p })
+                    (
+                        face,
+                        if seam {
+                            nearest_on_segment(p, edge.0, edge.1)
+                        } else {
+                            p
+                        },
+                    )
                 };
                 sample(face, q.iter().map(place).collect())
             }));
         }
-        out.extend(grid[m * per_sector..].iter().map(|p| plain(central_face, p)));
+        out.extend(
+            grid[m * per_sector..]
+                .iter()
+                .map(|p| plain(central_face, p)),
+        );
         Ok(out)
     }
 
@@ -722,7 +747,9 @@ impl VertexCapCharts {
         }
         let mut seen = HashSet::with_capacity(m);
         if let Some(s) = spokes.iter().find(|&&s| s == v || !seen.insert(s)) {
-            return Err(format!("junction_samples: spoke {s} is repeated or is the vertex itself"));
+            return Err(format!(
+                "junction_samples: spoke {s} is repeated or is the vertex itself"
+            ));
         }
         let mut faces = Vec::with_capacity(m);
         for (i, &spoke) in spokes.iter().enumerate() {
@@ -745,7 +772,9 @@ impl VertexCapCharts {
             faces.push(face);
         }
         if self.faces.iter().filter(|f| f.verts.contains(&v)).count() != m {
-            return Err(format!("junction_samples: the spokes do not cover every face at {v}"));
+            return Err(format!(
+                "junction_samples: the spokes do not cover every face at {v}"
+            ));
         }
         Ok(faces)
     }
@@ -951,7 +980,11 @@ fn solve_3x3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Option<[f64; 3]> {
 fn nearest_on_segment(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
     let along = b - a;
     let len2 = along.len_sq();
-    let t = if len2 > 0.0 { ((p - a).dot(along) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if len2 > 0.0 {
+        ((p - a).dot(along) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     a + along * t
 }
 
@@ -977,10 +1010,14 @@ fn check_patch_sizes(grid: &[Vec<Vec3>], m: usize, segments: usize) -> Result<()
     for (i, polygon) in grid.iter().enumerate() {
         let corners = if i < quads { 4 } else { m };
         if polygon.len() != corners {
-            return Err(format!("junction_samples: polygon {i} must have {corners} corners"));
+            return Err(format!(
+                "junction_samples: polygon {i} must have {corners} corners"
+            ));
         }
         if polygon.iter().any(|p| !p.is_finite()) {
-            return Err(format!("junction_samples: polygon {i} has a non-finite corner"));
+            return Err(format!(
+                "junction_samples: polygon {i} has a non-finite corner"
+            ));
         }
     }
     Ok(())
@@ -1180,7 +1217,9 @@ pub fn bevel_edge_pairs_profiled(
     let mut sel_order: Vec<(usize, usize)> = Vec::with_capacity(edges.len());
     for &(u, v) in edges {
         if u == v || u >= mesh.verts.len() || v >= mesh.verts.len() {
-            return Err(format!("bevel_edge_pairs_profiled: invalid edge ({u}, {v})"));
+            return Err(format!(
+                "bevel_edge_pairs_profiled: invalid edge ({u}, {v})"
+            ));
         }
         let k = edge_key(u, v);
         if !sel_set.insert(k) {
@@ -1189,7 +1228,9 @@ pub fn bevel_edge_pairs_profiled(
             ));
         }
         let Some(inc) = adj.edge_faces.get(&k) else {
-            return Err(format!("bevel_edge_pairs_profiled: missing edge ({u}, {v})"));
+            return Err(format!(
+                "bevel_edge_pairs_profiled: missing edge ({u}, {v})"
+            ));
         };
         if inc.len() != 2 {
             return Err(format!(
@@ -1358,10 +1399,7 @@ pub fn bevel_edge_pairs_profiled(
         let m = sel_pos.len();
         // Rotate starting sector so the sector whose `prev` spoke matches the first selected edge
         // incident to `vi` comes first (matching canonical deterministic ordering).
-        let first_sel_at_v = sel_order
-            .iter()
-            .copied()
-            .find(|&(a, b)| a == vi || b == vi);
+        let first_sel_at_v = sel_order.iter().copied().find(|&(a, b)| a == vi || b == vi);
         let start_s = first_sel_at_v
             .and_then(|ek| {
                 (0..m).find(|&s| {
@@ -1512,7 +1550,11 @@ pub fn bevel_edge_pairs_profiled(
     let applied = if let Some(margin) = clamp_margin {
         if let Some(c) = contact {
             let safe = c * (1.0 - margin);
-            if amount > safe { safe } else { amount }
+            if amount > safe {
+                safe
+            } else {
+                amount
+            }
         } else {
             amount
         }
@@ -1990,7 +2032,11 @@ pub fn bevel_vertices_profile(
     let applied = if let Some(margin) = clamp_margin {
         if let Some(c) = contact {
             let safe = c * (1.0 - margin);
-            if amount > safe { safe } else { amount }
+            if amount > safe {
+                safe
+            } else {
+                amount
+            }
         } else {
             amount
         }
@@ -2097,7 +2143,9 @@ pub fn bevel_vertices_profile(
             new_fv.pop();
         }
         if new_fv.len() < 3 {
-            return Err(format!("bevel_vertices_profile: trimmed face {fi} collapsed"));
+            return Err(format!(
+                "bevel_vertices_profile: trimmed face {fi} collapsed"
+            ));
         }
         let out_fi = out.add_face_with_tags(new_fv.clone(), f.op_id, Some(f.lineage), &f.tags);
         out.faces[out_fi].mat_id = f.mat_id;
@@ -2158,8 +2206,16 @@ pub fn bevel_vertices_profile(
     }
 
     finish_bevel(&mut out, mesh, "bevel_vertices_profile")?;
-    let amounts = BevelAmounts { requested: amount, contact, applied };
-    Ok(VertexBevelResult { mesh: out, amounts, patches })
+    let amounts = BevelAmounts {
+        requested: amount,
+        contact,
+        applied,
+    };
+    Ok(VertexBevelResult {
+        mesh: out,
+        amounts,
+        patches,
+    })
 }
 
 /// Orient a finished bevel of `source`, tag its planar faces and check that it is a valid solid.
@@ -2295,7 +2351,13 @@ struct PatchLayout {
 
 impl PatchLayout {
     fn new(patch: &CornerPatch<'_>) -> Self {
-        let &CornerPatch { kind, rails, sector_faces, center_donor, .. } = patch;
+        let &CornerPatch {
+            kind,
+            rails,
+            sector_faces,
+            center_donor,
+            ..
+        } = patch;
         let m = rails.len();
         let n = rails[0].len() - 1;
         let h = n / 2;
@@ -2381,7 +2443,10 @@ impl PatchLayout {
     fn relax(&self, boundary: &[Vec3]) -> Vec<Vec3> {
         let rim = boundary.len();
         let mean = boundary.iter().fold(Vec3::ZERO, |sum, &p| sum + p) / rim as f64;
-        let spread = boundary.iter().map(|&p| (p - mean).len()).fold(0.0, f64::max);
+        let spread = boundary
+            .iter()
+            .map(|&p| (p - mean).len())
+            .fold(0.0, f64::max);
         let mut values = boundary.to_vec();
         values.resize(rim + self.interior_count, mean);
         // The best factor for a square grid with this many steps across.
@@ -2389,7 +2454,9 @@ impl PatchLayout {
         for _ in 0..200 + 20 * self.segments {
             let mut change = 0.0_f64;
             for (i, around) in self.neighbours.iter().enumerate() {
-                let sum = around.iter().fold(Vec3::ZERO, |sum, &node| sum + values[node]);
+                let sum = around
+                    .iter()
+                    .fold(Vec3::ZERO, |sum, &node| sum + values[node]);
                 let step = (sum / around.len() as f64 - values[rim + i]) * factor;
                 values[rim + i] += step;
                 change = change.max(step.len());
@@ -2434,8 +2501,15 @@ impl TripleFrame {
         let shortest = axes.iter().map(|a| a.len()).fold(f64::INFINITY, f64::min);
         let volume = axes[0].cross(axes[1]).dot(axes[2]).abs();
         let sizes = axes[0].len() * axes[1].len() * axes[2].len();
-        let agree = centers.iter().all(|&c| (c - center).len() <= 0.5 * shortest);
-        (agree && volume > 1e-3 * sizes).then_some(Self { center, axes, profile, shape })
+        let agree = centers
+            .iter()
+            .all(|&c| (c - center).len() <= 0.5 * shortest);
+        (agree && volume > 1e-3 * sizes).then_some(Self {
+            center,
+            axes,
+            profile,
+            shape,
+        })
     }
 
     /// Interior positions on the surface.
@@ -2455,8 +2529,11 @@ impl TripleFrame {
                 Vec3::from_array(p)
             })
             .collect();
-        let error: Vec<Vec3> =
-            boundary.iter().zip(&local).map(|(&p, &l)| p - self.to_world(l)).collect();
+        let error: Vec<Vec3> = boundary
+            .iter()
+            .zip(&local)
+            .map(|(&p, &l)| p - self.to_world(l))
+            .collect();
         let directions: Vec<Vec3> = local.iter().map(|l| l.normalized()).collect();
         layout
             .relax(&directions)
@@ -2541,21 +2618,28 @@ mod tests {
                 for (i, &[x, y]) in points.iter().enumerate() {
                     assert_eq!([y, x], points[segments - i]);
                     let error = (x.powf(r) + y.powf(r) - 1.0).abs();
-                    assert!(error < 1e-12 * r.max(1.0), "shape {shape}, sample {i}: {error}");
+                    assert!(
+                        error < 1e-12 * r.max(1.0),
+                        "shape {shape}, sample {i}: {error}"
+                    );
                 }
-                assert!(points.windows(2).all(|w| w[0][0] >= w[1][0] && w[0][1] <= w[1][1]));
+                assert!(points
+                    .windows(2)
+                    .all(|w| w[0][0] >= w[1][0] && w[0][1] <= w[1][1]));
             }
         }
     }
 
     #[test]
     fn profile_special_cases() {
-        let close = |a: [f64; 2], b: [f64; 2]| {
-            (a[0] - b[0]).abs() < 1e-12 && (a[1] - b[1]).abs() < 1e-12
-        };
+        let close =
+            |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() < 1e-12 && (a[1] - b[1]).abs() < 1e-12;
         for i in 0..=5 {
             let angle = PI / 10.0 * i as f64;
-            assert!(close(sample_superellipse_2d(5, 0.5)[i], [angle.cos(), angle.sin()]));
+            assert!(close(
+                sample_superellipse_2d(5, 0.5)[i],
+                [angle.cos(), angle.sin()]
+            ));
             let t = i as f64 / 5.0;
             assert!(close(sample_superellipse_2d(5, 0.25)[i], [1.0 - t, t]));
         }

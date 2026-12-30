@@ -44,7 +44,9 @@ pub fn diagnose(sub: &SubSystem, store: &ParamStore) -> Diagnosis {
     let finite_norm_sq: f64 = (0..csize)
         .filter_map(|i| {
             let row = jacobi.row(i);
-            row.iter().all(|v| v.is_finite()).then(|| row.norm_squared())
+            row.iter()
+                .all(|v| v.is_finite())
+                .then(|| row.norm_squared())
         })
         .sum();
     let finite_norm = finite_norm_sq.sqrt();

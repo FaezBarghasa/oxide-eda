@@ -39,7 +39,11 @@ impl Section {
     /// itself, so that no single area is meant, or when a curve is unbounded.
     pub fn of_loops(loops: &[Vec<Curve>]) -> Option<Self> {
         let first = loops.iter().flatten().next()?;
-        if loops.iter().flatten().any(|c| matches!(c, Curve::Ray(_) | Curve::XLine(_))) {
+        if loops
+            .iter()
+            .flatten()
+            .any(|c| matches!(c, Curve::Ray(_) | Curve::XLine(_)))
+        {
             return None;
         }
         // About a point of the boundary, so survey coordinates lose no digits.
@@ -48,7 +52,12 @@ impl Section {
         let local = loops
             .iter()
             .filter(|pieces| !pieces.is_empty())
-            .map(|pieces| pieces.iter().map(|curve| curve.transformed(&shift)).collect())
+            .map(|pieces| {
+                pieces
+                    .iter()
+                    .map(|curve| curve.transformed(&shift))
+                    .collect()
+            })
             .collect::<Option<Vec<Vec<Curve>>>>()?;
         let bounds = extents(&local)?;
         let size = (bounds.1[0] - bounds.0[0]).max(bounds.1[1] - bounds.0[1]);
@@ -78,7 +87,10 @@ impl Section {
         Some(Self {
             area,
             centroid: back([cx, cy]),
-            central_moments: [(yy - area * cy * cy).max(0.0), (xx - area * cx * cx).max(0.0)],
+            central_moments: [
+                (yy - area * cy * cy).max(0.0),
+                (xx - area * cx * cx).max(0.0),
+            ],
             central_product: xy - area * cx * cy,
             bounds: (back(bounds.0), back(bounds.1)),
         })
@@ -158,8 +170,14 @@ impl Section {
         };
         let (sin, cos) = angle.sin_cos();
         [
-            PrincipalMoment { moment: mean + radius, direction: [cos, sin] },
-            PrincipalMoment { moment: (mean - radius).max(0.0), direction: [-sin, cos] },
+            PrincipalMoment {
+                moment: mean + radius,
+                direction: [cos, sin],
+            },
+            PrincipalMoment {
+                moment: (mean - radius).max(0.0),
+                direction: [-sin, cos],
+            },
         ]
     }
 }
@@ -173,13 +191,19 @@ fn extents(loops: &[Vec<Curve>]) -> Option<([f64; 2], [f64; 2])> {
             None => curve.tessellate(512.0).into_iter().fold(
                 ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
                 |(low, high), p| {
-                    ([0, 1].map(|k| low[k].min(p[k])), [0, 1].map(|k| high[k].max(p[k])))
+                    (
+                        [0, 1].map(|k| low[k].min(p[k])),
+                        [0, 1].map(|k| high[k].max(p[k])),
+                    )
                 },
             ),
         };
         bounds = Some(match bounds {
             None => (low, high),
-            Some((a, b)) => ([0, 1].map(|k| a[k].min(low[k])), [0, 1].map(|k| b[k].max(high[k]))),
+            Some((a, b)) => (
+                [0, 1].map(|k| a[k].min(low[k])),
+                [0, 1].map(|k| b[k].max(high[k])),
+            ),
         });
     }
     bounds.filter(|(low, high)| low.iter().chain(high).all(|value| value.is_finite()))
@@ -273,7 +297,11 @@ impl Outline {
 fn add_moments(curve: &Curve, sign: f64, sum: &mut [f64; 6]) {
     if matches!(curve, Curve::Polyline(_)) {
         for (index, piece) in curve.segments().iter().enumerate() {
-            let turned = if curve.segment_reversed(index) { -sign } else { sign };
+            let turned = if curve.segment_reversed(index) {
+                -sign
+            } else {
+                sign
+            };
             add_smooth(piece, turned, sum);
         }
         return;
@@ -327,7 +355,10 @@ mod tests {
 
     #[track_caller]
     fn close(got: f64, want: f64) {
-        assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{got} vs {want}");
+        assert!(
+            (got - want).abs() <= 1e-9 * want.abs().max(1.0),
+            "{got} vs {want}"
+        );
     }
 
     #[test]
@@ -355,7 +386,10 @@ mod tests {
     /// bar inside it counts again.
     #[test]
     fn a_hole_is_taken_out() {
-        let outer = Curve::Circle(Circle { centre: [5.0, 7.0], radius: 2.0 });
+        let outer = Curve::Circle(Circle {
+            centre: [5.0, 7.0],
+            radius: 2.0,
+        });
         for bulge in [1.0, -1.0] {
             let hole = Curve::Polyline(Polyline {
                 closed: true,
@@ -372,7 +406,10 @@ mod tests {
             }
             // Equal in every direction: the axes stay the frame's.
             assert_eq!(s.principal_moments()[0].direction, [1.0, 0.0]);
-            let bar = Curve::Circle(Circle { centre: [5.0, 7.0], radius: 0.5 });
+            let bar = Curve::Circle(Circle {
+                centre: [5.0, 7.0],
+                radius: 0.5,
+            });
             let s = Section::of_loops(&[vec![outer.clone()], vec![hole], vec![bar]]).unwrap();
             close(s.area, 3.25 * PI);
         }
@@ -393,8 +430,10 @@ mod tests {
         close(s.area, 1900.0);
         let c = (1000.0 * 50.0 + 900.0 * 5.0) / 1900.0;
         close(s.centroid[0], c);
-        let ix = 100.0 * 1000.0 / 12.0 + 1000.0 * (c - 5.0) * (c - 5.0)
-            + 10.0 * 729_000.0 / 12.0 + 900.0 * (55.0 - c) * (55.0 - c);
+        let ix = 100.0 * 1000.0 / 12.0
+            + 1000.0 * (c - 5.0) * (c - 5.0)
+            + 10.0 * 729_000.0 / 12.0
+            + 900.0 * (55.0 - c) * (55.0 - c);
         close(s.central_moments[0], ix);
         close(s.section_moduli()[0], ix / (100.0 - c));
         let [i, j] = s.principal_moments();
@@ -440,9 +479,17 @@ mod tests {
     /// A half disc whose arc is drawn against the chord: r⁴(π/8 − 8/9π).
     #[test]
     fn pieces_drawn_either_way_close_a_loop() {
-        let arc = Curve::Arc(Arc { centre: [0.0, 0.0], radius: 2.0, start_angle: 0.0, end_angle: PI });
+        let arc = Curve::Arc(Arc {
+            centre: [0.0, 0.0],
+            radius: 2.0,
+            start_angle: 0.0,
+            end_angle: PI,
+        });
         for chord in [([-2.0, 0.0], [2.0, 0.0]), ([2.0, 0.0], [-2.0, 0.0])] {
-            let chord = Curve::Line(Line { start: chord.0, end: chord.1 });
+            let chord = Curve::Line(Line {
+                start: chord.0,
+                end: chord.1,
+            });
             let s = Section::of_loops(&[vec![arc.clone(), chord]]).unwrap();
             close(s.area, 2.0 * PI);
             close(s.centroid[1], 8.0 / (3.0 * PI));
@@ -458,7 +505,10 @@ mod tests {
         let eight = Curve::Polyline(Polyline {
             closed: true,
             vertices: [[0.0, 0.0], [4.0, 4.0], [4.0, 0.0], [0.0, 4.0]]
-                .map(|position| PolylineVertex { position, bulge: 0.0 })
+                .map(|position| PolylineVertex {
+                    position,
+                    bulge: 0.0,
+                })
                 .to_vec(),
         });
         assert!(Section::of_loops(&[vec![eight]]).is_none());

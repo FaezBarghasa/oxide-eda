@@ -118,15 +118,27 @@ fn run_mcp_stdio() -> io::Result<()> {
             "tools/call" => {
                 let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-                let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+                let args = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
                 let res: Result<Value, String> = match name {
-                    "fem_materials" => serde_json::to_value(list_materials()).map_err(|e| e.to_string()),
+                    "fem_materials" => {
+                        serde_json::to_value(list_materials()).map_err(|e| e.to_string())
+                    }
                     "fem_check" => (|| -> Result<Value, String> {
-                        let path = args.get("path").and_then(Value::as_str).ok_or("missing path")?;
-                        let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("stl");
+                        let path = args
+                            .get("path")
+                            .and_then(Value::as_str)
+                            .ok_or("missing path")?;
+                        let ext = Path::new(path)
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .unwrap_or("stl");
                         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
                         let mesh = sculta_core::import::import_mesh_bytes(&bytes, ext)?;
-                        let opts: FemOptions = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+                        let opts: FemOptions =
+                            serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
                         let rep = solve_static_fem(&mesh, &opts).map_err(|e| e.to_string())?;
                         serde_json::to_value(rep).map_err(|e| e.to_string())
                     })(),
@@ -141,7 +153,9 @@ fn run_mcp_stdio() -> io::Result<()> {
                     "result": { "content": [{ "type": "text", "text": payload.to_string() }], "isError": is_err }
                 })
             }
-            _ => json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } }),
+            _ => {
+                json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } })
+            }
         };
         writeln!(out, "{resp}")?;
         out.flush()?;

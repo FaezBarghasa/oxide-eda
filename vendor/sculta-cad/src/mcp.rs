@@ -213,7 +213,10 @@ fn append_journal(
         .and_then(Value::as_str)
         .unwrap_or("");
     let args_bytes = serde_json::to_string(args).map(|s| s.len()).unwrap_or(0);
-    let code_bytes = args.get("input").and_then(Value::as_str).map_or(0, str::len);
+    let code_bytes = args
+        .get("input")
+        .and_then(Value::as_str)
+        .map_or(0, str::len);
     let summary = text.lines().next().unwrap_or("");
     let entry = json!({
         "rec": format!("r{rec_seq}"),
@@ -237,7 +240,10 @@ fn append_journal(
             "is_retry": is_retry,
         },
     });
-    let mut file = OpenOptions::new().create(true).append(true).open(log_path)?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)?;
     writeln!(file, "{entry}")
 }
 
@@ -308,7 +314,10 @@ pub fn run_stdio_server_with_roots_and_log(
                     ) {
                         if !journal_warned {
                             journal_warned = true;
-                            eprintln!("WARN: could not write MCP journal '{}': {err}", lp.display());
+                            eprintln!(
+                                "WARN: could not write MCP journal '{}': {err}",
+                                lp.display()
+                            );
                         }
                     }
                 }
@@ -363,7 +372,10 @@ pub fn handle_request_with_roots(req: &Value, roots: &[PathBuf]) -> Option<Value
         "tools/call" => {
             let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
             let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             let (payload, is_error) = match dispatch_tool(tool_name, &args, roots) {
                 Ok(val) => (val, false),
                 Err(msg) => (json!({ "error": msg }), true),
@@ -503,7 +515,9 @@ fn tool_iso_fit(args: &Value) -> std::result::Result<Value, String> {
     let nominal = args
         .get("nominal_mm")
         .and_then(|v| v.as_f64())
-        .ok_or_else(|| "provide either 'fastener' or ('nominal_mm', 'hole', 'shaft')".to_string())?;
+        .ok_or_else(|| {
+            "provide either 'fastener' or ('nominal_mm', 'hole', 'shaft')".to_string()
+        })?;
     let hole = req_str(args, "hole")?;
     let shaft = req_str(args, "shaft")?;
     let fit = compute_iso_fit(nominal, hole, shaft).map_err(|e| e.to_string())?;
@@ -621,10 +635,7 @@ fn tool_solve_sketch(args: &Value) -> std::result::Result<Value, String> {
     serde_json::to_value(res).map_err(|e| e.to_string())
 }
 
-fn tool_resolve_workplane(
-    args: &Value,
-    roots: &[PathBuf],
-) -> std::result::Result<Value, String> {
+fn tool_resolve_workplane(args: &Value, roots: &[PathBuf]) -> std::result::Result<Value, String> {
     let input = req_str(args, "input")?;
     let refs_val = args
         .get("references")

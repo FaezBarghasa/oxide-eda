@@ -224,7 +224,16 @@ fn extrude_inward_pocket(
     let inward = offset.normalized();
     let roles: Vec<(usize, &str)> = (0..out.faces.len())
         .filter(|&fi| out.faces[fi].has_tag("bool:extrude"))
-        .map(|fi| (fi, if out.face_normal(fi).dot(inward) < -0.5 { "cap" } else { "wall" }))
+        .map(|fi| {
+            (
+                fi,
+                if out.face_normal(fi).dot(inward) < -0.5 {
+                    "cap"
+                } else {
+                    "wall"
+                },
+            )
+        })
         .collect();
     for (fi, role) in roles {
         out.faces[fi].add_tag(role);
@@ -373,7 +382,9 @@ pub fn inset_faces(
 
     for reg in regions {
         if reg.len() == 1 {
-            inset_single_face(mesh, &mut out, reg[0], amount, depth, op_id, &rim_tag, &inner_tag)?;
+            inset_single_face(
+                mesh, &mut out, reg[0], amount, depth, op_id, &rim_tag, &inner_tag,
+            )?;
         } else {
             inset_coplanar_region(mesh, &mut out, &reg, amount, depth, op_id)?;
         }
@@ -430,7 +441,9 @@ pub fn inset_individual_faces(
 
     for (fi, f) in mesh.faces.iter().enumerate() {
         if sel_mask[fi] {
-            inset_single_face(mesh, &mut out, fi, amount, depth, op_id, &rim_tag, &inner_tag)?;
+            inset_single_face(
+                mesh, &mut out, fi, amount, depth, op_id, &rim_tag, &inner_tag,
+            )?;
         } else {
             out.faces.push(f.clone());
         }
@@ -474,7 +487,10 @@ fn widest_border(miters: &[Vec3], edge_dir: &[Vec3], edge_len: &[f64]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
-#[expect(clippy::too_many_arguments, reason = "internal single-face inset helper")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal single-face inset helper"
+)]
 fn inset_single_face(
     mesh: &PolyMesh,
     out: &mut PolyMesh,
@@ -923,12 +939,8 @@ fn inset_coplanar_region(
             ));
         }
         for [a, b, c] in tris {
-            let inner_fi = out.add_face_with_tags(
-                smallvec![a, b, c],
-                op_id,
-                Some(lineage),
-                &inner_tags,
-            );
+            let inner_fi =
+                out.add_face_with_tags(smallvec![a, b, c], op_id, Some(lineage), &inner_tags);
             out.faces[inner_fi].mat_id = mat_id;
         }
     }
@@ -999,7 +1011,9 @@ pub fn bevel_edges_with_shape(
     op_id: u32,
 ) -> Result<(PolyMesh, Option<String>), String> {
     if !width.is_finite() || width <= 0.0 {
-        return Err(format!("bevel: width must be finite and greater than 0 (got {width})"));
+        return Err(format!(
+            "bevel: width must be finite and greater than 0 (got {width})"
+        ));
     }
     if !shape.is_finite() || shape <= 0.0 || shape >= 1.0 {
         return Err(format!(
@@ -1075,9 +1089,16 @@ fn bevel_edges_unchecked(
     let custom_shape = (shape - 0.5).abs() > 1e-12;
     let is_rim_or_vert = matches!(
         sel,
-        EdgeSelector::Vertical | EdgeSelector::TopRim | EdgeSelector::BottomRim | EdgeSelector::OuterRim
+        EdgeSelector::Vertical
+            | EdgeSelector::TopRim
+            | EdgeSelector::BottomRim
+            | EdgeSelector::OuterRim
     );
-    let max_segs = if is_rim_or_vert || custom_shape { 32 } else { 8 };
+    let max_segs = if is_rim_or_vert || custom_shape {
+        32
+    } else {
+        8
+    };
     let clamped_segs = segments.clamp(1, max_segs);
     if segments != clamped_segs {
         warnings.push(format!(
@@ -1132,7 +1153,10 @@ fn bevel_edges_unchecked(
                 let (sel_name, hint) = match sel {
                     EdgeSelector::TopRim => ("top_rim", "between(top, sides)"),
                     EdgeSelector::BottomRim => ("bottom_rim", "between(bottom, sides)"),
-                    _ => ("outer_rim", "between(top, sides) and between(bottom, sides)"),
+                    _ => (
+                        "outer_rim",
+                        "between(top, sides) and between(bottom, sides)",
+                    ),
                 };
                 warnings.push(format!(
                     "bevel: {sel_name} skipped {skipped_holes} hole {plural}; use {hint} to bevel hole rims too"
@@ -1304,9 +1328,8 @@ fn resolve_crossed_offset(
     let belongs_inside = (source_area > 0.0) == (dist > 0.0);
     let wall = dist.abs() * (1.0 - 1e-7);
     let clears = |p: (f64, f64), outline: &[(f64, f64)]| {
-        (0..outline.len()).all(|i| {
-            dist_to_segment_2d(p, outline[i], outline[(i + 1) % outline.len()]) >= wall
-        })
+        (0..outline.len())
+            .all(|i| dist_to_segment_2d(p, outline[i], outline[(i + 1) % outline.len()]) >= wall)
     };
     // Two outlines that do not cross are closest at a vertex of one of them.
     let thick_enough = kept
@@ -2943,7 +2966,9 @@ fn bevel_general_polyhedron(
             let fv = f.verts.as_slice();
             let n = fv.len();
             if let &[a, b, c] = fv {
-                for (i, (v, prev, next)) in [(a, c, b), (b, a, c), (c, b, a)].into_iter().enumerate() {
+                for (i, (v, prev, next)) in
+                    [(a, c, b), (b, a, c), (c, b, a)].into_iter().enumerate()
+                {
                     let end = &mut v_ptr[v + 1];
                     spare[*end as usize].write((fi, prev, next, base + i));
                     *end += 1;
@@ -2998,7 +3023,8 @@ fn bevel_general_polyhedron(
         }
 
         // Walk the cyclic face fan around `vi` using half-edge pairing (next_v of F_k == prev_v of F_{k+1}).
-        let mut fan: SmallVec<[(usize, usize, usize, usize); 8]> = SmallVec::with_capacity(inc.len());
+        let mut fan: SmallVec<[(usize, usize, usize, usize); 8]> =
+            SmallVec::with_capacity(inc.len());
         let mut fan_valid = true;
         if inc.len() <= 16 {
             // Small vertex stars (typical degree 3..8): scan `inc` directly without per-vertex HashMap.
@@ -3036,7 +3062,8 @@ fn bevel_general_polyhedron(
                 fan_valid = false;
             }
         } else {
-            let mut by_prev: HashMap<usize, (usize, usize, usize)> = HashMap::with_capacity(inc.len());
+            let mut by_prev: HashMap<usize, (usize, usize, usize)> =
+                HashMap::with_capacity(inc.len());
             for &(fi, prev_v, next_v, slot) in inc {
                 if by_prev.insert(prev_v, (fi, next_v, slot)).is_some() {
                     fan_valid = false;
@@ -3076,9 +3103,8 @@ fn bevel_general_polyhedron(
         }
 
         let d = fan.len();
-        let sel_pos: SmallVec<[usize; 6]> = (0..d)
-            .filter(|&k| is_selected_edge(vi, fan[k].2))
-            .collect();
+        let sel_pos: SmallVec<[usize; 6]> =
+            (0..d).filter(|&k| is_selected_edge(vi, fan[k].2)).collect();
 
         if sel_pos.is_empty() {
             let nvi = add_out_vert(p, Vec3::ZERO, Vec3::ZERO) as u32;
@@ -3135,16 +3161,8 @@ fn bevel_general_polyhedron(
                 }
                 continue;
             }
-            let frac_left = if affected_verts[w_left] {
-                0.45
-            } else {
-                0.85
-            };
-            let frac_right = if affected_verts[w_right] {
-                0.45
-            } else {
-                0.85
-            };
+            let frac_left = if affected_verts[w_left] { 0.45 } else { 0.85 };
+            let frac_right = if affected_verts[w_right] { 0.45 } else { 0.85 };
             let t_left = (width / sin_left.max(0.35)).min(frac_left * l_left);
             let t_right = (width / sin_right.max(0.35)).min(frac_right * l_right);
             if t_left * sin_left < width - 1e-9 {
@@ -3286,11 +3304,7 @@ fn bevel_general_polyhedron(
                     let uk = vk / lk;
                     let pk = dir_scale.dot(uk);
                     if pk > 1e-6 {
-                        let frac = if affected_verts[wk] {
-                            0.45
-                        } else {
-                            0.85
-                        };
+                        let frac = if affected_verts[wk] { 0.45 } else { 0.85 };
                         max_w = max_w.min(frac * lk / pk);
                     }
                 }
@@ -3345,9 +3359,21 @@ fn bevel_general_polyhedron(
                 return;
             }
             let min_2a = 0.05 * orig_2a;
-            let ma_slice = if mas[1] == NO_CORNER_V { &mas[..1] } else { &mas[..] };
-            let mb_slice = if mbs[1] == NO_CORNER_V { &mbs[..1] } else { &mbs[..] };
-            let mc_slice = if mcs[1] == NO_CORNER_V { &mcs[..1] } else { &mcs[..] };
+            let ma_slice = if mas[1] == NO_CORNER_V {
+                &mas[..1]
+            } else {
+                &mas[..]
+            };
+            let mb_slice = if mbs[1] == NO_CORNER_V {
+                &mbs[..1]
+            } else {
+                &mbs[..]
+            };
+            let mc_slice = if mcs[1] == NO_CORNER_V {
+                &mcs[..1]
+            } else {
+                &mcs[..]
+            };
             for &ma_u in ma_slice {
                 let ma = ma_u as usize;
                 for &mb_u in mb_slice {
@@ -3750,7 +3776,10 @@ fn quad_newell_normal(verts: &[Vec3], q: [u32; 4]) -> Vec3 {
 
 /// Finalize updated original vertices + face points + edge points into one flat vertex array,
 /// preserving exact DeRose crease/corner rules and exact floating-point summation order.
-#[expect(clippy::too_many_arguments, reason = "internal Catmull-Clark vertex update helper")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal Catmull-Clark vertex update helper"
+)]
 fn finish_subsurf_verts(
     orig_verts: &[Vec3],
     face_pts: &[Vec3],
@@ -3995,7 +4024,12 @@ fn catmull_clark_first_step(
                 let v_curr = f.verts[ci] as u32;
                 let idx_next = corner_edge[base + ci];
                 if idx_next != u32::MAX && idx_prev != u32::MAX {
-                    quads.push([v_curr, edge_pt_base + idx_next, fp_idx, edge_pt_base + idx_prev]);
+                    quads.push([
+                        v_curr,
+                        edge_pt_base + idx_next,
+                        fp_idx,
+                        edge_pt_base + idx_prev,
+                    ]);
                     src_face.push(fi as u32);
                 }
                 idx_prev = idx_next;
@@ -4003,7 +4037,11 @@ fn catmull_clark_first_step(
         }
         base += k;
     }
-    SubsurfQuads { verts, quads, src_face }
+    SubsurfQuads {
+        verts,
+        quads,
+        src_face,
+    }
 }
 
 /// Fast subsequent Catmull-Clark step operating directly on flat `[u32; 4]` quads.
@@ -4067,7 +4105,11 @@ fn catmull_clark_quad_step(
             let vi = q[i];
             let vj = q[(i + 1) & 3];
             if vi != vj {
-                let (u, v) = if vi < vj { (vi as usize, vj) } else { (vj as usize, vi) };
+                let (u, v) = if vi < vj {
+                    (vi as usize, vj)
+                } else {
+                    (vj as usize, vi)
+                };
                 let pos = fill[u] as usize;
                 fill[u] = (pos + 1) as u32;
                 grouped[pos] = (v, fi32, base + i as u32);
@@ -4193,13 +4235,22 @@ fn catmull_clark_quad_step(
         for ci in 0..4 {
             let idx_next = corner_edge[base + ci];
             if idx_next != u32::MAX && idx_prev != u32::MAX {
-                quads.push([q[ci], edge_pt_base + idx_next, fp_idx, edge_pt_base + idx_prev]);
+                quads.push([
+                    q[ci],
+                    edge_pt_base + idx_next,
+                    fp_idx,
+                    edge_pt_base + idx_prev,
+                ]);
                 src_face.push(orig_fi);
             }
             idx_prev = idx_next;
         }
     }
-    SubsurfQuads { verts, quads, src_face }
+    SubsurfQuads {
+        verts,
+        quads,
+        src_face,
+    }
 }
 
 /// Hollow a closed solid with wall thickness `t`, optionally opening the top face
@@ -4604,9 +4655,8 @@ pub fn decimate_mesh(
         return Ok(mesh.clone());
     }
 
-    let is_clear = |m: &PolyMesh| {
-        check_self_intersections(m, SELF_INTERSECTION_BUDGET) == OverlapCheck::Clear
-    };
+    let is_clear =
+        |m: &PolyMesh| check_self_intersections(m, SELF_INTERSECTION_BUDGET) == OverlapCheck::Clear;
     if !is_clear(mesh) {
         return Ok(decimate_to_goal(mesh, tris, goal, false, op_id));
     }
@@ -4963,7 +5013,9 @@ fn decimate_to_goal(
 
         // The quadric optimum comes first; guarded runs may fall back to either endpoint.
         let (pu, pv) = (verts[u], verts[v]);
-        let endpoints = [pu, pv].into_iter().filter(|&p| guarded && p != item.best_pt);
+        let endpoints = [pu, pv]
+            .into_iter()
+            .filter(|&p| guarded && p != item.best_pt);
         let accepted = std::iter::once(item.best_pt).chain(endpoints).find(|&p| {
             p.is_finite()
                 && incident_buf
@@ -5146,7 +5198,10 @@ pub fn op_vcolor(mesh: &PolyMesh, params: &VColorParams) -> Result<PolyMesh, Str
         }
         for (idx, &(pos, col)) in stops.iter().enumerate() {
             if !pos.is_finite() {
-                return Err(format!("vcolor: ramp stop {} position is not finite", idx + 1));
+                return Err(format!(
+                    "vcolor: ramp stop {} position is not finite",
+                    idx + 1
+                ));
             }
             if !col.iter().all(|c| c.is_finite()) {
                 return Err(format!("vcolor: ramp stop {} color is not finite", idx + 1));
@@ -5362,15 +5417,9 @@ pub type Seg2D = ((f64, f64), (f64, f64));
 #[derive(Debug, Clone)]
 pub enum ImprintCurve {
     /// 2D curve `(x, y)` in the target planar face's tangent frame (or world XY for horizontal faces).
-    Poly2D {
-        pts: Vec<(f64, f64)>,
-        closed: bool,
-    },
+    Poly2D { pts: Vec<(f64, f64)>, closed: bool },
     /// 3D curve `(x, y, z)` projected orthogonally onto the target planar face(s).
-    Poly3D {
-        pts: Vec<Vec3>,
-        closed: bool,
-    },
+    Poly3D { pts: Vec<Vec3>, closed: bool },
     /// Exact 2D boundary segments (typically extracted from `text(...)` or a planar-capped solid),
     /// where odd-even parity classifies interior imprinted regions.
     Segments2D(Vec<Seg2D>),
@@ -5383,9 +5432,8 @@ pub fn extract_mesh_imprint_segments(mesh: &PolyMesh) -> Result<Vec<Seg2D>, Stri
     if mesh.faces.is_empty() || mesh.verts.is_empty() {
         return Err("imprint: source mesh is empty".into());
     }
-    let quant = |x: f64, y: f64| -> (i64, i64) {
-        ((x * 1e7).round() as i64, (y * 1e7).round() as i64)
-    };
+    let quant =
+        |x: f64, y: f64| -> (i64, i64) { ((x * 1e7).round() as i64, (y * 1e7).round() as i64) };
     let mut pts_2d: Vec<(f64, f64)> = Vec::new();
     let mut pt_map: HashMap<(i64, i64), usize> = HashMap::new();
     let mut intern = |x: f64, y: f64| -> usize {
@@ -5670,7 +5718,10 @@ fn imprint_single_planar_face(
         (mx - mn).len().max(1e-6)
     };
     let planar_tol = 1e-4 * face_bb_diag;
-    if f.verts.iter().any(|&vi| (mesh.verts[vi] - p0).dot(normal).abs() > planar_tol) {
+    if f.verts
+        .iter()
+        .any(|&vi| (mesh.verts[vi] - p0).dot(normal).abs() > planar_tol)
+    {
         return Ok(None);
     }
 
@@ -6043,9 +6094,15 @@ fn imprint_single_planar_face(
         if !region_inside_face[reg] {
             continue;
         }
-        let Some(m0) = cdt_to_mesh[tri[0] as usize] else { continue };
-        let Some(m1) = cdt_to_mesh[tri[1] as usize] else { continue };
-        let Some(m2) = cdt_to_mesh[tri[2] as usize] else { continue };
+        let Some(m0) = cdt_to_mesh[tri[0] as usize] else {
+            continue;
+        };
+        let Some(m1) = cdt_to_mesh[tri[1] as usize] else {
+            continue;
+        };
+        let Some(m2) = cdt_to_mesh[tri[2] as usize] else {
+            continue;
+        };
         if m0 == m1 || m1 == m2 || m2 == m0 {
             continue;
         }
@@ -6645,7 +6702,11 @@ pub fn convex_hull_points(points: &[Vec3], op_id: u32) -> Result<PolyMesh, Strin
         })
         .ok_or_else(|| "hull: empty point set".to_string())?;
     let i1 = (0..pts.len())
-        .max_by(|&a, &b| (pts[a] - pts[i0]).len_sq().total_cmp(&(pts[b] - pts[i0]).len_sq()))
+        .max_by(|&a, &b| {
+            (pts[a] - pts[i0])
+                .len_sq()
+                .total_cmp(&(pts[b] - pts[i0]).len_sq())
+        })
         .ok_or_else(|| "hull: empty point set".to_string())?;
     let e01 = pts[i1] - pts[i0];
     if e01.len() <= eps {
@@ -6818,7 +6879,9 @@ pub fn conform_profile_onto_mesh(
         return Err("conform: 2D profile requires at least 3 points".into());
     }
     if !thickness.is_finite() || thickness <= 1e-6 {
-        return Err(format!("conform: thickness must be finite and > 0 (got {thickness})"));
+        return Err(format!(
+            "conform: thickness must be finite and > 0 (got {thickness})"
+        ));
     }
     if !offset.is_finite() {
         return Err(format!("conform: offset must be finite (got {offset})"));
@@ -6843,7 +6906,11 @@ pub fn conform_profile_onto_mesh(
     let mut target_tris: Vec<(Vec3, Vec3, Vec3, Vec3)> = Vec::new();
     for fi in 0..target.faces.len() {
         for tri in target.triangulate_face(fi) {
-            let (a, b, c) = (target.verts[tri[0]], target.verts[tri[1]], target.verts[tri[2]]);
+            let (a, b, c) = (
+                target.verts[tri[0]],
+                target.verts[tri[1]],
+                target.verts[tri[2]],
+            );
             let n = (b - a).cross(c - a);
             let nl = n.len();
             if nl > 1e-12 {
@@ -6910,8 +6977,16 @@ pub fn conform_profile_onto_mesh(
     }
 
     for [a, b, c] in tris {
-        out.add_face(smallvec![bot_ids[a], bot_ids[c], bot_ids[b]], op_id, Some("bottom"));
-        out.add_face(smallvec![top_ids[a], top_ids[b], top_ids[c]], op_id, Some("top"));
+        out.add_face(
+            smallvec![bot_ids[a], bot_ids[c], bot_ids[b]],
+            op_id,
+            Some("bottom"),
+        );
+        out.add_face(
+            smallvec![top_ids[a], top_ids[b], top_ids[c]],
+            op_id,
+            Some("top"),
+        );
     }
     let n = poly.len();
     for i in 0..n {
@@ -6957,7 +7032,10 @@ mod pass21_tests {
             EdgeSelector::Boundary,
         ] {
             let got = sel.select(&cyl);
-            assert!(got.windows(2).all(|w| w[0] < w[1]), "edges must be strictly sorted");
+            assert!(
+                got.windows(2).all(|w| w[0] < w[1]),
+                "edges must be strictly sorted"
+            );
         }
 
         // Extrude outward on sphere preserves watertightness and outward winding.
@@ -6974,11 +7052,14 @@ mod pass21_tests {
         )
         .expect("extrude sphere");
         let inv_ext = MeshInvariants::compute(&ext);
-        assert!(inv_ext.watertight && inv_ext.non_manifold_edges == 0 && inv_ext.signed_volume > 0.0);
+        assert!(
+            inv_ext.watertight && inv_ext.non_manifold_edges == 0 && inv_ext.signed_volume > 0.0
+        );
 
         // Multi-segment bevel preserves watertightness and certifies clean candidates.
         let b = make_box(2.0, 1.5, 1.0, 1);
-        let (bev, _) = bevel_edges_with_warning(&b, &EdgeSelector::All, 0.2, 3, 5).expect("bevel box");
+        let (bev, _) =
+            bevel_edges_with_warning(&b, &EdgeSelector::All, 0.2, 3, 5).expect("bevel box");
         let inv_bev = MeshInvariants::compute(&bev);
         assert!(inv_bev.watertight && inv_bev.non_manifold_edges == 0);
     }
@@ -6989,7 +7070,9 @@ mod pass21_tests {
         let cyl = make_cylinder(1.0, 2.0, 24, 1);
         let open_shell = shell_solid(&cyl, 0.15, true, 2).expect("open shell");
         let inv_open = MeshInvariants::compute(&open_shell);
-        assert!(inv_open.watertight && inv_open.non_manifold_edges == 0 && inv_open.signed_volume > 0.0);
+        assert!(
+            inv_open.watertight && inv_open.non_manifold_edges == 0 && inv_open.signed_volume > 0.0
+        );
 
         // Open-top tapered shell exercises bucketed rim bridging in solidify_mesh.
         let open_solidify =
@@ -7001,7 +7084,11 @@ mod pass21_tests {
         let sph = make_sphere(1.0, 24, 16, 1);
         let closed_shell = shell_solid(&sph, 0.12, false, 3).expect("closed shell");
         let inv_closed = MeshInvariants::compute(&closed_shell);
-        assert!(inv_closed.watertight && inv_closed.non_manifold_edges == 0 && inv_closed.signed_volume > 0.0);
+        assert!(
+            inv_closed.watertight
+                && inv_closed.non_manifold_edges == 0
+                && inv_closed.signed_volume > 0.0
+        );
 
         // Inset on dense sphere exercises Vec<bool> sel_mask and shared tags.
         let inset = inset_faces(&sph, &FaceSelector::All, 0.004, 0.0, 4).expect("inset sphere");
@@ -7058,7 +7145,9 @@ mod pass21_tests {
 
         b.translate(Vec3::new(0.0, 0.0, 0.5));
         let cyl = crate::primitives::make_cylinder(0.3, 2.0, 16, 8);
-        let plate = crate::boolean::boolean_op(&b, &cyl, crate::boolean::BoolOp::Difference, None, 9).expect("cut");
+        let plate =
+            crate::boolean::boolean_op(&b, &cyl, crate::boolean::BoolOp::Difference, None, 9)
+                .expect("cut");
         let dec_p = decimate_mesh(&plate, 0.5, None, 10).expect("decimate plate");
         let inv_dp = MeshInvariants::compute(&dec_p);
         assert!(inv_dp.watertight && inv_dp.non_manifold_edges == 0);
@@ -7069,17 +7158,22 @@ mod pass21_tests {
         // Triangulated boolean plate (exercises `fv.len() == 3` fast guard + compact CSR `v_inc`).
         let plate = crate::primitives::make_box(4.0, 2.0, 0.4, 1);
         let hole = crate::primitives::make_cylinder(0.45, 1.0, 24, 2);
-        let cut = crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
-            .expect("plate cut");
+        let cut =
+            crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
+                .expect("plate cut");
         let bev_all = bevel_edges(&cut, &EdgeSelector::All, 0.03, 1, 4).expect("bevel all");
         let inv_all = MeshInvariants::compute(&bev_all);
-        assert!(inv_all.watertight && inv_all.non_manifold_edges == 0 && inv_all.signed_volume > 0.0);
+        assert!(
+            inv_all.watertight && inv_all.non_manifold_edges == 0 && inv_all.signed_volume > 0.0
+        );
 
         // Vertical-edge bevel exercises isolated endpoint (`sel_pos.len() == 1`) 2-vertex `face_corners`.
         let bx = crate::primitives::make_box(2.0, 2.0, 2.0, 5);
         let vert_sel = EdgeSelector::parse_simple("vertical").expect("vertical selector");
         let bev_one = bevel_edges(&bx, &vert_sel, 0.15, 2, 6).expect("bevel vertical edges");
         let inv_one = MeshInvariants::compute(&bev_one);
-        assert!(inv_one.watertight && inv_one.non_manifold_edges == 0 && inv_one.signed_volume > 0.0);
+        assert!(
+            inv_one.watertight && inv_one.non_manifold_edges == 0 && inv_one.signed_volume > 0.0
+        );
     }
 }

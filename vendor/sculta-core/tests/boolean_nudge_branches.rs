@@ -23,10 +23,13 @@ struct Outcome {
 
 impl Outcome {
     fn of(op: BoolOp, base: &PolyMesh, tool: &PolyMesh) -> Self {
-        let (mesh, mut reported) =
-            with_tool_nudge_report(|| boolean_op(base, tool, op, None, 3)).expect("a boolean of closed solids");
+        let (mesh, mut reported) = with_tool_nudge_report(|| boolean_op(base, tool, op, None, 3))
+            .expect("a boolean of closed solids");
         let nudge = reported.pop();
-        assert!(reported.is_empty(), "more than one report: {reported:?} and {nudge:?}");
+        assert!(
+            reported.is_empty(),
+            "more than one report: {reported:?} and {nudge:?}"
+        );
         Self { mesh, nudge }
     }
 }
@@ -38,10 +41,20 @@ fn each_kind_of_shift_is_reported_with_its_distance() {
     // A cube at the top right edge of a host cube, `y` along that edge.
     let at_the_edge = |host: f64, side: f64, y: f64| {
         let reach = 0.5 * (host + side);
-        (host, make_box(host, host, host, 1), moved_box(side, Vec3::new(reach - 1e-6, y, reach), 1e-7))
+        (
+            host,
+            make_box(host, host, host, 1),
+            moved_box(side, Vec3::new(reach - 1e-6, y, reach), 1e-7),
+        )
     };
     // A cube in a small ball, one side a hair before the poles.
-    let in_a_ball = |r: f64| (r, make_sphere(r, 24, 12, 1), moved_box(r, Vec3::new(0.49999, 0.5, 0.5) * r, 0.0));
+    let in_a_ball = |r: f64| {
+        (
+            r,
+            make_sphere(r, 24, 12, 1),
+            moved_box(r, Vec3::new(0.49999, 0.5, 0.5) * r, 0.0),
+        )
+    };
     // A ball and its copy, moved by a millionth: no attempt leaves a clean cut.
     let twin_balls = || {
         let ball = make_sphere(1.0, 24, 12, 1);
@@ -50,19 +63,40 @@ fn each_kind_of_shift_is_reported_with_its_distance() {
         (2.0, ball, twin)
     };
     for (expected, op, (size, base, tool)) in [
-        (ToolNudgeKind::Detached, BoolOp::Union, at_the_edge(3.0, 1.5, 2.25)),
-        (ToolNudgeKind::Detached, BoolOp::Union, at_the_edge(1.0, 0.5, 0.75)),
-        (ToolNudgeKind::Global, BoolOp::Union, at_the_edge(4.0, 2.0, 3.0)),
-        (ToolNudgeKind::Global, BoolOp::Union, at_the_edge(1.0, 0.5, 0.5)),
+        (
+            ToolNudgeKind::Detached,
+            BoolOp::Union,
+            at_the_edge(3.0, 1.5, 2.25),
+        ),
+        (
+            ToolNudgeKind::Detached,
+            BoolOp::Union,
+            at_the_edge(1.0, 0.5, 0.75),
+        ),
+        (
+            ToolNudgeKind::Global,
+            BoolOp::Union,
+            at_the_edge(4.0, 2.0, 3.0),
+        ),
+        (
+            ToolNudgeKind::Global,
+            BoolOp::Union,
+            at_the_edge(1.0, 0.5, 0.5),
+        ),
         (ToolNudgeKind::Localized, BoolOp::Union, in_a_ball(2e-3)),
         (ToolNudgeKind::BestEffort, BoolOp::Difference, twin_balls()),
     ] {
-        let nudge = Outcome::of(op, &base, &tool).nudge.unwrap_or_else(|| panic!("{expected:?}: nothing reported"));
+        let nudge = Outcome::of(op, &base, &tool)
+            .nudge
+            .unwrap_or_else(|| panic!("{expected:?}: nothing reported"));
         assert_eq!(nudge.kind, expected, "size {size}");
         assert!(nudge.kind.perturbs_result());
         // In model units: visible in double precision, invisible on the part.
         let relative = nudge.displacement.expect("measured displacement") / size;
-        assert!((1e-7..1e-3).contains(&relative), "{expected:?}: moved by {relative} of size {size}");
+        assert!(
+            (1e-7..1e-3).contains(&relative),
+            "{expected:?}: moved by {relative} of size {size}"
+        );
     }
 }
 
@@ -70,7 +104,10 @@ fn each_kind_of_shift_is_reported_with_its_distance() {
 /// just grazes a side of the host.
 fn grazing_cubes() -> (f64, PolyMesh) {
     let (host, tool) = (3.0, 2.0);
-    (host, moved_box(tool, Vec3::new(0.0, -0.5 * (host + tool), 0.0), 1e-7))
+    (
+        host,
+        moved_box(tool, Vec3::new(0.0, -0.5 * (host + tool), 0.0), 1e-7),
+    )
 }
 
 /// The intersection of grazing cubes is a sliver as thin as the nudge itself. It is dropped, and
@@ -78,11 +115,15 @@ fn grazing_cubes() -> (f64, PolyMesh) {
 #[test]
 fn thin_result_suppression_is_reported() {
     let (size, tool) = grazing_cubes();
-    let Outcome { mesh, nudge } = Outcome::of(BoolOp::Intersect, &make_box(size, size, size, 1), &tool);
+    let Outcome { mesh, nudge } =
+        Outcome::of(BoolOp::Intersect, &make_box(size, size, size, 1), &tool);
     assert!(mesh.faces.is_empty(), "{} faces left", mesh.faces.len());
     let kind = nudge.expect("an empty result with a reason").kind;
     assert_eq!(kind, ToolNudgeKind::ThinResultSuppressed);
-    assert!(!kind.perturbs_result(), "an empty result is not a shifted one");
+    assert!(
+        !kind.perturbs_result(),
+        "an empty result is not a shifted one"
+    );
 }
 
 #[test]
@@ -109,18 +150,31 @@ fn thin_result_suppression_is_a_note_not_an_approximation() {
     let scene_with_both = |strict: bool| {
         let mut scene = Scene::new();
         scene.strict_manifold = strict;
-        scene.add_box("host", size, size, size, Vec3::ZERO).expect("host");
+        scene
+            .add_box("host", size, size, size, Vec3::ZERO)
+            .expect("host");
         scene.set_part("tool", tool.clone()).expect("tool");
         scene
     };
 
     // A permissive scene keeps the empty result, with a warning that is not the approximation code.
     let mut scene = scene_with_both(false);
-    scene.boolean_parts("host", "tool", BoolOp::Intersect, false).expect("an empty intersection");
+    scene
+        .boolean_parts("host", "tool", BoolOp::Intersect, false)
+        .expect("an empty intersection");
     let report = scene.observe(0.1, None);
     let mentions = |text: &str| report.warnings.iter().filter(|w| w.contains(text)).count();
-    assert!(mentions("thin-result suppressions=1") > 0, "{:?}", report.warnings);
-    assert_eq!(mentions(BOOLEAN_APPROXIMATE_CODE), 0, "{:?}", report.warnings);
+    assert!(
+        mentions("thin-result suppressions=1") > 0,
+        "{:?}",
+        report.warnings
+    );
+    assert_eq!(
+        mentions(BOOLEAN_APPROXIMATE_CODE),
+        0,
+        "{:?}",
+        report.warnings
+    );
     assert!(!report.boolean_approximate);
 
     // A strict scene refuses the part because it is empty, for no other reason.
@@ -129,13 +183,24 @@ fn thin_result_suppression_is_a_note_not_an_approximation() {
         Ok(kept) => panic!("strict kept an empty part: {kept:?}"),
         Err(e) => e.to_string(),
     };
-    assert!(refusal.contains("empty result") && !refusal.contains(BOOLEAN_APPROXIMATE_CODE), "{refusal}");
+    assert!(
+        refusal.contains("empty result") && !refusal.contains(BOOLEAN_APPROXIMATE_CODE),
+        "{refusal}"
+    );
 
     // The host is still there for an exact union with a block that touches it.
     let on_top = Vec3::new(0.5, -0.25, 0.5 * (size + 1.5));
-    scene.add_box("block", 1.0, 2.0, 1.5, on_top).expect("block");
-    let joined = scene.boolean_parts("host", "block", BoolOp::Union, false).expect("exact union");
+    scene
+        .add_box("block", 1.0, 2.0, 1.5, on_top)
+        .expect("block");
+    let joined = scene
+        .boolean_parts("host", "block", BoolOp::Union, false)
+        .expect("exact union");
     let expected = size.powi(3) + 3.0;
-    assert!((joined.volume - expected).abs() < 1e-9, "volume {}, not {expected}", joined.volume);
+    assert!(
+        (joined.volume - expected).abs() < 1e-9,
+        "volume {}, not {expected}",
+        joined.volume
+    );
     assert!(!scene.observe(0.1, None).boolean_approximate);
 }

@@ -369,7 +369,10 @@ struct StepCase {
 impl StepCase {
     fn skipped(&self) -> BTreeMap<String, usize> {
         let faces = Some(self.unknown_faces).filter(|&n| n > 0);
-        faces.map(|n| (UNKNOWN_SURFACE.to_owned(), n)).into_iter().collect()
+        faces
+            .map(|n| (UNKNOWN_SURFACE.to_owned(), n))
+            .into_iter()
+            .collect()
     }
 
     fn is_complete(&self) -> bool {
@@ -383,7 +386,8 @@ fn step_cases() -> Vec<StepCase> {
     let script = "units(\"mm\")\npin = cyl(4, 18, segs=24) | move(60, 0, 0)\n\
                   tile = box(40, 30, 6) | cut(cyl(5, 20, segs=24))";
     eval_script(&mut scene, Dialect::Pipe, script).expect("a pin and a tile");
-    let sound = String::from_utf8(scene.export_scene_bytes("step").expect("STEP")).expect("STEP is text");
+    let sound =
+        String::from_utf8(scene.export_scene_bytes("step").expect("STEP")).expect("STEP is text");
 
     // Rewrite statements, given the solid they belong to. The statement of a solid comes after those
     // of all its parts, so the file is read backwards.
@@ -394,14 +398,19 @@ fn step_cases() -> Vec<StepCase> {
             if let Some((_, named)) = line.split_once("=MANIFOLD_SOLID_BREP('") {
                 solid = named.split('\'').next().unwrap_or_default();
             }
-            lines.push(format!("{}\n", change(solid, line).as_deref().unwrap_or(line)));
+            lines.push(format!(
+                "{}\n",
+                change(solid, line).as_deref().unwrap_or(line)
+            ));
         }
         lines.into_iter().rev().collect::<String>()
     };
     let lose_surfaces = |solids: &[&str], surface: &str| {
         rewrite(&|solid, line| {
             let (id, _) = line.split_once(&format!("={surface}("))?;
-            solids.contains(&solid).then(|| format!("{id}={UNKNOWN_SURFACE}('',#999998,#999999);"))
+            solids
+                .contains(&solid)
+                .then(|| format!("{id}={UNKNOWN_SURFACE}('',#999998,#999999);"))
         })
     };
     let lose_shell = |lost: &str| {
@@ -411,9 +420,19 @@ fn step_cases() -> Vec<StepCase> {
         })
     };
     vec![
-        StepCase { name: "sound", step: rewrite(&|_, _| None), unknown_faces: 0, open: &[] },
+        StepCase {
+            name: "sound",
+            step: rewrite(&|_, _| None),
+            unknown_faces: 0,
+            open: &[],
+        },
         // Both ends of the pin, then its side together with the wall of the hole in the tile.
-        StepCase { name: "no-ends", step: lose_surfaces(&["pin"], "PLANE"), unknown_faces: 2, open: &["pin"] },
+        StepCase {
+            name: "no-ends",
+            step: lose_surfaces(&["pin"], "PLANE"),
+            unknown_faces: 2,
+            open: &["pin"],
+        },
         StepCase {
             name: "no-round-sides",
             step: lose_surfaces(&["pin", "tile"], "CYLINDRICAL_SURFACE"),
@@ -421,7 +440,12 @@ fn step_cases() -> Vec<StepCase> {
             open: &["pin", "tile"],
         },
         // A solid that is lost as a whole must not just be missing from the assembly.
-        StepCase { name: "no-shell", step: lose_shell("tile"), unknown_faces: 0, open: &["tile"] },
+        StepCase {
+            name: "no-shell",
+            step: lose_shell("tile"),
+            unknown_faces: 0,
+            open: &["tile"],
+        },
     ]
 }
 
@@ -429,7 +453,8 @@ fn step_cases() -> Vec<StepCase> {
 fn an_incomplete_step_import_lists_what_is_missing() {
     for case in step_cases() {
         let name = case.name;
-        let imported = import_step_bytes(case.step.as_bytes()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let imported =
+            import_step_bytes(case.step.as_bytes()).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(imported.is_watertight(), case.is_complete(), "{name}");
         assert_eq!(imported.skipped_faces, case.skipped(), "{name}");
         assert_eq!(imported.open_parts, case.open, "{name}");
@@ -439,9 +464,15 @@ fn an_incomplete_step_import_lists_what_is_missing() {
         };
         assert!(!case.is_complete(), "{name}: {summary}");
         for (kind, count) in case.skipped() {
-            assert!(summary.contains(&format!("{kind}={count}")), "{name}: {summary}");
+            assert!(
+                summary.contains(&format!("{kind}={count}")),
+                "{name}: {summary}"
+            );
         }
-        assert!(case.open.iter().all(|part| summary.contains(part)), "{name}: {summary}");
+        assert!(
+            case.open.iter().all(|part| summary.contains(part)),
+            "{name}: {summary}"
+        );
     }
 }
 
@@ -455,16 +486,33 @@ fn the_step_import_tool_reports_the_same_defects() {
             "params": { "arguments": { "input": case.step }, "name": "cad_import_step" },
         });
         let reply = mcp::handle_request(&call).expect("a reply to a call");
-        let text = reply.pointer("/result/content/0/text").and_then(|t| t.as_str());
-        let report: serde_json::Value = serde_json::from_str(text.expect("text content")).expect("JSON");
-        let seen = [&report["watertight"], &report["skipped_faces"], &report["open_parts"]];
-        assert_eq!(seen, [&json!(case.is_complete()), &json!(case.skipped()), &json!(case.open)], "{}", case.name);
+        let text = reply
+            .pointer("/result/content/0/text")
+            .and_then(|t| t.as_str());
+        let report: serde_json::Value =
+            serde_json::from_str(text.expect("text content")).expect("JSON");
+        let seen = [
+            &report["watertight"],
+            &report["skipped_faces"],
+            &report["open_parts"],
+        ];
+        assert_eq!(
+            seen,
+            [
+                &json!(case.is_complete()),
+                &json!(case.skipped()),
+                &json!(case.open)
+            ],
+            "{}",
+            case.name
+        );
     }
 }
 
 #[test]
 fn the_cli_writes_an_incomplete_step_import_only_when_told_to() {
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cad_step_cases_{}", std::process::id()));
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("cad_step_cases_{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory for the files");
     for case in step_cases() {
         let source = dir.join(case.name).with_extension("step");
@@ -472,31 +520,61 @@ fn the_cli_writes_an_incomplete_step_import_only_when_told_to() {
         for strict in [true, false] {
             let target = dir.join(format!("{}-{strict}.glb", case.name));
             let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_sculta-cad"));
-            command.arg("import-step").arg(&source).arg("--json").arg("--out").arg(&target);
+            command
+                .arg("import-step")
+                .arg(&source)
+                .arg("--json")
+                .arg("--out")
+                .arg(&target);
             if !strict {
                 command.arg("--no-strict");
             }
             let run = command.output().expect("run sculta-cad");
-            let (what, said) = (format!("{}, strict: {strict}", case.name), String::from_utf8_lossy(&run.stderr));
+            let (what, said) = (
+                format!("{}, strict: {strict}", case.name),
+                String::from_utf8_lossy(&run.stderr),
+            );
             let accepted = case.is_complete() || !strict;
-            assert_eq!(run.status.code(), Some(if accepted { 0 } else { 3 }), "{what}: {said}");
+            assert_eq!(
+                run.status.code(),
+                Some(if accepted { 0 } else { 3 }),
+                "{what}: {said}"
+            );
             assert_eq!(target.is_file(), accepted, "{what}: {said}");
 
             // The report on stdout is the same either way, apart from the file.
-            let report: serde_json::Value = serde_json::from_slice(&run.stdout).expect("JSON on stdout");
+            let report: serde_json::Value =
+                serde_json::from_slice(&run.stdout).expect("JSON on stdout");
             assert_eq!(report["watertight"], case.is_complete(), "{what}");
             assert_eq!(report["skipped_faces"], json!(case.skipped()), "{what}");
             assert_eq!(report["open_parts"], json!(case.open), "{what}");
             let bytes = report["exported"]["bytes"].as_u64();
-            assert_eq!(bytes, std::fs::metadata(&target).ok().map(|file| file.len()), "{what}");
+            assert_eq!(
+                bytes,
+                std::fs::metadata(&target).ok().map(|file| file.len()),
+                "{what}"
+            );
 
             let level = if strict { "error" } else { "warning" };
             let complaint = format!("{level}: incomplete STEP import");
-            assert_eq!(said.contains(&complaint), !case.is_complete(), "{what}: {said}");
+            assert_eq!(
+                said.contains(&complaint),
+                !case.is_complete(),
+                "{what}: {said}"
+            );
             if !accepted {
-                assert!(case.open.iter().all(|part| said.contains(part)), "{what}: {said}");
-                assert!(case.unknown_faces == 0 || said.contains(UNKNOWN_SURFACE), "{what}: {said}");
-                assert!(said.contains("--no-strict"), "{what}: the way out is not named: {said}");
+                assert!(
+                    case.open.iter().all(|part| said.contains(part)),
+                    "{what}: {said}"
+                );
+                assert!(
+                    case.unknown_faces == 0 || said.contains(UNKNOWN_SURFACE),
+                    "{what}: {said}"
+                );
+                assert!(
+                    said.contains("--no-strict"),
+                    "{what}: the way out is not named: {said}"
+                );
             }
         }
     }
@@ -820,9 +898,13 @@ END-ISO-10303-21;
 
     // 3. Valid box STEP with one hostile B-spline face skips that face cleanly without OOM.
     let mut box_scene = sculta_core::Scene::new();
-    box_scene.add_box("b", 10.0, 10.0, 10.0, Vec3::ZERO).unwrap();
+    box_scene
+        .add_box("b", 10.0, 10.0, 10.0, Vec3::ZERO)
+        .unwrap();
     let good = String::from_utf8(box_scene.export_scene_bytes("step").unwrap()).unwrap();
-    let at = good.find("=PLANE(").expect("exported box STEP has a PLANE entity");
+    let at = good
+        .find("=PLANE(")
+        .expect("exported box STEP has a PLANE entity");
     let end = at + good[at..].find(';').expect("the PLANE statement ends");
     let hostile_box = format!(
         "{}=B_SPLINE_SURFACE_WITH_KNOTS('',1,1,((#990001,#990002),(#990003,#990004)),.UNSPECIFIED.,.F.,.F.,.F.,(1000000000,2),(2,2),(0.,1.),(0.,1.),.UNSPECIFIED.){}",

@@ -27,9 +27,15 @@ fn compact_err(src: &str) -> String {
 #[test]
 fn errors_after_a_multiline_string_name_the_right_line() {
     for (src, want) in [
-        ("s = \"one\ntwo\nthree\"\nvalue = 1 % 0", "line 4: arithmetic: '%' by zero"),
+        (
+            "s = \"one\ntwo\nthree\"\nvalue = 1 % 0",
+            "line 4: arithmetic: '%' by zero",
+        ),
         ("s = 'one\r\ntwo'\r\n@", "line 3: unexpected character '@'"),
-        ("s = \"one\ntwo\"\nt = \"open", "line 3: unterminated string literal"),
+        (
+            "s = \"one\ntwo\"\nt = \"open",
+            "line 3: unterminated string literal",
+        ),
     ] {
         assert_eq!(pipe_err(src), want, "{src:?}");
     }
@@ -56,7 +62,10 @@ fn pipe_reports_surplus_positional_arguments() {
     let piped = unit_ops.iter().map(|op| format!("p = box(1,1,1) | {op}"));
     for src in piped.chain(calls.iter().map(|call| format!("p = {call}"))) {
         let e = pipe_err(&src);
-        assert!(e.contains("positional argument") && e.lines().count() == 1, "{src} -> {e}");
+        assert!(
+            e.contains("positional argument") && e.lines().count() == 1,
+            "{src} -> {e}"
+        );
     }
     let e = pipe_err("p = box(1,1,1) | shell(0.1, true, 0.3)");
     assert!(
@@ -193,7 +202,10 @@ fn pipe_rejects_a_second_expression_on_the_same_line() {
     }
     // Indexing non-lists (numbers, meshes) still fails cleanly with the line number.
     let e_num = pipe_err("x = 5 [2]");
-    assert!(e_num.starts_with("line 1:") && e_num.contains("cannot index"), "{e_num}");
+    assert!(
+        e_num.starts_with("line 1:") && e_num.contains("cannot index"),
+        "{e_num}"
+    );
     // Indexing tuples/lists (including macro returns) succeeds (#782).
     let mut s_idx = Scene::new();
     eval_script(
@@ -468,17 +480,31 @@ fn pipe_unknown_names_get_a_suggestion_and_a_verified_fix() {
         ("p = box(4,3,2) | shel(0.2)", "pipeline op", "shel", "shell"),
     ] {
         let message = pipe_err(typo);
-        assert!(message.contains(&format!("unknown {kind} '{wrong}'")), "{message}");
-        assert!(message.contains(&format!("did you mean '{right}'")), "{message}");
+        assert!(
+            message.contains(&format!("unknown {kind} '{wrong}'")),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("did you mean '{right}'")),
+            "{message}"
+        );
         let fix = format!("; fix: {}", typo.replace(wrong, right));
         assert!(message.ends_with(&fix), "{message}");
-        assert!(!message.contains("accepted:") && message.lines().count() == 1, "{message}");
+        assert!(
+            !message.contains("accepted:") && message.lines().count() == 1,
+            "{message}"
+        );
     }
 
     // A name like no other gets the list of names instead, each of them once.
     let message = pipe_err("p = qqwv(2)");
-    assert!(message.contains("unknown function 'qqwv'") && !message.contains("fix:"), "{message}");
-    let (_, list) = message.split_once("accepted: ").expect("a list of accepted names");
+    assert!(
+        message.contains("unknown function 'qqwv'") && !message.contains("fix:"),
+        "{message}"
+    );
+    let (_, list) = message
+        .split_once("accepted: ")
+        .expect("a list of accepted names");
     let mut names: Vec<&str> = list.split(", ").collect();
     let listed = names.len();
     names.sort_unstable();
@@ -489,7 +515,10 @@ fn pipe_unknown_names_get_a_suggestion_and_a_verified_fix() {
     for (call, parts) in [
         ("cone(1, 0.5)", &["cone()", "missing argument 'h'"][..]),
         ("sphere(\"wide\")", &["sphere()", "expected number"]),
-        ("cyl(1, 2, colour=3)", &["cyl()", "unknown keyword argument 'colour'", "valid:"]),
+        (
+            "cyl(1, 2, colour=3)",
+            &["cyl()", "unknown keyword argument 'colour'", "valid:"],
+        ),
     ] {
         let message = pipe_err(&format!("p = {call}"));
         for part in parts {
@@ -762,7 +791,10 @@ fn compact_reports_stray_tokens_and_unknown_names() {
             "undo: unexpected trailing token",
         ),
         ("new a box 1 1 1 9", "unexpected trailing token '9'"),
-        ("new a box 1 1 1\nfrob a 1", "unknown command 'frob' (accepted:"),
+        (
+            "new a box 1 1 1\nfrob a 1",
+            "unknown command 'frob' (accepted:",
+        ),
         ("new a bx 1 1 1", "unknown primitive 'bx'"),
     ] {
         let e = compact_err(src);
@@ -1302,7 +1334,10 @@ fn issue_805_remesh_box_slab_cut_passes_strict_without_nudge() {
         let lower = s.get_part("lower").unwrap();
         let inv = sculta_core::invariants::MeshInvariants::compute(lower);
         assert!(
-            inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0 && inv.volume > 0.0,
+            inv.watertight
+                && inv.non_manifold_edges == 0
+                && inv.boundary_edges == 0
+                && inv.volume > 0.0,
             "z={z}: {inv:?}"
         );
     }
@@ -1350,12 +1385,25 @@ fn issue_830_similarity_transforms_carry_cached_checks_and_guard_huge_moves() {
     // 1. Non-strict: observe populates caches; move/rot/uniform-scale preserve cached verdicts.
     let mut loose = Scene::new();
     loose.strict_manifold = false;
-    eval_script(&mut loose, Dialect::Pipe, "p = box(1, 1, 1) | array(2, step=(3, 0, 0))").unwrap();
+    eval_script(
+        &mut loose,
+        Dialect::Pipe,
+        "p = box(1, 1, 1) | array(2, step=(3, 0, 0))",
+    )
+    .unwrap();
     let _ = loose.observe(0.0, None);
-    eval_script(&mut loose, Dialect::Pipe, "p = p | move(1, 0, 0) | rot(0, 0, 45) | scale(2, 2, 2)").unwrap();
+    eval_script(
+        &mut loose,
+        Dialect::Pipe,
+        "p = p | move(1, 0, 0) | rot(0, 0, 45) | scale(2, 2, 2)",
+    )
+    .unwrap();
     let arc = loose.get_part("p").unwrap();
     let checks = loose.part_checks_for_arc("p", arc).unwrap();
-    assert_eq!(checks, (Some(OverlapCheck::Clear), Some(OverlapCheck::Clear)));
+    assert_eq!(
+        checks,
+        (Some(OverlapCheck::Clear), Some(OverlapCheck::Clear))
+    );
 
     // 2. A move may close a gap by rounding alone, so a cached "no overlap" verdict cannot be kept
     //    for every distance. The two unit boxes are 3e-9 apart. Doubles near 2500 are 4.5e-13 apart
@@ -1363,14 +1411,22 @@ fn issue_830_similarity_transforms_carry_cached_checks_and_guard_huge_moves() {
     let mut s_ok = Scene::new();
     s_ok.strict_manifold = true;
     let pair = "p = box(1, 1, 1) | array(2, step=(1 + 3e-9, 0, 0))";
-    eval_script(&mut s_ok, Dialect::Pipe, &format!("{pair} | move(2500, 0, 0)"))
-        .expect("the gap survives a move by 2500");
+    eval_script(
+        &mut s_ok,
+        Dialect::Pipe,
+        &format!("{pair} | move(2500, 0, 0)"),
+    )
+    .expect("the gap survives a move by 2500");
     assert_eq!((5.0e7_f64 + 0.5) + 3e-9, 5.0e7 + 0.5);
 
     let mut s_fail = Scene::new();
     s_fail.strict_manifold = true;
-    let err = eval_script(&mut s_fail, Dialect::Pipe, &format!("{pair} | move(50000000, 0, 0)"))
-        .expect_err("a move by 5e7 closes the 3e-9 gap");
+    let err = eval_script(
+        &mut s_fail,
+        Dialect::Pipe,
+        &format!("{pair} | move(50000000, 0, 0)"),
+    )
+    .expect_err("a move by 5e7 closes the 3e-9 gap");
     assert!(err.contains("overlap"), "{err}");
 }
 
@@ -1392,13 +1448,17 @@ blob = _blob | subsurf(1)
     )
     .expect("plain subsurf is still manifold");
     assert!(
-        obs.warnings.iter().any(|w| w.contains("crease=true") && w.contains("crease=20")),
+        obs.warnings
+            .iter()
+            .any(|w| w.contains("crease=true") && w.contains("crease=20")),
         "expected subsurf seam wrinkle hint, got: {:?}",
         obs.warnings
     );
     let rep = s_plain.lint(LintOptions::default());
     assert!(
-        rep.findings.iter().any(|f| f.code == "SUBSURF_SEAM_WRINKLE"),
+        rep.findings
+            .iter()
+            .any(|f| f.code == "SUBSURF_SEAM_WRINKLE"),
         "expected SUBSURF_SEAM_WRINKLE lint finding, got: {:?}",
         rep.findings
     );
@@ -1417,7 +1477,10 @@ blob = _blob | subsurf(1, crease=true)
     .expect("creased subsurf");
     let mesh = s_creased.get_part("blob").unwrap();
     let (conv, conc) = count_sharp_dihedral_edges(mesh, 15.0);
-    assert_eq!(conv, 0, "crease=true should eliminate convex seam spikes (got {conv})");
+    assert_eq!(
+        conv, 0,
+        "crease=true should eliminate convex seam spikes (got {conv})"
+    );
     assert!(conc > 0, "seam crease loop should remain sharp");
     assert!(obs_creased.warnings.is_empty());
 }
@@ -1439,7 +1502,10 @@ both = _plate | bevel(between(top, sides), 0.02)
     .expect("eval holed plate bevels");
     let va = obs.parts["every"].volume;
     let vb = obs.parts["crisp"].volume;
-    assert!((va - vb).abs() < 1e-6, "bevel(all) vol={va} must match bevel(sharp) vol={vb}");
+    assert!(
+        (va - vb).abs() < 1e-6,
+        "bevel(all) vol={va} must match bevel(sharp) vol={vb}"
+    );
     assert!(
         obs.warnings
             .iter()
@@ -1449,7 +1515,10 @@ both = _plate | bevel(between(top, sides), 0.02)
     );
     let vc = obs.parts["rim"].volume;
     let vd = obs.parts["both"].volume;
-    assert!(vd < vc, "between(top, sides) bevels both outer and hole rims");
+    assert!(
+        vd < vc,
+        "between(top, sides) bevels both outer and hole rims"
+    );
 }
 
 #[test]
@@ -1472,7 +1541,12 @@ assert areas[1] > areas[2]
     .expect("multi-height section");
     // 3 heights from z=[1,5,9] + 3 heights from range(0,10,4) = [0,4,8]
     assert_eq!(obs.sections.len(), 6, "sections={:?}", obs.sections);
-    assert_eq!(obs.text.matches("query: section(tower,").count(), 6, "{}", obs.text);
+    assert_eq!(
+        obs.text.matches("query: section(tower,").count(),
+        6,
+        "{}",
+        obs.text
+    );
     assert!(obs.sections[0].report.area > obs.sections[1].report.area);
     let json = serde_json::to_value(&obs).expect("serialize obs");
     assert_eq!(json["sections"].as_array().unwrap().len(), 6);

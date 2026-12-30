@@ -120,7 +120,8 @@ impl CdtScratch {
     #[inline]
     pub fn constrain_segments(&mut self) -> Option<()> {
         for pair in self.seg_idx.chunks_exact(2) {
-            self.cdt.constrain_with_queue(pair[0], pair[1], &mut self.constrain_queue)?;
+            self.cdt
+                .constrain_with_queue(pair[0], pair[1], &mut self.constrain_queue)?;
         }
         Some(())
     }
@@ -177,7 +178,11 @@ impl Cdt {
         self.tol = tol;
         // A zero bound disables the squared comparison for unusual tolerances.
         let tol_sq = tol * tol;
-        self.tol_sq = if tol > 0.0 && tol_sq.is_normal() { tol_sq } else { 0.0 };
+        self.tol_sq = if tol > 0.0 && tol_sq.is_normal() {
+            tol_sq
+        } else {
+            0.0
+        };
         self.last = 0;
         true
     }
@@ -912,7 +917,10 @@ impl Cdt {
             let start = (self.p.len() - tail.len()) as u32;
             for (i, &pw) in tail.iter().enumerate() {
                 let w = start + i as u32;
-                if (w == a) | (w == b) | ((dx * (pw[1] - pa[1]) - dy * (pw[0] - pa[0])).abs() > tol_cross) {
+                if (w == a)
+                    | (w == b)
+                    | ((dx * (pw[1] - pa[1]) - dy * (pw[0] - pa[0])).abs() > tol_cross)
+                {
                     continue;
                 }
                 consider(w, pw);
@@ -1068,10 +1076,14 @@ mod tests {
                 path.insert(1, 10);
             }
             for pair in path.windows(2) {
-                assert!(cdt.find_edge(pair[0], pair[1]).is_some_and(|(t, k)| cdt.is_fixed(t, k)));
+                assert!(cdt
+                    .find_edge(pair[0], pair[1])
+                    .is_some_and(|(t, k)| cdt.is_fixed(t, k)));
             }
             if extra >= 2 {
-                assert!(cdt.find_edge(7, 9).is_some_and(|(t, k)| !cdt.is_fixed(t, k)));
+                assert!(cdt
+                    .find_edge(7, 9)
+                    .is_some_and(|(t, k)| !cdt.is_fixed(t, k)));
             }
         }
     }
@@ -1102,9 +1114,15 @@ mod tests {
             check(&cdt);
         }
         // Force a flip by constraining the missing diagonal of the square.
-        let (a, b) = if cdt.find_edge(0, 5).is_none() { (0, 5) } else { (3, 4) };
+        let (a, b) = if cdt.find_edge(0, 5).is_none() {
+            (0, 5)
+        } else {
+            (3, 4)
+        };
         assert!(cdt.find_edge(a, b).is_none());
-        assert!(cdt.constrain_with_queue(a, b, &mut VecDeque::new()).is_some());
+        assert!(cdt
+            .constrain_with_queue(a, b, &mut VecDeque::new())
+            .is_some());
         check(&cdt);
         assert_eq!(cdt.insert([1., 1.]), Some(6));
         check(&cdt);
@@ -1197,7 +1215,9 @@ mod tests {
                 expected.insert(1, 7);
             }
             for w in expected.windows(2) {
-                let (t, k) = cdt.find_edge(w[0], w[1]).expect("missing constrained sub-edge");
+                let (t, k) = cdt
+                    .find_edge(w[0], w[1])
+                    .expect("missing constrained sub-edge");
                 assert!(cdt.is_fixed(t, k));
                 let u = cdt.nb[t][k];
                 assert_ne!(u, NONE);

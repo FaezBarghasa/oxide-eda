@@ -79,7 +79,10 @@ impl AnalyticSolid {
         for (fi, f) in mesh.faces.iter().enumerate() {
             if let Some(sref) = f.surface {
                 if (sref.id as usize) < mesh.surfaces.len() {
-                    groups.entry((sref.id, sref.same_sense)).or_default().push(fi);
+                    groups
+                        .entry((sref.id, sref.same_sense))
+                        .or_default()
+                        .push(fi);
                     continue;
                 }
             }
@@ -290,9 +293,7 @@ impl AnalyticSolid {
     /// Create an exact analytic axis-aligned box centered at the origin.
     pub fn box_solid(sx: f64, sy: f64, sz: f64) -> Result<Self> {
         if sx <= 1e-9 || sy <= 1e-9 || sz <= 1e-9 {
-            return Err(CadError::InvalidOption(
-                "box dimensions must be > 0".into(),
-            ));
+            return Err(CadError::InvalidOption("box dimensions must be > 0".into()));
         }
         let mesh = sculta_core::primitives::make_box(sx, sy, sz, 1);
         Self::from_mesh(mesh)

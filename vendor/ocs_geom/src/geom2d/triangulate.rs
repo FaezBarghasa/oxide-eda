@@ -554,8 +554,11 @@ fn even_odd_slabs(rings: &[&[[f64; 2]]]) -> (Vec<[f64; 2]>, Vec<[usize; 3]>) {
             (0..n).filter_map(move |i| {
                 let a = ring[i];
                 let b = ring[(i + 1) % n];
-                ((b[0] - a[0]).abs() > tolerance)
-                    .then_some(if a[0] < b[0] { (a, b) } else { (b, a) })
+                ((b[0] - a[0]).abs() > tolerance).then_some(if a[0] < b[0] {
+                    (a, b)
+                } else {
+                    (b, a)
+                })
             })
         })
         .collect();
@@ -1010,10 +1013,8 @@ fn uncross(input: &[Vec<[f64; 2]>]) -> Vec<Vec<[f64; 2]>> {
         if !(extent > 0.0) {
             continue;
         }
-        let group_rings: Vec<Vec<[f64; 2]>> = group
-            .iter()
-            .map(|&index| rings[index].clone())
-            .collect();
+        let group_rings: Vec<Vec<[f64; 2]>> =
+            group.iter().map(|&index| rings[index].clone()).collect();
         out.extend(
             group_rings
                 .simplify_shape_custom(FillRule::EvenOdd, options, Default::default())
@@ -1064,7 +1065,11 @@ fn ring_edges_meet(
             #[cfg(test)]
             count_edge_pairs(1);
             let (mine, theirs) = (edge(of_second, index), edge(other_of_second, other));
-            let ((a, b), (c, d)) = if of_second { (theirs, mine) } else { (mine, theirs) };
+            let ((a, b), (c, d)) = if of_second {
+                (theirs, mine)
+            } else {
+                (mine, theirs)
+            };
             if meet(a, b, c, d) {
                 return true;
             }
@@ -2579,7 +2584,11 @@ mod tests {
         let inside_hole: Vec<[f32; 2]> = vec![[1.0, 1.0], [3.0, 1.0], [3.0, 3.0], [1.0, 3.0]];
         let outside_hole: Vec<[f32; 2]> = vec![[6.0, 6.0], [9.0, 6.0], [9.0, 9.0], [6.0, 9.0]];
         let result = intersect_rings_even_odd_f32(
-            &[outer.as_slice(), inside_hole.as_slice(), outside_hole.as_slice()],
+            &[
+                outer.as_slice(),
+                inside_hole.as_slice(),
+                outside_hole.as_slice(),
+            ],
             &clip,
         );
         // Should emit 1 clipped outer L-contour + 1 preserved inside hole (outside hole dropped).
@@ -2629,9 +2638,9 @@ mod simple_ring_tests {
             return false;
         }
         for first in 0..ring.len() {
-            if (first + 1..ring.len())
-                .any(|second| Vec2::from(ring[first]).distance(Vec2::from(ring[second])) <= tolerance)
-            {
+            if (first + 1..ring.len()).any(|second| {
+                Vec2::from(ring[first]).distance(Vec2::from(ring[second])) <= tolerance
+            }) {
                 return false;
             }
         }
@@ -2721,13 +2730,20 @@ mod simple_ring_tests {
                     .map(|index| {
                         let angle = index as f64 / points as f64 * std::f64::consts::TAU;
                         let radius = 1.0 + next(5) as f64;
-                        [(radius * angle.cos() * 4.0).round() / 4.0, (radius * angle.sin() * 4.0).round() / 4.0]
+                        [
+                            (radius * angle.cos() * 4.0).round() / 4.0,
+                            (radius * angle.sin() * 4.0).round() / 4.0,
+                        ]
                     })
                     .collect();
             }
             for tolerance in [0.0, 0.1, 0.5] {
                 let expected = simple_reference(&ring, tolerance);
-                assert_eq!(simple(&ring, tolerance), expected, "{ring:?} at {tolerance}");
+                assert_eq!(
+                    simple(&ring, tolerance),
+                    expected,
+                    "{ring:?} at {tolerance}"
+                );
                 if expected {
                     simple_rings += 1;
                 } else {
@@ -2740,7 +2756,10 @@ mod simple_ring_tests {
                 assert_eq!(simple(&ring, tolerance), simple_reference(&ring, tolerance));
             }
         }
-        assert!(simple_rings > 1000 && other_rings > 1000, "{simple_rings} simple, {other_rings} not");
+        assert!(
+            simple_rings > 1000 && other_rings > 1000,
+            "{simple_rings} simple, {other_rings} not"
+        );
     }
 
     /// The ring-against-ring checks as they set every edge of one ring against
@@ -2797,7 +2816,9 @@ mod simple_ring_tests {
 
     /// `ring` scaled about the origin and moved.
     fn placed(ring: &[[f64; 2]], scale: f64, offset: [f64; 2]) -> Vec<[f64; 2]> {
-        ring.iter().map(|&[x, y]| [x * scale + offset[0], y * scale + offset[1]]).collect()
+        ring.iter()
+            .map(|&[x, y]| [x * scale + offset[0], y * scale + offset[1]])
+            .collect()
     }
 
     #[test]
@@ -2821,7 +2842,10 @@ mod simple_ring_tests {
                 (b - a).cross(c - a).abs() * 0.5
             })
             .sum();
-        assert!((filled - expected).abs() < 1.0e-6 * expected, "{filled} of {expected}");
+        assert!(
+            (filled - expected).abs() < 1.0e-6 * expected,
+            "{filled} of {expected}"
+        );
         assert!(
             compared <= 256 * POINTS,
             "{compared} pairs of edges and points were compared to fill a ring of {POINTS} with a hole"
@@ -2849,7 +2873,11 @@ mod simple_ring_tests {
             let first = ring(&mut next);
             let second = ring(&mut next);
             let intersect = ring_boundaries_intersect_reference(&first, &second);
-            assert_eq!(ring_boundaries_intersect(&first, &second), intersect, "{first:?} {second:?}");
+            assert_eq!(
+                ring_boundaries_intersect(&first, &second),
+                intersect,
+                "{first:?} {second:?}"
+            );
             assert_eq!(
                 ring_boundaries_properly_cross(&first, &second),
                 ring_boundaries_properly_cross_reference(&first, &second),
@@ -2863,7 +2891,10 @@ mod simple_ring_tests {
         }
         let (outer, inner) = (flower(700), placed(&flower(650), 0.9, [0.4, -0.3]));
         for (first, second) in [(&outer, &inner), (&inner, &outer)] {
-            assert_eq!(ring_boundaries_intersect(first, second), ring_boundaries_intersect_reference(first, second));
+            assert_eq!(
+                ring_boundaries_intersect(first, second),
+                ring_boundaries_intersect_reference(first, second)
+            );
             assert_eq!(
                 ring_boundaries_properly_cross(first, second),
                 ring_boundaries_properly_cross_reference(first, second)

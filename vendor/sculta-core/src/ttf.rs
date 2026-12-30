@@ -69,7 +69,9 @@ impl<'a> FontTables<'a> {
         let hhea = *dir.get(b"hhea").ok_or("font: missing 'hhea' table")?;
         let cmap = *dir.get(b"cmap").ok_or("font: missing 'cmap' table")?;
         let loca = *dir.get(b"loca").ok_or("font: missing 'loca' table")?;
-        let glyf = *dir.get(b"glyf").ok_or("font: missing 'glyf' table (not TrueType outlines)")?;
+        let glyf = *dir
+            .get(b"glyf")
+            .ok_or("font: missing 'glyf' table (not TrueType outlines)")?;
         let hmtx = *dir.get(b"hmtx").ok_or("font: missing 'hmtx' table")?;
 
         let units_per_em = u16_be(head, 18).ok_or("font: truncated head")? as f64;
@@ -102,9 +104,15 @@ impl<'a> FontTables<'a> {
         let mut best_f12: Option<usize> = None;
         for i in 0..(num_sub as usize) {
             let rec = 4 + i * 8;
-            let Some(pid) = u16_be(self.cmap, rec) else { break };
-            let Some(sub_off) = u32_be(self.cmap, rec + 4).map(|v| v as usize) else { break };
-            let Some(fmt) = u16_be(self.cmap, sub_off) else { continue };
+            let Some(pid) = u16_be(self.cmap, rec) else {
+                break;
+            };
+            let Some(sub_off) = u32_be(self.cmap, rec + 4).map(|v| v as usize) else {
+                break;
+            };
+            let Some(fmt) = u16_be(self.cmap, sub_off) else {
+                continue;
+            };
             if pid == 0 || pid == 3 {
                 if fmt == 12 {
                     best_f12 = Some(sub_off);
@@ -209,21 +217,29 @@ impl<'a> FontTables<'a> {
         }
         let mut ends = Vec::with_capacity(n_contours);
         for c in 0..n_contours {
-            let Some(e) = u16_be(g, 10 + c * 2) else { return Vec::new() };
+            let Some(e) = u16_be(g, 10 + c * 2) else {
+                return Vec::new();
+            };
             ends.push(e as usize);
         }
         let n_pts = ends.last().copied().unwrap_or(0) + 1;
         let instr_off = 10 + n_contours * 2;
-        let Some(instr_len) = u16_be(g, instr_off) else { return Vec::new() };
+        let Some(instr_len) = u16_be(g, instr_off) else {
+            return Vec::new();
+        };
         let mut p = instr_off + 2 + instr_len as usize;
 
         let mut flags = Vec::with_capacity(n_pts);
         while flags.len() < n_pts {
-            let Some(&fl) = g.get(p) else { return Vec::new() };
+            let Some(&fl) = g.get(p) else {
+                return Vec::new();
+            };
             p += 1;
             flags.push(fl);
             if fl & 0x08 != 0 {
-                let Some(&rep) = g.get(p) else { return Vec::new() };
+                let Some(&rep) = g.get(p) else {
+                    return Vec::new();
+                };
                 p += 1;
                 for _ in 0..rep {
                     if flags.len() < n_pts {
@@ -237,13 +253,21 @@ impl<'a> FontTables<'a> {
         let mut cur_x = 0i32;
         for (i, &fl) in flags.iter().enumerate() {
             let dx = if fl & 0x02 != 0 {
-                let Some(&v) = g.get(p) else { return Vec::new() };
+                let Some(&v) = g.get(p) else {
+                    return Vec::new();
+                };
                 p += 1;
-                if fl & 0x10 != 0 { v as i32 } else { -(v as i32) }
+                if fl & 0x10 != 0 {
+                    v as i32
+                } else {
+                    -(v as i32)
+                }
             } else if fl & 0x10 != 0 {
                 0
             } else {
-                let Some(v) = i16_be(g, p) else { return Vec::new() };
+                let Some(v) = i16_be(g, p) else {
+                    return Vec::new();
+                };
                 p += 2;
                 v as i32
             };
@@ -255,13 +279,21 @@ impl<'a> FontTables<'a> {
         let mut cur_y = 0i32;
         for (i, &fl) in flags.iter().enumerate() {
             let dy = if fl & 0x04 != 0 {
-                let Some(&v) = g.get(p) else { return Vec::new() };
+                let Some(&v) = g.get(p) else {
+                    return Vec::new();
+                };
                 p += 1;
-                if fl & 0x20 != 0 { v as i32 } else { -(v as i32) }
+                if fl & 0x20 != 0 {
+                    v as i32
+                } else {
+                    -(v as i32)
+                }
             } else if fl & 0x20 != 0 {
                 0
             } else {
-                let Some(v) = i16_be(g, p) else { return Vec::new() };
+                let Some(v) = i16_be(g, p) else {
+                    return Vec::new();
+                };
                 p += 2;
                 v as i32
             };
@@ -291,16 +323,30 @@ impl<'a> FontTables<'a> {
         let mut p = 10usize;
         let mut out = Vec::new();
         while let Some(fl) = u16_be(g, p) {
-            let Some(sub_gid) = u16_be(g, p + 2) else { break };
+            let Some(sub_gid) = u16_be(g, p + 2) else {
+                break;
+            };
             p += 4;
             let (dx, dy) = if fl & 0x0001 != 0 {
-                let (Some(a), Some(b)) = (i16_be(g, p), i16_be(g, p + 2)) else { break };
+                let (Some(a), Some(b)) = (i16_be(g, p), i16_be(g, p + 2)) else {
+                    break;
+                };
                 p += 4;
-                if fl & 0x0002 != 0 { (a as f64, b as f64) } else { (0.0, 0.0) }
+                if fl & 0x0002 != 0 {
+                    (a as f64, b as f64)
+                } else {
+                    (0.0, 0.0)
+                }
             } else {
-                let (Some(&a), Some(&b)) = (g.get(p), g.get(p + 1)) else { break };
+                let (Some(&a), Some(&b)) = (g.get(p), g.get(p + 1)) else {
+                    break;
+                };
                 p += 2;
-                if fl & 0x0002 != 0 { ((a as i8) as f64, (b as i8) as f64) } else { (0.0, 0.0) }
+                if fl & 0x0002 != 0 {
+                    ((a as i8) as f64, (b as i8) as f64)
+                } else {
+                    (0.0, 0.0)
+                }
             };
             let (mut m00, mut m01, mut m10, mut m11) = (1.0, 0.0, 0.0, 1.0);
             if fl & 0x0008 != 0 {
@@ -310,14 +356,19 @@ impl<'a> FontTables<'a> {
                 m00 = sv;
                 m11 = sv;
             } else if fl & 0x0040 != 0 {
-                let (Some(sx), Some(sy)) = (i16_be(g, p), i16_be(g, p + 2)) else { break };
+                let (Some(sx), Some(sy)) = (i16_be(g, p), i16_be(g, p + 2)) else {
+                    break;
+                };
                 p += 4;
                 m00 = (sx as f64) / 16384.0;
                 m11 = (sy as f64) / 16384.0;
             } else if fl & 0x0080 != 0 {
-                let (Some(a), Some(b), Some(c), Some(d)) =
-                    (i16_be(g, p), i16_be(g, p + 2), i16_be(g, p + 4), i16_be(g, p + 6))
-                else {
+                let (Some(a), Some(b), Some(c), Some(d)) = (
+                    i16_be(g, p),
+                    i16_be(g, p + 2),
+                    i16_be(g, p + 4),
+                    i16_be(g, p + 6),
+                ) else {
                     break;
                 };
                 p += 8;
@@ -347,7 +398,8 @@ fn flatten_ttf_contour(pts: &[((f64, f64), bool)], steps: usize) -> Vec<(f64, f6
     if n < 2 {
         return Vec::new();
     }
-    let mid = |a: (f64, f64), b: (f64, f64)| -> (f64, f64) { (0.5 * (a.0 + b.0), 0.5 * (a.1 + b.1)) };
+    let mid =
+        |a: (f64, f64), b: (f64, f64)| -> (f64, f64) { (0.5 * (a.0 + b.0), 0.5 * (a.1 + b.1)) };
     // Build expanded quadratic segments starting from an on-curve point.
     let first_on = pts.iter().position(|p| p.1);
     let mut seq: Vec<((f64, f64), bool)> = Vec::with_capacity(n + 2);
@@ -367,7 +419,10 @@ fn flatten_ttf_contour(pts: &[((f64, f64), bool)], steps: usize) -> Vec<(f64, f6
 
     let mut out: Vec<(f64, f64)> = Vec::new();
     let mut push_unique = |pt: (f64, f64)| {
-        if out.last().is_none_or(|q| (q.0 - pt.0).hypot(q.1 - pt.1) > 1e-4) {
+        if out
+            .last()
+            .is_none_or(|q| (q.0 - pt.0).hypot(q.1 - pt.1) > 1e-4)
+        {
             out.push(pt);
         }
     };
@@ -401,7 +456,9 @@ fn flatten_ttf_contour(pts: &[((f64, f64), bool)], steps: usize) -> Vec<(f64, f6
             i = next_i;
         }
     }
-    if out.len() >= 2 && (out[0].0 - out[out.len() - 1].0).hypot(out[0].1 - out[out.len() - 1].1) < 1e-4 {
+    if out.len() >= 2
+        && (out[0].0 - out[out.len() - 1].0).hypot(out[0].1 - out[out.len() - 1].1) < 1e-4
+    {
         out.pop();
     }
     out
@@ -416,10 +473,14 @@ pub fn make_text_3d_ttf(
     op_id: u32,
 ) -> Result<PolyMesh, String> {
     if !height.is_finite() || height <= 1e-6 {
-        return Err(format!("text3d: height must be finite and > 0 (got {height})"));
+        return Err(format!(
+            "text3d: height must be finite and > 0 (got {height})"
+        ));
     }
     if !depth.is_finite() || depth <= 1e-6 {
-        return Err(format!("text3d: depth must be finite and > 0 (got {depth})"));
+        return Err(format!(
+            "text3d: depth must be finite and > 0 (got {depth})"
+        ));
     }
     let font = FontTables::parse(font_bytes)?;
     let scale = height / font.units_per_em;
@@ -484,7 +545,9 @@ pub fn make_text_3d_ttf(
     }
 
     if !rendered_any {
-        return Err(format!("text3d: font produced no outline geometry for '{text}'"));
+        return Err(format!(
+            "text3d: font produced no outline geometry for '{text}'"
+        ));
     }
     // Center horizontally in X around origin (matching built-in make_text_3d convention).
     let bb = combined.aabb();

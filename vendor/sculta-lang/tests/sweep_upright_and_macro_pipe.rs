@@ -39,7 +39,10 @@ plank = sweep([(-0.45, -0.06), (0.45, -0.06), (0.45, 0.06), (-0.45, 0.06)], step
     assert!(MeshInvariants::compute(default_mesh).is_valid_solid());
     let default_start = cap_wide_edge_tilt_deg(default_mesh, "cap_start");
     let default_end = cap_wide_edge_tilt_deg(default_mesh, "cap_end");
-    assert!(default_start < 1e-6, "start should be level, got {default_start}");
+    assert!(
+        default_start < 1e-6,
+        "start should be level, got {default_start}"
+    );
     assert!(
         default_end > 30.0,
         "default parallel transport should still roll on turning+climbing stair, got {default_end} deg"
@@ -53,7 +56,10 @@ plank = sweep([(-0.45, -0.06), (0.45, -0.06), (0.45, 0.06), (-0.45, 0.06)], step
     eval_script(&mut scene_up, Dialect::Pipe, upright_src).expect("upright sweep");
     let up_mesh = scene_up.get_part("plank").unwrap();
     let inv = MeshInvariants::compute(up_mesh);
-    assert!(inv.is_valid_solid(), "upright sweep not watertight: {inv:?}");
+    assert!(
+        inv.is_valid_solid(),
+        "upright sweep not watertight: {inv:?}"
+    );
     assert!(up_mesh.signed_volume() > 0.0);
 
     let up_start = cap_wide_edge_tilt_deg(up_mesh, "cap_start");

@@ -336,7 +336,10 @@ pub(crate) struct BoundedMap<K, V> {
 
 impl<K: Eq + Hash, V: Clone> BoundedMap<K, V> {
     fn new(limit: usize) -> Self {
-        Self { entries: FastMap::default(), limit }
+        Self {
+            entries: FastMap::default(),
+            limit,
+        }
     }
 
     pub(crate) fn get(&self, key: &K) -> Option<V> {
@@ -415,8 +418,11 @@ impl OpCache {
 
     /// Drop the operations unused for longest until the rest fit the budget.
     fn evict_oldest(&mut self) {
-        let mut by_age: Vec<(u64, u128)> =
-            self.ops.iter().map(|(&hash, slot)| (slot.used_at, hash)).collect();
+        let mut by_age: Vec<(u64, u128)> = self
+            .ops
+            .iter()
+            .map(|(&hash, slot)| (slot.used_at, hash))
+            .collect();
         by_age.sort_unstable();
         for (_, hash) in by_age {
             self.size -= self.ops.remove(&hash).map_or(0, |gone| gone.size);

@@ -18,9 +18,15 @@ pub enum FaceSelector {
     Left,
     Right,
     Sides,
-    Normal { dir: Vec3, tol_deg: f64 },
+    Normal {
+        dir: Vec3,
+        tol_deg: f64,
+    },
     /// Select faces whose angle from `+Z` (`acos(n.z)`) lies in `[min_deg, max_deg]`.
-    Slope { min_deg: f64, max_deg: f64 },
+    Slope {
+        min_deg: f64,
+        max_deg: f64,
+    },
     Tag(String),
     Op(u32),
     MaxZ,
@@ -29,8 +35,14 @@ pub enum FaceSelector {
     MinX,
     MaxY,
     MinY,
-    CoordGt { axis: char, val: f64 },
-    CoordLt { axis: char, val: f64 },
+    CoordGt {
+        axis: char,
+        val: f64,
+    },
+    CoordLt {
+        axis: char,
+        val: f64,
+    },
     And(Box<FaceSelector>, Box<FaceSelector>),
     Or(Box<FaceSelector>, Box<FaceSelector>),
     Not(Box<FaceSelector>),
@@ -110,7 +122,10 @@ impl FaceSelector {
                             .parse::<f64>()
                             .map(|val| Self::CoordLt { axis: 'y', val })
                             .map_err(|e| e.to_string())
-                    } else if let Some(rest) = lower.strip_prefix("slope(").and_then(|r| r.strip_suffix(')')) {
+                    } else if let Some(rest) = lower
+                        .strip_prefix("slope(")
+                        .and_then(|r| r.strip_suffix(')'))
+                    {
                         let parts: Vec<&str> = rest.split(',').collect();
                         if parts.len() != 2 {
                             return Err(format!(
@@ -324,7 +339,9 @@ impl EdgeSelector {
             None
         };
         let face_normals: Vec<Vec3> = if self.needs_normals() {
-            (0..mesh.faces.len()).map(|fi| mesh.face_normal(fi)).collect()
+            (0..mesh.faces.len())
+                .map(|fi| mesh.face_normal(fi))
+                .collect()
         } else {
             Vec::new()
         };
@@ -403,7 +420,17 @@ impl EdgeSelector {
                     faces_buf.push(bucket[j].1 as usize);
                     j += 1;
                 }
-                if self.matches(mesh, &face_normals, u, v, &faces_buf, bb.min, bb.max, eps, seam_op) {
+                if self.matches(
+                    mesh,
+                    &face_normals,
+                    u,
+                    v,
+                    &faces_buf,
+                    bb.min,
+                    bb.max,
+                    eps,
+                    seam_op,
+                ) {
                     out.push((u, v));
                 }
                 i = j;

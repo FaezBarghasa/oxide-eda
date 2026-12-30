@@ -20,7 +20,10 @@ use crate::util::{ParamId, ParamStore};
 
 /// The coordinates of the lines' ends, in order.
 fn line_params(lines: &[&Line]) -> Vec<ParamId> {
-    lines.iter().flat_map(|l| [l.p1.x, l.p1.y, l.p2.x, l.p2.y]).collect()
+    lines
+        .iter()
+        .flat_map(|l| [l.p1.x, l.p1.y, l.p2.x, l.p2.y])
+        .collect()
 }
 
 /// The distance of `p` from `l`, positive on its left; 0 for a line without
@@ -876,8 +879,7 @@ impl Constraint for Perpendicular {
         let cross = dx1 * dy2 - dy1 * dx2;
         let dot = dx1 * dx2 + dy1 * dy2;
         let target = self.orientation * std::f64::consts::FRAC_PI_2;
-        (cross.atan2(dot) - target + std::f64::consts::PI)
-            .rem_euclid(std::f64::consts::TAU)
+        (cross.atan2(dot) - target + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
             - std::f64::consts::PI
     }
 

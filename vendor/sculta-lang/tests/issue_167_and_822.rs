@@ -26,7 +26,10 @@ fn issue_167_uv_and_vcolor_inline_lambdas_and_def_refs() {
         assert_eq!(f.uvs.len(), f.verts.len());
         assert_eq!(f.colors.len(), f.verts.len());
         for &[u, _v] in &f.uvs {
-            assert!((0.25 - 1e-5..=0.75 + 1e-5).contains(&u), "unexpected lambda U {u}");
+            assert!(
+                (0.25 - 1e-5..=0.75 + 1e-5).contains(&u),
+                "unexpected lambda U {u}"
+            );
         }
         for &[r, g, b, a] in &f.colors {
             assert!((0.2 - 1e-5..=0.8 + 1e-5).contains(&r), "unexpected R {r}");
@@ -40,7 +43,10 @@ fn issue_167_uv_and_vcolor_inline_lambdas_and_def_refs() {
         assert_eq!(f.uvs.len(), f.verts.len());
         assert_eq!(f.colors.len(), f.verts.len());
         for &[u, _v] in &f.uvs {
-            assert!((0.55 - 1e-5..=0.95 + 1e-5).contains(&u), "unexpected def U {u}");
+            assert!(
+                (0.55 - 1e-5..=0.95 + 1e-5).contains(&u),
+                "unexpected def U {u}"
+            );
         }
         for &[_r, g, b, a] in &f.colors {
             assert!((g - 0.5).abs() < 1e-5 && (b - 0.25).abs() < 1e-5 && (a - 0.8).abs() < 1e-5);
@@ -79,7 +85,10 @@ fn issue_167_box_uv_atlas_strip_along_grain_axis() {
             saw_world_length_v = true;
         }
     }
-    assert!(saw_world_length_v, "expected V to tile in world metres along grain axis X");
+    assert!(
+        saw_world_length_v,
+        "expected V to tile in world metres along grain axis X"
+    );
 }
 
 #[test]
@@ -99,7 +108,11 @@ fn issue_167_single_sided_open_sheet_non_strict_and_rejected_in_strict() {
 
     let open = scene.get_part("leaf_open").unwrap();
     let solid = scene.get_part("leaf_solid").unwrap();
-    assert_eq!(open.faces.len(), 1, "single-sided 2x2 sheet must have 1 quad");
+    assert_eq!(
+        open.faces.len(),
+        1,
+        "single-sided 2x2 sheet must have 1 quad"
+    );
     assert_eq!(solid.faces.len(), 6, "solid 2x2 sheet has 6 quads");
     assert!(!scene.get_invariants("leaf_open").unwrap().watertight);
     assert!(scene.get_invariants("leaf_solid").unwrap().watertight);
@@ -116,7 +129,9 @@ fn issue_167_single_sided_open_sheet_non_strict_and_rejected_in_strict() {
     )
     .unwrap_err();
     assert!(
-        err.contains("WT=false") || err.contains("B=4") || err.to_lowercase().contains("non-manifold"),
+        err.contains("WT=false")
+            || err.contains("B=4")
+            || err.to_lowercase().contains("non-manifold"),
         "expected strict watertight error, got: {err}"
     );
 }
@@ -155,7 +170,10 @@ fn issue_822_per_part_smooth_and_flat_shading_gaps_closed() {
     // 1. `both` preserves heterogeneous smooth_spans (step flat, pear smooth).
     let both = scene.get_part("both").unwrap();
     assert_eq!(both.smooth_spans().len(), 2);
-    assert!(both.face_smooth_policy(0).0.is_none(), "step faces must stay flat");
+    assert!(
+        both.face_smooth_policy(0).0.is_none(),
+        "step faces must stay flat"
+    );
     assert!(
         both.face_smooth_policy(both.faces.len() - 1).0.is_some(),
         "pear faces must stay smooth"
@@ -167,7 +185,10 @@ fn issue_822_per_part_smooth_and_flat_shading_gaps_closed() {
         ..ExportSettings::default()
     };
     let (eff_ang, _) = sculta_core::export_opts::effective_smoothing(both, &settings);
-    assert_eq!(eff_ang, None, "scene default must not overwrite merged smooth_spans");
+    assert_eq!(
+        eff_ang, None,
+        "scene default must not overwrite merged smooth_spans"
+    );
 
     // 3. Piping merged mesh into `| flat()` or `| smooth(80)` clears stale spans and overrides cleanly.
     let bf = scene.get_part("both_flat").unwrap();

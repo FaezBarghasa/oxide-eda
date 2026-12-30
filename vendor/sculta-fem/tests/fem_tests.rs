@@ -1,6 +1,9 @@
 use sculta_core::math::Vec3;
 use sculta_core::primitives::make_box;
-use sculta_fem::{list_materials, lookup_material, solve_static_fem, BoundaryPlane, FemError, FemOptions, DEFAULT_GRID_CELLS, DEFAULT_MIN_GRID_CELLS};
+use sculta_fem::{
+    list_materials, lookup_material, solve_static_fem, BoundaryPlane, FemError, FemOptions,
+    DEFAULT_GRID_CELLS, DEFAULT_MIN_GRID_CELLS,
+};
 
 #[test]
 fn cantilever_beam_matches_euler_bernoulli_and_safety_factor() {
@@ -39,9 +42,7 @@ fn cantilever_beam_matches_euler_bernoulli_and_safety_factor() {
         "unexpected max von Mises {} MPa (analytical 60 MPa)",
         rep.max_von_mises_mpa
     );
-    assert!(
-        (rep.safety_factor - (alu.yield_strength_mpa / rep.max_von_mises_mpa)).abs() < 1e-6
-    );
+    assert!((rep.safety_factor - (alu.yield_strength_mpa / rep.max_von_mises_mpa)).abs() < 1e-6);
 
     // Same beam in PLA under 100 N should FAIL safety factor >= 2.0 (yield 50 MPa < ~60 MPa stress).
     let pla_opts = FemOptions {
@@ -49,7 +50,11 @@ fn cantilever_beam_matches_euler_bernoulli_and_safety_factor() {
         ..opts
     };
     let rep_pla = solve_static_fem(&beam, &pla_opts).expect("PLA FEM solve failed");
-    assert!(!rep_pla.pass, "expected PLA beam under 100 N to fail SF>=2: {}", rep_pla.summary);
+    assert!(
+        !rep_pla.pass,
+        "expected PLA beam under 100 N to fail SF>=2: {}",
+        rep_pla.summary
+    );
     assert!(rep_pla.max_displacement_mm > rep.max_displacement_mm * 15.0);
 }
 
@@ -137,9 +142,16 @@ fn a_strong_but_flexible_beam_fails_on_displacement() {
     assert!((rep.displacement_limit_mm - 1.0).abs() < 1e-9);
     assert!(rep.max_displacement_mm > 1.0);
     assert!(!rep.pass, "{}", rep.summary);
-    assert!(rep.summary.ends_with("FAIL (displacement)"), "{}", rep.summary);
+    assert!(
+        rep.summary.ends_with("FAIL (displacement)"),
+        "{}",
+        rep.summary
+    );
 
-    let relaxed = FemOptions { displacement_limit_mm: Some(5.0), ..opts };
+    let relaxed = FemOptions {
+        displacement_limit_mm: Some(5.0),
+        ..opts
+    };
     let rep = solve_static_fem(&beam, &relaxed).expect("solve");
     assert!(rep.pass, "{}", rep.summary);
 }
@@ -148,7 +160,10 @@ fn a_strong_but_flexible_beam_fails_on_displacement() {
 fn default_displacement_limit_follows_the_mm_scale() {
     // The same beam modelled in metres.
     let beam = make_box(0.1, 0.01, 0.01, 1);
-    let opts = FemOptions { scale_to_mm: 1000.0, ..x_cantilever("alu6061", [0.0, 0.0, -100.0]) };
+    let opts = FemOptions {
+        scale_to_mm: 1000.0,
+        ..x_cantilever("alu6061", [0.0, 0.0, -100.0])
+    };
     let rep = solve_static_fem(&beam, &opts).expect("solve");
     assert!((rep.displacement_limit_mm - 1.0).abs() < 1e-9);
     assert!(rep.pass, "{}", rep.summary);
@@ -157,12 +172,17 @@ fn default_displacement_limit_follows_the_mm_scale() {
 #[test]
 fn light_loads_converge_and_scale_linearly() {
     let beam = make_box(100.0, 10.0, 10.0, 1);
-    let full = solve_static_fem(&beam, &x_cantilever("steel1018", [0.0, 0.0, -1.0])).expect("solve");
+    let full =
+        solve_static_fem(&beam, &x_cantilever("steel1018", [0.0, 0.0, -1.0])).expect("solve");
     for force in [1e-2, 1e-5, 1e-8] {
-        let rep = solve_static_fem(&beam, &x_cantilever("steel1018", [0.0, 0.0, -force])).expect("solve");
+        let rep =
+            solve_static_fem(&beam, &x_cantilever("steel1018", [0.0, 0.0, -force])).expect("solve");
         assert!(rep.converged && rep.pass, "{force} N: {}", rep.summary);
         let expected = full.max_displacement_mm * force;
-        assert!((rep.max_displacement_mm / expected - 1.0).abs() < 1e-4, "{force} N: {rep:?}");
+        assert!(
+            (rep.max_displacement_mm / expected - 1.0).abs() < 1e-4,
+            "{force} N: {rep:?}"
+        );
     }
 }
 
@@ -174,7 +194,13 @@ fn invalid_displacement_limits_are_rejected() {
             displacement_limit_mm: Some(limit),
             ..x_cantilever("steel1018", [0.0, 0.0, -1.0])
         };
-        assert!(matches!(solve_static_fem(&beam, &opts), Err(FemError::InvalidParam(_))), "{limit}");
+        assert!(
+            matches!(
+                solve_static_fem(&beam, &opts),
+                Err(FemError::InvalidParam(_))
+            ),
+            "{limit}"
+        );
     }
 }
 
@@ -196,8 +222,14 @@ fn thin_beams_match_bending_theory_on_default_and_coarse_grids() {
             assert!(rep.converged, "{}", rep.summary);
             let stress_ratio = rep.max_von_mises_mpa / stress;
             let sag_ratio = rep.max_displacement_mm / sag;
-            assert!((stress_ratio - 1.0).abs() < 0.06, "h={height} grid={grid}: stress x{stress_ratio}");
-            assert!((sag_ratio - 1.0).abs() < 0.06, "h={height} grid={grid}: sag x{sag_ratio}");
+            assert!(
+                (stress_ratio - 1.0).abs() < 0.06,
+                "h={height} grid={grid}: stress x{stress_ratio}"
+            );
+            assert!(
+                (sag_ratio - 1.0).abs() < 0.06,
+                "h={height} grid={grid}: sag x{sag_ratio}"
+            );
         }
     }
 }
@@ -215,5 +247,9 @@ fn a_part_too_weak_in_bending_fails_on_safety_factor() {
     };
     let rep = solve_static_fem(&beam, &opts).expect("solve");
     assert!((1.3..=1.5).contains(&rep.safety_factor), "{}", rep.summary);
-    assert!(rep.summary.ends_with("FAIL (safety factor)"), "{}", rep.summary);
+    assert!(
+        rep.summary.ends_with("FAIL (safety factor)"),
+        "{}",
+        rep.summary
+    );
 }

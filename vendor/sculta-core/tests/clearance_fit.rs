@@ -34,7 +34,10 @@ fn contact_coplanar_and_positive_gap() {
     for (z, gap) in [(0.08, 0.0), (0.081, 0.001), (0.09, 0.01)] {
         let b = bar(0.08, 1.0, 0.06, Vec3::new(0.08, 0.10, z));
         let hit = clearance(&a, &b);
-        assert!(!hit.intersecting, "coplanar touch or positive gap must not report intersecting");
+        assert!(
+            !hit.intersecting,
+            "coplanar touch or positive gap must not report intersecting"
+        );
         assert_eq!(hit.flush_contact, gap == 0.0);
         assert!((hit.min_distance - gap).abs() < 1e-10);
     }
@@ -48,27 +51,48 @@ fn issue_142_flush_stacked_parts_report_contact_not_intersecting() {
     b.translate(Vec3::new(0.0, 0.0, 3.0)); // z in [2, 4]
 
     let rep = clearance(&a, &b);
-    assert!(!rep.intersecting, "flush stacked boxes must not report intersecting");
-    assert!(rep.flush_contact, "flush stacked boxes must report flush_contact");
+    assert!(
+        !rep.intersecting,
+        "flush stacked boxes must not report intersecting"
+    );
+    assert!(
+        rep.flush_contact,
+        "flush stacked boxes must report flush_contact"
+    );
     assert_eq!(rep.min_distance, 0.0);
     let s = rep.summary("a", "b");
-    assert!(s.contains("CONTACT") && !s.contains("INTERSECTING"), "summary={s}");
+    assert!(
+        s.contains("CONTACT") && !s.contains("INTERSECTING"),
+        "summary={s}"
+    );
 
     // Cylinder placed flush on top via place_on_mesh (same as `cyl(2, 5) | on(a)`).
     let mut cyl = sculta_core::primitives::make_cylinder(2.0, 5.0, 32, 3);
     sculta_core::spatial::place_on_mesh(&mut cyl, &a, 0.0);
     let crep = clearance(&a, &cyl);
-    assert!(!crep.intersecting, "on(a) cylinder must not report intersecting");
-    assert!(crep.flush_contact, "on(a) cylinder must report flush_contact");
+    assert!(
+        !crep.intersecting,
+        "on(a) cylinder must not report intersecting"
+    );
+    assert!(
+        crep.flush_contact,
+        "on(a) cylinder must report flush_contact"
+    );
     assert_eq!(crep.min_distance, 0.0);
     let cs = crep.summary("a", "b");
-    assert!(cs.contains("CONTACT") && !cs.contains("INTERSECTING"), "summary={cs}");
+    assert!(
+        cs.contains("CONTACT") && !cs.contains("INTERSECTING"),
+        "summary={cs}"
+    );
 
     // Actual penetration still reports INTERSECTING.
     let mut pen = make_box(10.0, 10.0, 2.0, 4);
     pen.translate(Vec3::new(0.0, 0.0, 2.5)); // z in [1.5, 3.5], overlaps [1.5, 2.0]
     let prep = clearance(&a, &pen);
-    assert!(prep.intersecting, "overlapping boxes must report intersecting");
+    assert!(
+        prep.intersecting,
+        "overlapping boxes must report intersecting"
+    );
     assert!(!prep.flush_contact);
     assert!(prep.summary("a", "pen").contains("INTERSECTING"));
 }
@@ -169,8 +193,14 @@ fn issue_813_analytic_coaxial_clearance_is_rotation_and_segs_invariant() {
                     ClearanceSource::Analytic,
                     "segs={segs} deg={deg}: expected Analytic source"
                 );
-                assert!(!rep.intersecting, "segs={segs} deg={deg}: must not intersect");
-                assert!(!rep.flush_contact, "segs={segs} deg={deg}: must not be flush");
+                assert!(
+                    !rep.intersecting,
+                    "segs={segs} deg={deg}: must not intersect"
+                );
+                assert!(
+                    !rep.flush_contact,
+                    "segs={segs} deg={deg}: must not be flush"
+                );
                 assert!(
                     (rep.min_distance - expected_gap).abs() <= 1e-9,
                     "segs={segs} deg={deg}: min_distance={} != {expected_gap}",
@@ -192,8 +222,14 @@ fn issue_813_analytic_coaxial_clearance_is_rotation_and_segs_invariant() {
 
     // Confirm mesh clearance() remains unchanged (still reports INTERSECTING at 5.625° with segs=32).
     let plate32 = make_box(40.0, 40.0, 10.0, 1);
-    let bore32 = boolean_op(&plate32, &make_cylinder(bore_r, 20.0, 32, 2), BoolOp::Difference, None, 11)
-        .unwrap();
+    let bore32 = boolean_op(
+        &plate32,
+        &make_cylinder(bore_r, 20.0, 32, 2),
+        BoolOp::Difference,
+        None,
+        11,
+    )
+    .unwrap();
     let mut shaft32 = make_cylinder(shaft_r, 20.0, 32, 3);
     shaft32.rotate_deg(0.0, 0.0, 5.625);
     let mesh_rep = clearance(&bore32, &shaft32);

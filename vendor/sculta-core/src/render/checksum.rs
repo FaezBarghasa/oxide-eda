@@ -56,7 +56,9 @@ fn block_sums(chunk: &[u8]) -> (u32, u32, &[u8]) {
 fn block_sums(chunk: &[u8]) -> (u32, u32, &[u8]) {
     use core::arch::aarch64::{vaddq_u32, vaddvq_u32, vdupq_n_u32, vdupq_n_u8, vld1q_u8};
     // Unrolled 32-byte blocks break the 3-cycle `udot` latency chain across two independent streams.
-    const W_HI: [u8; 16] = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17];
+    const W_HI: [u8; 16] = [
+        32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17,
+    ];
     const W_LO: [u8; 16] = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
     // SAFETY: NEON is enabled and W_HI contains 16 initialized bytes.
     let w_hi = unsafe { vld1q_u8(W_HI.as_ptr()) };
@@ -264,7 +266,9 @@ mod tests {
     fn crc32_bytes_matches_bitwise_ieee() {
         assert_eq!(crc32_bytes(&[]), 0x0000_0000);
         assert_eq!(crc32_bytes(b"123456789"), 0xcbf4_3926);
-        let bytes: Vec<u8> = (0..128u8).map(|i| i.wrapping_mul(53).wrapping_add(7)).collect();
+        let bytes: Vec<u8> = (0..128u8)
+            .map(|i| i.wrapping_mul(53).wrapping_add(7))
+            .collect();
         for n in 0..=40 {
             let data = &bytes[..n];
             let mut crc = u32::MAX;

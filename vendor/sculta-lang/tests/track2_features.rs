@@ -1,8 +1,5 @@
 use sculta_core::{
-    export::write_stl_binary_bytes,
-    import::read_stl_bytes,
-    invariants::MeshInvariants,
-    Scene,
+    export::write_stl_binary_bytes, import::read_stl_bytes, invariants::MeshInvariants, Scene,
 };
 use sculta_lang::{eval_script_typed, Dialect};
 
@@ -70,14 +67,12 @@ fn issue_898_bevel_superellipse_shape_in_sculta_pipe() {
 
     // Invalid shape values are rejected cleanly.
     let mut s_bad = Scene::new();
-    assert!(
-        eval_script_typed(
-            &mut s_bad,
-            Dialect::Pipe,
-            "b = box(1,1,1) | bevel(top_rim, 0.1, segs=4, shape=1.2)"
-        )
-        .is_err()
-    );
+    assert!(eval_script_typed(
+        &mut s_bad,
+        Dialect::Pipe,
+        "b = box(1,1,1) | bevel(top_rim, 0.1, segs=4, shape=1.2)"
+    )
+    .is_err());
 }
 
 #[test]
@@ -95,7 +90,10 @@ ring = cyl(16, 8) | cut(cyl(10, 12, segs=32))
 "#,
     )
     .expect("eval with chord_tol");
-    assert!(obs.ok, "strict eval with reachable chord_tol must pass: {obs:?}");
+    assert!(
+        obs.ok,
+        "strict eval with reachable chord_tol must pass: {obs:?}"
+    );
     assert!(
         !obs.chord_features.is_empty(),
         "chord_features must report achieved per-feature bounds"

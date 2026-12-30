@@ -156,7 +156,8 @@ fn test_sketch2d_booleans_and_extrude_region() {
     // 1. Difference creating a hole
     let plate = rect_2d(20.0, 12.0, (0.0, 0.0), 0.0, 4).unwrap();
     let hole = circle_2d(3.0, (0.0, 0.0), 48).unwrap();
-    let with_hole = boolean_2d(std::slice::from_ref(&plate), &[hole], BoolOp2d::Difference).unwrap();
+    let with_hole =
+        boolean_2d(std::slice::from_ref(&plate), &[hole], BoolOp2d::Difference).unwrap();
     assert_eq!(with_hole.len(), 2, "expected outer + 1 hole");
     let expected_area = 240.0 - PI * 9.0;
     assert!(

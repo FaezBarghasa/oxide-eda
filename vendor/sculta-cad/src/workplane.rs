@@ -364,9 +364,7 @@ pub fn resolve_face_reference(scene: &Scene, reference: &FaceReference) -> Refer
     let expected_n = reference
         .expected_normal
         .map(|v| Vec3::new(v[0], v[1], v[2]).normalized());
-    let anchor_hint = reference
-        .anchor_hint
-        .map(|v| Vec3::new(v[0], v[1], v[2]));
+    let anchor_hint = reference.anchor_hint.map(|v| Vec3::new(v[0], v[1], v[2]));
 
     // Filter matching patches by tag and normal tolerance.
     let mut matches: Vec<&PlanarPatch> = patches
@@ -416,9 +414,7 @@ pub fn resolve_face_reference(scene: &Scene, reference: &FaceReference) -> Refer
     let coplanar_group: Vec<&PlanarPatch> = matches
         .iter()
         .copied()
-        .filter(|p| {
-            p.normal.dot(best.normal) > 0.995 && (p.plane_d - best.plane_d).abs() < 5e-2
-        })
+        .filter(|p| p.normal.dot(best.normal) > 0.995 && (p.plane_d - best.plane_d).abs() < 5e-2)
         .collect();
 
     if coplanar_group.len() > 1 {

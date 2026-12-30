@@ -17,9 +17,14 @@ fn build_jpeg() {
     println!("cargo:rerun-if-changed=vendor/fastlibjpeg");
     println!("cargo:rerun-if-changed=src/render/jpeg.c");
     let mut build = cc::Build::new();
-    build.include("vendor/fastlibjpeg/include").opt_level(3).std("c11").flag("-pthread");
+    build
+        .include("vendor/fastlibjpeg/include")
+        .opt_level(3)
+        .std("c11")
+        .flag("-pthread");
     if arch == "aarch64" {
-        build.file("vendor/fastlibjpeg/src/fjpeg_neon.c")
+        build
+            .file("vendor/fastlibjpeg/src/fjpeg_neon.c")
             .file("vendor/fastlibjpeg/src/fjpeg_huff_arm64.S");
     } else {
         // Keep ISA-specific flags off the scalar code and runtime CPU detection.
@@ -27,7 +32,8 @@ fn build_jpeg() {
             ("avx2", &["-mavx2"][..]),
             ("avx512", &["-mavx512f", "-mavx512bw", "-mavx512vl"][..]),
         ] {
-            let objects = build.clone()
+            let objects = build
+                .clone()
                 .file(format!("vendor/fastlibjpeg/src/fjpeg_{name}.c"))
                 .flags(flags)
                 .flags(["-mbmi", "-mbmi2", "-mmovbe", "-mfma"])
@@ -36,7 +42,8 @@ fn build_jpeg() {
         }
         build.file("vendor/fastlibjpeg/src/fjpeg_huff_x64.S");
     }
-    build.file("vendor/fastlibjpeg/src/fjpeg_core.c")
+    build
+        .file("vendor/fastlibjpeg/src/fjpeg_core.c")
         .file("vendor/fastlibjpeg/src/fjpeg_huff.c")
         .file("src/render/jpeg.c")
         .compile("sculta_jpeg");

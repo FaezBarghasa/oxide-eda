@@ -23,14 +23,22 @@ static MAX_IMPORT_FACES_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 /// [`set_import_limits`] or `SCULTA_MAX_IMPORT_BYTES` in CLI/MCP).
 pub fn max_import_bytes() -> usize {
     let v = MAX_IMPORT_BYTES_OVERRIDE.load(Ordering::Relaxed);
-    if v == 0 { DEFAULT_MAX_IMPORT_BYTES } else { v }
+    if v == 0 {
+        DEFAULT_MAX_IMPORT_BYTES
+    } else {
+        v
+    }
 }
 
 /// Active face budget for mesh imports and default per-part scene cap (defaults to 200,000;
 /// override via [`set_import_limits`] or `SCULTA_MAX_FACES` in CLI/MCP).
 pub fn max_import_faces() -> usize {
     let v = MAX_IMPORT_FACES_OVERRIDE.load(Ordering::Relaxed);
-    if v == 0 { DEFAULT_MAX_IMPORT_FACES } else { v }
+    if v == 0 {
+        DEFAULT_MAX_IMPORT_FACES
+    } else {
+        v
+    }
 }
 
 /// Override process-wide import byte and/or face budgets (intended for local CLI / MCP startup
@@ -82,7 +90,9 @@ struct PosWeldTable {
 
 impl PosWeldTable {
     fn with_capacity(expected_verts: usize) -> Self {
-        let cap = (expected_verts.saturating_mul(2)).max(64).next_power_of_two();
+        let cap = (expected_verts.saturating_mul(2))
+            .max(64)
+            .next_power_of_two();
         Self {
             slots: vec![0u32; cap],
             entries: Vec::with_capacity(expected_verts),
@@ -361,7 +371,9 @@ fn parse_obj_index(idx_str: &str, tok: &str) -> Result<isize, String> {
             }
         }
     }
-    idx_str.parse().map_err(|e| format!("OBJ face index '{tok}': {e}"))
+    idx_str
+        .parse()
+        .map_err(|e| format!("OBJ face index '{tok}': {e}"))
 }
 
 /// Iterate Wavefront OBJ physical lines separated by `\r\n`, `\n`, or standalone `\r` (#845).
@@ -459,9 +471,7 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
         return Err(format!("OBJ exceeds max size ({max_bytes} bytes)"));
     }
     let text = std::str::from_utf8(bytes).map_err(|e| format!("OBJ invalid UTF-8: {e}"))?;
-    let convert_yup = yup
-        .or_else(|| detect_obj_yup_header(text))
-        .unwrap_or(false);
+    let convert_yup = yup.or_else(|| detect_obj_yup_header(text)).unwrap_or(false);
     let est_verts = (bytes.len() / 64).min(max_faces);
     let mut raw_verts: Vec<Vec3> = Vec::with_capacity(est_verts);
     let mut raw_to_welded: Vec<u32> = Vec::with_capacity(est_verts);
@@ -482,9 +492,21 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
             let mut parts = l.split_ascii_whitespace();
             let Some(tag) = parts.next() else { continue };
             if tag == "v" {
-                let x: f64 = parts.next().ok_or("OBJ v missing x")?.parse().map_err(|e| format!("OBJ v x: {e}"))?;
-                let y: f64 = parts.next().ok_or("OBJ v missing y")?.parse().map_err(|e| format!("OBJ v y: {e}"))?;
-                let z: f64 = parts.next().ok_or("OBJ v missing z")?.parse().map_err(|e| format!("OBJ v z: {e}"))?;
+                let x: f64 = parts
+                    .next()
+                    .ok_or("OBJ v missing x")?
+                    .parse()
+                    .map_err(|e| format!("OBJ v x: {e}"))?;
+                let y: f64 = parts
+                    .next()
+                    .ok_or("OBJ v missing y")?
+                    .parse()
+                    .map_err(|e| format!("OBJ v y: {e}"))?;
+                let z: f64 = parts
+                    .next()
+                    .ok_or("OBJ v missing z")?
+                    .parse()
+                    .map_err(|e| format!("OBJ v z: {e}"))?;
                 if !x.is_finite() || !y.is_finite() || !z.is_finite() {
                     return Err("OBJ contains non-finite vertex coordinate".into());
                 }
@@ -514,7 +536,9 @@ pub fn read_obj_bytes_with_opts(bytes: &[u8], yup: Option<bool>) -> Result<PolyM
                     } else if raw_idx < 0 {
                         let abs = raw_idx.unsigned_abs();
                         if abs > raw_verts.len() {
-                            return Err(format!("OBJ negative vertex index {raw_idx} out of range"));
+                            return Err(format!(
+                                "OBJ negative vertex index {raw_idx} out of range"
+                            ));
                         }
                         raw_verts.len() - abs
                     } else {
@@ -684,12 +708,15 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
             const CACHE_MASK: usize = CACHE_LEN - 1;
             #[inline]
             fn f32_canon_bits(v: f32) -> u32 {
-                if v == 0.0 { 0 } else { v.to_bits() }
+                if v == 0.0 {
+                    0
+                } else {
+                    v.to_bits()
+                }
             }
             #[inline]
             fn hash_f32_key(k: [u32; 3]) -> usize {
-                let h = k[0]
-                    .wrapping_mul(0x9E37_79B1)
+                let h = k[0].wrapping_mul(0x9E37_79B1)
                     ^ k[1].wrapping_mul(0x85EB_CA77)
                     ^ k[2].wrapping_mul(0xC2B2_AE3D);
                 ((h ^ (h >> 16)) as usize) & CACHE_MASK
@@ -705,12 +732,8 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
                 let mut tri = [0usize; 3];
                 for (k, slot) in tri.iter_mut().enumerate() {
                     let off = 12 + k * 12;
-                    let xf = f32::from_le_bytes([
-                        rec[off],
-                        rec[off + 1],
-                        rec[off + 2],
-                        rec[off + 3],
-                    ]);
+                    let xf =
+                        f32::from_le_bytes([rec[off], rec[off + 1], rec[off + 2], rec[off + 3]]);
                     let yf = f32::from_le_bytes([
                         rec[off + 4],
                         rec[off + 5],
@@ -732,10 +755,10 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
                     if cached.1 != u32::MAX && cached.0 == key {
                         *slot = cached.1 as usize;
                     } else {
-                        let idx = weld.get_or_insert(
-                            [key[0] as u64, key[1] as u64, key[2] as u64],
-                            || mesh.add_vert(Vec3::new(xf as f64, yf as f64, zf as f64)),
-                        );
+                        let idx = weld
+                            .get_or_insert([key[0] as u64, key[1] as u64, key[2] as u64], || {
+                                mesh.add_vert(Vec3::new(xf as f64, yf as f64, zf as f64))
+                            });
                         cache[ci] = (key, idx as u32);
                         *slot = idx;
                     }
@@ -853,7 +876,10 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
     let mut face_count = 0usize;
     let mut add_triangle = |mesh: &mut PolyMesh, corners: [Vec3; 3]| -> Result<(), String> {
         if face_count >= max_import_faces() {
-            return Err(format!("STL exceeds max face budget ({})", max_import_faces()));
+            return Err(format!(
+                "STL exceeds max face budget ({})",
+                max_import_faces()
+            ));
         }
         face_count += 1;
         let tri = corners.map(|p| {
@@ -968,7 +994,9 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
         // Exact fallback grammar for non-ASCII whitespace, vertical tabs, or uncommon lines.
         let line = &text[line_start..line_end];
         let mut words = line.split_whitespace();
-        let Some(keyword) = words.next() else { continue };
+        let Some(keyword) = words.next() else {
+            continue;
+        };
         match keyword.to_ascii_lowercase().as_str() {
             "facet" => facet.begin()?,
             "endfacet" => add_triangle(&mut mesh, facet.finish()?)?,
@@ -976,7 +1004,9 @@ pub fn read_stl_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
             "vertex" => {
                 let vertices = facet.with_room()?;
                 let mut coordinate = |axis: char| -> Result<f64, String> {
-                    let word = words.next().ok_or_else(|| format!("ASCII STL vertex {axis}"))?;
+                    let word = words
+                        .next()
+                        .ok_or_else(|| format!("ASCII STL vertex {axis}"))?;
                     word.parse().map_err(|e| format!("STL {axis}: {e}"))
                 };
                 let point = Vec3::new(coordinate('x')?, coordinate('y')?, coordinate('z')?);
@@ -2381,7 +2411,11 @@ fn read_gltf_document(
                             5122 => (f64::from(i16::from_le_bytes([raw[0], raw[1]])), 32767.0),
                             _ => (f64::from(u16::from_le_bytes([raw[0], raw[1]])), 65535.0),
                         };
-                        if pos_normalized { (value / max).max(-1.0) } else { value }
+                        if pos_normalized {
+                            (value / max).max(-1.0)
+                        } else {
+                            value
+                        }
                     });
                     if !x.is_finite() || !y.is_finite() || !z.is_finite() {
                         return Err("GLB contains non-finite vertex".into());
@@ -2992,11 +3026,8 @@ fn read_gltf_document(
                         }
                     }
                     face_count += 1;
-                    let fi = out.add_face_with_tag(
-                        SmallVec::from_slice(&t0),
-                        0,
-                        Some(&imported_tag),
-                    );
+                    let fi =
+                        out.add_face_with_tag(SmallVec::from_slice(&t0), 0, Some(&imported_tag));
                     if let Some(slot) = mat_slot {
                         out.faces[fi].mat_id = slot;
                     }
@@ -3222,10 +3253,9 @@ pub fn read_gltf_parts_with_groups_file(
 pub use crate::formats::{
     read_3mf_bytes, read_3mf_parts, read_amf_bytes, read_amf_parts, read_dae_bytes, read_dae_parts,
     read_dxf_extruded, read_fbx_bytes, read_fbx_parts, read_obj_parts, read_obj_parts_with_opts,
-    read_off_bytes,
-    read_ply_bytes, read_svg_extruded, read_usda_bytes, read_usda_parts, read_usdz_bytes,
-    read_usdz_parts, read_vox_bytes, read_vox_parts, read_wrl_bytes, read_wrl_parts,
-    read_x3d_bytes, read_x3d_parts,
+    read_off_bytes, read_ply_bytes, read_svg_extruded, read_usda_bytes, read_usda_parts,
+    read_usdz_bytes, read_usdz_parts, read_vox_bytes, read_vox_parts, read_wrl_bytes,
+    read_wrl_parts, read_x3d_bytes, read_x3d_parts,
 };
 
 /// Import mesh bytes by format extension (`glb`, `gltf`, `obj`, `stl`, `3mf`, `ply`, `off`,

@@ -102,7 +102,9 @@ pub fn offset_polyline_with_gap(
     let result = if gap == OffsetGap::Extend
         && normalised.is_closed()
         && normalised.iter_vertexes().all(|vertex| vertex.bulge == 0.0)
-        && result.iter().any(|path| path.iter_vertexes().any(|vertex| vertex.bulge != 0.0))
+        && result
+            .iter()
+            .any(|path| path.iter_vertexes().any(|vertex| vertex.bulge != 0.0))
     {
         sharp_closed_offset(&normalised, signed_offset).unwrap_or(result)
     } else {
@@ -192,7 +194,8 @@ fn parallel_offset(
     signed_offset: f64,
     gap: OffsetGap,
 ) -> Vec<CavPolyline<f64>> {
-    let mut raw: CavPolyline<f64> = create_raw_offset_polyline(source, signed_offset, POSITION_EPSILON);
+    let mut raw: CavPolyline<f64> =
+        create_raw_offset_polyline(source, signed_offset, POSITION_EPSILON);
     if raw.is_empty() {
         return Vec::new();
     }
@@ -410,7 +413,8 @@ fn chamfer_joins(raw: &mut CavPolyline<f64>, source: &CavPolyline<f64>) {
         let before = raw.vertex_data[previous];
         let after_vertex = raw.vertex_data[after];
         let incoming = Vec2::new(arc_start.x - before.x, arc_start.y - before.y).normalize();
-        let outgoing = Vec2::new(after_vertex.x - arc_end.x, after_vertex.y - arc_end.y).normalize();
+        let outgoing =
+            Vec2::new(after_vertex.x - arc_end.x, after_vertex.y - arc_end.y).normalize();
         let (Some(incoming), Some(outgoing)) = (incoming, outgoing) else {
             continue;
         };
@@ -435,12 +439,7 @@ fn step(index: usize, count: usize, closed: bool) -> Option<usize> {
 }
 
 /// Where the lines through `p0→p1` and `q0→q1` cross, as a point.
-fn segment_crossing(
-    p0: [f64; 2],
-    p1: [f64; 2],
-    q0: [f64; 2],
-    q1: [f64; 2],
-) -> Option<[f64; 2]> {
+fn segment_crossing(p0: [f64; 2], p1: [f64; 2], q0: [f64; 2], q1: [f64; 2]) -> Option<[f64; 2]> {
     let d = [p1[0] - p0[0], p1[1] - p0[1]];
     let e = [q1[0] - q0[0], q1[1] - q0[1]];
     let (t, _) = line_line(p0, d, q0, e)?;
@@ -468,7 +467,10 @@ mod tests {
         let square = rectangle(100.0, 100.0);
         let fillet = offset_polyline_with_gap(&square, 10.0, [50.0, -50.0], OffsetGap::Fillet);
         assert_eq!(fillet[0].vertices.len(), 8);
-        assert!(fillet[0].vertices.iter().any(|v| (v.bulge.abs() - 0.414214).abs() < 1e-5));
+        assert!(fillet[0]
+            .vertices
+            .iter()
+            .any(|v| (v.bulge.abs() - 0.414214).abs() < 1e-5));
         let chamfer = offset_polyline_with_gap(&square, 10.0, [50.0, -50.0], OffsetGap::Chamfer);
         assert_eq!(chamfer[0].vertices.len(), 8);
         assert!(chamfer[0].vertices.iter().all(|v| v.bulge == 0.0));
@@ -515,29 +517,59 @@ mod tests {
     #[test]
     fn inward_offset_sharpens_a_step_even_when_its_short_edge_folds_back() {
         let cases: &[(&[[f64; 2]], [f64; 2])] = &[
-            (&[
-                [-200.0, 1439.0], [315.0, 1439.002], [315.0, 1419.002],
-                [355.0, 1419.002], [355.0, 749.0], [315.0, 749.0],
-                [315.0, 724.0], [246.0, 724.0], [-114.0, 724.0],
-                [-120.0, 724.0], [-120.0, 784.0], [-200.0, 784.0],
-            ], [-150.0, 1100.0]),
-            (&[
-                [335.27, 679.88], [335.14, 349.88], [39.86, 349.88],
-                [39.86, 203.33], [335.27, 203.33], [335.27, 9.88],
-                [390.14, 9.88], [390.14, -10.12], [895.14, -10.12],
-                [895.14, 679.88], [855.14, 679.88], [855.14, 704.88],
-                [390.14, 704.88], [390.14, 679.88],
-            ], [850.0, 300.0]),
+            (
+                &[
+                    [-200.0, 1439.0],
+                    [315.0, 1439.002],
+                    [315.0, 1419.002],
+                    [355.0, 1419.002],
+                    [355.0, 749.0],
+                    [315.0, 749.0],
+                    [315.0, 724.0],
+                    [246.0, 724.0],
+                    [-114.0, 724.0],
+                    [-120.0, 724.0],
+                    [-120.0, 784.0],
+                    [-200.0, 784.0],
+                ],
+                [-150.0, 1100.0],
+            ),
+            (
+                &[
+                    [335.27, 679.88],
+                    [335.14, 349.88],
+                    [39.86, 349.88],
+                    [39.86, 203.33],
+                    [335.27, 203.33],
+                    [335.27, 9.88],
+                    [390.14, 9.88],
+                    [390.14, -10.12],
+                    [895.14, -10.12],
+                    [895.14, 679.88],
+                    [855.14, 679.88],
+                    [855.14, 704.88],
+                    [390.14, 704.88],
+                    [390.14, 679.88],
+                ],
+                [850.0, 300.0],
+            ),
         ];
         for &(points, pick) in cases {
             let source = Polyline {
-                vertices: points.iter().copied().map(PolylineVertex::straight).collect(),
+                vertices: points
+                    .iter()
+                    .copied()
+                    .map(PolylineVertex::straight)
+                    .collect(),
                 closed: true,
             };
             let out = offset_polyline(&source, 40.0, pick);
             assert_eq!(out.len(), 1);
             assert!(out[0].closed);
-            assert!(out[0].vertices.iter().all(|v| v.bulge.abs() < 1e-6), "{out:?}");
+            assert!(
+                out[0].vertices.iter().all(|v| v.bulge.abs() < 1e-6),
+                "{out:?}"
+            );
         }
     }
 
@@ -613,7 +645,8 @@ mod tests {
         let out = offset_polyline(&source, 0.5, [2.0, 0.1]);
         assert!(!out.is_empty());
         assert!(
-            out.iter().any(|p| p.vertices.iter().any(|v| v.bulge.abs() > 1e-6)),
+            out.iter()
+                .any(|p| p.vertices.iter().any(|v| v.bulge.abs() > 1e-6)),
             "the arc should still be an arc after offsetting"
         );
     }

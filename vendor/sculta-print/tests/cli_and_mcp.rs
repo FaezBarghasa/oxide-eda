@@ -50,11 +50,7 @@ fn run_cli(args: &[&str], stdin_data: Option<&[u8]>) -> Output {
     if let Some(bytes) = stdin_data {
         let mut stdin = child.stdin.take().expect("open stdin");
         if let Err(e) = stdin.write_all(bytes) {
-            assert_eq!(
-                e.kind(),
-                std::io::ErrorKind::BrokenPipe,
-                "write stdin: {e}"
-            );
+            assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "write stdin: {e}");
         }
     }
     child.wait_with_output().expect("wait sculta-print")
@@ -73,7 +69,8 @@ fn zip_entry_names(zip_bytes: &[u8]) -> Vec<String> {
         .windows(4)
         .rposition(|w| w == [0x50, 0x4b, 0x05, 0x06])
         .expect("missing ZIP EOCD");
-    let total_entries = u16::from_le_bytes([zip_bytes[eocd_pos + 10], zip_bytes[eocd_pos + 11]]) as usize;
+    let total_entries =
+        u16::from_le_bytes([zip_bytes[eocd_pos + 10], zip_bytes[eocd_pos + 11]]) as usize;
     let cd_offset = u32::from_le_bytes([
         zip_bytes[eocd_pos + 16],
         zip_bytes[eocd_pos + 17],
@@ -103,7 +100,9 @@ fn test_cli_help_version_and_usage_errors() {
     let help = run_cli(&["--help"], None);
     assert_eq!(help.status.code(), Some(0));
     let help_str = String::from_utf8_lossy(&help.stdout);
-    assert!(help_str.contains("check") && help_str.contains("orient") && help_str.contains("export"));
+    assert!(
+        help_str.contains("check") && help_str.contains("orient") && help_str.contains("export")
+    );
 
     let ver = run_cli(&["--version"], None);
     assert_eq!(ver.status.code(), Some(0));
@@ -177,11 +176,18 @@ fn test_cli_check_formats_units_heatmap_and_exit_codes() {
     let sz = scaled_json["stats"]["size_mm"].as_array().unwrap();
     let mut dims: Vec<f64> = sz.iter().map(|x| x.as_f64().unwrap()).collect();
     dims.sort_by(|a, b| a.total_cmp(b));
-    assert!((dims[0] - 40.0).abs() < 0.1 && (dims[1] - 60.0).abs() < 0.1 && (dims[2] - 80.0).abs() < 0.1);
+    assert!(
+        (dims[0] - 40.0).abs() < 0.1
+            && (dims[1] - 60.0).abs() < 0.1
+            && (dims[2] - 80.0).abs() < 0.1
+    );
 
     // stdin "-" check + multi-color ams_swaps & purge_grams
     let ams_script = b"combo = (box(0.03, 0.03, 0.01, z0=0) | mat(\"r\", color=(0.9,0.1,0.1))) | add(box(0.02, 0.02, 0.01, z0=0.009) | mat(\"b\", color=(0.1,0.2,0.9)))";
-    let stdin_chk = run_cli(&["check", "-", "--printer=bambu_x1c", "--json"], Some(ams_script));
+    let stdin_chk = run_cli(
+        &["check", "-", "--printer=bambu_x1c", "--json"],
+        Some(ams_script),
+    );
     assert_eq!(stdin_chk.status.code(), Some(0));
     let stdin_json: Value = serde_json::from_slice(&stdin_chk.stdout).unwrap();
     assert!(stdin_json["ams_swaps"].as_u64().unwrap() > 0);
@@ -192,8 +198,20 @@ fn test_cli_check_formats_units_heatmap_and_exit_codes() {
     box_mm.translate(Vec3::new(0.0, 0.0, 10.0));
     for ext in ["stl", "obj", "glb"] {
         let p = dir.join(&format!("part.{ext}"));
-        std::fs::write(&p, sculta_core::export::export_mesh_bytes_with_unit(&box_mm, ext, sculta_core::Unit::Millimeter).unwrap()).unwrap();
-        let out = run_cli(&["check", p.to_str().unwrap(), "--unit", "auto", "--json"], None);
+        std::fs::write(
+            &p,
+            sculta_core::export::export_mesh_bytes_with_unit(
+                &box_mm,
+                ext,
+                sculta_core::Unit::Millimeter,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let out = run_cli(
+            &["check", p.to_str().unwrap(), "--unit", "auto", "--json"],
+            None,
+        );
         assert_eq!(out.status.code(), Some(0), "failed on .{ext}");
     }
 
@@ -222,8 +240,18 @@ fn test_cli_check_formats_units_heatmap_and_exit_codes() {
 
     // Usage errors (exit 2)
     for bad_args in [
-        vec!["check", sculta_path.to_str().unwrap(), "--printer", "no_such_printer"],
-        vec!["check", sculta_path.to_str().unwrap(), "--material", "no_such_mat"],
+        vec![
+            "check",
+            sculta_path.to_str().unwrap(),
+            "--printer",
+            "no_such_printer",
+        ],
+        vec![
+            "check",
+            sculta_path.to_str().unwrap(),
+            "--material",
+            "no_such_mat",
+        ],
         vec!["check", sculta_path.to_str().unwrap(), "--unit", "km"],
         vec!["check", sculta_path.to_str().unwrap(), "--scale", "-1.0"],
         vec!["check", sculta_path.to_str().unwrap(), "--scale", "0"],
@@ -231,19 +259,28 @@ fn test_cli_check_formats_units_heatmap_and_exit_codes() {
         vec!["check"],
     ] {
         let out = run_cli(&bad_args, None);
-        assert_eq!(out.status.code(), Some(2), "expected exit 2 for {:?}", bad_args);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "expected exit 2 for {:?}",
+            bad_args
+        );
     }
 
     // Runtime errors (exit 1, zero panics)
     let missing_out = run_cli(&["check", dir.join("missing.stl").to_str().unwrap()], None);
     assert_eq!(missing_out.status.code(), Some(1));
-    assert!(!String::from_utf8_lossy(&missing_out.stderr).to_lowercase().contains("panicked"));
+    assert!(!String::from_utf8_lossy(&missing_out.stderr)
+        .to_lowercase()
+        .contains("panicked"));
 
     let empty_stl = dir.join("empty.stl");
     std::fs::write(&empty_stl, b"").unwrap();
     let empty_out = run_cli(&["check", empty_stl.to_str().unwrap()], None);
     assert_eq!(empty_out.status.code(), Some(1));
-    assert!(!String::from_utf8_lossy(&empty_out.stderr).to_lowercase().contains("panicked"));
+    assert!(!String::from_utf8_lossy(&empty_out.stderr)
+        .to_lowercase()
+        .contains("panicked"));
 
     let bad_hm = run_cli(
         &[
@@ -289,7 +326,13 @@ fn test_cli_orient_and_export_all_formats() {
     // Re-check oriented STL in mm -> passes cleanly
     let oriented_stl = dir.join("oriented.stl");
     let recheck = run_cli(
-        &["check", oriented_stl.to_str().unwrap(), "--unit", "mm", "--json"],
+        &[
+            "check",
+            oriented_stl.to_str().unwrap(),
+            "--unit",
+            "mm",
+            "--json",
+        ],
         None,
     );
     assert_eq!(recheck.status.code(), Some(0));
@@ -430,24 +473,41 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
         .write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":99}}\n")
         .unwrap();
     stdin.flush().unwrap();
-    let ping = send_and_read(&mut stdin, &mut reader, r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#);
+    let ping = send_and_read(
+        &mut stdin,
+        &mut reader,
+        r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#,
+    );
     assert_eq!(ping["id"], 2);
     assert!(ping["result"].is_object());
 
     // 3. tools/list (4 tools)
-    let list = send_and_read(&mut stdin, &mut reader, r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#);
+    let list = send_and_read(
+        &mut stdin,
+        &mut reader,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
+    );
     let tools = list["result"]["tools"].as_array().unwrap();
     assert_eq!(tools.len(), 4);
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert_eq!(
         names,
-        vec!["print_check", "print_prep", "print_export", "print_profiles"]
+        vec![
+            "print_check",
+            "print_prep",
+            "print_export",
+            "print_profiles"
+        ]
     );
 
     // 4. malformed JSON -> -32700; unknown method -> -32601
     let bad_json = send_and_read(&mut stdin, &mut reader, "{not json");
     assert_eq!(bad_json["error"]["code"], -32700);
-    let bad_method = send_and_read(&mut stdin, &mut reader, r#"{"jsonrpc":"2.0","id":4,"method":"nope/method"}"#);
+    let bad_method = send_and_read(
+        &mut stdin,
+        &mut reader,
+        r#"{"jsonrpc":"2.0","id":4,"method":"nope/method"}"#,
+    );
     assert_eq!(bad_method["error"]["code"], -32601);
 
     // 5. unknown tool / missing input / invalid scale -> isError: true
@@ -478,7 +538,10 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
     );
     assert_eq!(prof["result"]["isError"], false);
     let prof_raw = prof["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(!prof_raw.contains('\n'), "print_profiles MCP response must be compact JSON");
+    assert!(
+        !prof_raw.contains('\n'),
+        "print_profiles MCP response must be compact JSON"
+    );
     let prof_json: Value = serde_json::from_str(prof_raw).unwrap();
     assert_eq!(prof_json["printers"].as_array().unwrap().len(), 3);
     // Summary default omits verbose notes/exclusion_zones; printer lookup returns the full profile.
@@ -489,9 +552,12 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
         r#"{"jsonrpc":"2.0","id":801,"method":"tools/call","params":{"name":"print_profiles","arguments":{"printer":"bambu_x1c"}}}"#,
     );
     assert_eq!(single_prof["result"]["isError"], false);
-    let sp_json: Value =
-        serde_json::from_str(single_prof["result"]["content"][0]["text"].as_str().unwrap())
-            .unwrap();
+    let sp_json: Value = serde_json::from_str(
+        single_prof["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(sp_json["printer"]["id"], "bambu_x1c");
     assert!(sp_json["printer"].get("exclusion_zones").is_some());
 
@@ -540,7 +606,10 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
     );
     assert_eq!(fail_chk["result"]["isError"], false);
     let fail_text = fail_chk["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(!fail_text.contains('\n'), "print_check MCP JSON must be compact");
+    assert!(
+        !fail_text.contains('\n'),
+        "print_check MCP JSON must be compact"
+    );
     let fail_rep: Value = serde_json::from_str(fail_text).unwrap();
     assert_eq!(fail_rep["printable"], false);
     let hm_bytes = std::fs::read(&hm_mcp).unwrap();
@@ -578,7 +647,10 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
     );
     assert_eq!(prep["result"]["isError"], false);
     let prep_text = prep["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(!prep_text.contains('\n'), "print_prep MCP JSON must be compact");
+    assert!(
+        !prep_text.contains('\n'),
+        "print_prep MCP JSON must be compact"
+    );
     let prep_json: Value = serde_json::from_str(prep_text).unwrap();
     assert_eq!(prep_json["rotated_from_input"], true);
     assert_eq!(prep_json["report"]["printable"], true);
@@ -647,12 +719,18 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
         .to_string(),
     );
     assert_eq!(r_exp_step["result"]["isError"], false);
-    assert!(std::fs::read_to_string(&exp_step).unwrap().contains("SI_UNIT(.MILLI.,.METRE.)"));
+    assert!(std::fs::read_to_string(&exp_step)
+        .unwrap()
+        .contains("SI_UNIT(.MILLI.,.METRE.)"));
 
     // 10. 20-request sequential stability check
     for k in 0..20 {
         let id = 100 + k;
-        let r = send_and_read(&mut stdin, &mut reader, &format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"ping"}}"#));
+        let r = send_and_read(
+            &mut stdin,
+            &mut reader,
+            &format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"ping"}}"#),
+        );
         assert_eq!(r["id"], id);
     }
 
@@ -731,8 +809,12 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
         .to_string(),
     );
     assert_eq!(bare_inline["result"]["isError"], false);
-    let bare_rep: Value =
-        serde_json::from_str(bare_inline["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let bare_rep: Value = serde_json::from_str(
+        bare_inline["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(bare_rep["printer_id"], "bambu_p1s");
 
     let empty_printer = send_and_read(
@@ -948,8 +1030,18 @@ endsolid\n";
     )
     .unwrap();
     for bad in [
-        vec!["check", t_sculta.to_str().unwrap(), "--layer-height", "1000"],
-        vec!["check", t_sculta.to_str().unwrap(), "--layer-height", "0.0001"],
+        vec![
+            "check",
+            t_sculta.to_str().unwrap(),
+            "--layer-height",
+            "1000",
+        ],
+        vec![
+            "check",
+            t_sculta.to_str().unwrap(),
+            "--layer-height",
+            "0.0001",
+        ],
         vec!["check", t_sculta.to_str().unwrap(), "--nozzle", "1e-12"],
         vec!["check", t_sculta.to_str().unwrap(), "--nozzle", "100"],
     ] {
@@ -960,7 +1052,12 @@ endsolid\n";
     // 5. export --out without extension prints '<none>' cleanly and exits 1
     let noext = dir.join("noext");
     let exp_noext = run_cli(
-        &["export", t_sculta.to_str().unwrap(), "--out", noext.to_str().unwrap()],
+        &[
+            "export",
+            t_sculta.to_str().unwrap(),
+            "--out",
+            noext.to_str().unwrap(),
+        ],
         None,
     );
     assert_eq!(exp_noext.status.code(), Some(1));
@@ -986,7 +1083,13 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
     // 1. --layer-height exact endpoints (0.005 and 1.2) across check, orient, and export --orient (no panic!)
     for lh in ["0.005", "1.2"] {
         let chk_box = run_cli(
-            &["check", box_sculta.to_str().unwrap(), "--layer-height", lh, "--json"],
+            &[
+                "check",
+                box_sculta.to_str().unwrap(),
+                "--layer-height",
+                lh,
+                "--json",
+            ],
             None,
         );
         assert_eq!(
@@ -997,7 +1100,13 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
         );
 
         let chk_t = run_cli(
-            &["check", t_sculta.to_str().unwrap(), "--layer-height", lh, "--json"],
+            &[
+                "check",
+                t_sculta.to_str().unwrap(),
+                "--layer-height",
+                lh,
+                "--json",
+            ],
             None,
         );
         assert_eq!(
@@ -1008,7 +1117,13 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
         );
 
         let ori = run_cli(
-            &["orient", t_sculta.to_str().unwrap(), "--layer-height", lh, "--json"],
+            &[
+                "orient",
+                t_sculta.to_str().unwrap(),
+                "--layer-height",
+                lh,
+                "--json",
+            ],
             None,
         );
         assert_eq!(
@@ -1046,21 +1161,45 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
     // 2. --layer-height out-of-range returns exit 2 cleanly (never panics with 101)
     for bad_lh in ["0.0049", "1.21", "1.26", "1.5", "2.0", "1000"] {
         let chk = run_cli(
-            &["check", box_sculta.to_str().unwrap(), "--layer-height", bad_lh],
+            &[
+                "check",
+                box_sculta.to_str().unwrap(),
+                "--layer-height",
+                bad_lh,
+            ],
             None,
         );
-        assert_eq!(chk.status.code(), Some(2), "check --layer-height {bad_lh} should exit 2");
+        assert_eq!(
+            chk.status.code(),
+            Some(2),
+            "check --layer-height {bad_lh} should exit 2"
+        );
         let ori = run_cli(
-            &["orient", t_sculta.to_str().unwrap(), "--layer-height", bad_lh],
+            &[
+                "orient",
+                t_sculta.to_str().unwrap(),
+                "--layer-height",
+                bad_lh,
+            ],
             None,
         );
-        assert_eq!(ori.status.code(), Some(2), "orient --layer-height {bad_lh} should exit 2");
+        assert_eq!(
+            ori.status.code(),
+            Some(2),
+            "orient --layer-height {bad_lh} should exit 2"
+        );
     }
 
     // 3. --nozzle exact endpoints (0.05 and 5.0) across check and orient, plus out-of-range
     for nz in ["0.05", "5.0"] {
         let chk = run_cli(
-            &["check", box_sculta.to_str().unwrap(), "--nozzle", nz, "--json"],
+            &[
+                "check",
+                box_sculta.to_str().unwrap(),
+                "--nozzle",
+                nz,
+                "--json",
+            ],
             None,
         );
         assert_eq!(
@@ -1070,7 +1209,13 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
             String::from_utf8_lossy(&chk.stderr)
         );
         let ori = run_cli(
-            &["orient", t_sculta.to_str().unwrap(), "--nozzle", nz, "--json"],
+            &[
+                "orient",
+                t_sculta.to_str().unwrap(),
+                "--nozzle",
+                nz,
+                "--json",
+            ],
             None,
         );
         assert_eq!(
@@ -1085,7 +1230,11 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
             &["check", box_sculta.to_str().unwrap(), "--nozzle", bad_nz],
             None,
         );
-        assert_eq!(chk.status.code(), Some(2), "check --nozzle {bad_nz} should exit 2");
+        assert_eq!(
+            chk.status.code(),
+            Some(2),
+            "check --nozzle {bad_nz} should exit 2"
+        );
     }
 
     // 4. Stdin .obj with Blender/CAD '#' comments containing '(' / '=' and 'o box(1)' object name
@@ -1235,14 +1384,27 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
   | add(box(0.040, 0.020, 0.005, at=(0.020, 0.010, 0.0225)))
 ";
     let canti_res = run_cli(
-        &["check", "-", "--printer", "bambu_x1c", "--material", "PLA", "--json"],
+        &[
+            "check",
+            "-",
+            "--printer",
+            "bambu_x1c",
+            "--material",
+            "PLA",
+            "--json",
+        ],
         Some(canti_script),
     );
     assert_eq!(canti_res.status.code(), Some(3));
     let canti_json: Value = serde_json::from_slice(&canti_res.stdout).unwrap();
     assert_eq!(canti_json["printable"], json!(false));
     assert_eq!(canti_json["checks"]["bridges"], json!("fail"));
-    assert!(canti_json["stats"]["unsupported_ceiling_count"].as_u64().unwrap() > 0);
+    assert!(
+        canti_json["stats"]["unsupported_ceiling_count"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
 
     // 2. Finding 3: Crafted overflow_offset.glb & overflow_count.glb -> CLI rc=1 (no panic) & MCP isError=true
     let bin = vec![0u8; 36];
@@ -1282,7 +1444,9 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
     for p in [&off_glb, &cnt_glb] {
         let out = run_cli(&["check", p.to_str().unwrap(), "--json"], None);
         assert_eq!(out.status.code(), Some(1), "expected rc=1 for {:?}", p);
-        assert!(!String::from_utf8_lossy(&out.stderr).to_lowercase().contains("panicked"));
+        assert!(!String::from_utf8_lossy(&out.stderr)
+            .to_lowercase()
+            .contains("panicked"));
     }
 
     let mut child = Command::new(bin_path())
@@ -1326,7 +1490,10 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
     // 3. Finding 4: Unit-scaling overflow -> rc=1, and .3mf export rejects 1e308 & collinear zero-area -> rc=1
     let max_obj = dir.join("max_f64.obj");
     std::fs::write(&max_obj, "v 0 0 0\nv 1e308 0 0\nv 0 1e308 0\nf 1 2 3\n").unwrap();
-    let max_chk = run_cli(&["check", max_obj.to_str().unwrap(), "--unit", "m", "--json"], None);
+    let max_chk = run_cli(
+        &["check", max_obj.to_str().unwrap(), "--unit", "m", "--json"],
+        None,
+    );
     assert_eq!(max_chk.status.code(), Some(1));
     let max_3mf = run_cli(
         &[
@@ -1356,7 +1523,15 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
 
     // 4. Finding 5: 3-sided sharp needle fails wall_thickness (rc=3), broad 3-sided frustum passes (rc=0)
     let needle_chk = run_cli(
-        &["check", "-", "--printer", "bambu_x1c", "--material", "PLA", "--json"],
+        &[
+            "check",
+            "-",
+            "--printer",
+            "bambu_x1c",
+            "--material",
+            "PLA",
+            "--json",
+        ],
         Some(b"p = cone(0.005, 0.0001, 0.040, segs=3, z0=0)\n"),
     );
     assert_eq!(needle_chk.status.code(), Some(3));
@@ -1364,7 +1539,15 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
     assert_eq!(needle_json["checks"]["wall_thickness"], json!("fail"));
 
     let broad_chk = run_cli(
-        &["check", "-", "--printer", "bambu_x1c", "--material", "PLA", "--json"],
+        &[
+            "check",
+            "-",
+            "--printer",
+            "bambu_x1c",
+            "--material",
+            "PLA",
+            "--json",
+        ],
         Some(b"p = cone(0.020, 0.005, 0.020, segs=3, z0=0)\n"),
     );
     assert_eq!(broad_chk.status.code(), Some(0));
@@ -1514,13 +1697,19 @@ fn test_compact_json_detail_modes_and_output_unit() {
         );
     }
 
-    let full = run_cli(&["check", "-", "--json", "--include-faces"], Some(sphere_src));
+    let full = run_cli(
+        &["check", "-", "--json", "--include-faces"],
+        Some(sphere_src),
+    );
     assert_eq!(full.status.code(), Some(3));
     let full_json: Value = serde_json::from_slice(&full.stdout).unwrap();
     assert!(full_json["face_severities"].as_array().unwrap().len() > 100);
     assert!(compact.stdout.len() * 4 < full.stdout.len());
 
-    let summary = run_cli(&["check", "-", "--json", "--detail", "summary"], Some(sphere_src));
+    let summary = run_cli(
+        &["check", "-", "--json", "--detail", "summary"],
+        Some(sphere_src),
+    );
     assert_eq!(summary.status.code(), Some(3));
     let summary_json: Value = serde_json::from_slice(&summary.stdout).unwrap();
     assert_eq!(summary_json["printable"], json!(false));
@@ -1528,7 +1717,10 @@ fn test_compact_json_detail_modes_and_output_unit() {
     assert!(summary_json.get("issues").is_none());
     assert!(summary.stdout.len() < compact.stdout.len());
 
-    let bad_detail = run_cli(&["check", "-", "--json", "--detail", "verbose"], Some(sphere_src));
+    let bad_detail = run_cli(
+        &["check", "-", "--json", "--detail", "verbose"],
+        Some(sphere_src),
+    );
     assert_eq!(bad_detail.status.code(), Some(2));
 
     let (glb_sum, _) = export_fixture("units(\"mm\")\np = box(40, 20, 10, z0=0)\n", "glb", &[]);
@@ -1722,7 +1914,10 @@ fn print_3mf_curves_get_finer_facets_in_any_unit_and_orientation() {
     let faces = |script: &str, ext: &str, flags: &[&str]| {
         let (_, bytes) = export_fixture(script, ext, flags);
         let mesh = sculta_core::import::import_mesh_bytes_with_opts(&bytes, ext, None).unwrap();
-        assert!(sculta_core::MeshInvariants::compute(&mesh).is_valid_solid(), "{script} {flags:?}");
+        assert!(
+            sculta_core::MeshInvariants::compute(&mesh).is_valid_solid(),
+            "{script} {flags:?}"
+        );
         mesh.faces.len()
     };
     let in_mm = "units(\"mm\")\np=cone(12,4,20)";
@@ -1730,7 +1925,11 @@ fn print_3mf_curves_get_finer_facets_in_any_unit_and_orientation() {
     let coarse = faces(in_mm, "stl", &[]);
     let fine = faces(in_mm, "3mf", &[]);
     assert!(fine > 2 * coarse, "{coarse} -> {fine}");
-    for (script, flags) in [(in_mm, &["--orient"][..]), (in_metres, &[]), (in_metres, &["--orient"])] {
+    for (script, flags) in [
+        (in_mm, &["--orient"][..]),
+        (in_metres, &[]),
+        (in_metres, &["--orient"]),
+    ] {
         assert_eq!(faces(script, "3mf", flags), fine, "{script} {flags:?}");
     }
 }

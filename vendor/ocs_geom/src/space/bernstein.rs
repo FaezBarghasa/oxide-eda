@@ -33,12 +33,18 @@ impl From<f64> for Interval {
 }
 
 impl Interval {
-    const WHOLE: Self = Self { lo: f64::NEG_INFINITY, hi: f64::INFINITY };
+    const WHOLE: Self = Self {
+        lo: f64::NEG_INFINITY,
+        hi: f64::INFINITY,
+    };
 
     /// `[lo, hi]` widened by their rounding; the whole line if not ordered.
     pub fn new(lo: f64, hi: f64) -> Self {
         if lo <= hi {
-            Self { lo: lo - widening(lo), hi: hi + widening(hi) }
+            Self {
+                lo: lo - widening(lo),
+                hi: hi + widening(hi),
+            }
         } else {
             Self::WHOLE
         }
@@ -87,7 +93,10 @@ impl Interval {
 
     /// The smallest interval holding both.
     pub fn hull(self, other: Self) -> Self {
-        Self { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) }
+        Self {
+            lo: self.lo.min(other.lo),
+            hi: self.hi.max(other.hi),
+        }
     }
 
     /// The square root of its non-negative part.
@@ -126,7 +135,12 @@ impl Sub for Interval {
 impl Mul for Interval {
     type Output = Self;
     fn mul(self, other: Self) -> Self {
-        let products = [self.lo * other.lo, self.lo * other.hi, self.hi * other.lo, self.hi * other.hi];
+        let products = [
+            self.lo * other.lo,
+            self.lo * other.hi,
+            self.hi * other.lo,
+            self.hi * other.hi,
+        ];
         if products.iter().any(|product| product.is_nan()) {
             return Self::WHOLE;
         }
@@ -157,13 +171,22 @@ fn binomial(n: usize, k: usize) -> f64 {
         for n in 1..=2 * MAX_DEGREE {
             let previous = &rows[n - 1];
             let row = (0..=n)
-                .map(|k| if k == 0 || k == n { 1.0 } else { previous[k - 1] + previous[k] })
+                .map(|k| {
+                    if k == 0 || k == n {
+                        1.0
+                    } else {
+                        previous[k - 1] + previous[k]
+                    }
+                })
                 .collect();
             rows.push(row);
         }
         rows
     });
-    rows.get(n).and_then(|row| row.get(k)).copied().unwrap_or(0.0)
+    rows.get(n)
+        .and_then(|row| row.get(k))
+        .copied()
+        .unwrap_or(0.0)
 }
 
 /// `Σ c[i][j] B_i^du(s) B_j^dv(t)` on the unit square.
@@ -179,11 +202,19 @@ impl Bernstein2 {
     /// `None` for a wrong count of coefficients or a degree past
     /// [`MAX_DEGREE`].
     pub fn new(du: usize, dv: usize, c: Vec<f64>) -> Option<Self> {
-        (du <= MAX_DEGREE && dv <= MAX_DEGREE && c.len() == (du + 1) * (dv + 1)).then_some(Self { du, dv, c })
+        (du <= MAX_DEGREE && dv <= MAX_DEGREE && c.len() == (du + 1) * (dv + 1)).then_some(Self {
+            du,
+            dv,
+            c,
+        })
     }
 
     pub fn constant(x: f64) -> Self {
-        Self { du: 0, dv: 0, c: vec![x] }
+        Self {
+            du: 0,
+            dv: 0,
+            c: vec![x],
+        }
     }
 
     pub fn degrees(&self) -> (usize, usize) {
@@ -210,7 +241,11 @@ impl Bernstein2 {
     }
 
     pub fn scale(&self, x: f64) -> Self {
-        Self { du: self.du, dv: self.dv, c: self.c.iter().map(|c| c * x).collect() }
+        Self {
+            du: self.du,
+            dv: self.dv,
+            c: self.c.iter().map(|c| c * x).collect(),
+        }
     }
 
     /// The product, of degrees the sums of theirs.
@@ -222,10 +257,13 @@ impl Bernstein2 {
         let mut out = vec![0.0; (du + 1) * (dv + 1)];
         for ia in 0..=self.du {
             for ja in 0..=self.dv {
-                let x = self.c[ia * (self.dv + 1) + ja] * binomial(self.du, ia) * binomial(self.dv, ja);
+                let x =
+                    self.c[ia * (self.dv + 1) + ja] * binomial(self.du, ia) * binomial(self.dv, ja);
                 for ib in 0..=other.du {
                     for jb in 0..=other.dv {
-                        let y = other.c[ib * (other.dv + 1) + jb] * binomial(other.du, ib) * binomial(other.dv, jb);
+                        let y = other.c[ib * (other.dv + 1) + jb]
+                            * binomial(other.du, ib)
+                            * binomial(other.dv, jb);
                         out[(ia + ib) * (dv + 1) + ja + jb] += x * y;
                     }
                 }
@@ -247,7 +285,11 @@ impl Bernstein2 {
         if du == self.du && dv == self.dv {
             return Some(self.clone());
         }
-        let ones = Self::new(du - self.du, dv - self.dv, vec![1.0; (du - self.du + 1) * (dv - self.dv + 1)])?;
+        let ones = Self::new(
+            du - self.du,
+            dv - self.dv,
+            vec![1.0; (du - self.du + 1) * (dv - self.dv + 1)],
+        )?;
         self.mul(&ones)
     }
 
@@ -255,7 +297,11 @@ impl Bernstein2 {
     pub fn add_scaled(&self, other: &Self, x: f64) -> Option<Self> {
         let (du, dv) = (self.du.max(other.du), self.dv.max(other.dv));
         let (a, b) = (self.elevate(du, dv)?, other.elevate(du, dv)?);
-        Self::new(du, dv, a.c.iter().zip(&b.c).map(|(p, q)| p + x * q).collect())
+        Self::new(
+            du,
+            dv,
+            a.c.iter().zip(&b.c).map(|(p, q)| p + x * q).collect(),
+        )
     }
 
     pub fn add(&self, other: &Self) -> Option<Self> {
@@ -269,14 +315,22 @@ impl Bernstein2 {
     /// `∂/∂s`, on the unit square.
     pub fn deriv_u(&self) -> Self {
         if self.du == 0 {
-            return Self { du: 0, dv: self.dv, c: vec![0.0; self.dv + 1] };
+            return Self {
+                du: 0,
+                dv: self.dv,
+                c: vec![0.0; self.dv + 1],
+            };
         }
         let width = self.dv + 1;
         let c = (0..self.du)
             .flat_map(|i| (0..width).map(move |j| (i, j)))
             .map(|(i, j)| self.du as f64 * (self.c[(i + 1) * width + j] - self.c[i * width + j]))
             .collect();
-        Self { du: self.du - 1, dv: self.dv, c }
+        Self {
+            du: self.du - 1,
+            dv: self.dv,
+            c,
+        }
     }
 
     /// `∂/∂t`, on the unit square.
@@ -289,22 +343,42 @@ impl Bernstein2 {
         for j in 0..=self.dv {
             c.extend(self.c.iter().skip(j).step_by(self.dv + 1));
         }
-        Self { du: self.dv, dv: self.du, c }
+        Self {
+            du: self.dv,
+            dv: self.du,
+            c,
+        }
     }
 
     /// The halves split at `t` of the second parameter, each on `[0, 1]`.
     fn split_v(&self, t: f64) -> (Self, Self) {
-        let (mut left, mut right) = (Vec::with_capacity(self.c.len()), Vec::with_capacity(self.c.len()));
+        let (mut left, mut right) = (
+            Vec::with_capacity(self.c.len()),
+            Vec::with_capacity(self.c.len()),
+        );
         for row in self.c.chunks(self.dv + 1) {
             let (l, r) = split_1d(row, t);
             left.extend(l);
             right.extend(r);
         }
-        (Self { c: left, ..*self.shape() }, Self { c: right, ..*self.shape() })
+        (
+            Self {
+                c: left,
+                ..*self.shape()
+            },
+            Self {
+                c: right,
+                ..*self.shape()
+            },
+        )
     }
 
     fn shape(&self) -> Box<Self> {
-        Box::new(Self { du: self.du, dv: self.dv, c: Vec::new() })
+        Box::new(Self {
+            du: self.du,
+            dv: self.dv,
+            c: Vec::new(),
+        })
     }
 
     fn split_u(&self, t: f64) -> (Self, Self) {
@@ -333,7 +407,11 @@ impl Bernstein2 {
 
     /// The value at `(s, t)`.
     pub fn eval(&self, s: f64, t: f64) -> f64 {
-        let column: Vec<f64> = self.c.chunks(self.dv + 1).map(|row| eval_1d(row, t)).collect();
+        let column: Vec<f64> = self
+            .c
+            .chunks(self.dv + 1)
+            .map(|row| eval_1d(row, t))
+            .collect();
         eval_1d(&column, s)
     }
 }
@@ -344,7 +422,10 @@ fn split_1d(c: &[f64], t: f64) -> (Vec<f64>, Vec<f64>) {
     while let (Some(&first), Some(&last)) = (current.first(), current.last()) {
         left.push(first);
         right.push(last);
-        current = current.windows(2).map(|pair| (1.0 - t) * pair[0] + t * pair[1]).collect();
+        current = current
+            .windows(2)
+            .map(|pair| (1.0 - t) * pair[0] + t * pair[1])
+            .collect();
     }
     right.reverse();
     (left, right)
@@ -353,7 +434,10 @@ fn split_1d(c: &[f64], t: f64) -> (Vec<f64>, Vec<f64>) {
 fn eval_1d(c: &[f64], t: f64) -> f64 {
     let mut current = c.to_vec();
     while current.len() > 1 {
-        current = current.windows(2).map(|pair| (1.0 - t) * pair[0] + t * pair[1]).collect();
+        current = current
+            .windows(2)
+            .map(|pair| (1.0 - t) * pair[0] + t * pair[1])
+            .collect();
     }
     current.first().copied().unwrap_or(0.0)
 }
@@ -362,7 +446,9 @@ fn eval_1d(c: &[f64], t: f64) -> f64 {
 pub type Bernstein3 = [Bernstein2; 3];
 
 pub fn dot(a: &Bernstein3, b: &Bernstein3) -> Option<Bernstein2> {
-    a[0].mul(&b[0])?.add(&a[1].mul(&b[1])?)?.add(&a[2].mul(&b[2])?)
+    a[0].mul(&b[0])?
+        .add(&a[1].mul(&b[1])?)?
+        .add(&a[2].mul(&b[2])?)
 }
 
 pub fn cross(a: &Bernstein3, b: &Bernstein3) -> Option<Bernstein3> {
@@ -390,7 +476,11 @@ pub fn deriv_v3(a: &Bernstein3) -> Bernstein3 {
 }
 
 pub fn restrict3(a: &Bernstein3, u0: f64, u1: f64, v0: f64, v1: f64) -> Bernstein3 {
-    [a[0].restrict(u0, u1, v0, v1), a[1].restrict(u0, u1, v0, v1), a[2].restrict(u0, u1, v0, v1)]
+    [
+        a[0].restrict(u0, u1, v0, v1),
+        a[1].restrict(u0, u1, v0, v1),
+        a[2].restrict(u0, u1, v0, v1),
+    ]
 }
 
 pub fn eval3(a: &Bernstein3, s: f64, t: f64) -> [f64; 3] {
@@ -415,7 +505,10 @@ pub fn bezier_patches(surface: &NurbsSurface3) -> Option<Vec<Vec<BezierPatch>>> 
     let ((u0, u1), (v0, v1)) = surface.domain();
     let net = surface.control_points();
     let weights = surface.weights();
-    let rational = weights.iter().flatten().any(|weight| (*weight - 1.0).abs() > 1e-15);
+    let rational = weights
+        .iter()
+        .flatten()
+        .any(|weight| (*weight - 1.0).abs() > 1e-15);
     // Along v: each row of the net to its segments.
     let mut rows: Vec<Vec<Vec<[f64; 4]>>> = Vec::with_capacity(net.len());
     let mut v_breaks = Vec::new();
@@ -423,7 +516,14 @@ pub fn bezier_patches(surface: &NurbsSurface3) -> Option<Vec<Vec<BezierPatch>>> 
         let homogeneous: Vec<[f64; 4]> = row
             .iter()
             .zip(row_weights)
-            .map(|(point, weight)| [point[0] * weight, point[1] * weight, point[2] * weight, *weight])
+            .map(|(point, weight)| {
+                [
+                    point[0] * weight,
+                    point[1] * weight,
+                    point[2] * weight,
+                    *weight,
+                ]
+            })
             .collect();
         let (segments, breaks) = decompose(q, v_knots, &homogeneous, (v0, v1))?;
         rows.push(segments);
@@ -456,9 +556,22 @@ pub fn bezier_patches(surface: &NurbsSurface3) -> Option<Vec<Vec<BezierPatch>>> 
             }
             let [x, y, z, w] = coordinates;
             row.push(BezierPatch {
-                range: [u_breaks[iu], u_breaks[iu + 1], v_breaks[iv], v_breaks[iv + 1]],
-                p: [Bernstein2::new(p, q, x)?, Bernstein2::new(p, q, y)?, Bernstein2::new(p, q, z)?],
-                w: if rational { Some(Bernstein2::new(p, q, w)?) } else { None },
+                range: [
+                    u_breaks[iu],
+                    u_breaks[iu + 1],
+                    v_breaks[iv],
+                    v_breaks[iv + 1],
+                ],
+                p: [
+                    Bernstein2::new(p, q, x)?,
+                    Bernstein2::new(p, q, y)?,
+                    Bernstein2::new(p, q, z)?,
+                ],
+                w: if rational {
+                    Some(Bernstein2::new(p, q, w)?)
+                } else {
+                    None
+                },
             });
         }
         patches.push(row);
@@ -476,7 +589,11 @@ fn decompose(
 ) -> Option<(Vec<Vec<[f64; 4]>>, Vec<f64>)> {
     let mut knots = knots.to_vec();
     let mut points = points.to_vec();
-    let mut breaks: Vec<f64> = knots.iter().copied().filter(|knot| *knot >= start && *knot <= end).collect();
+    let mut breaks: Vec<f64> = knots
+        .iter()
+        .copied()
+        .filter(|knot| *knot >= start && *knot <= end)
+        .collect();
     breaks.dedup();
     if breaks.first() != Some(&start) || breaks.last() != Some(&end) || breaks.len() < 2 {
         return None;
@@ -494,8 +611,14 @@ fn decompose(
             inserted.extend_from_slice(&points[..=k - degree]);
             for i in k - degree + 1..=k {
                 let width = knots[i + degree] - knots[i];
-                let alpha = if width == 0.0 { 0.0 } else { (at - knots[i]) / width };
-                inserted.push(std::array::from_fn(|axis| points[i - 1][axis] * (1.0 - alpha) + points[i][axis] * alpha));
+                let alpha = if width == 0.0 {
+                    0.0
+                } else {
+                    (at - knots[i]) / width
+                };
+                inserted.push(std::array::from_fn(|axis| {
+                    points[i - 1][axis] * (1.0 - alpha) + points[i][axis] * alpha
+                }));
             }
             inserted.extend_from_slice(&points[k..]);
             knots.insert(k + 1, at);
@@ -505,7 +628,9 @@ fn decompose(
     let mut segments = Vec::with_capacity(breaks.len() - 1);
     for pair in breaks.windows(2) {
         // The last span starting at the segment's start.
-        let k = (degree..points.len()).rev().find(|k| knots[*k] <= pair[0] && knots[*k + 1] > pair[0])?;
+        let k = (degree..points.len())
+            .rev()
+            .find(|k| knots[*k] <= pair[0] && knots[*k + 1] > pair[0])?;
         segments.push(points[k - degree..=k].to_vec());
     }
     Some((segments, breaks))
@@ -523,7 +648,10 @@ mod tests {
         assert_eq!(x.square().lo, 0.0 - widening(0.0));
         assert!((x * x).lo < -1.9);
         assert!((Interval::from(1.0) / x).lo == f64::NEG_INFINITY);
-        assert_eq!((Interval::from(2.0) - Interval::from(1.0)).sign(), Some(1.0));
+        assert_eq!(
+            (Interval::from(2.0) - Interval::from(1.0)).sign(),
+            Some(1.0)
+        );
     }
 
     #[test]
@@ -538,15 +666,24 @@ mod tests {
         assert!((a.deriv_v().eval(s, t) - s * (1.0 - s)).abs() < 1e-14);
         let piece = product.restrict(0.2, 0.6, 0.5, 1.0);
         assert!((piece.eval(0.25, 0.4) - product.eval(0.3, 0.7)).abs() < 1e-14);
-        assert!(piece.min_coefficient() <= piece.eval(0.5, 0.5) && piece.eval(0.5, 0.5) <= piece.max_coefficient());
+        assert!(
+            piece.min_coefficient() <= piece.eval(0.5, 0.5)
+                && piece.eval(0.5, 0.5) <= piece.max_coefficient()
+        );
     }
 
     #[test]
     fn a_spline_surface_cuts_into_patches_that_trace_it() {
         let net: Vec<Vec<[f64; 3]>> = (0..5)
-            .map(|i| (0..4).map(|j| [i as f64, j as f64, ((i * 7 + j * 3) % 5) as f64 * 0.3]).collect())
+            .map(|i| {
+                (0..4)
+                    .map(|j| [i as f64, j as f64, ((i * 7 + j * 3) % 5) as f64 * 0.3])
+                    .collect()
+            })
             .collect();
-        let weights: Vec<Vec<f64>> = (0..5).map(|i| (0..4).map(|j| 1.0 + 0.1 * ((i + j) % 3) as f64).collect()).collect();
+        let weights: Vec<Vec<f64>> = (0..5)
+            .map(|i| (0..4).map(|j| 1.0 + 0.1 * ((i + j) % 3) as f64).collect())
+            .collect();
         let surface = NurbsSurface3::new(
             3,
             2,

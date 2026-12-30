@@ -243,8 +243,8 @@ a = cyl(0.5, 1.0, segs=12)
     )
     .expect("eval flat");
 
-    let obj_smooth = String::from_utf8(s_smooth.export_scene_bytes("obj").expect("smooth obj"))
-        .expect("utf8");
+    let obj_smooth =
+        String::from_utf8(s_smooth.export_scene_bytes("obj").expect("smooth obj")).expect("utf8");
     let obj_flat =
         String::from_utf8(s_flat.export_scene_bytes("obj").expect("flat obj")).expect("utf8");
     assert_ne!(
@@ -259,9 +259,8 @@ a = cyl(0.5, 1.0, segs=12)
     let single_smooth =
         sculta_core::export_opts::export_mesh_bytes_opts(p_smooth, "obj", &opts_smooth)
             .expect("single smooth obj");
-    let single_flat =
-        sculta_core::export_opts::export_mesh_bytes_opts(p_smooth, "obj", &opts_flat)
-            .expect("single flat obj");
+    let single_flat = sculta_core::export_opts::export_mesh_bytes_opts(p_smooth, "obj", &opts_flat)
+        .expect("single flat obj");
     assert_ne!(
         single_smooth, single_flat,
         "export_mesh_bytes_opts(obj) must honor ExportSettings smoothing"

@@ -24,7 +24,10 @@ fn a_trailing_backslash_continues_a_record() {
 #[test]
 fn a_continuation_at_the_end_of_the_file_is_an_error() {
     let error = read_obj_bytes(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 \\").unwrap_err();
-    assert!(error.contains("OBJ unfinished line continuation"), "{error}");
+    assert!(
+        error.contains("OBJ unfinished line continuation"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -38,7 +41,11 @@ fn the_part_reader_joins_continued_records() {
     }
 
     for end in ["\\", "\\\n"] {
-        let error = read_obj_parts(format!("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 {end}").as_bytes()).unwrap_err();
-        assert!(error.contains("OBJ unfinished line continuation"), "{error}");
+        let error = read_obj_parts(format!("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 {end}").as_bytes())
+            .unwrap_err();
+        assert!(
+            error.contains("OBJ unfinished line continuation"),
+            "{error}"
+        );
     }
 }

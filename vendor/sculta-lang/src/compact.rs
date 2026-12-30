@@ -93,7 +93,13 @@ fn parse_prim(
             let sy = parse_f(tokens[idx + 1], line)?;
             let sz = parse_f(tokens[idx + 2], line)?;
             idx += 3;
-            if !sx.is_finite() || !sy.is_finite() || !sz.is_finite() || sx <= 1e-9 || sy <= 1e-9 || sz <= 1e-9 {
+            if !sx.is_finite()
+                || !sy.is_finite()
+                || !sz.is_finite()
+                || sx <= 1e-9
+                || sy <= 1e-9
+                || sz <= 1e-9
+            {
                 return Err(format!(
                     "line {line}: box requires finite dimensions > 1e-9 (sx={sx}, sy={sy}, sz={sz})"
                 ));
@@ -108,7 +114,9 @@ fn parse_prim(
             let h = parse_f(tokens[idx + 1], line)?;
             idx += 2;
             if !r.is_finite() || !h.is_finite() || r <= 1e-9 || h <= 1e-9 {
-                return Err(format!("line {line}: cyl requires positive radius and height (r={r}, h={h})"));
+                return Err(format!(
+                    "line {line}: cyl requires positive radius and height (r={r}, h={h})"
+                ));
             }
             let mut segs = 32usize;
             if idx < tokens.len() && !is_opt_kw(tokens[idx]) && !is_axis_tok(tokens[idx]) {
@@ -116,10 +124,7 @@ fn parse_prim(
                 idx += 1;
             }
             if idx < tokens.len() && is_axis_tok(tokens[idx]) {
-                axis = tokens[idx]
-                    .chars()
-                    .next()
-                    .expect("axis token is non-empty");
+                axis = tokens[idx].chars().next().expect("axis token is non-empty");
                 idx += 1;
             }
             sculta_core::primitives::make_cylinder(r, h, segs, op_id)
@@ -132,8 +137,17 @@ fn parse_prim(
             let r1 = parse_f(tokens[idx + 1], line)?;
             let h = parse_f(tokens[idx + 2], line)?;
             idx += 3;
-            if !h.is_finite() || h <= 1e-9 || !r0.is_finite() || !r1.is_finite() || r0 < 0.0 || r1 < 0.0 || r0.max(r1) <= 1e-9 {
-                return Err(format!("line {line}: cone requires positive height and at least one positive radius"));
+            if !h.is_finite()
+                || h <= 1e-9
+                || !r0.is_finite()
+                || !r1.is_finite()
+                || r0 < 0.0
+                || r1 < 0.0
+                || r0.max(r1) <= 1e-9
+            {
+                return Err(format!(
+                    "line {line}: cone requires positive height and at least one positive radius"
+                ));
             }
             let mut segs = 32usize;
             if idx < tokens.len() && !is_opt_kw(tokens[idx]) && !is_axis_tok(tokens[idx]) {
@@ -141,10 +155,7 @@ fn parse_prim(
                 idx += 1;
             }
             if idx < tokens.len() && is_axis_tok(tokens[idx]) {
-                axis = tokens[idx]
-                    .chars()
-                    .next()
-                    .expect("axis token is non-empty");
+                axis = tokens[idx].chars().next().expect("axis token is non-empty");
                 idx += 1;
             }
             sculta_core::primitives::make_cone(r0, r1, h, segs, op_id)
@@ -156,7 +167,9 @@ fn parse_prim(
             let r = parse_f(tokens[idx], line)?;
             idx += 1;
             if !r.is_finite() || r <= 1e-9 {
-                return Err(format!("line {line}: sphere requires positive radius (r={r})"));
+                return Err(format!(
+                    "line {line}: sphere requires positive radius (r={r})"
+                ));
             }
             let mut segs = 32usize;
             if idx < tokens.len() && !is_opt_kw(tokens[idx]) {
@@ -185,7 +198,8 @@ fn parse_prim(
             let maj = parse_f(tokens[idx], line)?;
             let min = parse_f(tokens[idx + 1], line)?;
             idx += 2;
-            sculta_core::primitives::validate_torus_radii(maj, min).map_err(|e| format!("line {line}: {e}"))?;
+            sculta_core::primitives::validate_torus_radii(maj, min)
+                .map_err(|e| format!("line {line}: {e}"))?;
             sculta_core::primitives::make_torus(maj, min, 32, 16, op_id)
         }
         "rev" => {
@@ -200,8 +214,9 @@ fn parse_prim(
                 prof.push(parse_pair(tokens[idx], line)?);
                 idx += 1;
             }
-            let (mesh, warning) = sculta_core::primitives::make_revolve_with_warning(&prof, segs, op_id)
-                .map_err(|e| format!("line {line}: {e}"))?;
+            let (mesh, warning) =
+                sculta_core::primitives::make_revolve_with_warning(&prof, segs, op_id)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             if warning.is_some() {
                 // Compact pairs use r,z without parentheses. Keep the user's original token.
                 scene.push_warning(format!(
@@ -213,7 +228,9 @@ fn parse_prim(
         }
         "arc" => {
             if idx + 8 > tokens.len() {
-                return Err(format!("line {line}: arc requires cx cy cz rx rz a0 a1 r [segs]"));
+                return Err(format!(
+                    "line {line}: arc requires cx cy cz rx rz a0 a1 r [segs]"
+                ));
             }
             let c = Vec3::new(
                 parse_f(tokens[idx], line)?,
@@ -236,7 +253,9 @@ fn parse_prim(
         }
         "tube" => {
             if idx + 3 > tokens.len() {
-                return Err(format!("line {line}: tube requires r x0,y0,z0 x1,y1,z1 ..."));
+                return Err(format!(
+                    "line {line}: tube requires r x0,y0,z0 x1,y1,z1 ..."
+                ));
             }
             let r = parse_f(tokens[idx], line)?;
             idx += 1;
@@ -250,7 +269,9 @@ fn parse_prim(
         }
         "ext2" => {
             if idx + 5 > tokens.len() {
-                return Err(format!("line {line}: ext2 requires z0 z1 x0,y0 x1,y1 x2,y2 ..."));
+                return Err(format!(
+                    "line {line}: ext2 requires z0 z1 x0,y0 x1,y1 x2,y2 ..."
+                ));
             }
             let z0 = parse_f(tokens[idx], line)?;
             let z1 = parse_f(tokens[idx + 1], line)?;
@@ -317,7 +338,9 @@ fn parse_prim(
                         continue;
                     }
                     if g.len() != 3 {
-                        return Err(format!("line {line}: '@' placement expects 'x y z', got '{group}'"));
+                        return Err(format!(
+                            "line {line}: '@' placement expects 'x y z', got '{group}'"
+                        ));
                     }
                     placements.push(Vec3::new(
                         parse_f(g[0], line)?,
@@ -351,7 +374,22 @@ fn parse_prim(
 }
 
 fn is_prim_kw(tok: &str) -> bool {
-    matches!(tok, "box" | "cyl" | "cone" | "sph" | "sphere" | "ico" | "icosphere" | "tor" | "torus" | "rev" | "arc" | "tube" | "ext2")
+    matches!(
+        tok,
+        "box"
+            | "cyl"
+            | "cone"
+            | "sph"
+            | "sphere"
+            | "ico"
+            | "icosphere"
+            | "tor"
+            | "torus"
+            | "rev"
+            | "arc"
+            | "tube"
+            | "ext2"
+    )
 }
 
 pub fn eval_compact(scene: &mut Scene, src: &str) -> Result<(), String> {
@@ -441,11 +479,15 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                 if placements[0].len_sq() > 1e-12 {
                     mesh.translate(placements[0]);
                 }
-                scene.set_part(id, mesh).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .set_part(id, mesh)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "add" | "sub" | "int" => {
                 if tokens.len() < 3 {
-                    return Err(format!("line {line}: {cmd} requires TARGET (PART | prim...)"));
+                    return Err(format!(
+                        "line {line}: {cmd} requires TARGET (PART | prim...)"
+                    ));
                 }
                 let target = tokens[1];
                 let op_kind = match cmd {
@@ -455,7 +497,10 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                 };
                 if is_prim_kw(tokens[2]) {
                     let (prim_mesh, _, placements) = parse_prim(scene, &tokens, 2, line)?;
-                    let mut cur = (**scene.get_part(target).map_err(|e| format!("line {line}: {e}"))?).clone();
+                    let mut cur = (**scene
+                        .get_part(target)
+                        .map_err(|e| format!("line {line}: {e}"))?)
+                    .clone();
                     for p in placements {
                         let mut inst = prim_mesh.clone();
                         if p.len_sq() > 1e-12 {
@@ -465,7 +510,9 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                         cur = sculta_core::boolean::boolean_op(&cur, &inst, op_kind, None, op_id)
                             .map_err(|e| format!("line {line}: {e}"))?;
                     }
-                    scene.set_part(target, cur).map_err(|e| format!("line {line}: {e}"))?;
+                    scene
+                        .set_part(target, cur)
+                        .map_err(|e| format!("line {line}: {e}"))?;
                 } else {
                     let other = tokens[2];
                     scene
@@ -475,84 +522,133 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
             }
             "bev" => {
                 if tokens.len() < 4 {
-                    return Err(format!("line {line}: bev requires ID edge_sel width [segs]"));
+                    return Err(format!(
+                        "line {line}: bev requires ID edge_sel width [segs]"
+                    ));
                 }
-                let sel = EdgeSelector::parse_simple(tokens[2]).map_err(|e| format!("line {line}: {e}"))?;
+                let sel = EdgeSelector::parse_simple(tokens[2])
+                    .map_err(|e| format!("line {line}: {e}"))?;
                 let w = parse_f(tokens[3], line)?;
-                let segs = if tokens.len() > 4 { parse_f(tokens[4], line)? as usize } else { 1 };
-                scene.bevel(tokens[1], &sel, w, segs).map_err(|e| format!("line {line}: {e}"))?;
+                let segs = if tokens.len() > 4 {
+                    parse_f(tokens[4], line)? as usize
+                } else {
+                    1
+                };
+                scene
+                    .bevel(tokens[1], &sel, w, segs)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "shl" => {
                 if tokens.len() < 3 {
-                    return Err(format!("line {line}: shl requires ID thickness [open|closed]"));
+                    return Err(format!(
+                        "line {line}: shl requires ID thickness [open|closed]"
+                    ));
                 }
                 let t = parse_f(tokens[2], line)?;
                 let open_top = tokens.get(3).is_none_or(|&s| s != "closed");
-                scene.shell(tokens[1], t, open_top).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .shell(tokens[1], t, open_top)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "ext" => {
                 if tokens.len() < 4 {
                     return Err(format!("line {line}: ext requires ID face_sel dist"));
                 }
-                let sel = FaceSelector::parse_simple(tokens[2]).map_err(|e| format!("line {line}: {e}"))?;
+                let sel = FaceSelector::parse_simple(tokens[2])
+                    .map_err(|e| format!("line {line}: {e}"))?;
                 let dist = parse_f(tokens[3], line)?;
-                scene.extrude(tokens[1], &sel, dist, None).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .extrude(tokens[1], &sel, dist, None)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "ins" => {
                 if tokens.len() < 4 {
                     return Err(format!("line {line}: ins requires ID face_sel amt [depth]"));
                 }
-                let sel = FaceSelector::parse_simple(tokens[2]).map_err(|e| format!("line {line}: {e}"))?;
+                let sel = FaceSelector::parse_simple(tokens[2])
+                    .map_err(|e| format!("line {line}: {e}"))?;
                 let amt = parse_f(tokens[3], line)?;
-                let depth = if tokens.len() > 4 { parse_f(tokens[4], line)? } else { 0.0 };
-                scene.inset(tokens[1], &sel, amt, depth).map_err(|e| format!("line {line}: {e}"))?;
+                let depth = if tokens.len() > 4 {
+                    parse_f(tokens[4], line)?
+                } else {
+                    0.0
+                };
+                scene
+                    .inset(tokens[1], &sel, amt, depth)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "subdiv" => {
                 if tokens.len() < 3 {
                     return Err(format!("line {line}: subdiv requires ID levels"));
                 }
                 let lv = parse_f(tokens[2], line)? as usize;
-                scene.subsurf(tokens[1], lv).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .subsurf(tokens[1], lv)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "mov" => {
                 if tokens.len() < 5 {
                     return Err(format!("line {line}: mov requires ID dx dy dz"));
                 }
-                let v = Vec3::new(parse_f(tokens[2], line)?, parse_f(tokens[3], line)?, parse_f(tokens[4], line)?);
-                scene.transform(tokens[1], v, Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)).map_err(|e| format!("line {line}: {e}"))?;
+                let v = Vec3::new(
+                    parse_f(tokens[2], line)?,
+                    parse_f(tokens[3], line)?,
+                    parse_f(tokens[4], line)?,
+                );
+                scene
+                    .transform(tokens[1], v, Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0))
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "rot" => {
                 if tokens.len() < 5 {
                     return Err(format!("line {line}: rot requires ID rx ry rz"));
                 }
-                let r = Vec3::new(parse_f(tokens[2], line)?, parse_f(tokens[3], line)?, parse_f(tokens[4], line)?);
-                scene.transform(tokens[1], Vec3::ZERO, r, Vec3::new(1.0, 1.0, 1.0)).map_err(|e| format!("line {line}: {e}"))?;
+                let r = Vec3::new(
+                    parse_f(tokens[2], line)?,
+                    parse_f(tokens[3], line)?,
+                    parse_f(tokens[4], line)?,
+                );
+                scene
+                    .transform(tokens[1], Vec3::ZERO, r, Vec3::new(1.0, 1.0, 1.0))
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "scl" => {
                 if tokens.len() < 5 {
                     return Err(format!("line {line}: scl requires ID sx sy sz"));
                 }
-                let s = Vec3::new(parse_f(tokens[2], line)?, parse_f(tokens[3], line)?, parse_f(tokens[4], line)?);
-                scene.transform(tokens[1], Vec3::ZERO, Vec3::ZERO, s).map_err(|e| format!("line {line}: {e}"))?;
+                let s = Vec3::new(
+                    parse_f(tokens[2], line)?,
+                    parse_f(tokens[3], line)?,
+                    parse_f(tokens[4], line)?,
+                );
+                scene
+                    .transform(tokens[1], Vec3::ZERO, Vec3::ZERO, s)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "z0" => {
                 if tokens.len() < 3 {
                     return Err(format!("line {line}: z0 requires ID z"));
                 }
-                scene.align_bottom_z(tokens[1], parse_f(tokens[2], line)?).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .align_bottom_z(tokens[1], parse_f(tokens[2], line)?)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "mir" => {
                 if tokens.len() < 3 {
                     return Err(format!("line {line}: mir requires ID x|y|z"));
                 }
                 let ax = tokens[2].chars().next().unwrap_or('x');
-                scene.mirror(tokens[1], ax, true).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .mirror(tokens[1], ax, true)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "del" => {
                 if tokens.len() < 2 {
                     return Err(format!("line {line}: del requires ID"));
                 }
-                scene.remove_part(tokens[1]).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .remove_part(tokens[1])
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "ckpt" => {
                 if tokens.len() < 2 {
@@ -564,7 +660,9 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                 if tokens.len() < 2 {
                     return Err(format!("line {line}: rb requires TAG"));
                 }
-                scene.rollback(tokens[1]).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .rollback(tokens[1])
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             "undo" => {
                 scene.undo().map_err(|e| match e {
@@ -596,7 +694,9 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                 if placements[0].len_sq() > 1e-12 {
                     mesh.translate(placements[0]);
                 }
-                scene.set_part(id, mesh).map_err(|e| format!("line {line}: {e}"))?;
+                scene
+                    .set_part(id, mesh)
+                    .map_err(|e| format!("line {line}: {e}"))?;
             }
             other => {
                 return Err(format!(

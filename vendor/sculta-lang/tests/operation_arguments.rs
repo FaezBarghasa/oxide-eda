@@ -36,7 +36,11 @@ fn out_of_range_sizes_are_errors_and_the_limits_are_not() {
             (Err(why), Refused(reason)) => assert!(why.contains(reason), "{step}: {why}"),
             (Ok(report), Faces(range)) => {
                 let faces = scene.get_part("block").expect("block").faces.len();
-                assert!(report.ok && range.contains(&faces), "{step}: {faces} faces, {}", report.text);
+                assert!(
+                    report.ok && range.contains(&faces),
+                    "{step}: {faces} faces, {}",
+                    report.text
+                );
             }
             (Ok(report), Refused(_)) => panic!("{step} was accepted: {}", report.text),
             (Err(why), Faces(_)) => panic!("{step} was refused: {why}"),
@@ -52,8 +56,10 @@ fn non_finite_sizes_fail_in_the_kernel_itself() {
     type Operation<'a> = &'a dyn Fn(f64) -> Result<(), String>;
     for (name, operation) in [("bevel", &bevel as Operation), ("decimate", &decimate)] {
         assert_eq!(operation(0.1), Ok(()), "{name} with a size that is fine");
-        let accepted: Vec<f64> =
-            [f64::NAN, -f64::NAN, f64::INFINITY, f64::NEG_INFINITY].into_iter().filter(|&size| operation(size).is_ok()).collect();
+        let accepted: Vec<f64> = [f64::NAN, -f64::NAN, f64::INFINITY, f64::NEG_INFINITY]
+            .into_iter()
+            .filter(|&size| operation(size).is_ok())
+            .collect();
         assert!(accepted.is_empty(), "{name} took {accepted:?}");
     }
 }
@@ -89,7 +95,10 @@ fn a_named_list_of_meshes_is_reported_as_not_exported() {
         "steps = [box(1, 1, 0.2 + 0.2 * k, at=(0.8 * k, 0, 0)) for k in range(3)] | flat()",
     ] {
         let warnings = warnings_of(quiet);
-        assert!(!warnings.iter().any(|w| w.contains("list of meshes")), "{quiet}: {warnings:?}");
+        assert!(
+            !warnings.iter().any(|w| w.contains("list of meshes")),
+            "{quiet}: {warnings:?}"
+        );
     }
 }
 
@@ -103,7 +112,9 @@ wall = box(1, 1, 1, at=(6, 0, 0)) | vcolor(color=(255, 128, 0))
 "#,
     );
     let has = |context: &str, change: &str| {
-        warnings.iter().any(|w| w.contains(context) && w.contains(change))
+        warnings
+            .iter()
+            .any(|w| w.contains(context) && w.contains(change))
     };
     for change in [
         "color=(255, 128, 0) clamped to (1, 1, 0)",
@@ -117,8 +128,14 @@ wall = box(1, 1, 1, at=(6, 0, 0)) | vcolor(color=(255, 128, 0))
     ] {
         assert!(has("mat()", change), "{change}: {warnings:?}");
     }
-    assert!(has("| color()", "color=(255, 0, 0) clamped to (1, 0, 0)"), "{warnings:?}");
-    assert!(has("vcolor()", "color=(255, 128, 0) clamped to (1, 1, 0)"), "{warnings:?}");
+    assert!(
+        has("| color()", "color=(255, 0, 0) clamped to (1, 0, 0)"),
+        "{warnings:?}"
+    );
+    assert!(
+        has("vcolor()", "color=(255, 128, 0) clamped to (1, 1, 0)"),
+        "{warnings:?}"
+    );
 
     // Name, colour, metallic, roughness and alpha can also be given by position.
     let warnings = warnings_of(r#"lamp = box(1, 1, 1) | mat("hot", (2, 0, 0), 4, -3, 7)"#);
@@ -128,10 +145,18 @@ wall = box(1, 1, 1, at=(6, 0, 0)) | vcolor(color=(255, 128, 0))
         "roughness=-3 clamped to 0",
         "alpha=7 clamped to 1",
     ] {
-        assert!(warnings.iter().any(|w| w.contains(change)), "{change}: {warnings:?}");
+        assert!(
+            warnings.iter().any(|w| w.contains(change)),
+            "{change}: {warnings:?}"
+        );
     }
     // The advice for colours on a 0-255 scale. None of the values given here is 255.
-    assert!(warnings.iter().any(|w| w.contains("color=") && w.contains("255")), "{warnings:?}");
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.contains("color=") && w.contains("255")),
+        "{warnings:?}"
+    );
 
     for quiet in [
         r#"lamp = box(1, 1, 1) | mat("ok", color=(0, 1, 0.5), metallic=1, roughness=0, alpha=1, emissive=(1, 0, 0), transmission=0, ior=3, emissive_strength=2)"#,
@@ -196,8 +221,13 @@ fn issue_832_thin_tilted_sheets_add_cleanly_under_strict() {
     // For some layouts the union needs a shifted tool, which strict mode refuses. Not for this one.
     const THICKNESS: f64 = 0.004;
     let apex = [0.45, -0.48, 1.58];
-    let rim: [[f64; 3]; 5] =
-        [[2.31, -0.2, 0.02], [0.39, 2.54, -0.06], [-1.88, 1.67, -0.14], [-2.56, -1.97, -0.27], [0.37, -2.42, 0.23]];
+    let rim: [[f64; 3]; 5] = [
+        [2.31, -0.2, 0.02],
+        [0.39, 2.54, -0.06],
+        [-1.88, 1.67, -0.14],
+        [-2.56, -1.97, -0.27],
+        [0.37, -2.42, 0.23],
+    ];
     // plate(a, b, c) is the hull of the three corners moved by half the thickness to both sides.
     let mut script = String::from(
         "def minus(p, q) = (p[0] - q[0], p[1] - q[1], p[2] - q[2])
@@ -214,7 +244,12 @@ def thick(a, b, c, n, t) = slab(a, b, c, n, t / 2 / sqrt(n[0] ** 2 + n[1] ** 2 +
     let mut area = 0.0;
     for i in 0..rim.len() {
         let (b, c) = (rim[i], rim[(i + 1) % rim.len()]);
-        script.push_str(&format!("_p{i} = plate({}, {}, {})\n", point(apex), point(b), point(c)));
+        script.push_str(&format!(
+            "_p{i} = plate({}, {}, {})\n",
+            point(apex),
+            point(b),
+            point(c)
+        ));
         let [u, v] = [b, c].map(|p| [p[0] - apex[0], p[1] - apex[1], p[2] - apex[2]]);
         let cross = [
             u[1] * v[2] - u[2] * v[1],
@@ -224,12 +259,23 @@ def thick(a, b, c, n, t) = slab(a, b, c, n, t / 2 / sqrt(n[0] ** 2 + n[1] ** 2 +
         area += cross.iter().map(|k| k * k).sum::<f64>().sqrt() / 2.0;
     }
     script.push_str("tent = _p0 | add([_p1, _p2, _p3, _p4])\n");
-    let obs = eval_script(&mut scene, Dialect::Pipe, &script).expect("strict folded thin-sheet tent");
-    assert!(!obs.boolean_approximate, "tent should join without perturbation");
-    assert!(obs.warnings.is_empty(), "unexpected warnings: {:?}", obs.warnings);
+    let obs =
+        eval_script(&mut scene, Dialect::Pipe, &script).expect("strict folded thin-sheet tent");
+    assert!(
+        !obs.boolean_approximate,
+        "tent should join without perturbation"
+    );
+    assert!(
+        obs.warnings.is_empty(),
+        "unexpected warnings: {:?}",
+        obs.warnings
+    );
     let tent = scene.get_part("tent").unwrap();
     let inv = sculta_core::invariants::MeshInvariants::compute(tent);
-    assert!(inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0 && inv.genus == 0, "{inv:?}");
+    assert!(
+        inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0 && inv.genus == 0,
+        "{inv:?}"
+    );
     // Neighbours overlap in a wedge of about (t^2 / 4) tan(fold / 2) along each shared edge, so the
     // union is a little smaller than the sum of the plates.
     let plates = area * THICKNESS;

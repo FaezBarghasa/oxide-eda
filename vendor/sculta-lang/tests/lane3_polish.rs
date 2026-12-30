@@ -103,9 +103,15 @@ drawers = box(1, 1, 1, at=(0, 10, 0)) | array(6, (2, 0, 0), union=false)
     )
     .expect("eval scene with intents");
     let rep = s.lint(LintOptions::default());
-    assert!(rep.clean, "expected clean lint with intents, got: {:?}", rep.findings);
     assert!(
-        rep.findings.iter().all(|f| f.severity == LintSeverity::Info),
+        rep.clean,
+        "expected clean lint with intents, got: {:?}",
+        rep.findings
+    );
+    assert!(
+        rep.findings
+            .iter()
+            .all(|f| f.severity == LintSeverity::Info),
         "all intent findings should be Info: {:?}",
         rep.findings
     );
@@ -149,7 +155,10 @@ units("mm")
     )
     .expect("eval #760/#761 features");
     assert!(obs.parts["label"].watertight);
-    for text in ["smooth: angle=250 clamped to 180", "decimate: faces=2 clamped to 4"] {
+    for text in [
+        "smooth: angle=250 clamped to 180",
+        "decimate: faces=2 clamped to 4",
+    ] {
         let hits = obs.warnings.iter().filter(|w| w.contains(text)).count();
         assert_eq!(hits, 1, "{text}: {:?}", obs.warnings);
     }
@@ -173,7 +182,11 @@ units("mm")
 
     // Unsupported CJK character still produces named error with transliteration hint.
     let mut s_cjk = Scene::new();
-    let err = eval_script(&mut s_cjk, Dialect::Pipe, "p = text3d(\"A你\", height=1, depth=0.2)")
-        .unwrap_err();
+    let err = eval_script(
+        &mut s_cjk,
+        Dialect::Pipe,
+        "p = text3d(\"A你\", height=1, depth=0.2)",
+    )
+    .unwrap_err();
     assert!(err.contains("unsupported character") && err.contains("transliterate"));
 }

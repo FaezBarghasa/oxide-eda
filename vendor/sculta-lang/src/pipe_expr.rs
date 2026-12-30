@@ -65,28 +65,41 @@ pub(crate) fn expand_range(
         if n.fract() == 0.0 && n.abs() <= MAX_RANGE_VALUE {
             Ok(n as i64)
         } else {
-            Err(format!("{ctx}: range() arguments must be whole integers from -1e9 to 1e9 (got {n})"))
+            Err(format!(
+                "{ctx}: range() arguments must be whole integers from -1e9 to 1e9 (got {n})"
+            ))
         }
     };
     let (start, stop, step) = match args.as_slice() {
         [stop] => (0, whole(stop)?, 1),
         [start, stop] => (whole(start)?, whole(stop)?, 1),
         [start, stop, step] => (whole(start)?, whole(stop)?, whole(step)?),
-        _ => return Err(format!("{ctx}: range() takes 1 to 3 arguments, got {}", args.len())),
+        _ => {
+            return Err(format!(
+                "{ctx}: range() takes 1 to 3 arguments, got {}",
+                args.len()
+            ))
+        }
     };
     if step == 0 {
         return Err(format!("{ctx}: range() step must not be 0"));
     }
     let span = if step > 0 { stop - start } else { start - stop };
     let stride = step.abs();
-    let count_i64 = if span > 0 { (span + stride - 1) / stride } else { 0 };
+    let count_i64 = if span > 0 {
+        (span + stride - 1) / stride
+    } else {
+        0
+    };
     if count_i64 > max as i64 {
         return Err(format!(
             "{ctx}: range count ({count_i64}) exceeds limit ({max}). \
              Split into ranges of {max} or fewer, one call each"
         ));
     }
-    Ok((0..count_i64).map(|i| Val::Num((start + i * step) as f64)).collect())
+    Ok((0..count_i64)
+        .map(|i| Val::Num((start + i * step) as f64))
+        .collect())
 }
 
 /// The items a comprehension clause walks over when its iterable is not a `range(...)`.
@@ -117,14 +130,22 @@ pub(crate) fn unpack_comp_item(
         Ok(values) => format!("has {} values, expected {want}", values.len()),
         Err(other) => {
             let plural = if want == 1 { "" } else { "s" };
-            format!("is {}, expected {want} value{plural}", describe_non_list(&other, "'"))
+            format!(
+                "is {}, expected {want} value{plural}",
+                describe_non_list(&other, "'")
+            )
         }
     };
     Err(format!("{ctx}: element {} of {count} {problem}", index + 1))
 }
 
 /// `left + right` for two lists of at most `max` items together.
-pub(crate) fn join_lists(mut left: Vec<Val>, right: Vec<Val>, max: usize, ctx: &str) -> Result<Val, String> {
+pub(crate) fn join_lists(
+    mut left: Vec<Val>,
+    right: Vec<Val>,
+    max: usize,
+    ctx: &str,
+) -> Result<Val, String> {
     let total = left.len() + right.len();
     if total > max {
         return Err(format!(

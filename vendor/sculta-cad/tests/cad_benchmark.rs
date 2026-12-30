@@ -8,9 +8,9 @@
 //!   resolutions + strict analytic STEP export & round-trip)
 
 use sculta_cad::{
-    evaluate_joint_motion, import_step_bytes, place_by_joint, resolve_face_reference,
-    solve_sketch, AnalyticSolid, EntityRef, FaceReference, JointFrame, JointKind, JointSpec,
-    ReferenceStatus, SketchConstraint, SketchEntity, SketchSpec, SketchStatus,
+    evaluate_joint_motion, import_step_bytes, place_by_joint, resolve_face_reference, solve_sketch,
+    AnalyticSolid, EntityRef, FaceReference, JointFrame, JointKind, JointSpec, ReferenceStatus,
+    SketchConstraint, SketchEntity, SketchSpec, SketchStatus,
 };
 use sculta_core::boolean::{boolean_op, BoolOp};
 use sculta_core::math::Vec3;
@@ -64,7 +64,10 @@ fn issue_884_workplane_tracks_slope_edit_chamfer_and_detects_face_split() {
     };
     let n20 = Vec3::new(wp20.normal[0], wp20.normal[1], wp20.normal[2]);
     let angle20 = n20.dot(Vec3::Z).clamp(-1.0, 1.0).acos().to_degrees();
-    assert!((angle20 - 20.0).abs() < 0.5, "expected 20° tilt, got {angle20}");
+    assert!(
+        (angle20 - 20.0).abs() < 0.5,
+        "expected 20° tilt, got {angle20}"
+    );
 
     // 2. Parametric rebuild: change slope from 20° -> 35° and add an adjacent chamfer.
     let scene_35 = build_sloped_pad_scene(35.0, true, false);
@@ -74,7 +77,10 @@ fn issue_884_workplane_tracks_slope_edit_chamfer_and_detects_face_split() {
     };
     let n35 = Vec3::new(wp35.normal[0], wp35.normal[1], wp35.normal[2]);
     let angle35 = n35.dot(Vec3::Z).clamp(-1.0, 1.0).acos().to_degrees();
-    assert!((angle35 - 35.0).abs() < 0.5, "expected 35° tilt, got {angle35}");
+    assert!(
+        (angle35 - 35.0).abs() < 0.5,
+        "expected 35° tilt, got {angle35}"
+    );
 
     // Attach a local cylindrical boss onto the resolved 35° workplane and verify it stays watertight.
     let local_boss = sculta_core::primitives::make_cylinder(3.0, 8.0, 24, 10);
@@ -164,7 +170,11 @@ fn issue_885_hinged_lid_joint_travel_limits_and_stop_collision() {
         &["base".into()],
     )
     .expect("clear sweep failed");
-    assert!(rep_clear.clear, "expected clear sweep: {}", rep_clear.summary);
+    assert!(
+        rep_clear.clear,
+        "expected clear sweep: {}",
+        rep_clear.summary
+    );
     assert_eq!(rep_clear.bearing_contacts_ignored, vec!["base"]);
 
     // 2. Move host bore by 4 mm: lid follows automatically from the named joint frame.
@@ -201,7 +211,10 @@ fn issue_885_hinged_lid_joint_travel_limits_and_stop_collision() {
     let rep_hit = evaluate_joint_motion(
         &lid_local,
         &joint_at_origin,
-        &[("base".into(), &base_mesh), ("stop_wall".into(), &stop_mesh)],
+        &[
+            ("base".into(), &base_mesh),
+            ("stop_wall".into(), &stop_mesh),
+        ],
         0.0,
         110.0,
         44,
@@ -245,7 +258,10 @@ fn issue_887_analytic_trimmed_solid_exact_ring_volume_and_strict_step() {
         (vc - expected_vol).abs() < 1e-6 && (vf - expected_vol).abs() < 1e-6,
         "exact volume mismatch: coarse={vc}, fine={vf}, expected={expected_vol}"
     );
-    assert!((vc - vf).abs() < 1e-9, "exact volume must be resolution-independent");
+    assert!(
+        (vc - vf).abs() < 1e-9,
+        "exact volume must be resolution-independent"
+    );
 
     // Strict STEP export succeeds on analytic ring and round-trips through STEP importer.
     let step_bytes = ring_coarse
@@ -375,18 +391,12 @@ fn issue_888_end_to_end_mechanical_cad_benchmark_suite() {
         "bracket analytic volume mismatch"
     );
     let step = bracket.export_step_strict(Unit::Millimeter).unwrap();
-    let stl = sculta_core::export::export_mesh_bytes_with_unit(
-        bracket.mesh(),
-        "stl",
-        Unit::Millimeter,
-    )
-    .unwrap();
-    let threemf = sculta_core::export::export_mesh_bytes_with_unit(
-        bracket.mesh(),
-        "3mf",
-        Unit::Millimeter,
-    )
-    .unwrap();
+    let stl =
+        sculta_core::export::export_mesh_bytes_with_unit(bracket.mesh(), "stl", Unit::Millimeter)
+            .unwrap();
+    let threemf =
+        sculta_core::export::export_mesh_bytes_with_unit(bracket.mesh(), "3mf", Unit::Millimeter)
+            .unwrap();
     assert!(!step.is_empty() && !stl.is_empty() && !threemf.is_empty());
 
     // Emit structured benchmark summary JSON (verifying serializability for CI tracking).

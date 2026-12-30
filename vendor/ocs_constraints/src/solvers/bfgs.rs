@@ -158,8 +158,7 @@ pub fn solve_bfgs(sub: &SubSystem, store: &mut ParamStore) -> SolveStatus {
                 let inv_hty = 1.0 / hty;
                 let scale = (1.0 + yt_dy * inv_hty) * inv_hty;
                 if inv_hty.is_finite() && scale.is_finite() {
-                    let next_d = &d
-                        + (&h * h.transpose()) * scale
+                    let next_d = &d + (&h * h.transpose()) * scale
                         - (&h * dy.transpose() + &dy * h.transpose()) * inv_hty;
                     if next_d.iter().all(|v| v.is_finite()) {
                         d = next_d;

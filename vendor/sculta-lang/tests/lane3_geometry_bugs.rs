@@ -32,8 +32,15 @@ right2 = _slab | scale(-1, 1, 1) | cut(_tool) | scale(-1, 1, 1)
     let inv_right = MeshInvariants::compute(scene.get_part("right").expect("right"));
     let inv_right2 = MeshInvariants::compute(scene.get_part("right2").expect("right2"));
 
-    for (name, inv) in [("left", &inv_left), ("right", &inv_right), ("right2", &inv_right2)] {
-        assert!(inv.is_valid_solid(), "{name} must be watertight & manifold: {inv:?}");
+    for (name, inv) in [
+        ("left", &inv_left),
+        ("right", &inv_right),
+        ("right2", &inv_right2),
+    ] {
+        assert!(
+            inv.is_valid_solid(),
+            "{name} must be watertight & manifold: {inv:?}"
+        );
         assert_eq!(inv.non_manifold_edges, 0, "{name} non-manifold edges");
         assert_eq!(inv.boundary_edges, 0, "{name} boundary edges");
     }
@@ -85,7 +92,12 @@ body = box(2, 2, 2) | add(_cutter, at=(1.499999, 1.0, 1.5))
     s2.set_part("hull", a).expect("hull");
     s2.set_part("rib_tool", b).expect("rib_tool");
     let err2 = s2
-        .boolean_parts("hull", "rib_tool", sculta_core::boolean::BoolOp::Union, false)
+        .boolean_parts(
+            "hull",
+            "rib_tool",
+            sculta_core::boolean::BoolOp::Union,
+            false,
+        )
         .expect_err("strict boolean_parts must reject shifted tool");
     let msg2 = err2.to_string();
     assert!(msg2.contains("SCULTA_BOOLEAN_APPROXIMATE"), "msg2={msg2}");
@@ -141,7 +153,10 @@ dome_20 = dome | decimate(0.2)
     assert!(obs.ok);
     for name in ["flange_50", "flange_25", "dome_40", "dome_20"] {
         let inv = MeshInvariants::compute(scene.get_part(name).expect(name));
-        assert!(inv.is_valid_solid(), "{name} must remain watertight: {inv:?}");
+        assert!(
+            inv.is_valid_solid(),
+            "{name} must remain watertight: {inv:?}"
+        );
         assert_eq!(inv.boundary_edges, 0, "{name} boundary edges");
         assert_eq!(inv.non_manifold_edges, 0, "{name} non-manifold edges");
     }

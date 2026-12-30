@@ -51,8 +51,16 @@ pin = peg(h=12) | mat("red", color=accent)
     let pin_inv = MeshInvariants::compute(pin);
     assert!(pin_inv.is_valid_solid());
     // Default arg `r=r_base` resolved dynamically to overridden `r_base = 3` (diameter 6, height 12).
-    assert!((pin_inv.size[0] - 6.0).abs() < 0.2, "size={:?}", pin_inv.size);
-    assert!((pin_inv.size[2] - 12.0).abs() < 1e-3, "size={:?}", pin_inv.size);
+    assert!(
+        (pin_inv.size[0] - 6.0).abs() < 0.2,
+        "size={:?}",
+        pin_inv.size
+    );
+    assert!(
+        (pin_inv.size[2] - 12.0).abs() < 1e-3,
+        "size={:?}",
+        pin_inv.size
+    );
     assert!(s.get_part("base").is_ok());
 
     // Cycle detection.
@@ -125,7 +133,10 @@ third = pair(7)[2]
     let mut s_err = Scene::new();
     let err = eval_script(&mut s_err, Dialect::Pipe, "xs = [10, 20]\ny = xs[5]")
         .expect_err("out of range must error");
-    assert!(err.contains("line 2:") && err.contains("out of range"), "{err}");
+    assert!(
+        err.contains("line 2:") && err.contains("out of range"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -163,14 +174,23 @@ ground = cone(10, 4, 6, segs=32, z0=0)
     for (fi, f) in mesh.faces.iter().enumerate() {
         let deg = mesh.face_normal(fi).z.clamp(-1.0, 1.0).acos().to_degrees();
         if deg < 1.0 || deg > 179.0 {
-            assert_eq!(f.mat_id, sand_id, "horizontal face ({deg:.1} deg) should stay sand");
+            assert_eq!(
+                f.mat_id, sand_id,
+                "horizontal face ({deg:.1} deg) should stay sand"
+            );
             sand_faces += 1;
         } else if (40.0..=90.0).contains(&deg) {
-            assert_eq!(f.mat_id, cliff_id, "steep face ({deg:.1} deg) should be cliff");
+            assert_eq!(
+                f.mat_id, cliff_id,
+                "steep face ({deg:.1} deg) should be cliff"
+            );
             cliff_faces += 1;
         }
     }
-    assert!(sand_faces >= 2 && cliff_faces >= 32, "sand={sand_faces} cliff={cliff_faces}");
+    assert!(
+        sand_faces >= 2 && cliff_faces >= 32,
+        "sand={sand_faces} cliff={cliff_faces}"
+    );
 
     // Exported GLB preserves both materials cleanly.
     let glb = write_glb_bytes(mesh, true).expect("glb");
@@ -322,21 +342,29 @@ bisected = box(20, 20, 4) | imprint([(-10, 0, 2), (10, 0, 2)])
         .iter()
         .filter(|f| f.has_tag("imprint"))
         .count();
-    assert!(ink_faces > 20, "expected imprinted text sub-faces, got {ink_faces}");
+    assert!(
+        ink_faces > 20,
+        "expected imprinted text sub-faces, got {ink_faces}"
+    );
 
     // STEP export splits the imprinted face into distinct coplanar ADVANCED_FACEs!
-    let step_sq = String::from_utf8(write_step_bytes(sq_imp).expect("step sq"))
-        .expect("utf8 step");
+    let step_sq = String::from_utf8(write_step_bytes(sq_imp).expect("step sq")).expect("utf8 step");
     let af_sq = step_sq.matches("=ADVANCED_FACE(").count();
-    assert_eq!(af_sq, 7, "square imprint on 6-face box should emit 7 STEP ADVANCED_FACEs, got {af_sq}");
+    assert_eq!(
+        af_sq, 7,
+        "square imprint on 6-face box should emit 7 STEP ADVANCED_FACEs, got {af_sq}"
+    );
 
-    let step_bis = String::from_utf8(write_step_bytes(bisected).expect("step bis"))
-        .expect("utf8 step");
+    let step_bis =
+        String::from_utf8(write_step_bytes(bisected).expect("step bis")).expect("utf8 step");
     let af_bis = step_bis.matches("=ADVANCED_FACE(").count();
-    assert_eq!(af_bis, 7, "bisecting line imprint on 6-face box should emit 7 STEP ADVANCED_FACEs, got {af_bis}");
+    assert_eq!(
+        af_bis, 7,
+        "bisecting line imprint on 6-face box should emit 7 STEP ADVANCED_FACEs, got {af_bis}"
+    );
 
-    let step_lab = String::from_utf8(write_step_bytes(labeled).expect("step lab"))
-        .expect("utf8 step");
+    let step_lab =
+        String::from_utf8(write_step_bytes(labeled).expect("step lab")).expect("utf8 step");
     let af_lab = step_lab.matches("=ADVANCED_FACE(").count();
     assert!(
         af_lab > 10,

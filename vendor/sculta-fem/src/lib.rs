@@ -381,7 +381,10 @@ impl HexElement {
             }
             strain
         });
-        Self { stiffness, corner_strain }
+        Self {
+            stiffness,
+            corner_strain,
+        }
     }
 }
 
@@ -439,17 +442,27 @@ pub fn solve_static_fem(mesh: &PolyMesh, opts: &FemOptions) -> Result<FemReport>
     if !opts.force_n.iter().all(|v| v.is_finite()) {
         return Err(FemError::InvalidParam("force_n must be finite".into()));
     }
-    let f_mag = (opts.force_n[0].powi(2) + opts.force_n[1].powi(2) + opts.force_n[2].powi(2)).sqrt();
+    let f_mag =
+        (opts.force_n[0].powi(2) + opts.force_n[1].powi(2) + opts.force_n[2].powi(2)).sqrt();
     if f_mag < 1e-12 {
-        return Err(FemError::InvalidParam("applied force cannot be zero".into()));
+        return Err(FemError::InvalidParam(
+            "applied force cannot be zero".into(),
+        ));
     }
-    if opts.displacement_limit_mm.is_some_and(|v| !v.is_finite() || v <= 0.0) {
-        return Err(FemError::InvalidParam("displacement_limit_mm must be > 0".into()));
+    if opts
+        .displacement_limit_mm
+        .is_some_and(|v| !v.is_finite() || v <= 0.0)
+    {
+        return Err(FemError::InvalidParam(
+            "displacement_limit_mm must be > 0".into(),
+        ));
     }
     let mat = lookup_material(&opts.material)?;
     let bb = mesh.aabb();
     if !bb.is_valid() {
-        return Err(FemError::InvalidParam("mesh has invalid bounding box".into()));
+        return Err(FemError::InvalidParam(
+            "mesh has invalid bounding box".into(),
+        ));
     }
 
     let s = opts.scale_to_mm;
@@ -482,7 +495,11 @@ pub fn solve_static_fem(mesh: &PolyMesh, opts: &FemOptions) -> Result<FemReport>
         }
         let v0 = mesh.verts[f.verts[0]] * s;
         for k in 1..f.verts.len() - 1 {
-            tris.push((v0, mesh.verts[f.verts[k]] * s, mesh.verts[f.verts[k + 1]] * s));
+            tris.push((
+                v0,
+                mesh.verts[f.verts[k]] * s,
+                mesh.verts[f.verts[k + 1]] * s,
+            ));
         }
     }
 
@@ -688,7 +705,13 @@ pub fn solve_static_fem(mesh: &PolyMesh, opts: &FemOptions) -> Result<FemReport>
     // The residual updated inside PCG drifts from the true one. When the loaded region is not
     // connected to the support it can even look converged at an enormous displacement.
     matvec(&u, &mut ap);
-    let rel_res = f.iter().zip(&ap).map(|(fi, ku)| (fi - ku).powi(2)).sum::<f64>().sqrt() / f_norm;
+    let rel_res = f
+        .iter()
+        .zip(&ap)
+        .map(|(fi, ku)| (fi - ku).powi(2))
+        .sum::<f64>()
+        .sqrt()
+        / f_norm;
     let converged = rel_res <= CONVERGED_RESIDUAL;
 
     let mut max_disp = 0.0_f64;
@@ -735,8 +758,9 @@ pub fn solve_static_fem(mesh: &PolyMesh, opts: &FemOptions) -> Result<FemReport>
     } else {
         f64::INFINITY
     };
-    let displacement_limit_mm =
-        opts.displacement_limit_mm.unwrap_or(max_dim * DEFAULT_DISPLACEMENT_RATIO);
+    let displacement_limit_mm = opts
+        .displacement_limit_mm
+        .unwrap_or(max_dim * DEFAULT_DISPLACEMENT_RATIO);
     let strong_enough = sf >= opts.target_safety_factor;
     let stiff_enough = max_disp <= displacement_limit_mm;
     let pass = converged && strong_enough && stiff_enough;

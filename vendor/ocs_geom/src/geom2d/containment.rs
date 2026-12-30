@@ -56,7 +56,13 @@ pub fn closest_point(curve: &Curve, to: [f64; 2]) -> Closest {
             let interior = at(raw.clamp(0.0, 1.0));
             [interior, at(0.0), at(1.0)]
                 .into_iter()
-                .reduce(|best, next| if next.distance < best.distance { next } else { best })
+                .reduce(|best, next| {
+                    if next.distance < best.distance {
+                        next
+                    } else {
+                        best
+                    }
+                })
                 .expect("three candidates")
         }
     }
@@ -79,7 +85,13 @@ pub fn nearest_of<'a>(
         .into_iter()
         .enumerate()
         .map(|(index, curve)| (index, closest_point(curve, point)))
-        .reduce(|best, next| if next.1.distance < best.1.distance { next } else { best })
+        .reduce(|best, next| {
+            if next.1.distance < best.1.distance {
+                next
+            } else {
+                best
+            }
+        })
 }
 
 /// Directions tried when casting a containment ray, as unit vectors.
@@ -117,7 +129,10 @@ pub fn contains(boundary: &[Curve], point: [f64; 2], tolerance: Tolerance) -> bo
         .map(|curve| {
             curve_box(curve).map(|[low, high]| {
                 let grow = tolerance.linear();
-                [[low[0] - grow, low[1] - grow], [high[0] + grow, high[1] + grow]]
+                [
+                    [low[0] - grow, low[1] - grow],
+                    [high[0] + grow, high[1] + grow],
+                ]
             })
         })
         .collect();
@@ -164,15 +179,19 @@ fn curve_box(curve: &Curve) -> Option<[[f64; 2]; 2]> {
         points.fold(None, |bounds: Option<[[f64; 2]; 2]>, p| {
             Some(match bounds {
                 None => [p, p],
-                Some([low, high]) => {
-                    [[low[0].min(p[0]), low[1].min(p[1])], [high[0].max(p[0]), high[1].max(p[1])]]
-                }
+                Some([low, high]) => [
+                    [low[0].min(p[0]), low[1].min(p[1])],
+                    [high[0].max(p[0]), high[1].max(p[1])],
+                ],
             })
         })
     };
     let round = |centre: [f64; 2], radius: f64| {
         let radius = radius.abs();
-        Some([[centre[0] - radius, centre[1] - radius], [centre[0] + radius, centre[1] + radius]])
+        Some([
+            [centre[0] - radius, centre[1] - radius],
+            [centre[0] + radius, centre[1] + radius],
+        ])
     };
     match curve {
         Curve::Line(line) => around(&mut [line.start, line.end].into_iter()),
@@ -180,7 +199,10 @@ fn curve_box(curve: &Curve) -> Option<[[f64; 2]; 2]> {
         Curve::Arc(arc) => round(arc.centre, arc.radius),
         Curve::Ellipse(arc) => {
             let ellipse = &arc.ellipse;
-            round(ellipse.centre, ellipse.major_radius.abs().max(ellipse.minor_radius.abs()))
+            round(
+                ellipse.centre,
+                ellipse.major_radius.abs().max(ellipse.minor_radius.abs()),
+            )
         }
         Curve::Nurbs(spline) if spline.weights().iter().all(|weight| *weight > 0.0) => {
             around(&mut spline.control_points().iter().copied())
@@ -422,7 +444,10 @@ mod tests {
         assert!(contains(std::slice::from_ref(&circle), [3.0, 4.0], tol()));
         assert!(contains(std::slice::from_ref(&circle), [4.5, 4.0], tol()));
         assert!(!contains(std::slice::from_ref(&circle), [6.0, 4.0], tol()));
-        assert!(!contains(std::slice::from_ref(&circle), [-1.0, 6.0], tol()), "a tangent ray does not enter the circle");
+        assert!(
+            !contains(std::slice::from_ref(&circle), [-1.0, 6.0], tol()),
+            "a tangent ray does not enter the circle"
+        );
     }
 
     #[test]
@@ -448,10 +473,22 @@ mod tests {
             ],
             closed: true,
         });
-        assert!(contains(std::slice::from_ref(&l_shape), [2.0, 8.0], tol()), "in the arm");
-        assert!(contains(std::slice::from_ref(&l_shape), [8.0, 2.0], tol()), "in the foot");
-        assert!(!contains(std::slice::from_ref(&l_shape), [8.0, 8.0], tol()), "in the notch");
-        assert!(!contains(std::slice::from_ref(&l_shape), [-1.0, 4.0], tol()), "outside, level with the notch");
+        assert!(
+            contains(std::slice::from_ref(&l_shape), [2.0, 8.0], tol()),
+            "in the arm"
+        );
+        assert!(
+            contains(std::slice::from_ref(&l_shape), [8.0, 2.0], tol()),
+            "in the foot"
+        );
+        assert!(
+            !contains(std::slice::from_ref(&l_shape), [8.0, 8.0], tol()),
+            "in the notch"
+        );
+        assert!(
+            !contains(std::slice::from_ref(&l_shape), [-1.0, 4.0], tol()),
+            "outside, level with the notch"
+        );
     }
 
     #[test]
@@ -471,8 +508,16 @@ mod tests {
             ],
             closed: true,
         });
-        assert!(contains(std::slice::from_ref(&far), [origin[0] + 5.0, origin[1] + 3.0], tol()));
-        assert!(!contains(std::slice::from_ref(&far), [origin[0] - 5.0, origin[1] + 3.0], tol()));
+        assert!(contains(
+            std::slice::from_ref(&far),
+            [origin[0] + 5.0, origin[1] + 3.0],
+            tol()
+        ));
+        assert!(!contains(
+            std::slice::from_ref(&far),
+            [origin[0] - 5.0, origin[1] + 3.0],
+            tol()
+        ));
     }
 
     /// Three areas on top of each other, sharing their edges, turned by 32
@@ -483,12 +528,24 @@ mod tests {
         let rings: [&[[f64; 2]]; 3] = [
             &[[0.0, 0.0], [60.0, 0.0], [60.0, 20.0], [0.0, 20.0]],
             &[
-                [60.0, 20.0], [60.0, 33.0], [40.0, 33.0], [40.0, 28.0],
-                [30.0, 28.0], [30.0, 33.0], [0.0, 33.0], [0.0, 20.0],
+                [60.0, 20.0],
+                [60.0, 33.0],
+                [40.0, 33.0],
+                [40.0, 28.0],
+                [30.0, 28.0],
+                [30.0, 33.0],
+                [0.0, 33.0],
+                [0.0, 20.0],
             ],
             &[
-                [0.0, 33.0], [30.0, 33.0], [30.0, 38.0], [40.0, 38.0],
-                [40.0, 33.0], [60.0, 33.0], [60.0, 60.0], [0.0, 60.0],
+                [0.0, 33.0],
+                [30.0, 33.0],
+                [30.0, 38.0],
+                [40.0, 38.0],
+                [40.0, 33.0],
+                [60.0, 33.0],
+                [60.0, 60.0],
+                [0.0, 60.0],
             ],
         ];
         let (sin, cos) = 32.0f64.to_radians().sin_cos();
@@ -503,10 +560,16 @@ mod tests {
         for step in 1..60 {
             let x = step as f64 + 0.137;
             for y in [10.0, 26.5, 50.0] {
-                assert!(contains(&boundary, turned([x, y]), tol()), "({x}, {y}) is inside");
+                assert!(
+                    contains(&boundary, turned([x, y]), tol()),
+                    "({x}, {y}) is inside"
+                );
             }
             for y in [-3.0, 63.0] {
-                assert!(!contains(&boundary, turned([x, y]), tol()), "({x}, {y}) is outside");
+                assert!(
+                    !contains(&boundary, turned([x, y]), tol()),
+                    "({x}, {y}) is outside"
+                );
             }
         }
         // The gap the middle and the upper area leave between them.

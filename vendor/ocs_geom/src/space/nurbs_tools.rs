@@ -123,14 +123,23 @@ impl NurbsCurve3 {
         let curve = to_nlib_curve(self)?;
         let base = ArcLengthCurve3::from_nurbs(self.clone())?.length();
         let target = base + distance;
-        let end = if at_end { CurveEnd::End } else { CurveEnd::Start };
+        let end = if at_end {
+            CurveEnd::End
+        } else {
+            CurveEnd::Start
+        };
         // The routine's length is approximate: extend a little past the
         // target, then cut back to it along the arc.
         let mut over = 1.05;
         for _ in 0..4 {
             let longer = from_nlib_curve(
                 &curve
-                    .extend_by_dist(distance * over, ToleranceKind::Absolute, end, Continuity::G2)
+                    .extend_by_dist(
+                        distance * over,
+                        ToleranceKind::Absolute,
+                        end,
+                        Continuity::G2,
+                    )
                     .ok()?,
             )?;
             let stations = ArcLengthCurve3::from_nurbs(longer.clone())?;
@@ -186,7 +195,11 @@ mod tests {
             NurbsCurve3::fit_within(&points, None, None, Parameterization::Chord, 0.0).unwrap();
         let fitted =
             NurbsCurve3::fit_within(&points, None, None, Parameterization::Chord, 0.01).unwrap();
-        assert!(fitted.control_points().len() < exact.control_points().len() / 2, "{}", fitted.control_points().len());
+        assert!(
+            fitted.control_points().len() < exact.control_points().len() / 2,
+            "{}",
+            fitted.control_points().len()
+        );
         for point in &points {
             let at = fitted.point_at_knot(fitted.parameter_at(*point));
             let gap = Vec3::from(at).distance(Vec3::from(*point));
@@ -240,8 +253,8 @@ mod tests {
     /// An extension keeps the original part and adds the asked length.
     #[test]
     fn an_extension_adds_the_length_and_keeps_the_curve() {
-        let curve = NurbsCurve3::interpolate_fit(&wave(9), None, None, Parameterization::Chord)
-            .unwrap();
+        let curve =
+            NurbsCurve3::interpolate_fit(&wave(9), None, None, Parameterization::Chord).unwrap();
         let before = length(&curve);
         for at_end in [true, false] {
             let longer = curve.extended(at_end, 1.5).unwrap();
@@ -250,7 +263,8 @@ mod tests {
             let (a, b) = curve.domain();
             for k in 0..=10 {
                 let t = a + (b - a) * k as f64 / 10.0;
-                let gap = Vec3::from(curve.point_at_knot(t)).distance(Vec3::from(longer.point_at_knot(t)));
+                let gap = Vec3::from(curve.point_at_knot(t))
+                    .distance(Vec3::from(longer.point_at_knot(t)));
                 assert!(gap < 1e-9, "{gap}");
             }
         }

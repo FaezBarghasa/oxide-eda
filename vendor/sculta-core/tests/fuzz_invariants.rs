@@ -37,9 +37,19 @@ impl Rng {
 }
 
 fn add_random_tool(s: &mut Scene, name: &str, rng: &mut Rng) {
-    let at = Vec3::new(rng.range(-0.5, 0.5), rng.range(-0.5, 0.5), rng.range(-0.5, 0.5));
+    let at = Vec3::new(
+        rng.range(-0.5, 0.5),
+        rng.range(-0.5, 0.5),
+        rng.range(-0.5, 0.5),
+    );
     let _ = match rng.usize(6) {
-        0 => s.add_box(name, rng.range(0.3, 1.2), rng.range(0.3, 1.2), rng.range(0.3, 1.2), at),
+        0 => s.add_box(
+            name,
+            rng.range(0.3, 1.2),
+            rng.range(0.3, 1.2),
+            rng.range(0.3, 1.2),
+            at,
+        ),
         1 => s.add_cyl(
             name,
             rng.range(0.2, 0.7),
@@ -93,9 +103,30 @@ fn test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans() {
         // Seed scene with 1 valid watertight primitive
         let kind = rng.usize(5);
         let init_res = match kind {
-            0 => s.add_box("p0", rng.range(0.5, 3.0), rng.range(0.5, 3.0), rng.range(0.5, 3.0), Vec3::ZERO),
-            1 => s.add_cyl("p0", rng.range(0.3, 1.5), rng.range(0.4, 2.5), [6, 8, 12, 16][rng.usize(4)], Vec3::ZERO, ['x', 'y', 'z'][rng.usize(3)]),
-            2 => s.add_cone("p0", rng.range(0.3, 1.2), rng.range(0.0, 1.0), rng.range(0.5, 2.0), 12, Vec3::ZERO, 'z'),
+            0 => s.add_box(
+                "p0",
+                rng.range(0.5, 3.0),
+                rng.range(0.5, 3.0),
+                rng.range(0.5, 3.0),
+                Vec3::ZERO,
+            ),
+            1 => s.add_cyl(
+                "p0",
+                rng.range(0.3, 1.5),
+                rng.range(0.4, 2.5),
+                [6, 8, 12, 16][rng.usize(4)],
+                Vec3::ZERO,
+                ['x', 'y', 'z'][rng.usize(3)],
+            ),
+            2 => s.add_cone(
+                "p0",
+                rng.range(0.3, 1.2),
+                rng.range(0.0, 1.0),
+                rng.range(0.5, 2.0),
+                12,
+                Vec3::ZERO,
+                'z',
+            ),
             3 => s.add_sphere("p0", rng.range(0.4, 1.5), 12, 8, Vec3::ZERO),
             _ => {
                 let prof = [
@@ -119,9 +150,21 @@ fn test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans() {
             let res = match op_pick {
                 0 => s.transform(
                     "p0",
-                    Vec3::new(rng.range(-1.0, 1.0), rng.range(-1.0, 1.0), rng.range(-1.0, 1.0)),
-                    Vec3::new(rng.range(-45.0, 45.0), rng.range(-45.0, 45.0), rng.range(-45.0, 45.0)),
-                    Vec3::new(rng.range(0.7, 1.4), rng.range(0.7, 1.4), rng.range(0.7, 1.4)),
+                    Vec3::new(
+                        rng.range(-1.0, 1.0),
+                        rng.range(-1.0, 1.0),
+                        rng.range(-1.0, 1.0),
+                    ),
+                    Vec3::new(
+                        rng.range(-45.0, 45.0),
+                        rng.range(-45.0, 45.0),
+                        rng.range(-45.0, 45.0),
+                    ),
+                    Vec3::new(
+                        rng.range(0.7, 1.4),
+                        rng.range(0.7, 1.4),
+                        rng.range(0.7, 1.4),
+                    ),
                 ),
                 1 => {
                     let fs = match rng.usize(6) {
@@ -135,7 +178,11 @@ fn test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans() {
                     s.extrude("p0", &fs, rng.range(0.05, 0.5), None)
                 }
                 2 => {
-                    let fs = if rng.usize(2) == 0 { FaceSelector::Top } else { FaceSelector::Bottom };
+                    let fs = if rng.usize(2) == 0 {
+                        FaceSelector::Top
+                    } else {
+                        FaceSelector::Bottom
+                    };
                     s.inset("p0", &fs, rng.range(0.03, 0.2), rng.range(-0.1, 0.1))
                 }
                 3 => {
@@ -169,7 +216,8 @@ fn test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans() {
                     if fc < 1500 {
                         is_boolean = true;
                         add_random_tool(&mut s, "tool", &mut rng);
-                        let bop = [BoolOp::Union, BoolOp::Difference, BoolOp::Intersect][rng.usize(3)];
+                        let bop =
+                            [BoolOp::Union, BoolOp::Difference, BoolOp::Intersect][rng.usize(3)];
                         s.boolean_parts("p0", "tool", bop, false)
                     } else {
                         executed_mutating = false;
@@ -214,7 +262,8 @@ fn test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans() {
                 assert_eq!(inv.nan_verts, 0, "NaN vertex at ep={ep} step={step}");
                 if executed_mutating && inv.faces > 0 {
                     mutating_solid_checks += 1;
-                    let ok_wt = inv.watertight && inv.consistent_winding && inv.non_manifold_edges == 0;
+                    let ok_wt =
+                        inv.watertight && inv.consistent_winding && inv.non_manifold_edges == 0;
                     if ok_wt {
                         valid_mutating_solids += 1;
                     }
@@ -236,8 +285,14 @@ fn test_10000_fuzzed_modeling_operations_zero_crashes_zero_nans() {
         ms / (total_ops as f64)
     );
     assert!(total_ops >= 10_000);
-    assert!(boolean_checks >= 300, "expected >=300 real curved-tool boolean checks, got {boolean_checks}");
-    assert!(wt_pct > 80.0, "expected >80% honest watertight under unconstrained curved-tool fuzzing, got {wt_pct:.1}%");
+    assert!(
+        boolean_checks >= 300,
+        "expected >=300 real curved-tool boolean checks, got {boolean_checks}"
+    );
+    assert!(
+        wt_pct > 80.0,
+        "expected >80% honest watertight under unconstrained curved-tool fuzzing, got {wt_pct:.1}%"
+    );
 }
 
 #[test]
@@ -250,13 +305,28 @@ fn test_strict_transactional_fuzz_100_percent_watertight() {
         s.push_undo();
         let res = match rng.usize(5) {
             0 => s.extrude("p0", &FaceSelector::Top, rng.range(0.05, 0.3), None),
-            1 => s.inset("p0", &FaceSelector::Top, rng.range(0.03, 0.15), rng.range(-0.05, 0.05)),
+            1 => s.inset(
+                "p0",
+                &FaceSelector::Top,
+                rng.range(0.03, 0.15),
+                rng.range(-0.05, 0.05),
+            ),
             2 => s.bevel("p0", &EdgeSelector::Vertical, rng.range(0.02, 0.1), 1),
             3 => {
                 add_random_tool(&mut s, "t", &mut rng);
-                s.boolean_parts("p0", "t", [BoolOp::Union, BoolOp::Difference][rng.usize(2)], false)
+                s.boolean_parts(
+                    "p0",
+                    "t",
+                    [BoolOp::Union, BoolOp::Difference][rng.usize(2)],
+                    false,
+                )
             }
-            _ => s.transform("p0", Vec3::new(0.05, -0.05, 0.0), Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+            _ => s.transform(
+                "p0",
+                Vec3::new(0.05, -0.05, 0.0),
+                Vec3::ZERO,
+                Vec3::new(1.0, 1.0, 1.0),
+            ),
         };
         if res.is_err() {
             let _ = s.undo();
@@ -275,11 +345,14 @@ fn test_strict_transactional_fuzz_100_percent_watertight() {
 fn test_deterministic_byte_identical_glb_replay() {
     let build = || -> Vec<u8> {
         let mut s = Scene::new();
-        s.add_box("enc", 2.4, 1.6, 1.0, Vec3::new(0.0, 0.0, 0.5)).unwrap();
+        s.add_box("enc", 2.4, 1.6, 1.0, Vec3::new(0.0, 0.0, 0.5))
+            .unwrap();
         s.bevel("enc", &EdgeSelector::Vertical, 0.15, 3).unwrap();
         s.shell("enc", 0.15, true).unwrap();
-        s.add_cyl("hole", 0.25, 2.0, 24, Vec3::new(0.4, 0.0, 0.0), 'z').unwrap();
-        s.boolean_parts("enc", "hole", BoolOp::Difference, false).unwrap();
+        s.add_cyl("hole", 0.25, 2.0, 24, Vec3::new(0.4, 0.0, 0.0), 'z')
+            .unwrap();
+        s.boolean_parts("enc", "hole", BoolOp::Difference, false)
+            .unwrap();
         let mesh = s.merged_mesh(None).unwrap();
         let p = std::env::temp_dir().join("sculta_det_test.glb");
         write_glb(&mesh, &p, false).unwrap();
@@ -287,17 +360,29 @@ fn test_deterministic_byte_identical_glb_replay() {
     };
     let a = build();
     let b = build();
-    assert_eq!(a, b, "GLB output must be byte-for-byte deterministic across replays");
+    assert_eq!(
+        a, b,
+        "GLB output must be byte-for-byte deterministic across replays"
+    );
     assert!(a.len() > 100);
 }
 
 /// Arguments that no dimension should have, or only barely: not finite, zero with either sign,
 /// negative, close to the limits of a double, and very small or very large lengths.
 const HOSTILE: [f64; 13] = [
-    f64::NAN, f64::NEG_INFINITY, f64::INFINITY,
-    -0.0, 0.0, -2.5,
-    f64::MIN_POSITIVE, 4e-299, 7e299,
-    3e-9, -3e-9, 2e9, -2e9,
+    f64::NAN,
+    f64::NEG_INFINITY,
+    f64::INFINITY,
+    -0.0,
+    0.0,
+    -2.5,
+    f64::MIN_POSITIVE,
+    4e-299,
+    7e299,
+    3e-9,
+    -3e-9,
+    2e9,
+    -2e9,
 ];
 
 /// A scalar from `lo..hi`, or one time in six a hostile one.
@@ -323,7 +408,11 @@ fn axis(rng: &mut Rng) -> char {
 }
 
 fn point(rng: &mut Rng, reach: f64) -> Vec3 {
-    Vec3::new(val(rng, -reach, reach), val(rng, -reach, reach), val(rng, -reach, reach))
+    Vec3::new(
+        val(rng, -reach, reach),
+        val(rng, -reach, reach),
+        val(rng, -reach, reach),
+    )
 }
 
 /// Corners of an `n`-gon around the origin with a radius drawn per corner.
@@ -338,10 +427,19 @@ fn ring(rng: &mut Rng, n: usize, lo: f64, hi: f64) -> Vec<(f64, f64)> {
 }
 
 /// Store a random primitive as part `name`.
-fn chain_primitive(s: &mut Scene, name: &str, rng: &mut Rng, log: &mut Vec<String>) -> Result<(), String> {
+fn chain_primitive(
+    s: &mut Scene,
+    name: &str,
+    rng: &mut Rng,
+    log: &mut Vec<String>,
+) -> Result<(), String> {
     use sculta_core::primitives as prim;
     let op = s.next_op();
-    let at = if name == "p" { Vec3::ZERO } else { point(rng, 0.6) };
+    let at = if name == "p" {
+        Vec3::ZERO
+    } else {
+        point(rng, 0.6)
+    };
     let kind = rng.usize(14);
     log.push(format!("{name} = primitive {kind} at {at:?}"));
     let scene_err = |e: sculta_core::SceneError| e.to_string();
@@ -353,21 +451,33 @@ fn chain_primitive(s: &mut Scene, name: &str, rng: &mut Rng, log: &mut Vec<Strin
         1 => {
             let (r, h) = (val(rng, 0.2, 1.0), val(rng, 0.3, 2.0));
             let (segs, ax) = (count(rng, &[3, 8, 16, 32]), axis(rng));
-            return s.add_cyl(name, r, h, segs, at, ax).map(drop).map_err(scene_err);
+            return s
+                .add_cyl(name, r, h, segs, at, ax)
+                .map(drop)
+                .map_err(scene_err);
         }
         2 => {
             let (u, v) = (count(rng, &[8, 12, 24]), count(rng, &[6, 8, 12]));
-            return s.add_sphere(name, val(rng, 0.3, 1.2), u, v, at).map(drop).map_err(scene_err);
+            return s
+                .add_sphere(name, val(rng, 0.3, 1.2), u, v, at)
+                .map(drop)
+                .map_err(scene_err);
         }
         3 => {
             let (bottom, top, h) = (val(rng, 0.2, 1.0), val(rng, 0.0, 1.0), val(rng, 0.3, 2.0));
             let (segs, ax) = (count(rng, &[3, 8, 16]), axis(rng));
-            return s.add_cone(name, bottom, top, h, segs, at, ax).map(drop).map_err(scene_err);
+            return s
+                .add_cone(name, bottom, top, h, segs, at, ax)
+                .map(drop)
+                .map_err(scene_err);
         }
         4 => {
             let (major, minor) = (val(rng, 0.5, 1.2), val(rng, 0.1, 0.4));
             let (around, across) = (count(rng, &[12, 24]), count(rng, &[6, 12]));
-            return s.add_torus(name, major, minor, around, across, at).map(drop).map_err(scene_err);
+            return s
+                .add_torus(name, major, minor, around, across, at)
+                .map(drop)
+                .map_err(scene_err);
         }
         5 => {
             let sides = 3 + rng.usize(5);
@@ -394,17 +504,35 @@ fn chain_primitive(s: &mut Scene, name: &str, rng: &mut Rng, log: &mut Vec<Strin
         }
         7 => {
             let sides = 3 + rng.usize(5);
-            prim::make_extrude_2d(&ring(rng, sides, 0.3, 1.0), val(rng, -0.5, 0.0), val(rng, 0.2, 1.0), op)
+            prim::make_extrude_2d(
+                &ring(rng, sides, 0.3, 1.0),
+                val(rng, -0.5, 0.0),
+                val(rng, 0.2, 1.0),
+                op,
+            )
         }
         8 => {
             let inner = val(rng, 0.2, 0.6);
-            prim::make_pipe(inner + val(rng, 0.05, 0.4), inner, val(rng, 0.3, 2.0), count(rng, &[8, 24]), op)
+            prim::make_pipe(
+                inner + val(rng, 0.05, 0.4),
+                inner,
+                val(rng, 0.3, 2.0),
+                count(rng, &[8, 24]),
+                op,
+            )
         }
         9 => {
             // Issue #258: exercise make_thread with sane + extreme arguments.
             let r_min = val(rng, 0.2, 0.6);
             let r_maj = r_min + val(rng, 0.04, 0.2);
-            prim::make_thread(r_min, r_maj, val(rng, 0.1, 0.4), val(rng, 0.5, 4.0), count(rng, &[12, 24]), op)
+            prim::make_thread(
+                r_min,
+                r_maj,
+                val(rng, 0.1, 0.4),
+                val(rng, 0.5, 4.0),
+                count(rng, &[12, 24]),
+                op,
+            )
         }
         10 => {
             // Issue #258: exercise make_sweep with sane + extreme 2D profiles and 3D paths.
@@ -475,7 +603,13 @@ fn chain_primitive(s: &mut Scene, name: &str, rng: &mut Rng, log: &mut Vec<Strin
                 };
                 path.push(next);
             }
-            prim::make_tube(&path, val(rng, 0.05, 0.2), count(rng, &[6, 12]), rng.usize(4) == 0, op)
+            prim::make_tube(
+                &path,
+                val(rng, 0.05, 0.2),
+                count(rng, &[6, 12]),
+                rng.usize(4) == 0,
+                op,
+            )
         }
     }?;
     mesh.translate(at);
@@ -486,16 +620,50 @@ fn chain_primitive(s: &mut Scene, name: &str, rng: &mut Rng, log: &mut Vec<Strin
 #[derive(Debug)]
 enum Step {
     WithTool(BoolOp),
-    Bevel { edges: EdgeSelector, width: f64, segments: usize },
-    Shell { wall: f64, open_top: bool },
-    Inset { face: FaceSelector, border: f64, depth: f64 },
-    Extrude { along: Option<Vec3>, face: FaceSelector, distance: f64 },
-    Mirror { axis: char, joined: bool },
-    Row { copies: usize, pitch: Vec3, joined: bool },
-    Ring { copies: usize, joined: bool },
-    Decimate { target: Option<usize>, ratio: f64 },
-    Smooth { levels: usize },
-    Place { scale: Vec3, at: Vec3, turn: Vec3 },
+    Bevel {
+        edges: EdgeSelector,
+        width: f64,
+        segments: usize,
+    },
+    Shell {
+        wall: f64,
+        open_top: bool,
+    },
+    Inset {
+        face: FaceSelector,
+        border: f64,
+        depth: f64,
+    },
+    Extrude {
+        along: Option<Vec3>,
+        face: FaceSelector,
+        distance: f64,
+    },
+    Mirror {
+        axis: char,
+        joined: bool,
+    },
+    Row {
+        copies: usize,
+        pitch: Vec3,
+        joined: bool,
+    },
+    Ring {
+        copies: usize,
+        joined: bool,
+    },
+    Decimate {
+        target: Option<usize>,
+        ratio: f64,
+    },
+    Smooth {
+        levels: usize,
+    },
+    Place {
+        scale: Vec3,
+        at: Vec3,
+        turn: Vec3,
+    },
 }
 
 impl Step {
@@ -522,27 +690,49 @@ impl Step {
         }
         use EdgeSelector::{OuterRim, TopRim, Vertical};
         match kind {
-            k if Self::needs_tool(k) => Self::WithTool(pick(rng, &[BoolOp::Union, BoolOp::Difference, BoolOp::Intersect])),
+            k if Self::needs_tool(k) => Self::WithTool(pick(
+                rng,
+                &[BoolOp::Union, BoolOp::Difference, BoolOp::Intersect],
+            )),
             3 | 4 => Self::Bevel {
                 edges: pick(rng, &[Vertical, TopRim, OuterRim, EdgeSelector::All]),
                 width: val(rng, 0.01, 0.2),
                 segments: count(rng, &[1, 2, 4]),
             },
-            5 => Self::Shell { wall: val(rng, 0.02, 0.2), open_top: coin(rng) },
-            6 => Self::Inset { face: face(rng), border: val(rng, 0.02, 0.2), depth: val(rng, -0.2, 0.2) },
+            5 => Self::Shell {
+                wall: val(rng, 0.02, 0.2),
+                open_top: coin(rng),
+            },
+            6 => Self::Inset {
+                face: face(rng),
+                border: val(rng, 0.02, 0.2),
+                depth: val(rng, -0.2, 0.2),
+            },
             7 => Self::Extrude {
                 along: one_in_three(rng).then(|| point(rng, 1.0)),
                 face: face(rng),
                 distance: val(rng, -0.4, 0.6),
             },
-            8 => Self::Mirror { axis: axis(rng), joined: coin(rng) },
-            9 => Self::Row { copies: count(rng, &[2, 3, 5]), pitch: point(rng, 2.0), joined: coin(rng) },
-            10 => Self::Ring { copies: count(rng, &[2, 3, 6]), joined: coin(rng) },
+            8 => Self::Mirror {
+                axis: axis(rng),
+                joined: coin(rng),
+            },
+            9 => Self::Row {
+                copies: count(rng, &[2, 3, 5]),
+                pitch: point(rng, 2.0),
+                joined: coin(rng),
+            },
+            10 => Self::Ring {
+                copies: count(rng, &[2, 3, 6]),
+                joined: coin(rng),
+            },
             11 => Self::Decimate {
                 target: one_in_three(rng).then(|| count(rng, &[20, 100, 400])),
                 ratio: val(rng, 0.2, 0.9),
             },
-            12 => Self::Smooth { levels: count(rng, &[1, 2]) },
+            12 => Self::Smooth {
+                levels: count(rng, &[1, 2]),
+            },
             _ => Self::Place {
                 scale: Vec3::new(val(rng, 0.5, 2.0), val(rng, 0.5, 2.0), val(rng, 0.5, 2.0)),
                 at: point(rng, 2.0),
@@ -554,12 +744,28 @@ impl Step {
     fn apply(self, s: &mut Scene) -> Result<(), Box<dyn std::error::Error>> {
         match self {
             Self::WithTool(op) => drop(s.boolean_parts("p", "tool", op, false)?),
-            Self::Bevel { edges, width, segments } => drop(s.bevel("p", &edges, width, segments)?),
+            Self::Bevel {
+                edges,
+                width,
+                segments,
+            } => drop(s.bevel("p", &edges, width, segments)?),
             Self::Shell { wall, open_top } => drop(s.shell("p", wall, open_top)?),
-            Self::Inset { face, border, depth } => drop(s.inset("p", &face, border, depth)?),
-            Self::Extrude { along, face, distance } => drop(s.extrude("p", &face, distance, along)?),
+            Self::Inset {
+                face,
+                border,
+                depth,
+            } => drop(s.inset("p", &face, border, depth)?),
+            Self::Extrude {
+                along,
+                face,
+                distance,
+            } => drop(s.extrude("p", &face, distance, along)?),
             Self::Mirror { axis, joined } => drop(s.mirror("p", axis, joined)?),
-            Self::Row { copies, pitch, joined } => drop(s.array_linear("p", copies, pitch, joined)?),
+            Self::Row {
+                copies,
+                pitch,
+                joined,
+            } => drop(s.array_linear("p", copies, pitch, joined)?),
             Self::Ring { copies, joined } => drop(s.array_radial("p", copies, joined)?),
             Self::Decimate { target, ratio } => {
                 let fine = std::sync::Arc::clone(s.get_part("p")?);
@@ -648,7 +854,10 @@ fn run_chain(seed: u64, log: &mut Vec<String>) -> Result<(), String> {
         let start = Instant::now();
         chain_audit(&s)?;
         let faces = s.get_part("p").map_or(0, |p| p.faces.len());
-        log.push(format!("  audit of {faces} faces: {:.2} s", start.elapsed().as_secs_f64()));
+        log.push(format!(
+            "  audit of {faces} faces: {:.2} s",
+            start.elapsed().as_secs_f64()
+        ));
     }
     Ok(())
 }
@@ -702,7 +911,12 @@ fn test_seeded_extreme_argument_chains_end_valid_or_in_a_clean_error() {
         .and_then(|v| v.parse().ok());
     let chain_timeout_s: u64 = env_timeout.unwrap_or_else(|| (20.0 * adaptive_scale).ceil() as u64);
 
-    let env_u64 = |key: &str, default: u64| std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    let env_u64 = |key: &str, default: u64| {
+        std::env::var(key)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    };
     let first = env_u64("SCULTA_FUZZ_FIRST", 1);
     let chains = env_u64("SCULTA_FUZZ_CHAINS", 300);
     let trace = std::env::var_os("SCULTA_FUZZ_TRACE").is_some();
@@ -728,7 +942,8 @@ fn test_seeded_extreme_argument_chains_end_valid_or_in_a_clean_error() {
                 if trace {
                     println!("chain {seed}: {log:#?}");
                 }
-                let failure = failure.map(|why| format!("chain seed {seed}: {why}\n  after {log:#?}"));
+                let failure =
+                    failure.map(|why| format!("chain seed {seed}: {why}\n  after {log:#?}"));
                 if tx.send((start.elapsed().as_secs_f64(), failure)).is_err() {
                     return;
                 }
@@ -749,18 +964,28 @@ fn test_seeded_extreme_argument_chains_end_valid_or_in_a_clean_error() {
                 panic!("chain seed {current} did not finish within {chain_timeout_s} s (hang)");
             }
             Err(RecvTimeoutError::Disconnected) => {
-                eprintln!("the worker died in chain seed {current}; failures so far: {failures:#?}");
+                eprintln!(
+                    "the worker died in chain seed {current}; failures so far: {failures:#?}"
+                );
                 panic!("the worker died in chain seed {current}");
             }
         }
     }
     worker.join().expect("chain worker");
     drop(hook_guard);
-    assert!(failures.is_empty(), "{} of {chains} chains failed:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {chains} chains failed:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
     let base_max_s = if cfg!(debug_assertions) { 25.0 } else { 10.0 };
     let max_chain_s = env_timeout.map_or(base_max_s * adaptive_scale, |t| t as f64);
     times.retain(|&(_, seconds)| seconds >= max_chain_s);
-    assert!(times.is_empty(), "chains over the limit of {max_chain_s:.0} s, as (seed, seconds): {times:.1?}");
+    assert!(
+        times.is_empty(),
+        "chains over the limit of {max_chain_s:.0} s, as (seed, seconds): {times:.1?}"
+    );
 }
 
 type Build = fn(&mut Scene) -> Result<(), Box<dyn std::error::Error>>;
@@ -824,10 +1049,18 @@ fn export_everything() -> std::collections::BTreeMap<String, Vec<u8>> {
         let mesh = scene.get_part(part).expect("the part just built");
         for format in ["step", "3mf", "stl", "obj", "glb"] {
             let file = sculta_core::export::export_mesh_bytes(mesh, format);
-            files.insert(format!("{part}.{format}"), file.unwrap_or_else(|e| panic!("{part}.{format}: {e}")));
+            files.insert(
+                format!("{part}.{format}"),
+                file.unwrap_or_else(|e| panic!("{part}.{format}: {e}")),
+            );
         }
     }
-    files.insert("all.glb".into(), scene.export_scene_glb_bytes(true).expect("a GLB of the scene"));
+    files.insert(
+        "all.glb".into(),
+        scene
+            .export_scene_glb_bytes(true)
+            .expect("a GLB of the scene"),
+    );
     files
 }
 
@@ -836,9 +1069,16 @@ fn test_exports_are_byte_identical_across_runs_and_threads() {
     let reference = export_everything();
     assert_eq!(reference.len(), 5 * REPEATABLE_PARTS.len() + 1);
     // An STL header alone is 84 bytes. Two parts with the same file would be a mix-up.
-    assert!(reference.values().all(|file| file.len() > 84), "an empty export");
+    assert!(
+        reference.values().all(|file| file.len() > 84),
+        "an empty export"
+    );
     let distinct: std::collections::BTreeSet<&Vec<u8>> = reference.values().collect();
-    assert_eq!(distinct.len(), reference.len(), "two exports are the same file");
+    assert_eq!(
+        distinct.len(),
+        reference.len(),
+        "two exports are the same file"
+    );
 
     // Alone twice, then two and four at once.
     for at_once in [1, 1, 2, 4] {
@@ -847,13 +1087,22 @@ fn test_exports_are_byte_identical_across_runs_and_threads() {
             start.wait();
             let again = export_everything();
             let differs = |name: &&String| again.get(*name) != reference.get(*name);
-            reference.keys().filter(differs).cloned().collect::<Vec<_>>()
+            reference
+                .keys()
+                .filter(differs)
+                .cloned()
+                .collect::<Vec<_>>()
         };
         let changed: Vec<String> = std::thread::scope(|scope| {
             let runs: Vec<_> = (0..at_once).map(|_| scope.spawn(rebuild)).collect();
-            runs.into_iter().flat_map(|run| run.join().expect("a rebuild")).collect()
+            runs.into_iter()
+                .flat_map(|run| run.join().expect("a rebuild"))
+                .collect()
         });
-        assert!(changed.is_empty(), "with {at_once} at once these changed: {changed:?}");
+        assert!(
+            changed.is_empty(),
+            "with {at_once} at once these changed: {changed:?}"
+        );
     }
 }
 
@@ -920,7 +1169,8 @@ fn test_import_parsers_adversarial_fuzz_zero_panics_zero_nans() {
                 // Overwrite a 4-byte span with extreme/crafted u32 values (0, u32::MAX, NaN float bits).
                 if buf.len() >= 4 {
                     let off = rng.usize(buf.len() - 3);
-                    let pat = [0u32, 1, u32::MAX, 0x7FC0_0000, 0x7F80_0000, 0x4000_0000][rng.usize(6)];
+                    let pat =
+                        [0u32, 1, u32::MAX, 0x7FC0_0000, 0x7F80_0000, 0x4000_0000][rng.usize(6)];
                     buf[off..off + 4].copy_from_slice(&pat.to_le_bytes());
                 }
             }
@@ -998,10 +1248,19 @@ fn test_issue_245_bevel_vertical_on_boolean_union_produces_bevel_strips() {
     b1.translate(Vec3::new(0.5, 0.0, 0.5));
     let u1 = boolean_op(&a1, &b1, BoolOp::Union, None, 3).expect("union 1");
     let v_before = MeshInvariants::compute(&u1).volume;
-    let (bev1, _) = bevel_edges_with_warning(&u1, &EdgeSelector::Vertical, 0.05, 1, 4).expect("bevel union 1");
+    let (bev1, _) =
+        bevel_edges_with_warning(&u1, &EdgeSelector::Vertical, 0.05, 1, 4).expect("bevel union 1");
     let inv1 = MeshInvariants::compute(&bev1);
-    assert!(inv1.is_valid_solid(), "union 1 bevel must stay watertight: {inv1:?}");
-    assert!(inv1.volume < v_before - 1e-4, "bevel must remove corner material ({} vs {})", inv1.volume, v_before);
+    assert!(
+        inv1.is_valid_solid(),
+        "union 1 bevel must stay watertight: {inv1:?}"
+    );
+    assert!(
+        inv1.volume < v_before - 1e-4,
+        "bevel must remove corner material ({} vs {})",
+        inv1.volume,
+        v_before
+    );
     assert!(
         bev1.faces.iter().any(|f| f.has_tag("bevel")),
         "bevel must emit bevel strip faces"
@@ -1012,10 +1271,19 @@ fn test_issue_245_bevel_vertical_on_boolean_union_produces_bevel_strips() {
     b2.translate(Vec3::new(0.0, 0.0, 1.5));
     let u2 = boolean_op(&a2, &b2, BoolOp::Union, None, 7).expect("union 2");
     let v2_before = MeshInvariants::compute(&u2).volume;
-    let (bev2, _) = bevel_edges_with_warning(&u2, &EdgeSelector::Vertical, 0.05, 1, 8).expect("bevel union 2");
+    let (bev2, _) =
+        bevel_edges_with_warning(&u2, &EdgeSelector::Vertical, 0.05, 1, 8).expect("bevel union 2");
     let inv2 = MeshInvariants::compute(&bev2);
-    assert!(inv2.is_valid_solid(), "union 2 bevel must stay watertight: {inv2:?}");
-    assert!(inv2.volume < v2_before - 1e-4, "bevel must remove corner material ({} vs {})", inv2.volume, v2_before);
+    assert!(
+        inv2.is_valid_solid(),
+        "union 2 bevel must stay watertight: {inv2:?}"
+    );
+    assert!(
+        inv2.volume < v2_before - 1e-4,
+        "bevel must remove corner material ({} vs {})",
+        inv2.volume,
+        v2_before
+    );
 }
 
 /// Regression test for #172: `assign_material` must honor aggregate FaceSelectors (`"sides"`,
@@ -1025,19 +1293,45 @@ fn test_issue_172_assign_material_honors_sides_and_all_selectors() {
     use sculta_core::mesh::Material;
     use sculta_core::primitives::make_box;
 
-    let base = Material { name: "base".into(), color: [0.1, 0.2, 0.3, 1.0], ..Material::default() };
-    let accent = Material { name: "accent".into(), color: [0.9, 0.2, 0.1, 1.0], ..Material::default() };
+    let base = Material {
+        name: "base".into(),
+        color: [0.1, 0.2, 0.3, 1.0],
+        ..Material::default()
+    };
+    let accent = Material {
+        name: "accent".into(),
+        color: [0.9, 0.2, 0.1, 1.0],
+        ..Material::default()
+    };
 
     let mut m_sides = make_box(20.0, 14.0, 8.0, 1);
     m_sides.assign_material(base.clone(), None);
     m_sides.assign_material(accent.clone(), Some("sides"));
-    let accent_id = m_sides.materials.iter().position(|m| m.name == "accent").expect("accent mat") as u16;
-    let accent_faces = m_sides.faces.iter().filter(|f| f.mat_id == accent_id).count();
-    assert_eq!(accent_faces, 4, "sides selector must paint all 4 side quads of a box");
+    let accent_id = m_sides
+        .materials
+        .iter()
+        .position(|m| m.name == "accent")
+        .expect("accent mat") as u16;
+    let accent_faces = m_sides
+        .faces
+        .iter()
+        .filter(|f| f.mat_id == accent_id)
+        .count();
+    assert_eq!(
+        accent_faces, 4,
+        "sides selector must paint all 4 side quads of a box"
+    );
 
     let mut m_all = make_box(20.0, 14.0, 8.0, 2);
     m_all.assign_material(base, None);
     m_all.assign_material(accent, Some("all"));
-    let accent_id_all = m_all.materials.iter().position(|m| m.name == "accent").expect("accent mat") as u16;
-    assert!(m_all.faces.iter().all(|f| f.mat_id == accent_id_all), "all selector must paint all 6 faces");
+    let accent_id_all = m_all
+        .materials
+        .iter()
+        .position(|m| m.name == "accent")
+        .expect("accent mat") as u16;
+    assert!(
+        m_all.faces.iter().all(|f| f.mat_id == accent_id_all),
+        "all selector must paint all 6 faces"
+    );
 }

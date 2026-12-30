@@ -65,7 +65,9 @@ fn bisector_crossing(apex: [f64; 2], axis: [f64; 2], a: [f64; 2], b: [f64; 2]) -
         return Some(dot(sub(a, apex), axis));
     }
     let (along, across) = line_line(apex, axis, a, join)?;
-    (-EPSILON..=1.0 + EPSILON).contains(&across).then_some(along)
+    (-EPSILON..=1.0 + EPSILON)
+        .contains(&across)
+        .then_some(along)
 }
 
 /// Construct the bisector/midline selected by `first_pick` and `second_pick`.
@@ -89,12 +91,9 @@ pub fn centerline_between(
     let first_direction = unit(first.direction())?;
     let second_direction = unit(second.direction())?;
 
-    let (base_start, base_end, axis) = if let Some((parameter, _)) = line_line(
-        first.start,
-        first_direction,
-        second.start,
-        second_direction,
-    ) {
+    let (base_start, base_end, axis) = if let Some((parameter, _)) =
+        line_line(first.start, first_direction, second.start, second_direction)
+    {
         let apex = add(first.start, mul(first_direction, parameter));
         let first_ray = oriented_towards(first_direction, apex, first_pick);
         let second_ray = oriented_towards(second_direction, apex, second_pick);

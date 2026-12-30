@@ -211,7 +211,12 @@ impl NurbsCurve3 {
         }
         let degree = self.degree;
         let mut work = self.clone();
-        let count = |knots: &[f64]| knots.iter().filter(|knot| (*knot - at).abs() < 1e-12).count();
+        let count = |knots: &[f64]| {
+            knots
+                .iter()
+                .filter(|knot| (*knot - at).abs() < 1e-12)
+                .count()
+        };
         let needed = degree.saturating_sub(count(&work.knots));
         for _ in 0..needed {
             let before = work.knots.len();
@@ -220,7 +225,10 @@ impl NurbsCurve3 {
                 return None;
             }
         }
-        let first = work.knots.iter().position(|knot| (*knot - at).abs() < 1e-12)?;
+        let first = work
+            .knots
+            .iter()
+            .position(|knot| (*knot - at).abs() < 1e-12)?;
         if first < 1 || first + degree > work.knots.len() || first > work.control_points.len() {
             return None;
         }
@@ -256,7 +264,9 @@ impl NurbsCurve3 {
         let (mut first, mut second) = (self.clone(), next.clone());
         match first.degree.cmp(&second.degree) {
             std::cmp::Ordering::Less => first = first.elevated(second.degree - first.degree)?,
-            std::cmp::Ordering::Greater => second = second.elevated(first.degree - second.degree)?,
+            std::cmp::Ordering::Greater => {
+                second = second.elevated(first.degree - second.degree)?
+            }
             std::cmp::Ordering::Equal => {}
         }
         let degree = first.degree;
@@ -264,7 +274,9 @@ impl NurbsCurve3 {
             let (from, to) = curve.domain();
             !curve.closed
                 && curve.knots[..=degree].iter().all(|knot| *knot == from)
-                && curve.knots[curve.knots.len() - degree - 1..].iter().all(|knot| *knot == to)
+                && curve.knots[curve.knots.len() - degree - 1..]
+                    .iter()
+                    .all(|knot| *knot == to)
         };
         let (Some(&end), Some(&start)) =
             (first.control_points.last(), second.control_points.first())
@@ -287,7 +299,11 @@ impl NurbsCurve3 {
         let mut weights = first.weights.clone();
         weights.extend(second.weights.iter().skip(1).map(|weight| weight * scale));
         let mut knots = first.knots[..first.knots.len() - 1].to_vec();
-        knots.extend(second.knots[degree + 1..].iter().map(|knot| knot - from + at));
+        knots.extend(
+            second.knots[degree + 1..]
+                .iter()
+                .map(|knot| knot - from + at),
+        );
         Self::new_strict(degree, control_points, knots, weights)
     }
 
@@ -321,11 +337,21 @@ impl NurbsCurve3 {
         if (a0 - b0).abs() > scale || (a1 - b1).abs() > scale {
             return None;
         }
-        let count = |curve: &Self, at: f64| curve.knots.iter().filter(|knot| (**knot - at).abs() <= scale).count();
+        let count = |curve: &Self, at: f64| {
+            curve
+                .knots
+                .iter()
+                .filter(|knot| (**knot - at).abs() <= scale)
+                .count()
+        };
         for _ in 0..2 {
             let source = second.clone();
-            let mut interior: Vec<f64> =
-                source.knots.iter().copied().filter(|knot| *knot > a0 + scale && *knot < a1 - scale).collect();
+            let mut interior: Vec<f64> = source
+                .knots
+                .iter()
+                .copied()
+                .filter(|knot| *knot > a0 + scale && *knot < a1 - scale)
+                .collect();
             interior.dedup_by(|a, b| (*a - *b).abs() <= scale);
             for at in interior {
                 for _ in count(&first, at)..count(&source, at) {
@@ -1340,10 +1366,7 @@ impl NurbsSurface3 {
         const GRID: usize = 16;
         const ITERATIONS: usize = 32;
         let ((u0, u1), (v0, v1)) = self.domain();
-        if ![u0, u1, v0, v1].into_iter().all(f64::is_finite)
-            || u1 <= u0
-            || v1 <= v0
-        {
+        if ![u0, u1, v0, v1].into_iter().all(f64::is_finite) || u1 <= u0 || v1 <= v0 {
             return None;
         }
         let target = Vec3::from(point);
@@ -1401,13 +1424,10 @@ impl NurbsSurface3 {
             let current = residual.length_squared();
             let mut accepted = false;
             for divisor in [1.0, 2.0, 4.0, 8.0, 16.0, 32.0] {
-                let candidate_u =
-                    wrap_parameter(u + step[0] / divisor, u0, u1, self.u_closed);
-                let candidate_v =
-                    wrap_parameter(v + step[1] / divisor, v0, v1, self.v_closed);
-                let candidate =
-                    (Vec3::from(self.point_at_knot(candidate_u, candidate_v)) - target)
-                        .length_squared();
+                let candidate_u = wrap_parameter(u + step[0] / divisor, u0, u1, self.u_closed);
+                let candidate_v = wrap_parameter(v + step[1] / divisor, v0, v1, self.v_closed);
+                let candidate = (Vec3::from(self.point_at_knot(candidate_u, candidate_v)) - target)
+                    .length_squared();
                 if candidate.is_finite() && candidate < current {
                     u = candidate_u;
                     v = candidate_v;
@@ -1723,11 +1743,16 @@ mod tests {
             let (from, to) = loose.domain();
             assert_eq!(clamped.domain(), (from, to));
             assert!(clamped.knots()[..4].iter().all(|k| *k == from));
-            assert!(clamped.knots()[clamped.knots().len() - 4..].iter().all(|k| *k == to));
+            assert!(clamped.knots()[clamped.knots().len() - 4..]
+                .iter()
+                .all(|k| *k == to));
             for i in 0..=100 {
                 let u = from + (to - from) * i as f64 / 100.0;
                 let (a, b) = (loose.point_at_knot(u), clamped.point_at_knot(u));
-                assert!((0..3).all(|k| (a[k] - b[k]).abs() < 1e-9), "at {u}: {a:?} {b:?}");
+                assert!(
+                    (0..3).all(|k| (a[k] - b[k]).abs() < 1e-9),
+                    "at {u}: {a:?} {b:?}"
+                );
             }
         }
     }
@@ -1738,11 +1763,19 @@ mod tests {
         let circle = NurbsCurve3::new(
             2,
             vec![
-                [1.0, 0.0, 0.0], [1.0, -1.0, 0.0], [0.0, -1.0, 0.0], [-1.0, -1.0, 0.0],
-                [-1.0, 0.0, 0.0], [-1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [1.0, -1.0, 0.0],
+                [0.0, -1.0, 0.0],
+                [-1.0, -1.0, 0.0],
+                [-1.0, 0.0, 0.0],
+                [-1.0, 1.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [1.0, 1.0, 0.0],
                 [1.0, 0.0, 0.0],
             ],
-            vec![0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0],
+            vec![
+                0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
+            ],
             Some(vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0]),
         )
         .unwrap();
@@ -2215,7 +2248,12 @@ mod tests {
 
     #[test]
     fn malformed_curve_inputs_do_not_hang_or_produce_zero_weight_nan_loops() {
-        let pts = vec![[0.0, 0.0, 0.0], [1.0, 2.0, 0.0], [3.0, 1.0, 0.0], [4.0, 0.0, 0.0]];
+        let pts = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 2.0, 0.0],
+            [3.0, 1.0, 0.0],
+            [4.0, 0.0, 0.0],
+        ];
         let mut curve = NurbsCurve3::new(
             2,
             pts.clone(),

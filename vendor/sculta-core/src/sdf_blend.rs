@@ -51,7 +51,11 @@ struct RowDistance<'a> {
 
 impl<'a> RowDistance<'a> {
     fn new(mesh: &'a SdfMesh) -> Self {
-        Self { mesh, x: 0.0, dist: f64::INFINITY }
+        Self {
+            mesh,
+            x: 0.0,
+            dist: f64::INFINITY,
+        }
     }
 
     /// Unsigned distance at `p`. `h` is the grid spacing and sets the allowance for rounding.

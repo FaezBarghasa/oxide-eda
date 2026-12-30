@@ -23,7 +23,11 @@ fn issue_801_obj_load_yup_and_header_detection() {
     // 1. Direct byte import: default stays Z-up (1.6 x 4.2 x 0.7); yup=true stands it up (1.6 x 0.7 x 4.2).
     let def_mesh = read_obj_bytes(LONG_RAMP_OBJ.as_bytes()).unwrap();
     let sz_def = def_mesh.aabb().size();
-    assert!((sz_def.x - 1.6).abs() < 1e-6 && (sz_def.y - 4.2).abs() < 1e-6 && (sz_def.z - 0.7).abs() < 1e-6);
+    assert!(
+        (sz_def.x - 1.6).abs() < 1e-6
+            && (sz_def.y - 4.2).abs() < 1e-6
+            && (sz_def.z - 0.7).abs() < 1e-6
+    );
 
     let yup_mesh = read_obj_bytes_with_opts(LONG_RAMP_OBJ.as_bytes(), Some(true)).unwrap();
     let sz_yup = yup_mesh.aabb().size();

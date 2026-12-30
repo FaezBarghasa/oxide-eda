@@ -123,7 +123,10 @@ fn layer_a_lint_detects_all_failure_modes() {
     let r_clash = s_clash.lint(LintOptions::default());
     assert!(!r_clash.clean);
     assert!(
-        r_clash.findings.iter().any(|f| f.code == "PART_INTERSECTION"),
+        r_clash
+            .findings
+            .iter()
+            .any(|f| f.code == "PART_INTERSECTION"),
         "{:?}",
         r_clash.findings
     );
@@ -137,7 +140,10 @@ fn layer_a_lint_detects_all_failure_modes() {
     );
     let r_pin_clash = s_pin_clash.lint(LintOptions::default());
     assert!(
-        r_pin_clash.findings.iter().any(|f| f.code == "PART_INTERSECTION"),
+        r_pin_clash
+            .findings
+            .iter()
+            .any(|f| f.code == "PART_INTERSECTION"),
         "{:?}",
         r_pin_clash.findings
     );
@@ -169,10 +175,14 @@ fn explicit_placements_only_excuse_the_requested_copies() {
             .iter()
             .any(|f| f.code == "FLOATING_SHELL")
     };
-    assert!(!floating("units(\"mm\")\np = cyl(0.3,0.32, at=[[0,0,0],[3,0,0],[6,0,0]])"));
+    assert!(!floating(
+        "units(\"mm\")\np = cyl(0.3,0.32, at=[[0,0,0],[3,0,0],[6,0,0]])"
+    ));
     assert!(!floating(&format!("p = {pair} | move(0,1,0)")));
     assert!(!floating(&format!("_p = {pair}\ninst(_p, at=(0,0,0))")));
-    assert!(floating("p = cyl(0.3,0.32) | add(cyl(0.3,0.32, at=(3,0,0)))"));
+    assert!(floating(
+        "p = cyl(0.3,0.32) | add(cyl(0.3,0.32, at=(3,0,0)))"
+    ));
     assert!(floating(&format!("p = {pair} | add({pair} | move(0,4,0))")));
 
     let thin = eval_clean_scene("p = box(10,10,0.02, at=[(0,0,0),(12,0,0)])");
@@ -221,7 +231,11 @@ fn sealed_cavities_are_not_floating_shells() {
         "_hollow = box(4, 4, 4) | cut(box(2, 2, 2))\ninst(_hollow, at=[(0, 0, 0), (10, 0, 0)])",
     ] {
         let report = eval_clean_scene(code).lint(LintOptions::default());
-        let floating: Vec<_> = report.findings.iter().filter(|f| f.code == "FLOATING_SHELL").collect();
+        let floating: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|f| f.code == "FLOATING_SHELL")
+            .collect();
         assert!(floating.is_empty(), "{code}: {floating:?}");
     }
 
@@ -247,22 +261,35 @@ fn sealed_cavities_are_not_floating_shells() {
 
 #[test]
 fn contacts_cover_transformed_instances_and_large_assemblies() {
-    let mut code = String::from("body=box(3,3,3,at=(5,0,0))\n_pin=box(1,1,1)\ninst(_pin, at=(5,0,0), name=\"pin\")\n");
+    let mut code = String::from(
+        "body=box(3,3,3,at=(5,0,0))\n_pin=box(1,1,1)\ninst(_pin, at=(5,0,0), name=\"pin\")\n",
+    );
     for i in 0..64 {
         code.push_str(&format!("other{i}=box(1,1,1,at=({},0,0))\n", 20 + i * 2));
     }
     let report = eval_clean_scene(&code).lint(LintOptions::default());
     assert_eq!(report.contacts.len(), 1);
     assert_eq!(
-        (&*report.contacts[0].a, &*report.contacts[0].b, report.contacts[0].kind),
+        (
+            &*report.contacts[0].a,
+            &*report.contacts[0].b,
+            report.contacts[0].kind
+        ),
         ("body", "pin", ContactKind::Intersecting)
     );
-    assert!(!report.findings.iter().any(|f| f.code == "CONTACT_CHECK_INCOMPLETE"));
+    assert!(!report
+        .findings
+        .iter()
+        .any(|f| f.code == "CONTACT_CHECK_INCOMPLETE"));
 
     // 65 disjoint instances along Y pass cleanly via AABB overlap filtering before budget decrement!
     let disjoint_y = eval_clean_scene("_p=box(1,1,1)\ninst(_p,at=[(0,3*i,0) for i in range(65)])");
     let rep_y = disjoint_y.lint(LintOptions::default());
-    assert!(rep_y.clean && rep_y.findings.is_empty(), "{:?}", rep_y.findings);
+    assert!(
+        rep_y.clean && rep_y.findings.is_empty(),
+        "{:?}",
+        rep_y.findings
+    );
 
     // 91 overlapping boxes make 4,095 pairs. One more pair fills the budget exactly.
     let full = eval_clean_scene(
@@ -271,7 +298,10 @@ fn contacts_cover_transformed_instances_and_large_assemblies() {
     );
     let report = full.lint(LintOptions::default());
     assert_eq!(report.contacts.len(), 4096);
-    assert!(!report.findings.iter().any(|f| f.code == "CONTACT_CHECK_INCOMPLETE"));
+    assert!(!report
+        .findings
+        .iter()
+        .any(|f| f.code == "CONTACT_CHECK_INCOMPLETE"));
 }
 #[test]
 fn an_exhausted_contact_budget_is_reported_with_the_number_skipped() {
@@ -281,25 +311,38 @@ fn an_exhausted_contact_budget_is_reported_with_the_number_skipped() {
     // the slab under each of them.
     let tiles: Vec<(i32, i32)> = (0..40).flat_map(|x| (0..30).map(move |y| (x, y))).collect();
     let touching = tiles.iter().enumerate().map(|(i, a)| {
-        tiles[..i].iter().filter(|b| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1).count()
+        tiles[..i]
+            .iter()
+            .filter(|b| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1)
+            .count()
     });
     let floor = touching.sum::<usize>() + tiles.len();
     // A list holds up to 512 places, so the tiles come in three strips.
-    let mut floor_script =
-        String::from("slab = box(40, 30, 2, at=(19.5, 14.5, -1))\n_tile = box(1, 1, 0.5, at=(0, 0, 0.25))\n");
+    let mut floor_script = String::from(
+        "slab = box(40, 30, 2, at=(19.5, 14.5, -1))\n_tile = box(1, 1, 0.5, at=(0, 0, 0.25))\n",
+    );
     for (strip, from) in [("near", 0), ("middle", 10), ("far", 20)] {
         let places = format!("(x, y + {from}, 0) for x in range(40) for y in range(10)");
         floor_script.push_str(&format!("inst(_tile, at=[{places}], name=\"{strip}\")\n"));
     }
 
-    let row = |n: usize, pitch: f64| format!("_p = box(1, 1, 1)\ninst(_p, at=[(0, {pitch} * i, 0) for i in range({n})])");
-    let counted = |all: usize| format!("{CHECKED} of {all} candidate pairs checked, {} skipped", all - CHECKED);
-    let at_least = |skipped: usize| format!("{CHECKED} candidate pairs checked, at least {skipped} skipped");
+    let row = |n: usize, pitch: f64| {
+        format!("_p = box(1, 1, 1)\ninst(_p, at=[(0, {pitch} * i, 0) for i in range({n})])")
+    };
+    let counted = |all: usize| {
+        format!(
+            "{CHECKED} of {all} candidate pairs checked, {} skipped",
+            all - CHECKED
+        )
+    };
+    let at_least =
+        |skipped: usize| format!("{CHECKED} candidate pairs checked, at least {skipped} skipped");
     // The boxes are looked at from left to right, and counting stops after 65,537 pairs beyond the
     // checked ones. Pairs that are far apart use up that count without being candidates, unless
     // their distances are asked for too. So of the last scene only the pairs in the pile are known,
     // and not the two boxes that touch to the right of the tower.
-    let crowd = "_p = box(1, 1, 1)\ninst(_p, at=[(0.002 * i, 0, 0) for i in range(94)], name=\"pile\")\n\
+    let crowd =
+        "_p = box(1, 1, 1)\ninst(_p, at=[(0.002 * i, 0, 0) for i in range(94)], name=\"pile\")\n\
                  inst(_p, at=[(6, 0, 3 * i) for i in range(400)], name=\"tower\")\n\
                  left = box(1, 1, 1, at=(12, 0, 0))\nright = box(1, 1, 1, at=(13, 0, 0))";
     for (script, report_disjoint, message) in [
@@ -309,11 +352,28 @@ fn an_exhausted_contact_budget_is_reported_with_the_number_skipped() {
         (row(130, 2.5), true, counted(pairs(130))),
         (crowd.to_owned(), false, at_least(pairs(94) - CHECKED)),
     ] {
-        let report = eval_clean_scene(&script).lint(LintOptions { report_disjoint, ..LintOptions::default() });
-        let incomplete: Vec<_> = report.findings.iter().filter(|f| f.code == "CONTACT_CHECK_INCOMPLETE").collect();
-        let [finding] = incomplete[..] else { panic!("one finding expected, not {incomplete:?}: {script}") };
-        assert_eq!((report.contacts.len(), report.clean, &*finding.part), (CHECKED, false, "scene"), "{script}");
-        assert!(finding.message.contains(&message), "{} does not say {message}: {script}", finding.message);
+        let report = eval_clean_scene(&script).lint(LintOptions {
+            report_disjoint,
+            ..LintOptions::default()
+        });
+        let incomplete: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|f| f.code == "CONTACT_CHECK_INCOMPLETE")
+            .collect();
+        let [finding] = incomplete[..] else {
+            panic!("one finding expected, not {incomplete:?}: {script}")
+        };
+        assert_eq!(
+            (report.contacts.len(), report.clean, &*finding.part),
+            (CHECKED, false, "scene"),
+            "{script}"
+        );
+        assert!(
+            finding.message.contains(&message),
+            "{} does not say {message}: {script}",
+            finding.message
+        );
     }
 }
 
@@ -328,7 +388,14 @@ fn gear_bore_fits_a_default_shaft_turned_with_the_gear() {
         assert!(report.findings.is_empty(), "{code}\n{:?}", report.findings);
     }
     let unturned = lint("units(\"mm\")\nwheel = gear(40, module=2, h=8, bore=5) | rot(0, 0, 180 / 40)\nshaft = cyl(5, 20)");
-    assert!(unturned.findings.iter().any(|f| f.code == "PART_INTERSECTION"), "{:?}", unturned.findings);
+    assert!(
+        unturned
+            .findings
+            .iter()
+            .any(|f| f.code == "PART_INTERSECTION"),
+        "{:?}",
+        unturned.findings
+    );
 }
 
 #[test]
@@ -342,17 +409,39 @@ fn contact_tolerance_and_disjoint_reporting_are_opt_in() {
         ));
         for contact_tolerance in [None, Some(0.1), Some(0.5)] {
             for report_disjoint in [false, true] {
-                let report = blocks.lint(LintOptions { contact_tolerance, report_disjoint, ..LintOptions::default() });
+                let report = blocks.lint(LintOptions {
+                    contact_tolerance,
+                    report_disjoint,
+                    ..LintOptions::default()
+                });
                 let near = contact_tolerance.is_some_and(|tolerance| gap <= tolerance);
                 let expected = match (near, report_disjoint) {
                     (true, _) => Some(ContactKind::NearGap),
                     (false, true) => Some(ContactKind::Disjoint),
                     (false, false) => None,
                 };
-                let what = format!("gap {gap}, tolerance {contact_tolerance:?}, listed: {report_disjoint}");
-                assert_eq!(report.contacts.iter().map(|c| c.kind).collect::<Vec<_>>(), Vec::from_iter(expected), "{what}");
-                assert!(report.contacts.iter().all(|c| (c.min_distance - gap).abs() < 1e-9), "{what}: {:?}", report.contacts);
-                assert_eq!(report.findings.iter().any(|f| f.code == "GRAZING_GAP"), near, "{what}: {:?}", report.findings);
+                let what = format!(
+                    "gap {gap}, tolerance {contact_tolerance:?}, listed: {report_disjoint}"
+                );
+                assert_eq!(
+                    report.contacts.iter().map(|c| c.kind).collect::<Vec<_>>(),
+                    Vec::from_iter(expected),
+                    "{what}"
+                );
+                assert!(
+                    report
+                        .contacts
+                        .iter()
+                        .all(|c| (c.min_distance - gap).abs() < 1e-9),
+                    "{what}: {:?}",
+                    report.contacts
+                );
+                assert_eq!(
+                    report.findings.iter().any(|f| f.code == "GRAZING_GAP"),
+                    near,
+                    "{what}: {:?}",
+                    report.findings
+                );
             }
         }
     }
@@ -377,7 +466,10 @@ fn dag_provenance_profiles_and_text3d_zero_false_positives() {
         include_consumed_helpers: true,
         ..LintOptions::default()
     });
-    assert!(rep_all.findings.iter().any(|f| f.code == "PART_INTERSECTION"));
+    assert!(rep_all
+        .findings
+        .iter()
+        .any(|f| f.code == "PART_INTERSECTION"));
 
     // Unary in-place refinement chain (raw -> bevel -> cut) suppresses superseded ancestors
     let s_chain = eval_clean_scene(
@@ -426,9 +518,11 @@ fn dag_provenance_profiles_and_text3d_zero_false_positives() {
     assert!(s_pcb.lint(LintOptions::default()).clean);
     let s_card = eval_clean_scene("units(\"mm\")\ncard = box(120, 80, 1.0)");
     assert!(s_card.lint(LintOptions::default()).clean);
-    assert!(!s_card
-        .lint(LintOptions::for_profile(sculta_core::LintProfile::Print))
-        .clean);
+    assert!(
+        !s_card
+            .lint(LintOptions::for_profile(sculta_core::LintProfile::Print))
+            .clean
+    );
 
     // 3:1 meshing spur gear pair clean under General
     let s_gears = eval_clean_scene(
@@ -446,7 +540,10 @@ fn lint_of_an_empty_scene_says_nothing_was_checked() {
         let report = eval_clean_scene(code).lint(LintOptions::default());
         assert!(!report.clean, "empty scene read as clean for '{code}'");
         assert!(
-            report.findings.iter().any(|f| f.code == "EMPTY_SCENE" && f.part == "scene"),
+            report
+                .findings
+                .iter()
+                .any(|f| f.code == "EMPTY_SCENE" && f.part == "scene"),
             "{code}: {:?}",
             report.findings
         );
@@ -454,11 +551,18 @@ fn lint_of_an_empty_scene_says_nothing_was_checked() {
         assert!(!text.starts_with("OK"), "{code}: {text}");
         assert!(text.contains("EMPTY_SCENE"), "{code}: {text}");
         // `eval` already prints parts=0, so its auto-critique stays at 0 tokens.
-        assert!(report.critique_text().is_none(), "{code}: {:?}", report.critique_text());
+        assert!(
+            report.critique_text().is_none(),
+            "{code}: {:?}",
+            report.critique_text()
+        );
     }
 
     // One part, or one instance and nothing else, is something to check.
-    for code in ["b = box(1, 1, 1)", "_p = box(1, 1, 1)\ninst(_p, at=(0, 0, 0))"] {
+    for code in [
+        "b = box(1, 1, 1)",
+        "_p = box(1, 1, 1)\ninst(_p, at=(0, 0, 0))",
+    ] {
         let report = eval_clean_scene(code).lint(LintOptions::default());
         assert!(report.clean, "{code}: {:?}", report.findings);
         assert_eq!(report.full_text(), "OK lint: 0 findings", "{code}");

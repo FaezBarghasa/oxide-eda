@@ -119,7 +119,8 @@ impl StudioRig {
         let ru = dot3(r, self.right);
         let rv = dot3(r, self.up);
         let sky = 0.24 + 0.52 * smoothstep(-0.18, 0.65, rv);
-        let top_box = 1.35 * smoothstep(0.42, 0.84, rv) * (1.0 - 0.35 * smoothstep(0.55, 0.95, ru.abs()));
+        let top_box =
+            1.35 * smoothstep(0.42, 0.84, rv) * (1.0 - 0.35 * smoothstep(0.55, 0.95, ru.abs()));
         let key_card = 0.78 * smoothstep(0.24, 0.78, ru) * smoothstep(-0.08, 0.48, rv);
         let fill_card = 0.34 * smoothstep(0.30, 0.85, -ru) * smoothstep(-0.15, 0.45, rv);
         let horizon_dip = 0.14 * (1.0 - smoothstep(0.0, 0.22, rv.abs()));
@@ -154,13 +155,7 @@ impl PbrMat {
         ];
         let kd = 1.0 - m;
         let diffuse_col = [alb[0] * kd, alb[1] * kd, alb[2] * kd];
-        let emissive_lin = emissive_srgb.map(|c| {
-            if c <= 1.0 {
-                srgb_to_linear(c)
-            } else {
-                c * c
-            }
-        });
+        let emissive_lin = emissive_srgb.map(|c| if c <= 1.0 { srgb_to_linear(c) } else { c * c });
         let alpha = r * r;
         let a2 = (alpha * alpha).max(1e-4);
         let rp1 = r + 1.0;
@@ -269,7 +264,12 @@ struct RowSpan {
 }
 
 impl RowSpan {
-    const EMPTY: Self = Self { lx0: u16::MAX, lx1: 0, rx0: u16::MAX, rx1: 0 };
+    const EMPTY: Self = Self {
+        lx0: u16::MAX,
+        lx1: 0,
+        rx0: u16::MAX,
+        rx1: 0,
+    };
 
     #[inline(always)]
     fn is_empty(self) -> bool {
@@ -401,7 +401,13 @@ impl EdgeStepper {
         } else {
             floor_div_rem_pos(dx, d)
         };
-        Self { q, dq, r, dr, d: d as i32 }
+        Self {
+            q,
+            dq,
+            r,
+            dr,
+            d: d as i32,
+        }
     }
 
     #[inline(always)]
@@ -431,7 +437,12 @@ enum SnapResult {
 
 impl SnappedTri {
     #[inline(always)]
-    fn snap(p0: [f32; 3], p1: [f32; 3], p2: [f32; 3], vp: (i32, i32, i32, i32)) -> Option<SnapResult> {
+    fn snap(
+        p0: [f32; 3],
+        p1: [f32; 3],
+        p2: [f32; 3],
+        vp: (i32, i32, i32, i32),
+    ) -> Option<SnapResult> {
         let fits = |p: [f32; 3]| p[0].abs() < 1_048_576.0 && p[1].abs() < 1_048_576.0;
         if !fits(p0) || !fits(p1) || !fits(p2) {
             return Some(SnapResult::Wide);
@@ -467,12 +478,28 @@ impl SnappedTri {
                 }
             }
         }
-        Some(SnapResult::Screen(Self { a, b, c, tx0, tx1, ty0, ty1 }))
+        Some(SnapResult::Screen(Self {
+            a,
+            b,
+            c,
+            tx0,
+            tx1,
+            ty0,
+            ty1,
+        }))
     }
 
     #[inline(always)]
     fn build_plan(self) -> Option<ScreenPlan> {
-        let Self { a, b, c, tx0, tx1, ty0, ty1 } = self;
+        let Self {
+            a,
+            b,
+            c,
+            tx0,
+            tx1,
+            ty0,
+            ty1,
+        } = self;
         let pairs = [(b, c), (c, a), (a, b)];
         let py = ty0 * 16 + 8;
         if ty0 == ty1 {
@@ -647,7 +674,9 @@ impl WideCoverage {
             let k = d[0] * (py - from[1]) - d[1] * (8 - from[0]);
             (-16 * d[1], i128::from(!owns) - k, 16 * d[0])
         };
-        Some(Self { edges: [edge(b, c), edge(c, a), edge(a, b)] })
+        Some(Self {
+            edges: [edge(b, c), edge(c, a), edge(a, b)],
+        })
     }
 
     /// First and last covered pixel column of the current row within `x0..=x1`, then
@@ -717,14 +746,26 @@ mod coverage_tests {
 
     #[test]
     fn shared_diagonal_is_covered_once() {
-        let [a, b, c, d] = [[0.5, 0.5, 0.0], [8.5, 0.5, 0.0], [8.5, 8.5, 0.0], [0.5, 8.5, 0.0]];
+        let [a, b, c, d] = [
+            [0.5, 0.5, 0.0],
+            [8.5, 0.5, 0.0],
+            [8.5, 8.5, 0.0],
+            [0.5, 8.5, 0.0],
+        ];
         let mut first = TriCoverage::new(a, b, c, 0).unwrap();
         let mut second = TriCoverage::new(a, d, c, 0).unwrap();
         for y in 0..10 {
             let spans = [first.next_span(0, 9), second.next_span(0, 9)];
             for x in 0..10 {
-                let count = spans.iter().flatten().filter(|&&(l, r)| l <= x && x <= r).count();
-                assert_eq!(count, usize::from((1..=8).contains(&x) && (1..=8).contains(&y)));
+                let count = spans
+                    .iter()
+                    .flatten()
+                    .filter(|&&(l, r)| l <= x && x <= r)
+                    .count();
+                assert_eq!(
+                    count,
+                    usize::from((1..=8).contains(&x) && (1..=8).contains(&y))
+                );
             }
         }
     }
@@ -748,7 +789,15 @@ mod coverage_tests {
                         ScreenPlan::SingleRow { y, sx0, sx1 } => {
                             actual[y as usize] = Some((sx0, sx1));
                         }
-                        ScreenPlan::MultiRow { ty0, ty1, tx0, tx1, mut left, mut right, mut extra } => {
+                        ScreenPlan::MultiRow {
+                            ty0,
+                            ty1,
+                            tx0,
+                            tx1,
+                            mut left,
+                            mut right,
+                            mut extra,
+                        } => {
                             for y in ty0..=ty1 {
                                 let mut lo = tx0.max(-left.q);
                                 let mut hi = tx1.min(right.q);
@@ -779,7 +828,11 @@ mod coverage_tests {
             ((state >> 19) as f32 - 1024.0) / 32.0
         };
         for _ in 0..5000 {
-            check([coord(), coord(), 0.0], [coord(), coord(), 0.0], [coord(), coord(), 0.0]);
+            check(
+                [coord(), coord(), 0.0],
+                [coord(), coord(), 0.0],
+                [coord(), coord(), 0.0],
+            );
         }
         // Horizontal top and bottom edges right on pixel centres and half-subpixels.
         for y in [0.5, 4.5, 4.4375, 4.5625, 12.5] {
@@ -886,15 +939,13 @@ impl PerspectivePaint {
     fn sample(&self, x: usize, y: i32) -> [f32; 3] {
         // Evaluate at the pixel centre in f64 to avoid accumulating scanline error.
         // Snapped coverage may admit a centre just outside an unsnapped edge.
-        let [a, b, c] = self.edges.map(|[dx, dy, k]| {
-            (dx * (x as f64 + 0.5) + dy * (f64::from(y) + 0.5) + k).max(0.)
-        });
+        let [a, b, c] = self
+            .edges
+            .map(|[dx, dy, k]| (dx * (x as f64 + 0.5) + dy * (f64::from(y) + 0.5) + k).max(0.));
         let scale = (a + b + c).recip();
         let [u, v] = [(b * scale) as f32, (c * scale) as f32];
         let [r0, r1, r2] = self.rgb;
-        std::array::from_fn(|i| {
-            (r0[i] + u * (r1[i] - r0[i]) + v * (r2[i] - r0[i])).clamp(0., 255.)
-        })
+        std::array::from_fn(|i| (r0[i] + u * (r1[i] - r0[i]) + v * (r2[i] - r0[i])).clamp(0., 255.))
     }
 
     fn four(&self, x: usize, y: i32) -> [[f32; 4]; 3] {
@@ -1131,7 +1182,12 @@ fn init_flat_color(
 ) -> ([u8; 3], [u8; 12]) {
     *color.get_or_insert_with(|| {
         let c = shade();
-        (c, [c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]])
+        (
+            c,
+            [
+                c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2],
+            ],
+        )
     })
 }
 
@@ -1339,7 +1395,10 @@ fn write_gouraud_simd_lit(
     zero4: F32x4,
     c255_4: F32x4,
 ) {
-    for (z4, rgb12) in z_slice.chunks_exact_mut(4).zip(rgb_slice.chunks_exact_mut(12)) {
+    for (z4, rgb12) in z_slice
+        .chunks_exact_mut(4)
+        .zip(rgb_slice.chunks_exact_mut(12))
+    {
         let zcur = F32x4::load_slice(z4);
         let pass = z_v.lt(zcur);
         let mask = pass.lane_mask();
@@ -1418,7 +1477,9 @@ fn write_gouraud_span_lit(
         let r_v = F32x4::step_from(gc.r_row + dxf * gc.dr_dx, gc.dr_dx);
         let g_v = F32x4::step_from(gc.g_row + dxf * gc.dg_dx, gc.dg_dx);
         let b_v = F32x4::step_from(gc.b_row + dxf * gc.db_dx, gc.db_dx);
-        write_gouraud_simd_lit(z_span, rgb_span, z_v, r_v, g_v, b_v, dz_dx4, gc, zero4, c255_4);
+        write_gouraud_simd_lit(
+            z_span, rgb_span, z_v, r_v, g_v, b_v, dz_dx4, gc, zero4, c255_4,
+        );
     }
     let tail = chunks * 4;
     if tail < span_len {
@@ -1530,7 +1591,10 @@ fn write_gouraud_span_probe(
                     g += gc.dg_dx;
                     b += gc.db_dx;
                 }
-                for (zslot, px) in z_tail[i..].iter_mut().zip(rgb_tail[i * 3..].chunks_exact_mut(3)) {
+                for (zslot, px) in z_tail[i..]
+                    .iter_mut()
+                    .zip(rgb_tail[i * 3..].chunks_exact_mut(3))
+                {
                     if z < *zslot {
                         *zslot = z;
                         px[0] = r.clamp(0.0, 255.0) as u8;
@@ -1616,7 +1680,16 @@ fn write_blend_tail_lit(
     for (i, (&zcur, px)) in z_tail.iter().zip(rgb_tail.chunks_exact_mut(3)).enumerate() {
         if z < zcur {
             let op = alpha_tail.as_deref_mut().map(|al| &mut al[i]);
-            blend_pixel(px, op, [r.clamp(0.0, 255.0), g.clamp(0.0, 255.0), b.clamp(0.0, 255.0)], a);
+            blend_pixel(
+                px,
+                op,
+                [
+                    r.clamp(0.0, 255.0),
+                    g.clamp(0.0, 255.0),
+                    b.clamp(0.0, 255.0),
+                ],
+                a,
+            );
         }
         z += dz_dx;
         r += gc.dr_dx;
@@ -1778,7 +1851,11 @@ fn write_blend_span_probe(
                         blend_pixel(
                             px,
                             op,
-                            [r.clamp(0.0, 255.0), g.clamp(0.0, 255.0), b.clamp(0.0, 255.0)],
+                            [
+                                r.clamp(0.0, 255.0),
+                                g.clamp(0.0, 255.0),
+                                b.clamp(0.0, 255.0),
+                            ],
                             a,
                         );
                     }
@@ -2307,9 +2384,8 @@ impl Framebuffer {
                 dirty_area += (x1 - x0) as usize * (y1 - y0) as usize;
             }
         }
-        let use_dirty = same_dim
-            && (use_row_bounds || !self.dirty_overflow)
-            && dirty_area * 4 <= z_len * 3;
+        let use_dirty =
+            same_dim && (use_row_bounds || !self.dirty_overflow) && dirty_area * 4 <= z_len * 3;
         let inv_h = 1.0f32 / (h.max(1) as f32);
 
         self.w = w;
@@ -2356,8 +2432,7 @@ impl Framebuffer {
                     }
                 } else {
                     for &(x0, y0, x1, y1) in &self.dirty_rects[..dirty_count] {
-                        let (x0, y0, x1, y1) =
-                            (x0 as usize, y0 as usize, x1 as usize, y1 as usize);
+                        let (x0, y0, x1, y1) = (x0 as usize, y0 as usize, x1 as usize, y1 as usize);
                         for y in y0..y1 {
                             let (r, g, b_col) = Self::studio_bg_rgb(y, inv_h);
                             let row_px = y * w;
@@ -2402,8 +2477,7 @@ impl Framebuffer {
                     }
                 } else {
                     for &(x0, y0, x1, y1) in &self.dirty_rects[..dirty_count] {
-                        let (x0, y0, x1, y1) =
-                            (x0 as usize, y0 as usize, x1 as usize, y1 as usize);
+                        let (x0, y0, x1, y1) = (x0 as usize, y0 as usize, x1 as usize, y1 as usize);
                         for y in y0..y1 {
                             self.alpha[y * w + x0..y * w + x1].fill(0);
                         }
@@ -2441,13 +2515,28 @@ impl Framebuffer {
 
     /// Sound lower bound on interpolated `z` across `[tx0..=tx1] x [ty0..=ty1]`.
     #[inline(always)]
-    fn tri_safe_min_z(basis: &TriBasis, tx0: usize, tx1: usize, ty0: i32, ty1: i32, z_ty0: f32) -> f32 {
+    fn tri_safe_min_z(
+        basis: &TriBasis,
+        tx0: usize,
+        tx1: usize,
+        ty0: i32,
+        ty1: i32,
+        z_ty0: f32,
+    ) -> f32 {
         let x0u = basis.x0 as usize;
         let dx0 = (tx0 - x0u) as f32;
         let dx1 = (tx1 - x0u) as f32;
-        let zx = if basis.dz_dx >= 0.0 { dx0 * basis.dz_dx } else { dx1 * basis.dz_dx };
+        let zx = if basis.dz_dx >= 0.0 {
+            dx0 * basis.dz_dx
+        } else {
+            dx1 * basis.dz_dx
+        };
         let dy = (ty1 - ty0) as f32;
-        let zy = if basis.dz_dy >= 0.0 { 0.0 } else { dy * basis.dz_dy };
+        let zy = if basis.dz_dy >= 0.0 {
+            0.0
+        } else {
+            dy * basis.dz_dy
+        };
         let min_z = z_ty0 + zx + zy;
         let span = (tx1 - tx0) as f32 * basis.dz_dx.abs() + dy * basis.dz_dy.abs();
         min_z - (min_z.abs() + span) * 1e-4 - 1e-5
@@ -2456,7 +2545,14 @@ impl Framebuffer {
     /// True when every 16x16 tile overlapping `[tx0..=tx1] x [ty0..=ty1]` has
     /// `tile_zmax <= safe_min_z`, proving no pixel in the triangle can pass `z < zbuf`.
     #[inline(never)]
-    fn hiz_occluded(&self, tx0: usize, tx1: usize, ty0: usize, ty1: usize, safe_min_z: f32) -> bool {
+    fn hiz_occluded(
+        &self,
+        tx0: usize,
+        tx1: usize,
+        ty0: usize,
+        ty1: usize,
+        safe_min_z: f32,
+    ) -> bool {
         let bx0 = tx0 >> 4;
         let bx1 = tx1 >> 4;
         let by0 = ty0 >> 4;
@@ -2627,9 +2723,32 @@ impl Framebuffer {
         let big = (ux1 - ux0 + 1) * (uy1 - uy0 + 1) >= 96;
         let (basis, z_ty0, plan, x0) = if big && self.hiz_active {
             let (x0, y0) = tri_anchor_min(p0, p1, p2, vp);
-            let basis = TriBasis::new(p0, p1, p2, area, abs_area, x0, snapped.tx1 as i32, y0, snapped.ty1 as i32);
+            let basis = TriBasis::new(
+                p0,
+                p1,
+                p2,
+                area,
+                abs_area,
+                x0,
+                snapped.tx1 as i32,
+                y0,
+                snapped.ty1 as i32,
+            );
             let z_ty0 = advance_z_row(basis.z_row, basis.dz_dy, y0, snapped.ty0 as i32);
-            if self.hiz_occluded(ux0, ux1, uy0, uy1, Self::tri_safe_min_z(&basis, ux0, ux1, snapped.ty0 as i32, snapped.ty1 as i32, z_ty0)) {
+            if self.hiz_occluded(
+                ux0,
+                ux1,
+                uy0,
+                uy1,
+                Self::tri_safe_min_z(
+                    &basis,
+                    ux0,
+                    ux1,
+                    snapped.ty0 as i32,
+                    snapped.ty1 as i32,
+                    z_ty0,
+                ),
+            ) {
                 return;
             }
             let Some(plan) = snapped.build_plan() else {
@@ -2685,7 +2804,15 @@ impl Framebuffer {
                     self.bump_write_epoch();
                 }
             }
-            ScreenPlan::MultiRow { ty0, ty1, tx0, tx1, mut left, mut right, mut extra } => {
+            ScreenPlan::MultiRow {
+                ty0,
+                ty1,
+                tx0,
+                tx1,
+                mut left,
+                mut right,
+                mut extra,
+            } => {
                 let mut z_row = z_ty0;
                 for y in ty0..=ty1 {
                     let mut lo = tx0.max(-left.q);
@@ -2756,7 +2883,9 @@ impl Framebuffer {
         let dz_dx4 = F32x4::splat(basis.dz_dx * 4.0);
         let x0u = basis.x0 as usize;
         let mut z_row = basis.z_row;
-        let c4 = [c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]];
+        let c4 = [
+            c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2],
+        ];
         for y in basis.y0..=basis.y1 {
             if let Some((sx0, sx1)) = coverage.next_span(basis.x0, basis.x1) {
                 let row = y as usize * self.w;
@@ -2899,7 +3028,8 @@ impl Framebuffer {
                         let mut z = z_row + tf * dz_dx;
                         for i in 0..z_span.len() {
                             if z < z_span[i] {
-                                let gc = color.insert(GouraudColor::init(&basis, shade(rot), y_cur));
+                                let gc =
+                                    color.insert(GouraudColor::init(&basis, shade(rot), y_cur));
                                 let mut r = gc.r_row + tf * gc.dr_dx;
                                 let mut g = gc.g_row + tf * gc.dg_dx;
                                 let mut b = gc.b_row + tf * gc.db_dx;
@@ -3041,9 +3171,32 @@ impl Framebuffer {
         }
         let (basis, z_ty0, plan, x0) = if big && self.hiz_active {
             let (x0, y0) = tri_anchor_min(p0, p1, p2, vp);
-            let basis = TriBasis::new(p0, p1, p2, area, abs_area, x0, snapped.tx1 as i32, y0, snapped.ty1 as i32);
+            let basis = TriBasis::new(
+                p0,
+                p1,
+                p2,
+                area,
+                abs_area,
+                x0,
+                snapped.tx1 as i32,
+                y0,
+                snapped.ty1 as i32,
+            );
             let z_ty0 = advance_z_row(basis.z_row, basis.dz_dy, y0, snapped.ty0 as i32);
-            if self.hiz_occluded(ux0, ux1, uy0, uy1, Self::tri_safe_min_z(&basis, ux0, ux1, snapped.ty0 as i32, snapped.ty1 as i32, z_ty0)) {
+            if self.hiz_occluded(
+                ux0,
+                ux1,
+                uy0,
+                uy1,
+                Self::tri_safe_min_z(
+                    &basis,
+                    ux0,
+                    ux1,
+                    snapped.ty0 as i32,
+                    snapped.ty1 as i32,
+                    z_ty0,
+                ),
+            ) {
                 return;
             }
             let Some(plan) = snapped.build_plan() else {
@@ -3126,7 +3279,15 @@ impl Framebuffer {
                     self.bump_write_epoch();
                 }
             }
-            ScreenPlan::MultiRow { ty0, ty1, tx0, tx1, mut left, mut right, mut extra } => {
+            ScreenPlan::MultiRow {
+                ty0,
+                ty1,
+                tx0,
+                tx1,
+                mut left,
+                mut right,
+                mut extra,
+            } => {
                 let mut z_row = z_ty0;
                 let w = self.w;
                 let mut row = ty0 as usize * w;
@@ -3423,9 +3584,32 @@ impl Framebuffer {
         }
         let (basis, z_ty0, plan, x0) = if big && self.hiz_active {
             let (x0, y0) = tri_anchor_min(p0, p1, p2, vp);
-            let basis = TriBasis::new(p0, p1, p2, area, abs_area, x0, snapped.tx1 as i32, y0, snapped.ty1 as i32);
+            let basis = TriBasis::new(
+                p0,
+                p1,
+                p2,
+                area,
+                abs_area,
+                x0,
+                snapped.tx1 as i32,
+                y0,
+                snapped.ty1 as i32,
+            );
             let z_ty0 = advance_z_row(basis.z_row, basis.dz_dy, y0, snapped.ty0 as i32);
-            if self.hiz_occluded(ux0, ux1, uy0, uy1, Self::tri_safe_min_z(&basis, ux0, ux1, snapped.ty0 as i32, snapped.ty1 as i32, z_ty0)) {
+            if self.hiz_occluded(
+                ux0,
+                ux1,
+                uy0,
+                uy1,
+                Self::tri_safe_min_z(
+                    &basis,
+                    ux0,
+                    ux1,
+                    snapped.ty0 as i32,
+                    snapped.ty1 as i32,
+                    z_ty0,
+                ),
+            ) {
                 return;
             }
             let Some(plan) = snapped.build_plan() else {
@@ -3472,7 +3656,15 @@ impl Framebuffer {
                     &mut get_rgb,
                 );
             }
-            ScreenPlan::MultiRow { ty0, ty1, tx0, tx1, mut left, mut right, mut extra } => {
+            ScreenPlan::MultiRow {
+                ty0,
+                ty1,
+                tx0,
+                tx1,
+                mut left,
+                mut right,
+                mut extra,
+            } => {
                 let mut z_row = z_ty0;
                 for y in ty0..=ty1 {
                     let mut lo = tx0.max(-left.q);
@@ -3671,7 +3863,15 @@ impl Framebuffer {
         infinity_depth: Option<f32>,
         vp: (i32, i32, i32, i32),
     ) {
-        self.draw_line_z_offset(p0, p1, color, infinity_depth, vp, (0, 0), self.w.max(self.h));
+        self.draw_line_z_offset(
+            p0,
+            p1,
+            color,
+            infinity_depth,
+            vp,
+            (0, 0),
+            self.w.max(self.h),
+        );
     }
 
     #[expect(
@@ -3895,22 +4095,37 @@ mod look_at_camera_tests {
             scene.append_mesh(&cube);
             render_camera_png_bytes(&scene, &camera).expect("render wall and box")
         };
-        assert!(with_box(7.) == control, "a fully hidden box changed the wall");
+        assert!(
+            with_box(7.) == control,
+            "a fully hidden box changed the wall"
+        );
         assert!(with_box(5.2) != control, "a flush box lost its outline");
     }
 
     fn camera() -> Camera {
-        Camera { eye: [0., -5., 0.], target: [0.; 3], up: [0., 0., 1.],
-            width: 200, height: 100, ortho_height: Some(4.), fov_y_degrees: None }
+        Camera {
+            eye: [0., -5., 0.],
+            target: [0.; 3],
+            up: [0., 0., 1.],
+            width: 200,
+            height: 100,
+            ortho_height: Some(4.),
+            fov_y_degrees: None,
+        }
     }
 
     #[test]
     fn rectangular_camera_uses_vertical_span_or_vertical_fov() {
         let mut mesh = make_box(0.5, 0.5, 0.5, 0);
-        for p in &mut mesh.verts { p.x += 1.0; }
+        for p in &mut mesh.verts {
+            p.x += 1.0;
+        }
         let mut c = camera();
         for (perspective, expected_x) in [(false, 125), (true, 110)] {
-            if perspective { c.ortho_height = None; c.fov_y_degrees = Some(90.); }
+            if perspective {
+                c.ortho_height = None;
+                c.fov_y_degrees = Some(90.);
+            }
             let png = render_camera_png_bytes(&mesh, &c).unwrap();
             assert_eq!(&png[16..24], &[0, 0, 0, 200, 0, 0, 0, 100]);
             RENDER_POOL.with(|pool| {
@@ -3954,25 +4169,43 @@ mod look_at_camera_tests {
     }
 
     fn assert_uniform_overlap(mesh: &PolyMesh) {
-        let c = Camera { eye: [3.5, -5., 3.5], target: [0.25, 0., 0.], up: [0., 0., 1.],
-            width: 400, height: 300, ortho_height: Some(2.6), fov_y_degrees: None };
+        let c = Camera {
+            eye: [3.5, -5., 3.5],
+            target: [0.25, 0., 0.],
+            up: [0., 0., 1.],
+            width: 400,
+            height: 300,
+            ortho_height: Some(2.6),
+            fov_y_degrees: None,
+        };
         render_camera_png_bytes(mesh, &c).unwrap();
         let frame = Frame::new(&c, mesh).unwrap();
         RENDER_POOL.with(|pool| {
             let fb = pool.borrow();
             // Colours at points spread over the overlap, kept away from its edges.
-            let samples: Vec<[u8; 3]> = (1..8).flat_map(|i| (1..8).map(move |j| (i, j)))
+            let samples: Vec<[u8; 3]> = (1..8)
+                .flat_map(|i| (1..8).map(move |j| (i, j)))
                 .map(|(i, j)| {
-                    let [x, y, _] = frame.project(Vec3::new(0.05 + 0.4 * f64::from(i) / 8.0, -0.45 + 0.9 * f64::from(j) / 8.0, 0.5));
+                    let [x, y, _] = frame.project(Vec3::new(
+                        0.05 + 0.4 * f64::from(i) / 8.0,
+                        -0.45 + 0.9 * f64::from(j) / 8.0,
+                        0.5,
+                    ));
                     let k = (y as usize * fb.w + x as usize) * 3;
                     [fb.rgb[k], fb.rgb[k + 1], fb.rgb[k + 2]]
                 })
                 .collect();
-            let spread = (0..3).map(|ch| {
-                let v = samples.iter().map(|s| s[ch]);
-                v.clone().max().unwrap_or(0) - v.min().unwrap_or(0)
-            }).max().unwrap_or(0);
-            assert!(spread <= 8, "colour spread {spread} over the overlap: {samples:?}");
+            let spread = (0..3)
+                .map(|ch| {
+                    let v = samples.iter().map(|s| s[ch]);
+                    v.clone().max().unwrap_or(0) - v.min().unwrap_or(0)
+                })
+                .max()
+                .unwrap_or(0);
+            assert!(
+                spread <= 8,
+                "colour spread {spread} over the overlap: {samples:?}"
+            );
         });
     }
 
@@ -3985,7 +4218,10 @@ mod look_at_camera_tests {
         ] {
             let mut part = make_box(size[0], size[1], size[2], 0);
             part.translate(Vec3::from_array(center));
-            let mat = part.add_material(crate::mesh::Material { color, ..Default::default() });
+            let mat = part.add_material(crate::mesh::Material {
+                color,
+                ..Default::default()
+            });
             for face in &mut part.faces {
                 face.mat_id = mat;
             }
@@ -4008,7 +4244,10 @@ mod look_at_camera_tests {
                 for y in 165..195 {
                     for x in 495..545 {
                         let i = (y * fb.w + x) * 3;
-                        assert!(fb.rgb[i + 1] > fb.rgb[i], "wall at ({x}, {y}), target {distance}");
+                        assert!(
+                            fb.rgb[i + 1] > fb.rgb[i],
+                            "wall at ({x}, {y}), target {distance}"
+                        );
                     }
                 }
             });
@@ -4026,7 +4265,10 @@ mod look_at_camera_tests {
         let frame = Frame::new(&c, &mesh).unwrap();
         let cut = frame.clip(&mesh).unwrap();
         assert!(!cut.faces.is_empty());
-        assert!(cut.verts.iter().all(|&p| frame.distance(p) >= frame.near - 1e-12));
+        assert!(cut
+            .verts
+            .iter()
+            .all(|&p| frame.distance(p) >= frame.near - 1e-12));
         c.eye = [0., 4., 0.];
         c.target = [0., 5., 0.];
         render_camera_png_bytes(&mesh, &c).unwrap();
@@ -4038,13 +4280,20 @@ mod look_at_camera_tests {
         // At x = 1, the ray 40 pixels right of centre hits y = 120 / 40 = 3,
         // halfway between y = 1 and 5. Try both diagonals and both paint passes.
         let c = Camera {
-            eye: [0.; 3], target: [0., 1., 0.], width: 361, height: 240,
-            ortho_height: None, fov_y_degrees: Some(90.), ..camera()
+            eye: [0.; 3],
+            target: [0., 1., 0.],
+            width: 361,
+            height: 240,
+            ortho_height: None,
+            fov_y_degrees: Some(90.),
+            ..camera()
         };
         let mut mesh = PolyMesh::new();
         mesh.verts = vec![
-            Vec3::new(1., 1., -1.), Vec3::new(1., 1., 1.),
-            Vec3::new(1., 5., 1.), Vec3::new(1., 5., -1.),
+            Vec3::new(1., 1., -1.),
+            Vec3::new(1., 1., 1.),
+            Vec3::new(1., 5., 1.),
+            Vec3::new(1., 5., -1.),
         ];
         for alpha in [1., 0.5] {
             for diagonal in 0..2 {
@@ -4052,9 +4301,15 @@ mod look_at_camera_tests {
                 for mut indices in [[0, 1, 2], [0, 2, 3]] {
                     indices = indices.map(|i| (i + diagonal) % 4);
                     let fi = mesh.add_face(indices.to_vec(), 0, None);
-                    mesh.faces[fi].colors = indices.map(|i| {
-                        if i < 2 { [0., 0., 1., alpha] } else { [1., 0., 0., alpha] }
-                    }).to_vec();
+                    mesh.faces[fi].colors = indices
+                        .map(|i| {
+                            if i < 2 {
+                                [0., 0., 1., alpha]
+                            } else {
+                                [1., 0., 0., alpha]
+                            }
+                        })
+                        .to_vec();
                 }
                 render_camera_png_bytes(&mesh, &c).expect("render painted surface");
                 RENDER_POOL.with(|pool| {
@@ -4063,7 +4318,10 @@ mod look_at_camera_tests {
                         let sample = |x: usize, k: usize| fb.rgb[(y * fb.w + x) * 3 + k] as f32;
                         let paint = |k| sample(220, k) - (1. - alpha) * sample(10, k);
                         let (r, b) = (paint(0), paint(2));
-                        assert!(r + b > 30. && (r - b).abs() <= 2., "{alpha} {diagonal} {y}: {r} {b}");
+                        assert!(
+                            r + b > 30. && (r - b).abs() <= 2.,
+                            "{alpha} {diagonal} {y}: {r} {b}"
+                        );
                     }
                 });
             }
@@ -4076,21 +4334,34 @@ mod look_at_camera_tests {
         // one colour averaged from its four corners.
         let mut mesh = make_box(1.0, 1.0, 1.0, 0);
         for fi in 0..mesh.faces.len() {
-            let colors = mesh.faces[fi].verts.iter()
-                .map(|&v| if mesh.verts[v].z > 0.0 { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] })
+            let colors = mesh.faces[fi]
+                .verts
+                .iter()
+                .map(|&v| {
+                    if mesh.verts[v].z > 0.0 {
+                        [1.0, 0.0, 0.0, 1.0]
+                    } else {
+                        [0.0, 0.0, 1.0, 1.0]
+                    }
+                })
                 .collect();
             mesh.faces[fi].colors = colors;
         }
         render_view_png_bytes(&mesh, 256, "front").unwrap();
         RENDER_POOL.with(|pool| {
             let fb = pool.borrow();
-            let rows: Vec<usize> = (0..fb.h).filter(|&y| fb.zbuf[y * fb.w + fb.w / 2] < 2.0).collect();
+            let rows: Vec<usize> = (0..fb.h)
+                .filter(|&y| fb.zbuf[y * fb.w + fb.w / 2] < 2.0)
+                .collect();
             let rgb = |y: usize| {
                 let i = (y * fb.w + fb.w / 2) * 3;
                 [fb.rgb[i], fb.rgb[i + 1], fb.rgb[i + 2]]
             };
             let (top, bottom) = (rgb(rows[4]), rgb(rows[rows.len() - 5]));
-            assert!(top[0] > bottom[0] + 60 && bottom[2] > top[2] + 60, "top {top:?} bottom {bottom:?}");
+            assert!(
+                top[0] > bottom[0] + 60 && bottom[2] > top[2] + 60,
+                "top {top:?} bottom {bottom:?}"
+            );
         });
     }
 
@@ -4286,8 +4557,14 @@ pub fn render_camera_bytes(
     let frame = Frame::new(camera, mesh)?;
     let clipped = frame.clip(mesh);
     let vp = (0, 0, camera.width as i32, camera.height as i32);
-    render_framebuffer(&[PreviewPart::new(clipped.as_ref().unwrap_or(mesh))], (camera.width, camera.height),
-        &[("", frame.axes, vp)], PreviewOptions::default(), Some(&frame), format)
+    render_framebuffer(
+        &[PreviewPart::new(clipped.as_ref().unwrap_or(mesh))],
+        (camera.width, camera.height),
+        &[("", frame.axes, vp)],
+        PreviewOptions::default(),
+        Some(&frame),
+        format,
+    )
 }
 
 /// Only opaque named scenes supply multiple parts. Camera clipping and
@@ -4302,7 +4579,13 @@ pub(crate) struct PreviewPart<'a> {
 
 impl<'a> PreviewPart<'a> {
     pub fn new(mesh: &'a PolyMesh) -> Self {
-        Self { mesh, normals: None, topology: None, commands: None, projections: None }
+        Self {
+            mesh,
+            normals: None,
+            topology: None,
+            commands: None,
+            projections: None,
+        }
     }
 }
 
@@ -4357,7 +4640,11 @@ fn add_face_edges(runs: &mut Vec<(u64, u32)>, verts: &[usize], fi: usize) {
         let u = verts[i];
         let v = if i + 1 < n { verts[i + 1] } else { verts[0] };
         if u != v {
-            let (lo, hi) = if u < v { (u as u64, v as u64) } else { (v as u64, u as u64) };
+            let (lo, hi) = if u < v {
+                (u as u64, v as u64)
+            } else {
+                (v as u64, u as u64)
+            };
             runs.push(((lo << 32) | hi, fi32));
         }
     }
@@ -4485,9 +4772,8 @@ fn sharp_edges(
     let default_smooth = crate::mesh::DEFAULT_SMOOTH_ANGLE_DEG;
     let has_smooth_spans = !mesh.smooth_spans().is_empty();
     let cos_for = |smooth_opt: Option<f64>, same_curved_surface: bool| -> f64 {
-        let explicit = crease_angle_deg.or_else(|| {
-            smooth_opt.filter(|a| (*a - default_smooth).abs() > 1e-6)
-        });
+        let explicit =
+            crease_angle_deg.or_else(|| smooth_opt.filter(|a| (*a - default_smooth).abs() > 1e-6));
         let deg = match explicit {
             Some(a) => a.clamp(0.0, 180.0),
             None if same_curved_surface => default_smooth,
@@ -4508,12 +4794,11 @@ fn sharp_edges(
             let n1 = face_normals[f1];
             if n0.len_sq() > 1e-18 && n1.len_sq() > 1e-18 {
                 let same_curved_surface = match (mesh.faces[f0].surface, mesh.faces[f1].surface) {
-                    (Some(s0), Some(s1)) if s0.id == s1.id => mesh
-                        .surfaces
-                        .get(s0.id as usize)
-                        .is_some_and(|s| {
+                    (Some(s0), Some(s1)) if s0.id == s1.id => {
+                        mesh.surfaces.get(s0.id as usize).is_some_and(|s| {
                             !matches!(s, crate::analytic::AnalyticSurface::Plane { .. })
-                        }),
+                        })
+                    }
                     _ => false,
                 };
                 let thresh = if has_smooth_spans {
@@ -4601,7 +4886,10 @@ pub(crate) struct PreviewCommands {
 
 impl PreviewCommands {
     pub fn new(implicit_material: bool) -> Self {
-        Self { implicit_material, draws: OnceLock::new() }
+        Self {
+            implicit_material,
+            draws: OnceLock::new(),
+        }
     }
 
     #[cfg(test)]
@@ -4623,10 +4911,7 @@ struct DrawList {
 }
 
 impl DrawList {
-    fn prepare(
-        part: &PreviewPart<'_>,
-        default_material: Option<&crate::mesh::Material>,
-    ) -> Self {
+    fn prepare(part: &PreviewPart<'_>, default_material: Option<&crate::mesh::Material>) -> Self {
         let mut out = Self::default();
         out.prepare_into(part, default_material, RenderMode::Shaded, None, true);
         out
@@ -4756,7 +5041,11 @@ impl DrawList {
                     let em_s = mat.emissive_strength.max(0.0);
                     (
                         [mat.color[0], mat.color[1], mat.color[2]],
-                        [mat.emissive[0] * em_s, mat.emissive[1] * em_s, mat.emissive[2] * em_s],
+                        [
+                            mat.emissive[0] * em_s,
+                            mat.emissive[1] * em_s,
+                            mat.emissive[2] * em_s,
+                        ],
                         eff_a,
                         mat.metallic.clamp(0.0, 1.0),
                         mat.roughness.clamp(0.08, 1.0),
@@ -4770,8 +5059,16 @@ impl DrawList {
                 mode != RenderMode::Wire && !f.colors.is_empty() && f.colors.len() == f.verts.len();
             if has_colors {
                 let inv_n = 1.0 / (f.colors.len() as f32);
-                let avg_a = f.colors.iter().map(|c| c[3].clamp(0.0, 1.0) * inv_n).sum::<f32>();
-                alpha = if has_mat { (alpha * avg_a).clamp(0.0, 1.0) } else { avg_a };
+                let avg_a = f
+                    .colors
+                    .iter()
+                    .map(|c| c[3].clamp(0.0, 1.0) * inv_n)
+                    .sum::<f32>();
+                alpha = if has_mat {
+                    (alpha * avg_a).clamp(0.0, 1.0)
+                } else {
+                    avg_a
+                };
             }
             // Vertex colours tint the material at each corner (or replace the default colour).
             let corner_rgb = |ci: usize| {
@@ -4874,9 +5171,9 @@ impl DrawList {
 #[cfg(not(target_arch = "wasm32"))]
 mod quad_pool {
     use super::{
-        apply_iso_ground_shadow, apply_ssao_and_silhouettes, norm3, mid_and_span, project_view_bounds,
-        projection, rotate_rgb, v3_f32, DrawList, Framebuffer, IsoShadowProj, OnceLock, PbrMat,
-        PreviewOptions, PreviewPart, RefCell, StudioRig, Vec3, ViewSpec,
+        apply_iso_ground_shadow, apply_ssao_and_silhouettes, mid_and_span, norm3,
+        project_view_bounds, projection, rotate_rgb, v3_f32, DrawList, Framebuffer, IsoShadowProj,
+        OnceLock, PbrMat, PreviewOptions, PreviewPart, RefCell, StudioRig, Vec3, ViewSpec,
     };
     use std::cell::UnsafeCell;
     use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -4950,9 +5247,18 @@ mod quad_pool {
             wake_main: Condvar::new(),
             panicked: AtomicBool::new(false),
             slots: [
-                WorkerSlot { fb: UnsafeCell::new(Framebuffer::empty()), proj: UnsafeCell::new(Vec::new()) },
-                WorkerSlot { fb: UnsafeCell::new(Framebuffer::empty()), proj: UnsafeCell::new(Vec::new()) },
-                WorkerSlot { fb: UnsafeCell::new(Framebuffer::empty()), proj: UnsafeCell::new(Vec::new()) },
+                WorkerSlot {
+                    fb: UnsafeCell::new(Framebuffer::empty()),
+                    proj: UnsafeCell::new(Vec::new()),
+                },
+                WorkerSlot {
+                    fb: UnsafeCell::new(Framebuffer::empty()),
+                    proj: UnsafeCell::new(Vec::new()),
+                },
+                WorkerSlot {
+                    fb: UnsafeCell::new(Framebuffer::empty()),
+                    proj: UnsafeCell::new(Vec::new()),
+                },
             ],
         }));
 
@@ -4973,7 +5279,10 @@ mod quad_pool {
             let (job_ptr, job_fn) = {
                 let mut guard = pool.dispatch.lock().unwrap_or_else(|e| e.into_inner());
                 while guard.gen == seen_gen {
-                    guard = pool.wake_workers.wait(guard).unwrap_or_else(|e| e.into_inner());
+                    guard = pool
+                        .wake_workers
+                        .wait(guard)
+                        .unwrap_or_else(|e| e.into_inner());
                 }
                 seen_gen = guard.gen;
                 (guard.job_ptr.0, guard.job_fn)
@@ -5020,9 +5329,17 @@ mod quad_pool {
                 }
                 std::hint::spin_loop();
             }
-            let mut guard = self.pool.done_lock.lock().unwrap_or_else(|e| e.into_inner());
+            let mut guard = self
+                .pool
+                .done_lock
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             while self.pool.done.load(Ordering::Acquire) < 3 {
-                guard = self.pool.wake_main.wait(guard).unwrap_or_else(|e| e.into_inner());
+                guard = self
+                    .pool
+                    .wake_main
+                    .wait(guard)
+                    .unwrap_or_else(|e| e.into_inner());
             }
             self.joined = true;
         }
@@ -5085,7 +5402,11 @@ mod quad_pool {
         let (v_mid, v_span) = mid_and_span(v_min, v_max);
         let (_, d_span) = mid_and_span(d_min, d_max);
         let inv_d_span = 1.0 / d_span;
-        let label_pad = if job.options.hide_labels { 0.0 } else { 22.0f64.min(vph * 0.12) };
+        let label_pad = if job.options.hide_labels {
+            0.0
+        } else {
+            22.0f64.min(vph * 0.12)
+        };
         let scale = (0.86 * vpw / u_span).min(0.86 * (vph - label_pad) / v_span);
         let cx = vp.0 as f64 + 0.5 * vpw;
         let cy = vp.1 as f64 + label_pad + 0.5 * (vph - label_pad);
@@ -5123,7 +5444,12 @@ mod quad_pool {
             ((cx + half_u).ceil() as i32 + 2).min(vp.2),
             ((cy + half_v).ceil() as i32 + 2).min(vp.3),
         );
-        let ssao_vp_local = (ssao_vp.0 - ox, ssao_vp.1 - oy, ssao_vp.2 - ox, ssao_vp.3 - oy);
+        let ssao_vp_local = (
+            ssao_vp.0 - ox,
+            ssao_vp.1 - oy,
+            ssao_vp.2 - ox,
+            ssao_vp.3 - oy,
+        );
 
         let rig = StudioRig::from_cam(cam);
         let view_v = norm3(v3_f32(-cam.fwd));
@@ -5159,10 +5485,11 @@ mod quad_pool {
                                 rot,
                             )
                         } else {
-                            let shade = |nv: Vec3, base: [f32; 3]| -> [f32; 3] {
-                                PbrMat::new(base, s.emissive, s.metallic, s.roughness)
-                                    .shade_f32(norm3(v3_f32(nv * flip)), view_v, &rig)
-                            };
+                            let shade =
+                                |nv: Vec3, base: [f32; 3]| -> [f32; 3] {
+                                    PbrMat::new(base, s.emissive, s.metallic, s.roughness)
+                                        .shade_f32(norm3(v3_f32(nv * flip)), view_v, &rig)
+                                };
                             rotate_rgb(
                                 shade(s.corner_n[0], s.base[0]),
                                 shade(s.corner_n[1], s.base[1]),
@@ -5192,10 +5519,19 @@ mod quad_pool {
             }
         }
 
-        fb.record_dirty(ssao_vp_local.0, ssao_vp_local.1, ssao_vp_local.2, ssao_vp_local.3);
+        fb.record_dirty(
+            ssao_vp_local.0,
+            ssao_vp_local.1,
+            ssao_vp_local.2,
+            ssao_vp_local.3,
+        );
         if job.options.transparent {
             let Framebuffer { alpha, zbuf, .. } = &mut *fb;
-            let mask_vp = if alpha_dirty_ready { ssao_vp_local } else { local_vp };
+            let mask_vp = if alpha_dirty_ready {
+                ssao_vp_local
+            } else {
+                local_vp
+            };
             let ax0 = mask_vp.0.max(0) as usize;
             let ay0 = mask_vp.1.max(0) as usize;
             let ax1 = (mask_vp.2.max(0) as usize).min(hx);
@@ -5255,7 +5591,12 @@ mod quad_pool {
             || ssao_vp_local.2 >= hx as i32
             || ssao_vp_local.3 >= hy as i32
         {
-            fb.mark_row_rect(ssao_vp_local.0, ssao_vp_local.1, ssao_vp_local.2, ssao_vp_local.3);
+            fb.mark_row_rect(
+                ssao_vp_local.0,
+                ssao_vp_local.1,
+                ssao_vp_local.2,
+                ssao_vp_local.3,
+            );
         }
 
         if !job.options.hide_labels {
@@ -5288,8 +5629,7 @@ mod quad_pool {
                             .copy_from_slice(&src.alpha[srow + x0..srow + x1]);
                     }
                     #[cfg(test)]
-                    dst.zbuf[drow + x0..drow + x1]
-                        .copy_from_slice(&src.zbuf[srow + x0..srow + x1]);
+                    dst.zbuf[drow + x0..drow + x1].copy_from_slice(&src.zbuf[srow + x0..srow + x1]);
                     let b = &mut dst.row_bounds[oy + ly];
                     if ox == 0 {
                         b.lx0 = b.lx0.min(x0 as u16);
@@ -5383,7 +5723,10 @@ mod quad_pool {
         }
         pool.wake_workers.notify_all();
 
-        let mut guard = JoinGuard { pool, joined: false };
+        let mut guard = JoinGuard {
+            pool,
+            joined: false,
+        };
 
         let result = PANEL0.with(|cell| {
             let mut state = cell.borrow_mut();
@@ -5533,9 +5876,9 @@ fn render_framebuffer(
     let mut scratch_idx = 0usize;
     for part in parts {
         let draws: &DrawList = match &part.commands {
-            Some(cache) if use_part_cache => {
-                cache.draws.get_or_init(|| DrawList::prepare(part, default_material.as_ref()))
-            }
+            Some(cache) if use_part_cache => cache
+                .draws
+                .get_or_init(|| DrawList::prepare(part, default_material.as_ref())),
             _ => {
                 let dl = &scratch_guard.0[scratch_idx];
                 scratch_idx += 1;
@@ -5548,8 +5891,13 @@ fn render_framebuffer(
     // Only the single-mesh path needs world coordinates for perspective
     // culling or face connectivity for translucent depth sorting.
     let mesh = parts[0].mesh;
-    let DrawList { geoms: first_geoms, shades: first_shades, face_normals, translucent_faces, .. } =
-        batches[0].1;
+    let DrawList {
+        geoms: first_geoms,
+        shades: first_shades,
+        face_normals,
+        translucent_faces,
+        ..
+    } = batches[0].1;
     debug_assert!(parts.len() == 1 || (frame.is_none() && translucent_faces.is_empty()));
     let blend_faces = blend::prepare(mesh, face_normals, translucent_faces);
     let vertices = || parts.iter().flat_map(|p| &p.mesh.verts);
@@ -5653,7 +6001,11 @@ fn render_framebuffer(
                     let (v_mid, v_span) = mid_and_span(v_min, v_max);
                     let (_, d_span) = mid_and_span(d_min, d_max);
                     let inv_d_span = 1.0 / d_span;
-                    let label_pad1 = if options.hide_labels { 0.0 } else { 22.0f64.min(vph1 * 0.12) };
+                    let label_pad1 = if options.hide_labels {
+                        0.0
+                    } else {
+                        22.0f64.min(vph1 * 0.12)
+                    };
                     let (left_pad1, bot_pad1, fill_frac) = if options.mode == RenderMode::Scale {
                         (22.0f64.min(vpw1 * 0.12), 18.0f64.min(vph1 * 0.10), 0.78)
                     } else {
@@ -5712,9 +6064,7 @@ fn render_framebuffer(
                 };
                 let rig = StudioRig::from_cam(*cam);
                 let persp_frame = frame.filter(|f| f.perspective);
-                let paint_frame = |g: TriGeom| {
-                    persp_frame.filter(|_| !g.uniform_base())
-                };
+                let paint_frame = |g: TriGeom| persp_frame.filter(|_| !g.uniform_base());
                 let depths = blend::depths(mesh, &blend_faces, &proj_verts);
                 let mut translucent_indices = Vec::new();
                 for (base, draws) in &batches {
@@ -5732,7 +6082,12 @@ fn render_framebuffer(
                         }
                         if g.is_translucent() {
                             let group = blend_faces[shades[ti].blend_slot as usize].group;
-                            translucent_indices.push((depths[group] as f32, group, ti, back_facing));
+                            translucent_indices.push((
+                                depths[group] as f32,
+                                group,
+                                ti,
+                                back_facing,
+                            ));
                             continue;
                         }
                         let p0 = proj_verts[g.verts[0] as usize];
@@ -5743,29 +6098,53 @@ fn render_framebuffer(
                         if g.is_section_cap() {
                             fb.raster_tri_hatched(p0, p1, p2, [238, 146, 108], [72, 38, 30], vp);
                         } else if g.is_smooth() {
-                            fb.raster_tri_gouraud_lazy(paint_frame(g), p0, p1, p2, vp, &mut |rot| {
-                                let s = &shades[ti];
-                                if g.uniform_base() {
-                                    let pbr = PbrMat::new(s.base[0], s.emissive, s.metallic, s.roughness);
-                                    rotate_rgb(
-                                        pbr.shade_f32(norm3(v3_f32(s.corner_n[0] * flip)), view_v, &rig),
-                                        pbr.shade_f32(norm3(v3_f32(s.corner_n[1] * flip)), view_v, &rig),
-                                        pbr.shade_f32(norm3(v3_f32(s.corner_n[2] * flip)), view_v, &rig),
-                                        rot,
-                                    )
-                                } else {
-                                    let shade = |nv: Vec3, base: [f32; 3]| -> [f32; 3] {
-                                        PbrMat::new(base, s.emissive, s.metallic, s.roughness)
-                                            .shade_f32(norm3(v3_f32(nv * flip)), view_v, &rig)
-                                    };
-                                    rotate_rgb(
-                                        shade(s.corner_n[0], s.base[0]),
-                                        shade(s.corner_n[1], s.base[1]),
-                                        shade(s.corner_n[2], s.base[2]),
-                                        rot,
-                                    )
-                                }
-                            });
+                            fb.raster_tri_gouraud_lazy(
+                                paint_frame(g),
+                                p0,
+                                p1,
+                                p2,
+                                vp,
+                                &mut |rot| {
+                                    let s = &shades[ti];
+                                    if g.uniform_base() {
+                                        let pbr = PbrMat::new(
+                                            s.base[0],
+                                            s.emissive,
+                                            s.metallic,
+                                            s.roughness,
+                                        );
+                                        rotate_rgb(
+                                            pbr.shade_f32(
+                                                norm3(v3_f32(s.corner_n[0] * flip)),
+                                                view_v,
+                                                &rig,
+                                            ),
+                                            pbr.shade_f32(
+                                                norm3(v3_f32(s.corner_n[1] * flip)),
+                                                view_v,
+                                                &rig,
+                                            ),
+                                            pbr.shade_f32(
+                                                norm3(v3_f32(s.corner_n[2] * flip)),
+                                                view_v,
+                                                &rig,
+                                            ),
+                                            rot,
+                                        )
+                                    } else {
+                                        let shade = |nv: Vec3, base: [f32; 3]| -> [f32; 3] {
+                                            PbrMat::new(base, s.emissive, s.metallic, s.roughness)
+                                                .shade_f32(norm3(v3_f32(nv * flip)), view_v, &rig)
+                                        };
+                                        rotate_rgb(
+                                            shade(s.corner_n[0], s.base[0]),
+                                            shade(s.corner_n[1], s.base[1]),
+                                            shade(s.corner_n[2], s.base[2]),
+                                            rot,
+                                        )
+                                    }
+                                },
+                            );
                         } else if g.uniform_base() {
                             fb.raster_tri_lazy(p0, p1, p2, vp, &mut || {
                                 let s = &shades[ti];
@@ -5774,15 +6153,22 @@ fn render_framebuffer(
                                     .shade_u8(n, view_v, &rig)
                             });
                         } else {
-                            fb.raster_tri_gouraud_lazy(paint_frame(g), p0, p1, p2, vp, &mut |rot| {
-                                let s = &shades[ti];
-                                let n = norm3(v3_f32(g.face_n * flip));
-                                let col = |base: [f32; 3]| {
-                                    PbrMat::new(base, s.emissive, s.metallic, s.roughness)
-                                        .shade_f32(n, view_v, &rig)
-                                };
-                                rotate_rgb(col(s.base[0]), col(s.base[1]), col(s.base[2]), rot)
-                            });
+                            fb.raster_tri_gouraud_lazy(
+                                paint_frame(g),
+                                p0,
+                                p1,
+                                p2,
+                                vp,
+                                &mut |rot| {
+                                    let s = &shades[ti];
+                                    let n = norm3(v3_f32(g.face_n * flip));
+                                    let col = |base: [f32; 3]| {
+                                        PbrMat::new(base, s.emissive, s.metallic, s.roughness)
+                                            .shade_f32(n, view_v, &rig)
+                                    };
+                                    rotate_rgb(col(s.base[0]), col(s.base[1]), col(s.base[2]), rot)
+                                },
+                            );
                         }
                     }
                 }
@@ -5803,7 +6189,10 @@ fn render_framebuffer(
                         for y in ay0..ay1 {
                             let start = y * rw + ax0;
                             let end = y * rw + ax1;
-                            crate::simd::zbuf_to_alpha_mask(&zbuf[start..end], &mut alpha[start..end]);
+                            crate::simd::zbuf_to_alpha_mask(
+                                &zbuf[start..end],
+                                &mut alpha[start..end],
+                            );
                         }
                     }
                 }
@@ -5819,7 +6208,9 @@ fn render_framebuffer(
                 };
                 for (part, (base, draws)) in parts.iter().zip(&batches) {
                     let edges = if use_part_cache {
-                        part.topology.as_ref().map_or(&draws.feature_edges, |data| &data.edges)
+                        part.topology
+                            .as_ref()
+                            .map_or(&draws.feature_edges, |data| &data.edges)
                     } else {
                         &draws.feature_edges
                     };
@@ -5851,7 +6242,8 @@ fn render_framebuffer(
                 }
                 // If geometry touched the viewport border, `apply_ssao_and_silhouettes` skipped
                 // the 1px outer frame; fall back to `ssao_vp` bounds for soundness.
-                if ssao_vp.0 <= vp.0 || ssao_vp.1 <= vp.1 || ssao_vp.2 >= vp.2 || ssao_vp.3 >= vp.3 {
+                if ssao_vp.0 <= vp.0 || ssao_vp.1 <= vp.1 || ssao_vp.2 >= vp.2 || ssao_vp.3 >= vp.3
+                {
                     fb.mark_row_rect(ssao_vp.0, ssao_vp.1, ssao_vp.2, ssao_vp.3);
                 }
 
@@ -5860,7 +6252,9 @@ fn render_framebuffer(
                     fb.mark_row_rect(ssao_vp.0, ssao_vp.1, ssao_vp.2, ssao_vp.3);
                     translucent_indices.sort_unstable_by(|a, b| {
                         // Keep each patch together even when several share a depth.
-                        b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)).then_with(|| a.2.cmp(&b.2))
+                        b.0.total_cmp(&a.0)
+                            .then_with(|| a.1.cmp(&b.1))
+                            .then_with(|| a.2.cmp(&b.2))
                     });
                     for &(_, _, ti, back_facing) in &translucent_indices {
                         let g = first_geoms[ti];
@@ -5870,22 +6264,36 @@ fn render_framebuffer(
                         let p1 = proj_verts[g.verts[1] as usize];
                         let p2 = proj_verts[g.verts[2] as usize];
                         let view_v = match persp_frame {
-                            Some(f) => norm3(v3_f32((f.eye - mesh.verts[g.verts[0] as usize]).normalized())),
+                            Some(f) => norm3(v3_f32(
+                                (f.eye - mesh.verts[g.verts[0] as usize]).normalized(),
+                            )),
                             None => norm3(v3_f32(-cam.fwd)),
                         };
-                        fb.raster_tri_blend_lazy(paint_frame(g), p0, p1, p2, s.alpha, vp, &mut |rot| {
-                            let shade = |nv: Vec3, base: [f32; 3]| -> [f32; 3] {
-                                PbrMat::new(base, s.emissive, s.metallic, s.roughness)
-                                    .shade_f32(norm3(v3_f32(nv * flip)), view_v, &rig)
-                            };
-                            let n = if g.is_smooth() { s.corner_n } else { [g.face_n; 3] };
-                            rotate_rgb(
-                                shade(n[0], s.base[0]),
-                                shade(n[1], s.base[1]),
-                                shade(n[2], s.base[2]),
-                                rot,
-                            )
-                        });
+                        fb.raster_tri_blend_lazy(
+                            paint_frame(g),
+                            p0,
+                            p1,
+                            p2,
+                            s.alpha,
+                            vp,
+                            &mut |rot| {
+                                let shade = |nv: Vec3, base: [f32; 3]| -> [f32; 3] {
+                                    PbrMat::new(base, s.emissive, s.metallic, s.roughness)
+                                        .shade_f32(norm3(v3_f32(nv * flip)), view_v, &rig)
+                                };
+                                let n = if g.is_smooth() {
+                                    s.corner_n
+                                } else {
+                                    [g.face_n; 3]
+                                };
+                                rotate_rgb(
+                                    shade(n[0], s.base[0]),
+                                    shade(n[1], s.base[1]),
+                                    shade(n[2], s.base[2]),
+                                    rot,
+                                )
+                            },
+                        );
                     }
                 }
 
@@ -6048,9 +6456,24 @@ fn quad_view_specs(extents: Vec3, size: usize) -> [ViewSpec<'static>; 4] {
     let spans = [(0, half), (half, size as i32)];
     // Label, look direction, up direction and, for orthographic views, the projected extents.
     let panels = [
-        ("F", Vec3::new(0.0, 1.0, 0.0), Vec3::Z, Some((extents.x, extents.z))),
-        ("R", Vec3::new(-1.0, 0.0, 0.0), Vec3::Z, Some((extents.y, extents.z))),
-        ("T", Vec3::new(0.0, 0.0, -1.0), Vec3::Y, Some((extents.x, extents.y))),
+        (
+            "F",
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Z,
+            Some((extents.x, extents.z)),
+        ),
+        (
+            "R",
+            Vec3::new(-1.0, 0.0, 0.0),
+            Vec3::Z,
+            Some((extents.y, extents.z)),
+        ),
+        (
+            "T",
+            Vec3::new(0.0, 0.0, -1.0),
+            Vec3::Y,
+            Some((extents.x, extents.y)),
+        ),
         ("ISO", Vec3::new(-1.0, 1.0, -0.78), Vec3::Z, None),
     ];
     // Isometric views that take the place of edge-on panels, in this order. The camera sits
@@ -6087,7 +6510,13 @@ pub fn render_view_png_with_options(
     view: &str,
     options: PreviewOptions,
 ) -> Result<Vec<u8>, String> {
-    render_view(&[PreviewPart::new(mesh)], size, view, options, PreviewFormat::Png)
+    render_view(
+        &[PreviewPart::new(mesh)],
+        size,
+        view,
+        options,
+        PreviewFormat::Png,
+    )
 }
 
 /// Render a named view directly from the opaque RGB framebuffer.
@@ -6097,7 +6526,13 @@ pub fn render_view_bytes(
     view: &str,
     format: PreviewFormat,
 ) -> Result<Vec<u8>, String> {
-    render_view(&[PreviewPart::new(mesh)], size, view, PreviewOptions::default(), format)
+    render_view(
+        &[PreviewPart::new(mesh)],
+        size,
+        view,
+        PreviewOptions::default(),
+        format,
+    )
 }
 
 pub(crate) fn render_view(
@@ -6152,15 +6587,40 @@ pub(crate) fn render_view(
         render_framebuffer(active_parts, (size, size), views, options, None, format)
     };
     match view_lc.as_str() {
-        "quad" | "all" => {
-            render(&quad_view_specs(projection::world_extents(active_parts), size))
-        }
-        "front" | "f" => render(&[("FRONT", OrthoCam::from_dir(Vec3::new(0.0, 1.0, 0.0), Vec3::Z), vp)]),
-        "back" | "b" => render(&[("BACK", OrthoCam::from_dir(Vec3::new(0.0, -1.0, 0.0), Vec3::Z), vp)]),
-        "right" | "r" => render(&[("RIGHT", OrthoCam::from_dir(Vec3::new(-1.0, 0.0, 0.0), Vec3::Z), vp)]),
-        "left" | "l" => render(&[("LEFT", OrthoCam::from_dir(Vec3::new(1.0, 0.0, 0.0), Vec3::Z), vp)]),
-        "top" | "t" => render(&[("TOP", OrthoCam::from_dir(Vec3::new(0.0, 0.0, -1.0), Vec3::Y), vp)]),
-        "iso" | "hero" => render(&[("ISO", OrthoCam::from_dir(Vec3::new(-1.0, 1.0, -0.78), Vec3::Z), vp)]),
+        "quad" | "all" => render(&quad_view_specs(
+            projection::world_extents(active_parts),
+            size,
+        )),
+        "front" | "f" => render(&[(
+            "FRONT",
+            OrthoCam::from_dir(Vec3::new(0.0, 1.0, 0.0), Vec3::Z),
+            vp,
+        )]),
+        "back" | "b" => render(&[(
+            "BACK",
+            OrthoCam::from_dir(Vec3::new(0.0, -1.0, 0.0), Vec3::Z),
+            vp,
+        )]),
+        "right" | "r" => render(&[(
+            "RIGHT",
+            OrthoCam::from_dir(Vec3::new(-1.0, 0.0, 0.0), Vec3::Z),
+            vp,
+        )]),
+        "left" | "l" => render(&[(
+            "LEFT",
+            OrthoCam::from_dir(Vec3::new(1.0, 0.0, 0.0), Vec3::Z),
+            vp,
+        )]),
+        "top" | "t" => render(&[(
+            "TOP",
+            OrthoCam::from_dir(Vec3::new(0.0, 0.0, -1.0), Vec3::Y),
+            vp,
+        )]),
+        "iso" | "hero" => render(&[(
+            "ISO",
+            OrthoCam::from_dir(Vec3::new(-1.0, 1.0, -0.78), Vec3::Z),
+            vp,
+        )]),
         other => Err(format!(
             "unknown render view '{other}' (expected quad|front|back|right|left|top|iso)"
         )),
@@ -6175,7 +6635,10 @@ pub fn render_view_png_file_with_options(
     view: &str,
     options: PreviewOptions,
 ) -> Result<(), String> {
-    crate::export::save_file(path, &render_view_png_with_options(mesh, size, view, options)?)
+    crate::export::save_file(
+        path,
+        &render_view_png_with_options(mesh, size, view, options)?,
+    )
 }
 
 fn nice_tick_step(target: f64) -> f64 {
@@ -6326,7 +6789,12 @@ fn draw_scale_overlay(
 }
 
 /// Render one named view (see [`render_view_png_bytes`]) to a PNG file.
-pub fn render_view_png(mesh: &PolyMesh, path: &Path, size: usize, view: &str) -> Result<(), String> {
+pub fn render_view_png(
+    mesh: &PolyMesh,
+    path: &Path,
+    size: usize,
+    view: &str,
+) -> Result<(), String> {
     crate::export::save_file(path, &render_view_png_bytes(mesh, size, view)?)
 }
 
@@ -6530,8 +6998,7 @@ fn apply_iso_ground_shadow(fb: &mut Framebuffer, parts: &[PreviewPart<'_>], proj
             let s10 = grid[iy * GRID + ix + 1];
             let s01 = grid[(iy + 1) * GRID + ix];
             let s11 = grid[(iy + 1) * GRID + ix + 1];
-            let s = (s00 * (1.0 - tx) + s10 * tx) * (1.0 - ty)
-                + (s01 * (1.0 - tx) + s11 * tx) * ty;
+            let s = (s00 * (1.0 - tx) + s10 * tx) * (1.0 - ty) + (s01 * (1.0 - tx) + s11 * tx) * ty;
             if s > 0.005 {
                 let shade = 1.0 - (s * 0.16).min(0.18);
                 let ci = (row + px) * 3;
@@ -6801,8 +7268,8 @@ const FIXED_LIT_PACKED: [u32; 288] = {
 // Fixed Huffman length symbol and its extra bits, in stream order.
 const FIXED_LEN_LUT: [(u16, u8); 259] = {
     const LEN_BASE: [u16; 29] = [
-        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99,
-        115, 131, 163, 195, 227, 258,
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
+        131, 163, 195, 227, 258,
     ];
     const LEN_EXTRA: [u8; 29] = [
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
@@ -6834,7 +7301,11 @@ fn match_tail(a: &[u8], b: &[u8]) -> usize {
         }
         i += 8;
     }
-    i + a[i..].iter().zip(&b[i..]).take_while(|(x, y)| x == y).count()
+    i + a[i..]
+        .iter()
+        .zip(&b[i..])
+        .take_while(|(x, y)| x == y)
+        .count()
 }
 
 // Pack each distance code and its extra bits once per image.
@@ -6880,7 +7351,14 @@ impl<'a> RowBitWriter<'a> {
         let base = bw.out.as_mut_ptr();
         let len = bw.out.len();
         let cap = bw.out.capacity();
-        Self { bw, bitbuf, bitcnt, base, len, cap }
+        Self {
+            bw,
+            bitbuf,
+            bitcnt,
+            base,
+            len,
+            cap,
+        }
     }
 
     #[inline(always)]
@@ -6984,7 +7462,8 @@ impl BitWriter {
         self.bitbuf |= (val as u64) << self.bitcnt;
         self.bitcnt += n;
         if self.bitcnt >= 32 {
-            self.out.extend_from_slice(&(self.bitbuf as u32).to_le_bytes());
+            self.out
+                .extend_from_slice(&(self.bitbuf as u32).to_le_bytes());
             self.bitbuf >>= 32;
             self.bitcnt -= 32;
         }
@@ -7257,7 +7736,8 @@ fn encode_png(fb: &Framebuffer) -> Vec<u8> {
     let mut bw = BitWriter::new(raw_len / 6 + 128);
     write_png_header(&mut bw.out, fb, has_alpha);
     let idat_len_pos = bw.out.len();
-    bw.out.extend_from_slice(&[0, 0, 0, 0, b'I', b'D', b'A', b'T']);
+    bw.out
+        .extend_from_slice(&[0, 0, 0, 0, b'I', b'D', b'A', b'T']);
     let zlib_start = bw.out.len();
 
     bw.out.push(0x78); // zlib CMF
@@ -7266,9 +7746,14 @@ fn encode_png(fb: &Framebuffer) -> Vec<u8> {
     bw.write_bits_lsb(1, 2); // BTYPE = 01 (Fixed Huffman)
 
     let mut adler = 1u32;
-    let has_valid_bounds = (fb.row_bounds_valid && fb.row_bounds.len() == fb.h) || !fb.dirty_overflow;
+    let has_valid_bounds =
+        (fb.row_bounds_valid && fb.row_bounds.len() == fb.h) || !fb.dirty_overflow;
     let can_use_bounds = has_valid_bounds
-        && if channels == 4 { fb.alpha_valid } else { fb.bg_valid };
+        && if channels == 4 {
+            fb.alpha_valid
+        } else {
+            fb.bg_valid
+        };
     let can_skip_clean = can_use_bounds && stride >= 261 && row_distance.is_some();
     let hx = fb.w / 2;
     let hy = fb.h / 2;
@@ -7290,7 +7775,11 @@ fn encode_png(fb: &Framebuffer) -> Vec<u8> {
     const QUAD_DIV_RGBA: [u8; 8] = [196, 204, 218, 255, 60, 52, 38, 1];
 
     for y in 0..fb.h {
-        let span = if can_use_bounds { fb.row_dirty_span(y) } else { Some((0, fb.w)) };
+        let span = if can_use_bounds {
+            fb.row_dirty_span(y)
+        } else {
+            Some((0, fb.w))
+        };
 
         // Fast path A: completely clean scanline (no geometry/labels on this row).
         if span.is_none() && !(fb.dirty_quad_dividers && y == hy) {
@@ -7445,7 +7934,8 @@ fn encode_png(fb: &Framebuffer) -> Vec<u8> {
                 let r_start = usize::from(rs.rx0);
                 let r_end = (usize::from(rs.rx1) + 1).min(fb.w);
                 if fb.dirty_quad_dividers {
-                    (l_end + 8 <= hx && hx + 10 <= r_start).then_some((l_start, l_end, r_start, r_end))
+                    (l_end + 8 <= hx && hx + 10 <= r_start)
+                        .then_some((l_start, l_end, r_start, r_end))
                 } else {
                     (l_end + 16 <= r_start).then_some((l_start, l_end, r_start, r_end))
                 }
@@ -7600,79 +8090,80 @@ fn encode_png(fb: &Framebuffer) -> Vec<u8> {
                 }
             }
         } else {
-        // Fast path B2: foreground row with clean left/right horizontal margins.
-        let active_span = if can_use_bounds && !(fb.dirty_quad_dividers && y == hy) {
-            let (mut x0, mut x1) = span.unwrap_or((0, fb.w));
-            if fb.dirty_quad_dividers {
-                x0 = x0.min(hx);
-                x1 = x1.max((hx + 1).min(fb.w));
-            }
-            let end_x = (x1 + 1).min(fb.w);
-            let min_x = x0.min(end_x);
-            if min_x < end_x && (min_x >= 2 || end_x + 16 <= fb.w) {
-                Some((min_x, end_x))
+            // Fast path B2: foreground row with clean left/right horizontal margins.
+            let active_span = if can_use_bounds && !(fb.dirty_quad_dividers && y == hy) {
+                let (mut x0, mut x1) = span.unwrap_or((0, fb.w));
+                if fb.dirty_quad_dividers {
+                    x0 = x0.min(hx);
+                    x1 = x1.max((hx + 1).min(fb.w));
+                }
+                let end_x = (x1 + 1).min(fb.w);
+                let min_x = x0.min(end_x);
+                if min_x < end_x && (min_x >= 2 || end_x + 16 <= fb.w) {
+                    Some((min_x, end_x))
+                } else {
+                    None
+                }
             } else {
                 None
-            }
-        } else {
-            None
-        };
+            };
 
-        if let Some((min_x, end_x)) = active_span {
-            if channels == 4 {
-                let b0 = min_x * 4;
-                let b1 = end_x * 4;
-                clear_row_outside(&mut row[1..], cur_nz, b0, b1);
-                crate::simd::sub_filter_rgba_row(
-                    &rgb[min_x * 3..end_x * 3],
-                    &fb.alpha[start + min_x..start + end_x],
-                    &mut row[1 + b0..1 + b1],
-                );
-                cur_nz = (b0, b1);
-                adler = adler32_zero_tail(adler, &[1], b0);
-                adler = checksum::adler32(adler, &row[1 + b0..1 + b1]);
-                adler = adler32_zero_tail(adler, &[], row_len - b1);
-            } else if min_x >= 2 {
-                let bg = Framebuffer::studio_bg_rgb(y, inv_h);
-                let b0 = min_x * 3;
-                let b1 = end_x * 3;
-                clear_row_outside(&mut row[1..], cur_nz, b0, b1);
-                row[1] = bg.0;
-                row[2] = bg.1;
-                row[3] = bg.2;
-                let sub_lo = (min_x - 1) * 3;
-                crate::simd::sub_filter_rgb_row(
-                    &rgb[sub_lo..b1],
-                    &mut row[1 + sub_lo..1 + b1],
-                );
-                // Pixel `min_x - 1` is pure background (`bg - bg = 0`).
-                row[1 + sub_lo] = 0;
-                row[1 + sub_lo + 1] = 0;
-                row[1 + sub_lo + 2] = 0;
-                cur_nz = (b0, b1);
-                adler = adler32_zero_tail(adler, &[1, bg.0, bg.1, bg.2], b0 - 3);
-                adler = checksum::adler32(adler, &row[1 + b0..1 + b1]);
-                adler = adler32_zero_tail(adler, &[], row_len - b1);
+            if let Some((min_x, end_x)) = active_span {
+                if channels == 4 {
+                    let b0 = min_x * 4;
+                    let b1 = end_x * 4;
+                    clear_row_outside(&mut row[1..], cur_nz, b0, b1);
+                    crate::simd::sub_filter_rgba_row(
+                        &rgb[min_x * 3..end_x * 3],
+                        &fb.alpha[start + min_x..start + end_x],
+                        &mut row[1 + b0..1 + b1],
+                    );
+                    cur_nz = (b0, b1);
+                    adler = adler32_zero_tail(adler, &[1], b0);
+                    adler = checksum::adler32(adler, &row[1 + b0..1 + b1]);
+                    adler = adler32_zero_tail(adler, &[], row_len - b1);
+                } else if min_x >= 2 {
+                    let bg = Framebuffer::studio_bg_rgb(y, inv_h);
+                    let b0 = min_x * 3;
+                    let b1 = end_x * 3;
+                    clear_row_outside(&mut row[1..], cur_nz, b0, b1);
+                    row[1] = bg.0;
+                    row[2] = bg.1;
+                    row[3] = bg.2;
+                    let sub_lo = (min_x - 1) * 3;
+                    crate::simd::sub_filter_rgb_row(&rgb[sub_lo..b1], &mut row[1 + sub_lo..1 + b1]);
+                    // Pixel `min_x - 1` is pure background (`bg - bg = 0`).
+                    row[1 + sub_lo] = 0;
+                    row[1 + sub_lo + 1] = 0;
+                    row[1 + sub_lo + 2] = 0;
+                    cur_nz = (b0, b1);
+                    adler = adler32_zero_tail(adler, &[1, bg.0, bg.1, bg.2], b0 - 3);
+                    adler = checksum::adler32(adler, &row[1 + b0..1 + b1]);
+                    adler = adler32_zero_tail(adler, &[], row_len - b1);
+                } else {
+                    let b1 = end_x * 3;
+                    clear_row_outside(&mut row[1..], cur_nz, 3, b1);
+                    crate::simd::sub_filter_rgb_row(&rgb[..b1], &mut row[1..1 + b1]);
+                    cur_nz = (3, b1);
+                    adler = checksum::adler32(adler, &row[..1 + b1]);
+                    adler = adler32_zero_tail(adler, &[], row_len - b1);
+                }
             } else {
-                let b1 = end_x * 3;
-                clear_row_outside(&mut row[1..], cur_nz, 3, b1);
-                crate::simd::sub_filter_rgb_row(&rgb[..b1], &mut row[1..1 + b1]);
-                cur_nz = (3, b1);
-                adler = checksum::adler32(adler, &row[..1 + b1]);
-                adler = adler32_zero_tail(adler, &[], row_len - b1);
+                // 1. SIMD Sub-filter full scanline into L1-resident `cur_row`
+                if channels == 4 {
+                    crate::simd::sub_filter_rgba_row(
+                        rgb,
+                        &fb.alpha[start..start + fb.w],
+                        &mut row[1..],
+                    );
+                    cur_nz = (0, row_len);
+                } else {
+                    crate::simd::sub_filter_rgb_row(rgb, &mut row[1..]);
+                    cur_nz = (3.min(row_len), row_len);
+                }
+                // 2. Include the filter byte in the checksum of the uncompressed stream.
+                adler = checksum::adler32(adler, row);
             }
-        } else {
-            // 1. SIMD Sub-filter full scanline into L1-resident `cur_row`
-            if channels == 4 {
-                crate::simd::sub_filter_rgba_row(rgb, &fb.alpha[start..start + fb.w], &mut row[1..]);
-                cur_nz = (0, row_len);
-            } else {
-                crate::simd::sub_filter_rgb_row(rgb, &mut row[1..]);
-                cur_nz = (3.min(row_len), row_len);
-            }
-            // 2. Include the filter byte in the checksum of the uncompressed stream.
-            adler = checksum::adler32(adler, row);
-        }
         }
 
         // 3. Deflate `cur_row` directly from L1 cache (RLE dist=1 + prev-scanline dist=stride)
@@ -7953,7 +8444,10 @@ fn emit_view_feature_callouts(
     // Determine primary standalone bore diameter (largest bore that is not part of a bolt circle).
     let mut group_bolt_circles: Vec<Option<(f64, f64, f64)>> = Vec::with_capacity(dia_groups.len());
     for g in &dia_groups {
-        let pts: Vec<(f64, f64)> = g.iter().map(|&idx| (aligned[idx].u, aligned[idx].v)).collect();
+        let pts: Vec<(f64, f64)> = g
+            .iter()
+            .map(|&idx| (aligned[idx].u, aligned[idx].v))
+            .collect();
         let mean_d = g.iter().map(|&idx| aligned[idx].diameter).sum::<f64>() / (g.len() as f64);
         group_bolt_circles.push(detect_bolt_circle(&pts, mean_d));
     }
@@ -7964,9 +8458,8 @@ fn emit_view_feature_callouts(
         .max_by(|(_, a), (_, b)| aligned[a[0]].diameter.total_cmp(&aligned[b[0]].diameter))
         .map(|(gi, _)| gi);
 
-    let to_px = |u: f64, v: f64| -> (f64, f64) {
-        (cx + (u - u_mid) * scale, cy - (v - v_mid) * scale)
-    };
+    let to_px =
+        |u: f64, v: f64| -> (f64, f64) { (cx + (u - u_mid) * scale, cy - (v - v_mid) * scale) };
 
     for (gi, g) in dia_groups.iter().enumerate() {
         let mean_d = g.iter().map(|&idx| aligned[idx].diameter).sum::<f64>() / (g.len() as f64);
@@ -8142,10 +8635,30 @@ pub fn render_blueprint_svg_string_with_options(
 
     type BlueprintView<'a> = (&'a str, OrthoCam, (f64, f64, f64, f64), Option<(f64, f64)>);
     let views: [BlueprintView<'_>; 4] = [
-        ("FRONT (X-Z)", OrthoCam::from_dir(Vec3::new(0.0, 1.0, 0.0), Vec3::Z), (20.0, 20.0, 580.0, 430.0), Some((sz.x, sz.z))),
-        ("RIGHT (Y-Z)", OrthoCam::from_dir(Vec3::new(-1.0, 0.0, 0.0), Vec3::Z), (600.0, 20.0, 580.0, 430.0), Some((sz.y, sz.z))),
-        ("TOP (X-Y)", OrthoCam::from_dir(Vec3::new(0.0, 0.0, -1.0), Vec3::Y), (20.0, 450.0, 580.0, 430.0), Some((sz.x, sz.y))),
-        ("ISOMETRIC 3/4", OrthoCam::from_dir(Vec3::new(-1.0, 1.0, -0.78), Vec3::Z), (600.0, 450.0, 580.0, 340.0), None),
+        (
+            "FRONT (X-Z)",
+            OrthoCam::from_dir(Vec3::new(0.0, 1.0, 0.0), Vec3::Z),
+            (20.0, 20.0, 580.0, 430.0),
+            Some((sz.x, sz.z)),
+        ),
+        (
+            "RIGHT (Y-Z)",
+            OrthoCam::from_dir(Vec3::new(-1.0, 0.0, 0.0), Vec3::Z),
+            (600.0, 20.0, 580.0, 430.0),
+            Some((sz.y, sz.z)),
+        ),
+        (
+            "TOP (X-Y)",
+            OrthoCam::from_dir(Vec3::new(0.0, 0.0, -1.0), Vec3::Y),
+            (20.0, 450.0, 580.0, 430.0),
+            Some((sz.x, sz.y)),
+        ),
+        (
+            "ISOMETRIC 3/4",
+            OrthoCam::from_dir(Vec3::new(-1.0, 1.0, -0.78), Vec3::Z),
+            (600.0, 450.0, 580.0, 340.0),
+            None,
+        ),
     ];
 
     let mut face_sign: Vec<u8> = if smooth_edges.is_empty() {
@@ -8221,7 +8734,8 @@ pub fn render_blueprint_svg_string_with_options(
                 let ((x1, y1), (x2, y2)) = (on_page(from), on_page(to));
                 // Lines too short to see are left out.
                 if (x2 - x1).hypot(y2 - y1) > 0.3 {
-                    for (label, value) in [("<line x1", x1), (" y1", y1), (" x2", x2), (" y2", y2)] {
+                    for (label, value) in [("<line x1", x1), (" y1", y1), (" x2", x2), (" y2", y2)]
+                    {
                         svg.push_str(label);
                         svg.push_str("=\"");
                         crate::export::push_fixed2_str(svg, value);
@@ -8256,7 +8770,10 @@ pub fn render_blueprint_svg_string_with_options(
 <line x1="{min_x:.1}" y1="{dy:.1}" x2="{max_x:.1}" y2="{dy:.1}" marker-start="url(#arr)" marker-end="url(#arr)"/>
 <text x="{:.1}" y="{:.1}" text-anchor="middle" stroke="none">{dim_h:.3} {unit_sym}</text>
 "##,
-                    dy + 5.0, dy + 5.0, 0.5 * (min_x + max_x), dy + 16.0
+                    dy + 5.0,
+                    dy + 5.0,
+                    0.5 * (min_x + max_x),
+                    dy + 16.0
                 );
                 let dx = max_x + 24.0;
                 let _ = write!(
@@ -8267,7 +8784,10 @@ pub fn render_blueprint_svg_string_with_options(
 <text x="{:.1}" y="{:.1}" stroke="none">{dim_v:.3} {unit_sym}</text>
 </g>
 "##,
-                    dx + 5.0, dx + 5.0, dx + 8.0, 0.5 * (min_y + max_y) + 4.0
+                    dx + 5.0,
+                    dx + 5.0,
+                    dx + 8.0,
+                    0.5 * (min_y + max_y) + 4.0
                 );
             }
             if let Some(ref feats) = extracted_bores {
@@ -8293,7 +8813,11 @@ pub fn render_blueprint_svg_string_with_options(
     }
 
     // ISO Engineering Title Block
-    let wt_str = if watertight { "WATERTIGHT (NM=0)" } else { "NON-MANIFOLD" };
+    let wt_str = if watertight {
+        "WATERTIGHT (NM=0)"
+    } else {
+        "NON-MANIFOLD"
+    };
     let esc_title = title.replace('&', "&amp;").replace('<', "&lt;");
     let version = env!("CARGO_PKG_VERSION");
     let vol_str = if volume > 0.0 && volume < 0.01 {
@@ -8316,7 +8840,12 @@ pub fn render_blueprint_svg_string_with_options(
 </g>
 </svg>
 "##,
-        sz.x, sz.y, sz.z, genus, mesh.verts.len(), mesh.faces.len()
+        sz.x,
+        sz.y,
+        sz.z,
+        genus,
+        mesh.verts.len(),
+        mesh.faces.len()
     );
     Ok(svg)
 }
@@ -8469,10 +8998,7 @@ fn clip_edges_hlr(
                     if t.z_min >= ez_max - z_eps {
                         break;
                     }
-                    if t.u_max < eu_min
-                        || t.u_min > eu_max
-                        || t.v_max < ev_min
-                        || t.v_min > ev_max
+                    if t.u_max < eu_min || t.u_min > eu_max || t.v_max < ev_min || t.v_min > ev_max
                     {
                         continue;
                     }
@@ -8698,7 +9224,9 @@ fn svg_blueprint_to_pdf_bytes(svg: &str) -> Vec<u8> {
     let mut pos = 0usize;
     while let Some(lt) = svg[pos..].find('<') {
         let abs_lt = pos + lt;
-        let Some(gt) = svg[abs_lt..].find('>') else { break };
+        let Some(gt) = svg[abs_lt..].find('>') else {
+            break;
+        };
         let tag = &svg[abs_lt..=abs_lt + gt];
         pos = abs_lt + gt + 1;
 
@@ -8782,11 +9310,9 @@ fn svg_blueprint_to_pdf_bytes(svg: &str) -> Vec<u8> {
                 }
             }
         } else if tag.starts_with("<circle ") {
-            if let (Some(cx), Some(cy), Some(rad)) = (
-                parse_f(tag, "cx"),
-                parse_f(tag, "cy"),
-                parse_f(tag, "r"),
-            ) {
+            if let (Some(cx), Some(cy), Some(rad)) =
+                (parse_f(tag, "cx"), parse_f(tag, "cy"), parse_f(tag, "r"))
+            {
                 let sw = parse_f(tag, "stroke-width").unwrap_or(0.9) * scale;
                 let (r, g, b) = parse_attr(tag, "stroke")
                     .as_deref()
@@ -8813,7 +9339,8 @@ fn svg_blueprint_to_pdf_bytes(svg: &str) -> Vec<u8> {
                     let body = pdf_escape(svg[pos..pos + end_rel].trim());
                     pos += end_rel + 7;
                     if !body.is_empty() {
-                        let fs = (parse_f(tag, "font-size").unwrap_or(11.0) * scale).clamp(5.0, 24.0);
+                        let fs =
+                            (parse_f(tag, "font-size").unwrap_or(11.0) * scale).clamp(5.0, 24.0);
                         let (r, g, b) = parse_attr(tag, "fill")
                             .as_deref()
                             .map_or((0.1, 0.1, 0.15), parse_rgb);
@@ -8851,7 +9378,9 @@ fn svg_blueprint_to_pdf_bytes(svg: &str) -> Vec<u8> {
         b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
     );
     offsets[5] = pdf.len();
-    pdf.extend_from_slice(format!("5 0 obj\n<< /Length {} >>\nstream\n", stream_bytes.len()).as_bytes());
+    pdf.extend_from_slice(
+        format!("5 0 obj\n<< /Length {} >>\nstream\n", stream_bytes.len()).as_bytes(),
+    );
     pdf.extend_from_slice(stream_bytes);
     pdf.extend_from_slice(b"endstream\nendobj\n");
 
@@ -8873,7 +9402,10 @@ mod camera_tests {
     #[test]
     fn label_characters_are_all_distinct() {
         let mut seen = std::collections::BTreeMap::new();
-        for ch in b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.:/ ".iter().copied() {
+        for ch in b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.:/ "
+            .iter()
+            .copied()
+        {
             let pixels: Vec<(i32, i32)> = Framebuffer::label_pixels(ch).collect();
             assert!(pixels.iter().all(|&(col, row)| col < 3 && row < 5));
             assert!(ch == b' ' || !pixels.is_empty());
@@ -8899,12 +9431,19 @@ mod camera_tests {
             assert_eq!(&png[37..41], b"IDAT");
             assert_eq!(&png[41..png.len() - 16], expected);
         };
-        check(1, 1, &[120, 1, 99, 4, 2, 16, 6, 97, 16, 6, 0, 0, 152, 0, 17]);
+        check(
+            1,
+            1,
+            &[120, 1, 99, 4, 2, 16, 6, 97, 16, 6, 0, 0, 152, 0, 17],
+        );
         // After one literal zero and a 258-byte match, two zeros remain.
         check(
             87,
             0,
-            &[120, 1, 99, 100, 24, 5, 12, 12, 163, 161, 0, 2, 163, 161, 0, 2, 163, 161, 0, 2, 0, 14, 84, 0, 5],
+            &[
+                120, 1, 99, 100, 24, 5, 12, 12, 163, 161, 0, 2, 163, 161, 0, 2, 163, 161, 0, 2, 0,
+                14, 84, 0, 5,
+            ],
         );
     }
 
@@ -8923,7 +9462,11 @@ mod camera_tests {
         mesh.append_mesh(&glass);
 
         for (view, hide_labels) in [("iso", false), ("quad", false), ("quad", true)] {
-            let opts = PreviewOptions { transparent: true, hide_labels, ..PreviewOptions::default() };
+            let opts = PreviewOptions {
+                transparent: true,
+                hide_labels,
+                ..PreviewOptions::default()
+            };
             RENDER_POOL.with(|pool| {
                 let mut fb = pool.borrow_mut();
                 fb.rgb.fill(0);
@@ -8938,7 +9481,10 @@ mod camera_tests {
                 fb.alpha.fill(0x7F);
             });
             let reused = render_view_png_with_options(&mesh, 192, view, opts).unwrap();
-            assert_eq!(clean, reused, "stale framebuffer leaked on view={view} hide_labels={hide_labels}");
+            assert_eq!(
+                clean, reused,
+                "stale framebuffer leaked on view={view} hide_labels={hide_labels}"
+            );
         }
     }
 
@@ -9026,7 +9572,15 @@ mod camera_tests {
             cur[i] = ((x >> 16) as u8).wrapping_add(1);
         }
         // Plant prev matches and RLE runs at every alignment mod 3
-        for &(pos, kind) in &[(10usize, 0u8), (21, 1), (32, 2), (55, 0), (80, 1), (110, 2), (160, 0)] {
+        for &(pos, kind) in &[
+            (10usize, 0u8),
+            (21, 1),
+            (32, 2),
+            (55, 0),
+            (80, 1),
+            (110, 2),
+            (160, 0),
+        ] {
             match kind {
                 0 => {
                     for k in 0..9 {
@@ -9279,7 +9833,9 @@ mod camera_tests {
         let sph = crate::primitives::make_sphere(1.0, 24, 16, 1);
         let plate = make_box(4.0, 2.0, 0.4, 1);
         let hole = crate::primitives::make_cylinder(0.5, 1.0, 24, 2);
-        let flange = crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3).unwrap();
+        let flange =
+            crate::boolean::boolean_op(&plate, &hole, crate::boolean::BoolOp::Difference, None, 3)
+                .unwrap();
         let mut open_box = make_box(2.0, 2.0, 2.0, 1);
         open_box.faces.pop();
 
@@ -9302,17 +9858,27 @@ mod camera_tests {
             assert_eq!(sz.to_array(), inv.size, "{name} size mismatch");
             assert_eq!(vol, inv.volume, "{name} volume mismatch");
             assert_eq!(genus, inv.genus, "{name} genus mismatch");
-            assert_eq!(wt, inv.watertight && inv.non_manifold_edges == 0, "{name} wt mismatch");
+            assert_eq!(
+                wt,
+                inv.watertight && inv.non_manifold_edges == 0,
+                "{name} wt mismatch"
+            );
             assert_eq!(wt, expect_wt, "{name} expected wt={expect_wt}");
             if name == "sphere" {
-                assert!(!smooth.is_empty(), "sphere must have smooth silhouette edges");
+                assert!(
+                    !smooth.is_empty(),
+                    "sphere must have smooth silhouette edges"
+                );
             } else {
                 assert!(!feat.is_empty(), "{name} must have feature edges");
             }
             let svg = render_blueprint_svg_string(mesh, name).expect("render svg");
             assert!(svg.contains("<line "), "{name} svg missing lines");
             if expect_wt {
-                assert!(svg.contains("WATERTIGHT (NM=0)"), "{name} svg missing WT badge");
+                assert!(
+                    svg.contains("WATERTIGHT (NM=0)"),
+                    "{name} svg missing WT badge"
+                );
             } else {
                 assert!(svg.contains("NON-MANIFOLD"), "{name} svg missing NM badge");
             }
@@ -9323,7 +9889,19 @@ mod camera_tests {
     fn small_tri_halfspace_and_steep_stepper_match_wide_reference() {
         // 1. Steep-edge `EdgeStepper::new` fast path matches `floor_div_rem_pos` across all signs.
         for d in [1i64, 2, 7, 16, 1000] {
-            for dx in [-2 * d - 3, -d - 1, -d, -d + 1, -1, 0, 1, d - 1, d, d + 1, 2 * d + 5] {
+            for dx in [
+                -2 * d - 3,
+                -d - 1,
+                -d,
+                -d + 1,
+                -1,
+                0,
+                1,
+                d - 1,
+                d,
+                d + 1,
+                2 * d + 5,
+            ] {
                 for limit in [-3 * d, -d - 1, -1, 0, 1, d - 1, 2 * d + 3] {
                     let st = EdgeStepper::new(limit, dx, d);
                     let (q, r) = floor_div_rem_pos(limit, d);
@@ -9338,11 +9916,48 @@ mod camera_tests {
         let vp = (0, 0, 32, 32);
         type SmallTriSpec = ([f32; 3], [f32; 3], [f32; 3], [[f32; 3]; 3]);
         let tris: &[SmallTriSpec] = &[
-            ([4.2, 4.1, 0.5], [9.7, 5.3, 0.3], [6.4, 9.8, 0.7], [[200.0, 80.0, 40.0], [50.0, 190.0, 90.0], [80.0, 60.0, 230.0]]),
-            ([12.1, 12.1, 0.4], [14.8, 12.1, 0.45], [13.4, 15.6, 0.35], [[255.0, 10.0, 20.0], [10.0, 255.0, 20.0], [20.0, 10.0, 255.0]]),
-            ([20.2, 20.3, 0.2], [20.4, 20.35, 0.2], [20.3, 20.45, 0.2], [[120.0, 120.0, 120.0]; 3]),
-            ([4.2, 4.1, 0.9], [9.7, 5.3, 0.9], [6.4, 9.8, 0.9], [[10.0, 10.0, 10.0]; 3]),
-            ([18.0, 6.0, 0.6], [23.9, 6.0, 0.2], [23.9, 11.9, 0.8], [[240.0, 200.0, 10.0], [20.0, 180.0, 220.0], [180.0, 40.0, 200.0]]),
+            (
+                [4.2, 4.1, 0.5],
+                [9.7, 5.3, 0.3],
+                [6.4, 9.8, 0.7],
+                [
+                    [200.0, 80.0, 40.0],
+                    [50.0, 190.0, 90.0],
+                    [80.0, 60.0, 230.0],
+                ],
+            ),
+            (
+                [12.1, 12.1, 0.4],
+                [14.8, 12.1, 0.45],
+                [13.4, 15.6, 0.35],
+                [
+                    [255.0, 10.0, 20.0],
+                    [10.0, 255.0, 20.0],
+                    [20.0, 10.0, 255.0],
+                ],
+            ),
+            (
+                [20.2, 20.3, 0.2],
+                [20.4, 20.35, 0.2],
+                [20.3, 20.45, 0.2],
+                [[120.0, 120.0, 120.0]; 3],
+            ),
+            (
+                [4.2, 4.1, 0.9],
+                [9.7, 5.3, 0.9],
+                [6.4, 9.8, 0.9],
+                [[10.0, 10.0, 10.0]; 3],
+            ),
+            (
+                [18.0, 6.0, 0.6],
+                [23.9, 6.0, 0.2],
+                [23.9, 11.9, 0.8],
+                [
+                    [240.0, 200.0, 10.0],
+                    [20.0, 180.0, 220.0],
+                    [180.0, 40.0, 200.0],
+                ],
+            ),
         ];
         let mut fb_fast = Framebuffer::empty();
         fb_fast.reset_for_frame(32, 32, true, false, true);
@@ -9358,7 +9973,13 @@ mod camera_tests {
             if abs_area >= 1e-4 {
                 if let Some((x0, x1, y0, y1)) = clip_tri_bbox(q0, q1, q2, vp) {
                     let basis = TriBasis::new(q0, q1, q2, area, abs_area, x0, x1, y0, y1);
-                    fb_wide.raster_tri_gouraud_wide(q0, q1, q2, rotate_rgb(cols[0], cols[1], cols[2], rot), &basis);
+                    fb_wide.raster_tri_gouraud_wide(
+                        q0,
+                        q1,
+                        q2,
+                        rotate_rgb(cols[0], cols[1], cols[2], rot),
+                        &basis,
+                    );
                 }
             }
         }

@@ -155,9 +155,8 @@ impl Frame {
                             );
                             if has_colors {
                                 let (x, y) = (face.colors[u], face.colors[v]);
-                                colors.push(std::array::from_fn(|j| {
-                                    x[j] + (y[j] - x[j]) * t as f32
-                                }));
+                                colors
+                                    .push(std::array::from_fn(|j| x[j] + (y[j] - x[j]) * t as f32));
                             }
                         }
                     }

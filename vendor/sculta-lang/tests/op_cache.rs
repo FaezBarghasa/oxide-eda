@@ -25,7 +25,11 @@ impl Pair {
             })
         };
         let (want, got) = (run(&mut self.plain), run(&mut self.cached));
-        assert_eq!(format!("{want:?}"), format!("{got:?}"), "outcome of:\n{script}");
+        assert_eq!(
+            format!("{want:?}"),
+            format!("{got:?}"),
+            "outcome of:\n{script}"
+        );
         self.same_state(script);
     }
 

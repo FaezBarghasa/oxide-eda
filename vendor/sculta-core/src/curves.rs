@@ -36,7 +36,12 @@ pub fn eval_bezier_3d(ctrl: &[Vec3], segs: usize) -> Result<Vec<Vec3>, String> {
 }
 
 /// Evaluate a clamped uniform B-Spline / NURBS curve (Cox-de Boor) of `degree` (1..=5).
-pub fn eval_nurbs_3d(ctrl: &[Vec3], weights: Option<&[f64]>, degree: usize, segs: usize) -> Result<Vec<Vec3>, String> {
+pub fn eval_nurbs_3d(
+    ctrl: &[Vec3],
+    weights: Option<&[f64]>,
+    degree: usize,
+    segs: usize,
+) -> Result<Vec<Vec3>, String> {
     let n = ctrl.len();
     if n < 2 {
         return Err("nurbs requires at least 2 control points".into());
@@ -64,7 +69,11 @@ pub fn eval_nurbs_3d(ctrl: &[Vec3], weights: Option<&[f64]>, degree: usize, segs
     let mut basis = [0.0f64; 128];
     let mut next = [0.0f64; 128];
     for s in 0..=segs {
-        let u = if s == segs { 1.0 - 1e-12 } else { (s as f64) / (segs as f64) };
+        let u = if s == segs {
+            1.0 - 1e-12
+        } else {
+            (s as f64) / (segs as f64)
+        };
         // Cox-de Boor basis evaluation using stack buffers (zero per-sample heap allocs)
         // restricted to the active non-zero knot span `[lo..=span]`.
         let mut span = None;
@@ -105,12 +114,19 @@ pub fn eval_nurbs_3d(ctrl: &[Vec3], weights: Option<&[f64]>, degree: usize, segs
             let mut num = Vec3::ZERO;
             let mut den = 0.0f64;
             for i in lo..=sp {
-                let w = weights.and_then(|ws| ws.get(i).copied()).unwrap_or(1.0).max(1e-6);
+                let w = weights
+                    .and_then(|ws| ws.get(i).copied())
+                    .unwrap_or(1.0)
+                    .max(1e-6);
                 let bw = basis[i] * w;
                 num += ctrl[i] * bw;
                 den += bw;
             }
-            out.push(if den.abs() > 1e-12 { num / den } else { ctrl[n - 1] });
+            out.push(if den.abs() > 1e-12 {
+                num / den
+            } else {
+                ctrl[n - 1]
+            });
         } else {
             out.push(ctrl[n - 1]);
         }
@@ -143,7 +159,12 @@ fn pt_in_tri_2d(p: (f64, f64), a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> b
     c1 >= -1e-11 && c2 >= -1e-11 && c3 >= -1e-11
 }
 
-pub(crate) fn segs_properly_intersect(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> bool {
+pub(crate) fn segs_properly_intersect(
+    a: (f64, f64),
+    b: (f64, f64),
+    c: (f64, f64),
+    d: (f64, f64),
+) -> bool {
     let d1 = cross2d(a, b, c);
     let d2 = cross2d(a, b, d);
     let d3 = cross2d(c, d, a);
@@ -182,22 +203,33 @@ fn ear_clip_2d(poly: &[(f64, f64)], indices: &[usize]) -> Vec<[usize; 3]> {
             let hi_y = max_y + eps_w * (max_y - min_y) + 1e-10;
             let mut has_inside = false;
             for &k in &rem {
-                if k == ip || k == ic || k == inx { continue; }
+                if k == ip || k == ic || k == inx {
+                    continue;
+                }
                 let pk = poly[k];
                 if pk.0 < lo_x || pk.0 > hi_x || pk.1 < lo_y || pk.1 > hi_y {
                     continue;
                 }
                 // Ignore bridge duplicate coordinates
-                if (pk.0 - a.0).abs() < 1e-10 && (pk.1 - a.1).abs() < 1e-10 { continue; }
-                if (pk.0 - b.0).abs() < 1e-10 && (pk.1 - b.1).abs() < 1e-10 { continue; }
-                if (pk.0 - c.0).abs() < 1e-10 && (pk.1 - c.1).abs() < 1e-10 { continue; }
+                if (pk.0 - a.0).abs() < 1e-10 && (pk.1 - a.1).abs() < 1e-10 {
+                    continue;
+                }
+                if (pk.0 - b.0).abs() < 1e-10 && (pk.1 - b.1).abs() < 1e-10 {
+                    continue;
+                }
+                if (pk.0 - c.0).abs() < 1e-10 && (pk.1 - c.1).abs() < 1e-10 {
+                    continue;
+                }
                 if pt_in_tri_2d(pk, a, b, c) {
                     has_inside = true;
                     break;
                 }
             }
             if !has_inside {
-                if indices[ip] != indices[ic] && indices[ic] != indices[inx] && indices[inx] != indices[ip] {
+                if indices[ip] != indices[ic]
+                    && indices[ic] != indices[inx]
+                    && indices[inx] != indices[ip]
+                {
                     tris.push([indices[ip], indices[ic], indices[inx]]);
                 }
                 rem.remove(i);
@@ -210,7 +242,11 @@ fn ear_clip_2d(poly: &[(f64, f64)], indices: &[usize]) -> Vec<[usize; 3]> {
             let mut best_i = 0usize;
             let mut best_a = -1e30;
             for i in 0..m {
-                let a = cross2d(poly[rem[(i + m - 1) % m]], poly[rem[i]], poly[rem[(i + 1) % m]]);
+                let a = cross2d(
+                    poly[rem[(i + m - 1) % m]],
+                    poly[rem[i]],
+                    poly[rem[(i + 1) % m]],
+                );
                 if a > best_a {
                     best_a = a;
                     best_i = i;
@@ -219,7 +255,10 @@ fn ear_clip_2d(poly: &[(f64, f64)], indices: &[usize]) -> Vec<[usize; 3]> {
             let ip = rem[(best_i + m - 1) % m];
             let ic = rem[best_i];
             let inx = rem[(best_i + 1) % m];
-            if indices[ip] != indices[ic] && indices[ic] != indices[inx] && indices[inx] != indices[ip] {
+            if indices[ip] != indices[ic]
+                && indices[ic] != indices[inx]
+                && indices[inx] != indices[ip]
+            {
                 tris.push([indices[ip], indices[ic], indices[inx]]);
             }
             rem.remove(best_i);
@@ -301,7 +340,8 @@ fn choose_hole_bridge(
     let hp = h_pts[h_start];
     let sn = stitched.len();
     let hn = h_pts.len();
-    let same = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-10 && (a.1 - b.1).abs() < 1e-10;
+    let same =
+        |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-10 && (a.1 - b.1).abs() < 1e-10;
     let (hp_prev, hp_next) = (h_pts[(h_start + hn - 1) % hn], h_pts[(h_start + 1) % hn]);
 
     // Pre-sort candidates by exact `(score, oi)` ascending so the FIRST unblocked candidate
@@ -321,7 +361,9 @@ fn choose_hole_bridge(
             if strict {
                 // O(1) local wedge test first before any O(N) edge intersection scans.
                 let (sp, sn_) = (stitched[(oi + sn - 1) % sn], stitched[(oi + 1) % sn]);
-                if !locally_inside_2d(sp, op, sn_, hp) || !locally_inside_2d(hp_prev, hp, hp_next, op) {
+                if !locally_inside_2d(sp, op, sn_, hp)
+                    || !locally_inside_2d(hp_prev, hp, hp_next, op)
+                {
                     continue;
                 }
             }
@@ -395,7 +437,10 @@ fn choose_hole_bridge(
                     }
                 }
                 let mid = ((hp.0 + op.0) * 0.5, (hp.1 + op.1) * 0.5);
-                if !blocked && (!pt_in_poly_2d(mid, outer) || all_holes.iter().any(|h| pt_in_poly_2d(mid, h))) {
+                if !blocked
+                    && (!pt_in_poly_2d(mid, outer)
+                        || all_holes.iter().any(|h| pt_in_poly_2d(mid, h)))
+                {
                     blocked = true;
                 }
             }
@@ -441,7 +486,8 @@ pub(crate) fn triangulate_polygon_with_holes_2d(
         pending.retain(|&p| p != hi);
         let (h_pts, h_idx) = &holes[hi];
         let pend: Vec<&[(f64, f64)]> = pending.iter().map(|&p| holes[p].0.as_slice()).collect();
-        let best_oi = choose_hole_bridge(&stitched_pts, h_pts, h_start, &pend, outer_pts, &all_holes);
+        let best_oi =
+            choose_hole_bridge(&stitched_pts, h_pts, h_start, &pend, outer_pts, &all_holes);
         let sn = stitched_pts.len();
         let hn = h_pts.len();
         let mut new_pts = Vec::with_capacity(sn + hn + 2);
@@ -499,7 +545,9 @@ fn outlines_touch_2d(p: &[(f64, f64)], q: &[(f64, f64)], tol: f64) -> bool {
         let (a, b) = (p[i], p[(i + 1) % p.len()]);
         (0..q.len()).any(|j| {
             let (c, d) = (q[j], q[(j + 1) % q.len()]);
-            !apart(a.0, b.0, c.0, d.0) && !apart(a.1, b.1, c.1, d.1) && seg_gap_2d(a, b, c, d) <= tol
+            !apart(a.0, b.0, c.0, d.0)
+                && !apart(a.1, b.1, c.1, d.1)
+                && seg_gap_2d(a, b, c, d) <= tol
         })
     })
 }
@@ -811,9 +859,7 @@ pub(crate) fn tag_extrude_2d_loop_surfaces(
             let (x, y) = pts[vi];
             ((x - cx).hypot(y - cy) - r).abs() <= tol
         };
-        let chord_ok = |clen: f64| -> bool {
-            clen >= 0.75 * ref_len && clen <= 1.25 * ref_len
-        };
+        let chord_ok = |clen: f64| -> bool { clen >= 0.75 * ref_len && clen <= 1.25 * ref_len };
         let turn_ok = |ta: f64| -> bool {
             ta * turn_sign > 0.0 && ta.abs() >= 0.75 * ref_ang && ta.abs() <= 1.25 * ref_ang
         };
@@ -918,7 +964,9 @@ pub fn eval_pchip_scales(
     } else {
         let m = scales.len();
         let h = 1.0 / ((m - 1) as f64);
-        let d: Vec<f64> = (0..(m - 1)).map(|k| (scales[k + 1] - scales[k]) / h).collect();
+        let d: Vec<f64> = (0..(m - 1))
+            .map(|k| (scales[k + 1] - scales[k]) / h)
+            .collect();
         let mut tang = vec![0.0f64; m];
         for k in 1..(m - 1) {
             if d[k - 1] * d[k] > 0.0 {
@@ -948,7 +996,10 @@ pub fn eval_pchip_scales(
                 let h10 = s3 - 2.0 * s2 + s;
                 let h01 = -2.0 * s3 + 3.0 * s2;
                 let h11 = s3 - s2;
-                (h00 * scales[seg] + h10 * h * tang[seg] + h01 * scales[seg + 1] + h11 * h * tang[seg + 1])
+                (h00 * scales[seg]
+                    + h10 * h * tang[seg]
+                    + h01 * scales[seg + 1]
+                    + h11 * h * tang[seg + 1])
                     .max(0.0)
             })
             .collect()
@@ -1133,14 +1184,8 @@ pub fn make_sweep_advanced_ex(
 
     let mut m = PolyMesh::new();
     let twist_rad = twist_deg.to_radians();
-    let rings = crate::primitives::add_sweep_rings(
-        &mut m,
-        path,
-        closed,
-        Vec3::Z,
-        up,
-        "sweep",
-        &|i| {
+    let rings =
+        crate::primitives::add_sweep_rings(&mut m, path, closed, Vec3::Z, up, "sweep", &|i| {
             if (i == 0 && start_apex) || (i == n - 1 && end_apex) {
                 return vec![(0.0, 0.0)];
             }
@@ -1150,8 +1195,7 @@ pub fn make_sweep_advanced_ex(
             prof.iter()
                 .map(|&(px, py)| ((px * ct - py * st) * sc, (px * st + py * ct) * sc))
                 .collect()
-        },
-    )?;
+        })?;
 
     let seg_count = if closed { n } else { n - 1 };
     let np = prof.len();
@@ -1186,7 +1230,15 @@ pub fn make_sweep_advanced_ex(
         if !start_apex {
             if cap == SweepCap::Round {
                 let d_start = (path[0] - path[1]).normalized();
-                add_round_cap(&mut m, &rings[0], path[0], d_start, true, op_id, "cap_start");
+                add_round_cap(
+                    &mut m,
+                    &rings[0],
+                    path[0],
+                    d_start,
+                    true,
+                    op_id,
+                    "cap_start",
+                );
             } else {
                 let start_cap: SmallVec<[usize; 4]> = rings[0].iter().copied().collect();
                 m.add_face(start_cap, op_id, Some("cap_start"));
@@ -1221,7 +1273,11 @@ pub fn make_sweep_advanced_ex(
 /// Runs of coincident points shrink to their first member. A path that comes back to its start loses
 /// the duplicate end point and counts as closed. Returns the remaining points, which can be too few
 /// for a tube, and the closed flag.
-pub(crate) fn tidy_tube_path(points: &[Vec3], radius: f64, closed: bool) -> Result<(Vec<Vec3>, bool), String> {
+pub(crate) fn tidy_tube_path(
+    points: &[Vec3],
+    radius: f64,
+    closed: bool,
+) -> Result<(Vec<Vec3>, bool), String> {
     if !radius.is_finite() || radius <= 1e-9 {
         return Err(format!("tube requires radius > 0 (got {radius})"));
     }
@@ -1261,7 +1317,11 @@ pub(crate) fn min_tube_points(closed: bool) -> usize {
 }
 
 /// [`tidy_tube_path`] for a tapered tube, which also fails when too few points remain.
-fn distinct_tube_path(points: &[Vec3], radius: f64, closed: bool) -> Result<(Vec<Vec3>, bool), String> {
+fn distinct_tube_path(
+    points: &[Vec3],
+    radius: f64,
+    closed: bool,
+) -> Result<(Vec<Vec3>, bool), String> {
     let (path, closed) = tidy_tube_path(points, radius, closed)?;
     if path.len() < min_tube_points(closed) {
         return Err(format!(
@@ -1292,21 +1352,17 @@ pub fn make_tube_tapered(
     let ring_segs = ring_segs.clamp(6, 64);
     let circle = tube_ring(radius, ring_segs);
     make_sweep_advanced_ex(
-        &circle,
-        &path,
-        scale_end,
-        scales,
-        0.0,
-        closed,
-        None,
-        cap,
-        op_id,
+        &circle, &path, scale_end, scales, 0.0, closed, None, cap, op_id,
     )
 }
 
 /// Evaluate a centripetal Catmull-Rom spline (`alpha = 0.5`) through `pts` (#340, #247).
 /// Passes directly through every input control point without cusp overshoot.
-pub fn eval_catmull_rom_3d(pts: &[Vec3], segs_per_span: usize, closed: bool) -> Result<Vec<Vec3>, String> {
+pub fn eval_catmull_rom_3d(
+    pts: &[Vec3],
+    segs_per_span: usize,
+    closed: bool,
+) -> Result<Vec<Vec3>, String> {
     if pts.len() < 2 {
         return Err("spline requires at least 2 points".into());
     }
@@ -1370,12 +1426,21 @@ pub fn eval_catmull_rom_3d(pts: &[Vec3], segs_per_span: usize, closed: bool) -> 
 }
 
 /// 2D superellipse profile `(|x|/a)^n + (|y|/b)^n = 1` (#780).
-pub fn make_superellipse_2d(a: f64, b: f64, exp_n: f64, segs: usize) -> Result<Vec<(f64, f64)>, String> {
+pub fn make_superellipse_2d(
+    a: f64,
+    b: f64,
+    exp_n: f64,
+    segs: usize,
+) -> Result<Vec<(f64, f64)>, String> {
     if !a.is_finite() || a <= 1e-9 || !b.is_finite() || b <= 1e-9 {
-        return Err(format!("superellipse: semi-axes must be finite and > 0 (got a={a}, b={b})"));
+        return Err(format!(
+            "superellipse: semi-axes must be finite and > 0 (got a={a}, b={b})"
+        ));
     }
     if !exp_n.is_finite() || exp_n <= 0.1 || exp_n > 64.0 {
-        return Err(format!("superellipse: exponent n must be in (0.1, 64] (got {exp_n})"));
+        return Err(format!(
+            "superellipse: exponent n must be in (0.1, 64] (got {exp_n})"
+        ));
     }
     let segs = segs.clamp(8, 256);
     let p = 2.0 / exp_n;
@@ -1393,7 +1458,9 @@ pub fn make_superellipse_2d(a: f64, b: f64, exp_n: f64, segs: usize) -> Result<V
 /// 2D almond/lens profile of total length `a` along X and total width `b` along Y (#780).
 pub fn make_lens_2d(a: f64, b: f64, segs: usize) -> Result<Vec<(f64, f64)>, String> {
     if !a.is_finite() || a <= 1e-9 || !b.is_finite() || b <= 1e-9 {
-        return Err(format!("lens: length a and width b must be finite and > 0 (got a={a}, b={b})"));
+        return Err(format!(
+            "lens: length a and width b must be finite and > 0 (got a={a}, b={b})"
+        ));
     }
     let half_l = a * 0.5;
     let half_w = b * 0.5;
@@ -1709,15 +1776,25 @@ mod p25_curves_tests {
 
         // Each step is under the tolerance, but the third point is not close to the last one kept.
         let creep = [a, near, p(3e-7, 0.0)];
-        assert_eq!(distinct_tube_path(&creep, 0.2, false).unwrap(), (vec![a, creep[2]], false));
+        assert_eq!(
+            distinct_tube_path(&creep, 0.2, false).unwrap(),
+            (vec![a, creep[2]], false)
+        );
         assert_eq!(
             distinct_tube_path(&[a, b, c, apart], 0.2, false).unwrap(),
             (vec![a, b, c, apart], false)
         );
 
-        for (path, closed, left) in [(vec![b; 4], false, 1), (vec![a, b, b], true, 2), (vec![a, b, near], false, 2)] {
+        for (path, closed, left) in [
+            (vec![b; 4], false, 1),
+            (vec![a, b, b], true, 2),
+            (vec![a, b, near], false, 2),
+        ] {
             let error = tube(&path, closed).unwrap_err();
-            assert!(error.contains(&format!("only {left} distinct point(s)")), "{error}");
+            assert!(
+                error.contains(&format!("only {left} distinct point(s)")),
+                "{error}"
+            );
         }
         let error = tube(&[a, a, p(f64::INFINITY, 0.0), p(f64::NAN, 0.0)], false).unwrap_err();
         assert!(error.contains("path point 2 is not finite"), "{error}");
@@ -1746,7 +1823,9 @@ mod p25_curves_tests {
         let mesh = make_extrude_2d_with_holes(&outer, &holes, 0.0, 2.0, 1).expect("extrude");
         let inv = MeshInvariants::compute(&mesh);
         assert!(inv.watertight && inv.non_manifold_edges == 0 && inv.genus == 6);
-        let expected_vol = 2.0 * (poly_area_2d(&outer).abs() - holes.iter().map(|h| poly_area_2d(h).abs()).sum::<f64>());
+        let expected_vol = 2.0
+            * (poly_area_2d(&outer).abs()
+                - holes.iter().map(|h| poly_area_2d(h).abs()).sum::<f64>());
         assert!((inv.volume - expected_vol).abs() < 1e-6);
 
         let ctrl: Vec<Vec3> = (0..12)

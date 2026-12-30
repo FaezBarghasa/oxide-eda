@@ -100,7 +100,9 @@ fn split_connected_components(faces: &[usize], face_nbrs: &[Vec<usize>]) -> Vec<
     let mut comps = Vec::new();
     let mut q = VecDeque::new();
     for &start in faces {
-        if !seen.insert(start) { continue; }
+        if !seen.insert(start) {
+            continue;
+        }
         q.push_back(start);
         let mut comp = Vec::new();
         while let Some(fi) = q.pop_front() {
@@ -157,7 +159,11 @@ fn segment_charts(
         while let Some(fi) = q.pop_front() {
             chart.push(fi);
             avg_n += face_n[fi] * face_a[fi].max(1e-12);
-            let cur_n = if avg_n.len_sq() > 1e-18 { avg_n.normalized() } else { seed_n };
+            let cur_n = if avg_n.len_sq() > 1e-18 {
+                avg_n.normalized()
+            } else {
+                seed_n
+            };
             for &nb in &face_nbrs[fi] {
                 if is_claimed(nb) || face_chart[nb] != usize::MAX {
                     continue;
@@ -426,7 +432,11 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
     };
 
     // Build orthonormal tangent basis (t1, t2) orthogonal to avg_n
-    let up = if n_dir.z.abs() < 0.9 { Vec3::Z } else { Vec3::X };
+    let up = if n_dir.z.abs() < 0.9 {
+        Vec3::Z
+    } else {
+        Vec3::X
+    };
     let t1 = up.cross(n_dir).normalized();
     let t2 = n_dir.cross(t1).normalized();
 
@@ -571,7 +581,11 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
         let p0_uv = planar_uvs[pin0];
         let flat = planar_uvs[pin1];
         let flat_gap = (flat[0] - p0_uv[0]).hypot(flat[1] - p0_uv[1]);
-        let p1_uv = if flat_gap > 0.25 * pin_gap { flat } else { [p0_uv[0] + pin_gap, p0_uv[1]] };
+        let p1_uv = if flat_gap > 0.25 * pin_gap {
+            flat
+        } else {
+            [p0_uv[0] + pin_gap, p0_uv[1]]
+        };
         if nf_dof > 0 && pin_gap > 0.0 && pin_gap.is_finite() {
             let mut pin_vals = vec![[0.0f64; 2]; n_verts];
             pin_vals[pin0] = p0_uv;
@@ -591,10 +605,14 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
                 let e1 = p1 - p0;
                 let e2 = p2 - p0;
                 let l1_sq = e1.len_sq();
-                if l1_sq < 1e-24 { continue; }
+                if l1_sq < 1e-24 {
+                    continue;
+                }
                 let n_tri = e1.cross(e2);
                 let area2_sq = n_tri.len_sq();
-                if area2_sq < 1e-24 { continue; }
+                if area2_sq < 1e-24 {
+                    continue;
+                }
                 constrained[i0] = true;
                 constrained[i1] = true;
                 constrained[i2] = true;
@@ -628,8 +646,14 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
                             rhs -= cu * pin_vals[vi][0] + cv * pin_vals[vi][1];
                         } else {
                             let fi = free_map[vi];
-                            if cu.abs() > 1e-14 { terms[n_terms] = (2 * fi, cu); n_terms += 1; }
-                            if cv.abs() > 1e-14 { terms[n_terms] = (2 * fi + 1, cv); n_terms += 1; }
+                            if cu.abs() > 1e-14 {
+                                terms[n_terms] = (2 * fi, cu);
+                                n_terms += 1;
+                            }
+                            if cv.abs() > 1e-14 {
+                                terms[n_terms] = (2 * fi + 1, cv);
+                                n_terms += 1;
+                            }
                         }
                     }
                     let nt_u32 = n_terms as u32;
@@ -643,8 +667,12 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
                 }
             }
 
-            let NormalMatrix { row_ptr, col_idx, row_val, inv_diag } =
-                NormalMatrix::assemble(nf_dof, &row_counts, &triplets);
+            let NormalMatrix {
+                row_ptr,
+                col_idx,
+                row_val,
+                inv_diag,
+            } = NormalMatrix::assemble(nf_dof, &row_counts, &triplets);
             drop(triplets);
 
             let mut x = vec![0.0f64; nf_dof];
@@ -792,7 +820,9 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
                     uv_area += 0.5 * ((u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0));
                 }
                 if uv_area < 0.0 {
-                    for uv in &mut solved_uvs { uv[0] = -uv[0]; }
+                    for uv in &mut solved_uvs {
+                        uv[0] = -uv[0];
+                    }
                 }
                 // A vertex that only degenerate triangles use has no equation. Drop it on a
                 // neighbour so it cannot stretch the chart outline.
@@ -807,7 +837,8 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
                 let (solved_bad, _) =
                     count_bad_uv_tris_cached(&tris, &tri_area3, &solved_uvs, area_3d);
                 let improves = if solved_bad == 0 && best_bad == 0 {
-                    let stretch = |uv: &[[f64; 2]]| chart_uv_distortion(mesh, &local_to_global, &tris, uv).0;
+                    let stretch =
+                        |uv: &[[f64; 2]]| chart_uv_distortion(mesh, &local_to_global, &tris, uv).0;
                     stretch(&solved_uvs) <= stretch(&uvs)
                 } else {
                     solved_bad < best_bad
@@ -841,7 +872,15 @@ fn solve_chart_lscm(mesh: &PolyMesh, prep: &UvMeshPrep, faces: &[usize]) -> Char
         }
     }
 
-    orient_and_normalize_chart(mesh, faces, face_local_verts, uvs, area_3d, best_bad, Some(&tris))
+    orient_and_normalize_chart(
+        mesh,
+        faces,
+        face_local_verts,
+        uvs,
+        area_3d,
+        best_bad,
+        Some(&tris),
+    )
 }
 
 /// Added to every diagonal entry of the chart matrix, so that a vertex no triangle constrains
@@ -910,7 +949,8 @@ impl NormalMatrix {
             sums[row] += DIAGONAL_LIFT;
             columns.sort_unstable();
             out.col_idx.extend_from_slice(&columns);
-            out.row_val.extend(columns.iter().map(|&c| sums[c as usize]));
+            out.row_val
+                .extend(columns.iter().map(|&c| sums[c as usize]));
             out.inv_diag.push(1.0 / sums[row]);
             out.row_ptr.push(out.col_idx.len());
         }
@@ -939,14 +979,18 @@ fn orient_and_normalize_chart(
     if pts.len() >= 3 {
         let mut lower = Vec::new();
         for &p in &pts {
-            while lower.len() >= 2 && cross2(lower[lower.len() - 2], lower[lower.len() - 1], p) <= 0.0 {
+            while lower.len() >= 2
+                && cross2(lower[lower.len() - 2], lower[lower.len() - 1], p) <= 0.0
+            {
                 lower.pop();
             }
             lower.push(p);
         }
         let mut upper = Vec::new();
         for &p in pts.iter().rev() {
-            while upper.len() >= 2 && cross2(upper[upper.len() - 2], upper[upper.len() - 1], p) <= 0.0 {
+            while upper.len() >= 2
+                && cross2(upper[upper.len() - 2], upper[upper.len() - 1], p) <= 0.0
+            {
                 upper.pop();
             }
             upper.push(p);
@@ -1075,7 +1119,11 @@ fn convex_face_chart(mesh: &PolyMesh, prep: &UvMeshPrep, fi: usize) -> Chart {
     let k = fv.len();
     let edge = |i: usize| {
         let len = (mesh.verts[fv[(i + 1) % k]] - mesh.verts[fv[i]]).len();
-        if len.is_finite() { len } else { 0.0 }
+        if len.is_finite() {
+            len
+        } else {
+            0.0
+        }
     };
     let perimeter: f64 = (0..k).map(edge).sum();
     // Every edge gets a minimum arc, so no corner ever lands on another one.
@@ -1173,13 +1221,19 @@ fn slice_into_bands(
     chart: &Chart,
     bands: usize,
 ) -> Option<Vec<Chart>> {
-    let (axis, span) = if chart.w >= chart.h { (0, chart.w) } else { (1, chart.h) };
+    let (axis, span) = if chart.w >= chart.h {
+        (0, chart.w)
+    } else {
+        (1, chart.h)
+    };
     let mut groups: Vec<Vec<usize>> = vec![Vec::new(); bands];
     for (lv, &fi) in chart.face_local_verts.iter().zip(&chart.faces) {
         let (lo, hi) = lv
             .iter()
             .map(|&v| chart.uvs[v][axis])
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), t| (lo.min(t), hi.max(t)));
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), t| {
+                (lo.min(t), hi.max(t))
+            });
         let at = 0.5 * (lo + hi) / span * bands as f64;
         groups[(at.max(0.0) as usize).min(bands - 1)].push(fi);
     }
@@ -1211,11 +1265,17 @@ fn shorten_long_charts(
     let mut todo: VecDeque<(Chart, usize)> = charts.into_iter().map(|c| (c, 0)).collect();
     while let Some((chart, depth)) = todo.pop_front() {
         let (long, short) = (chart.w.max(chart.h), chart.w.min(chart.h));
-        let allowed = if chart.analytic_iso { exact_limit.max(2.4 * short) } else { limit };
+        let allowed = if chart.analytic_iso {
+            exact_limit.max(2.4 * short)
+        } else {
+            limit
+        };
         if long > allowed && depth < policy.strip_max_depth && chart.faces.len() >= 2 {
             let bands = ((long / allowed).ceil() as usize).clamp(2, chart.faces.len());
             let shorter = |parts: &Vec<Chart>| {
-                parts.iter().all(|c| c.w.max(c.h) <= long * policy.strip_gain_ratio)
+                parts
+                    .iter()
+                    .all(|c| c.w.max(c.h) <= long * policy.strip_gain_ratio)
             };
             if let Some(parts) = slice_into_bands(mesh, prep, &chart, bands).filter(shorter) {
                 todo.extend(parts.into_iter().map(|c| (c, depth + 1)));
@@ -1439,15 +1499,7 @@ fn build_chart_from_face_corner_uvs(
     if bad > 0 {
         return None;
     }
-    let mut ch = orient_and_normalize_chart(
-        mesh,
-        faces,
-        face_local_verts,
-        uvs,
-        area_3d,
-        0,
-        None,
-    );
+    let mut ch = orient_and_normalize_chart(mesh, faces, face_local_verts, uvs, area_3d, 0, None);
     ch.analytic_iso = true;
     Some(ch)
 }
@@ -1751,8 +1803,9 @@ fn try_unroll_developable_patch(
                         }
                     }
                     let tau = std::f64::consts::TAU;
-                    let cone_sector_ok = cone_apex_sin
-                        .is_none_or(|(_, sin_a)| (0.04..=0.92).contains(&sin_a) && (max_u - min_u) * sin_a <= tau * 0.94);
+                    let cone_sector_ok = cone_apex_sin.is_none_or(|(_, sin_a)| {
+                        (0.04..=0.92).contains(&sin_a) && (max_u - min_u) * sin_a <= tau * 0.94
+                    });
                     if vis_cnt == p_faces.len() && (max_u - min_u) <= tau + 0.35 && cone_sector_ok {
                         let th_mid = 0.5 * (min_u + max_u);
                         let mut corner_uvs = Vec::with_capacity(p_faces.len());
@@ -2259,14 +2312,9 @@ fn extract_structured_quad_grid_charts(
             }
         }
 
-        if let Some(comp_charts) = try_unwrap_quad_grid_component(
-            mesh,
-            prep,
-            &comp,
-            &global_edge_inc,
-            cos_thresh,
-            diag,
-        ) {
+        if let Some(comp_charts) =
+            try_unwrap_quad_grid_component(mesh, prep, &comp, &global_edge_inc, cos_thresh, diag)
+        {
             let covered: usize = comp_charts.iter().map(|c| c.faces.len()).sum();
             if covered == comp.len() && comp_charts.iter().all(|c| c.bad_tris == 0) {
                 for &fi in &comp {
@@ -2604,7 +2652,8 @@ fn chart_uv_distortion(
         let ua = uvs[i0];
         let ub = uvs[i1];
         let uc = uvs[i2];
-        let a2 = 0.5 * ((ub[0] - ua[0]) * (uc[1] - ua[1]) - (uc[0] - ua[0]) * (ub[1] - ua[1])).abs();
+        let a2 =
+            0.5 * ((ub[0] - ua[0]) * (uc[1] - ua[1]) - (uc[0] - ua[0]) * (ub[1] - ua[1])).abs();
         if a3 > 1e-12 && a2 > 1e-12 {
             let rho = (a2 / a3).sqrt();
             rho_sum += a3 * rho;
@@ -2622,7 +2671,11 @@ fn chart_uv_distortion(
             tri_cnt += 1;
         }
     }
-    let mean_str = if tri_cnt > 0 { str_sum / (tri_cnt as f64) } else { 1.0 };
+    let mean_str = if tri_cnt > 0 {
+        str_sum / (tri_cnt as f64)
+    } else {
+        1.0
+    };
     let cv = if w_sum > 1e-12 && rho_sum > 1e-12 {
         let m = rho_sum / w_sum;
         (rho_sq_sum / w_sum - m * m).max(0.0).sqrt() / m
@@ -2783,7 +2836,14 @@ struct Rect {
 impl Rect {
     #[inline(always)]
     fn new(x: f64, y: f64, w: f64, h: f64) -> Self {
-        Self { x, y, w, h, x1: x + w, y1: y + h }
+        Self {
+            x,
+            y,
+            w,
+            h,
+            x1: x + w,
+            y1: y + h,
+        }
     }
 }
 
@@ -2839,24 +2899,41 @@ fn try_pack_single(
             for &(cand_w, cand_h, rot) in &[(rw, rh, false), (rh, rw, true)] {
                 if cand_w <= fr.w + 1e-9 && cand_h <= fr.h + 1e-9 {
                     let (p1, p2) = match heur {
-                        PackHeuristic::Bssf => ((fr.w - cand_w).min(fr.h - cand_h), (fr.w - cand_w).max(fr.h - cand_h)),
-                        PackHeuristic::Blsf => ((fr.w - cand_w).max(fr.h - cand_h), (fr.w - cand_w).min(fr.h - cand_h)),
-                        PackHeuristic::Baf  => (fr.w * fr.h - cand_w * cand_h, (fr.w - cand_w).min(fr.h - cand_h)),
-                        PackHeuristic::Bl   => (fr.y + cand_h, fr.x),
-                        PackHeuristic::Cp   => {
+                        PackHeuristic::Bssf => (
+                            (fr.w - cand_w).min(fr.h - cand_h),
+                            (fr.w - cand_w).max(fr.h - cand_h),
+                        ),
+                        PackHeuristic::Blsf => (
+                            (fr.w - cand_w).max(fr.h - cand_h),
+                            (fr.w - cand_w).min(fr.h - cand_h),
+                        ),
+                        PackHeuristic::Baf => (
+                            fr.w * fr.h - cand_w * cand_h,
+                            (fr.w - cand_w).min(fr.h - cand_h),
+                        ),
+                        PackHeuristic::Bl => (fr.y + cand_h, fr.x),
+                        PackHeuristic::Cp => {
                             let mut contact = 0.0f64;
                             let cx1 = fr.x + cand_w;
                             let cy1 = fr.y + cand_h;
-                            if fr.x < 1e-6 || (cx1 - bin).abs() < 1e-6 { contact += cand_h; }
-                            if fr.y < 1e-6 || (cy1 - bin).abs() < 1e-6 { contact += cand_w; }
+                            if fr.x < 1e-6 || (cx1 - bin).abs() < 1e-6 {
+                                contact += cand_h;
+                            }
+                            if fr.y < 1e-6 || (cy1 - bin).abs() < 1e-6 {
+                                contact += cand_w;
+                            }
                             for u in &scratch.used {
                                 if (u.x - cx1).abs() < 1e-5 || (u.x1 - fr.x).abs() < 1e-5 {
                                     let ov = u.y1.min(cy1) - u.y.max(fr.y);
-                                    if ov > 0.0 { contact += ov; }
+                                    if ov > 0.0 {
+                                        contact += ov;
+                                    }
                                 }
                                 if (u.y - cy1).abs() < 1e-5 || (u.y1 - fr.y).abs() < 1e-5 {
                                     let ov = u.x1.min(cx1) - u.x.max(fr.x);
-                                    if ov > 0.0 { contact += ov; }
+                                    if ov > 0.0 {
+                                        contact += ov;
+                                    }
                                 }
                             }
                             (-contact, (fr.w - cand_w).min(fr.h - cand_h))
@@ -2882,7 +2959,8 @@ fn try_pack_single(
         scratch.next_free.clear();
         scratch.is_new.clear();
         for &fr in &scratch.free {
-            if px >= fr.x1 - 1e-9 || px1 <= fr.x + 1e-9 || py >= fr.y1 - 1e-9 || py1 <= fr.y + 1e-9 {
+            if px >= fr.x1 - 1e-9 || px1 <= fr.x + 1e-9 || py >= fr.y1 - 1e-9 || py1 <= fr.y + 1e-9
+            {
                 scratch.next_free.push(fr);
                 scratch.is_new.push(false);
                 continue;
@@ -2946,19 +3024,32 @@ fn try_pack_single(
 }
 
 /// Rectangle indices by descending `keys`, compared one after the other. Ties keep their order.
-fn order_descending<const N: usize>(sizes: &[(f64, f64)], keys: impl Fn(f64, f64) -> [f64; N]) -> Vec<usize> {
+fn order_descending<const N: usize>(
+    sizes: &[(f64, f64)],
+    keys: impl Fn(f64, f64) -> [f64; N],
+) -> Vec<usize> {
     let keys: Vec<[f64; N]> = sizes.iter().map(|&(w, h)| keys(w, h)).collect();
     let mut order: Vec<usize> = (0..sizes.len()).collect();
     order.sort_by(|&a, &b| {
-        let mut by_key = keys[b].iter().zip(&keys[a]).map(|(kb, ka)| kb.total_cmp(ka));
-        by_key.find(|ordering| ordering.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
+        let mut by_key = keys[b]
+            .iter()
+            .zip(&keys[a])
+            .map(|(kb, ka)| kb.total_cmp(ka));
+        by_key
+            .find(|ordering| ordering.is_ne())
+            .unwrap_or(std::cmp::Ordering::Equal)
     });
     order
 }
 
 /// Multi-strategy MaxRects packer: tries the policy's predicted `(sort, heuristic)` first,
 /// then falls back across 6 sort orders × 4 fast heuristics + ContactPoint + 2-opt swaps.
-fn try_pack_maxrects(sizes: &[(f64, f64)], bin: f64, pad: f64, policy: &UvPolicy) -> Option<Vec<(f64, f64, bool)>> {
+fn try_pack_maxrects(
+    sizes: &[(f64, f64)],
+    bin: f64,
+    pad: f64,
+    policy: &UvPolicy,
+) -> Option<Vec<(f64, f64, bool)>> {
     let n = sizes.len();
     let mut scratch = PackScratch::new(n);
     // `UvPolicy::primary_sort` is an index into this list.
@@ -3008,7 +3099,14 @@ fn try_pack_maxrects(sizes: &[(f64, f64)], bin: f64, pad: f64, policy: &UvPolicy
             if oi == p_sort && matches!(p_heur, PackHeuristic::Cp) {
                 continue;
             }
-            if let Some(p) = try_pack_single(sizes, &all_ords[oi], PackHeuristic::Cp, bin, pad, &mut scratch) {
+            if let Some(p) = try_pack_single(
+                sizes,
+                &all_ords[oi],
+                PackHeuristic::Cp,
+                bin,
+                pad,
+                &mut scratch,
+            ) {
                 return Some(p);
             }
         }
@@ -3019,16 +3117,26 @@ fn try_pack_maxrects(sizes: &[(f64, f64)], bin: f64, pad: f64, policy: &UvPolicy
         let mut ord = all_ords[1].clone();
         let mut seed: u64 = 0x9E37_79B9_7F4A_7C15 ^ (n as u64);
         for _ in 0..perm_trials {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let i = ((seed >> 33) as usize) % n;
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let j = ((seed >> 33) as usize) % n;
-            if i == j { continue; }
+            if i == j {
+                continue;
+            }
             ord.swap(i, j);
-            if let Some(p) = try_pack_single(sizes, &ord, PackHeuristic::Bssf, bin, pad, &mut scratch) {
+            if let Some(p) =
+                try_pack_single(sizes, &ord, PackHeuristic::Bssf, bin, pad, &mut scratch)
+            {
                 return Some(p);
             }
-            if let Some(p) = try_pack_single(sizes, &ord, PackHeuristic::Baf, bin, pad, &mut scratch) {
+            if let Some(p) =
+                try_pack_single(sizes, &ord, PackHeuristic::Baf, bin, pad, &mut scratch)
+            {
                 return Some(p);
             }
             ord.swap(i, j);
@@ -3061,8 +3169,18 @@ pub struct SplitOracleGroup {
 const CUT_AXES: [(f64, f64, f64, f64); 4] = [
     (1.0, 0.0, 0.0, 1.0),
     (0.0, 1.0, -1.0, 0.0),
-    (std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2, -std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2),
-    (std::f64::consts::FRAC_1_SQRT_2, -std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2),
+    (
+        std::f64::consts::FRAC_1_SQRT_2,
+        std::f64::consts::FRAC_1_SQRT_2,
+        -std::f64::consts::FRAC_1_SQRT_2,
+        std::f64::consts::FRAC_1_SQRT_2,
+    ),
+    (
+        std::f64::consts::FRAC_1_SQRT_2,
+        -std::f64::consts::FRAC_1_SQRT_2,
+        std::f64::consts::FRAC_1_SQRT_2,
+        std::f64::consts::FRAC_1_SQRT_2,
+    ),
 ];
 
 /// Extract cheap O(F_chart) 2D features for up to 28 candidate cuts (`U / V / +45° / -45° × 7 fracs`)
@@ -3143,8 +3261,18 @@ fn generate_cut_candidates(
             let mut slab_area = 0.0f64;
             let mut cross_cnt = 0usize;
 
-            let (mut l_pmn, mut l_pmx, mut l_qmn, mut l_qmx) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-            let (mut r_pmn, mut r_pmx, mut r_qmn, mut r_qmx) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+            let (mut l_pmn, mut l_pmx, mut l_qmn, mut l_qmx) = (
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            );
+            let (mut r_pmn, mut r_pmx, mut r_qmn, mut r_qmx) = (
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            );
             let (mut c_qmn, mut c_qmx) = (f64::INFINITY, f64::NEG_INFINITY);
 
             for lfi in 0..nf {
@@ -3285,7 +3413,14 @@ pub fn collect_split_oracle_groups(
     let mut clone = mesh.clone();
     let prep = UvMeshPrep::new(&clone);
     let mut groups = Vec::new();
-    let _ = unwrap_lscm_inner(&mut clone, &prep, angle_deg, margin, policy, Some(&mut groups));
+    let _ = unwrap_lscm_inner(
+        &mut clone,
+        &prep,
+        angle_deg,
+        margin,
+        policy,
+        Some(&mut groups),
+    );
     groups
 }
 
@@ -3417,7 +3552,11 @@ fn unwrap_lscm_inner(
         if ch.bad_tris > 0 {
             if let [only] = fl[..] {
                 let relaid = convex_face_chart(mesh, prep, only);
-                charts.push(if relaid.bad_tris < ch.bad_tris { relaid } else { ch });
+                charts.push(if relaid.bad_tris < ch.bad_tris {
+                    relaid
+                } else {
+                    ch
+                });
                 continue;
             }
             let (a_faces, b_faces) = halve_by_distance(prep, &fl);
@@ -3444,11 +3583,23 @@ fn unwrap_lscm_inner(
             type SplitCandidate = (f64, Vec<(Vec<usize>, Chart)>);
             let mut best_children: Option<SplitCandidate> = None;
             let split_pad_weight: f64 = 0.0050;
-            let mut cands = generate_cut_candidates(&ch, &prep.face_a, ch_bb, area3, fill, depth, min_child_faces);
+            let mut cands = generate_cut_candidates(
+                &ch,
+                &prep.face_a,
+                ch_bb,
+                area3,
+                fill,
+                depth,
+                min_child_faces,
+            );
             cands.sort_by_key(|c| Reverse(c.score));
 
             let collecting_oracle = oracle_out.is_some();
-            let eval_limit = if collecting_oracle { cands.len() } else { cands.len().min(3) };
+            let eval_limit = if collecting_oracle {
+                cands.len()
+            } else {
+                cands.len().min(3)
+            };
             let mut oracle_cands = if collecting_oracle {
                 Vec::with_capacity(eval_limit)
             } else {
@@ -3494,11 +3645,11 @@ fn unwrap_lscm_inner(
                         Some((sum_bb, comps))
                     };
                     let mut iter = cand_jobs.into_iter();
-                    let results: Vec<Option<SplitCandidate>> = if let Some(first_job) = iter.next() {
+                    let results: Vec<Option<SplitCandidate>> = if let Some(first_job) = iter.next()
+                    {
                         std::thread::scope(|s| {
-                            let handles: Vec<_> = iter
-                                .map(|job| s.spawn(move || eval_job(job)))
-                                .collect();
+                            let handles: Vec<_> =
+                                iter.map(|job| s.spawn(move || eval_job(job))).collect();
                             let mut out = Vec::with_capacity(handles.len() + 1);
                             out.push(eval_job(first_job));
                             for h in handles {
@@ -3652,13 +3803,20 @@ fn unwrap_lscm_inner(
         if let Some(p) = try_pack_maxrects(&sizes, mid + pad, pad, &policy) {
             // Verify all placed islands fit within [0, mid] after removing outer half-pad
             let ok = p.iter().enumerate().all(|(i, &(x, y, rot))| {
-                let (w, h) = if rot { (sizes[i].1, sizes[i].0) } else { sizes[i] };
+                let (w, h) = if rot {
+                    (sizes[i].1, sizes[i].0)
+                } else {
+                    sizes[i]
+                };
                 let nx = x - pad * 0.5;
                 let ny = y - pad * 0.5;
                 nx >= -1e-9 && ny >= -1e-9 && nx + w <= mid + 1e-6 && ny + h <= mid + 1e-6
             });
             if ok {
-                mr_pack = p.into_iter().map(|(x, y, rot)| ((x - pad * 0.5).max(0.0), (y - pad * 0.5).max(0.0), rot)).collect();
+                mr_pack = p
+                    .into_iter()
+                    .map(|(x, y, rot)| ((x - pad * 0.5).max(0.0), (y - pad * 0.5).max(0.0), rot))
+                    .collect();
                 best_bin = mid;
                 hi = mid;
             } else {
@@ -3705,8 +3863,9 @@ fn unwrap_lscm_inner(
                 let ua = face_uvs[ca];
                 let ub = face_uvs[cb];
                 let uc = face_uvs[cc];
-                let signed_a = 0.5 * ((ub[0] - ua[0]) as f64 * (uc[1] - ua[1]) as f64
-                    - (uc[0] - ua[0]) as f64 * (ub[1] - ua[1]) as f64);
+                let signed_a = 0.5
+                    * ((ub[0] - ua[0]) as f64 * (uc[1] - ua[1]) as f64
+                        - (uc[0] - ua[0]) as f64 * (ub[1] - ua[1]) as f64);
                 if signed_a < -1e-10 {
                     inverted_tris += 1;
                 }
@@ -3751,7 +3910,11 @@ fn unwrap_lscm_inner(
     Ok(UvStats {
         charts: charts.len(),
         utilization: total_uv_area.clamp(0.0, 1.0),
-        mean_stretch: if tri_cnt > 0 { stretch_sum / (tri_cnt as f64) } else { 1.0 },
+        mean_stretch: if tri_cnt > 0 {
+            stretch_sum / (tri_cnt as f64)
+        } else {
+            1.0
+        },
         max_stretch,
         inverted_tris,
         texel_cv,
@@ -3818,13 +3981,14 @@ pub fn indexed_islands(
             }
             // Reject duplicate vertices within a single simple polygon.
             if f.verts[i + 1..].contains(&a) {
-                return Err(format!(
-                    "indexed_islands: repeated vertex {a} in face {fi}"
-                ));
+                return Err(format!("indexed_islands: repeated vertex {a} in face {fi}"));
             }
             let ca = corner_offset + i;
             let cb = corner_offset + (i + 1) % n;
-            if half_edges.insert((a, b), (fi, uv[ca], uv[cb], cut[ca])).is_some() {
+            if half_edges
+                .insert((a, b), (fi, uv[ca], uv[cb], cut[ca]))
+                .is_some()
+            {
                 return Err(format!(
                     "indexed_islands: duplicate directed edge ({a}, {b})"
                 ));
@@ -3905,7 +4069,9 @@ pub fn box_uv_project_ex(
     atlas_rect: Option<[f64; 4]>,
 ) -> Result<(), String> {
     if !scale.is_finite() || scale <= 0.0 {
-        return Err(format!("box_uv: scale must be finite and > 0 (got {scale})"));
+        return Err(format!(
+            "box_uv: scale must be finite and > 0 (got {scale})"
+        ));
     }
     if let Some(ax) = axis {
         if !matches!(ax.to_ascii_lowercase(), 'x'..='z') {
@@ -3914,7 +4080,9 @@ pub fn box_uv_project_ex(
     }
     if let Some([u0, v0, u1, v1]) = atlas_rect {
         if ![u0, v0, u1, v1].iter().all(|v| v.is_finite()) || u1 <= u0 || v1 <= v0 {
-            return Err("box_uv: rect=(u0, v0, u1, v1) must be finite with u1 > u0 and v1 > v0".into());
+            return Err(
+                "box_uv: rect=(u0, v0, u1, v1) must be finite with u1 > u0 and v1 > v0".into(),
+            );
         }
     }
     if mesh.faces.is_empty() {
@@ -4024,14 +4192,23 @@ mod tests {
     #[test]
     fn normal_matrix_sums_repeats_and_always_has_a_diagonal() {
         // Row 1 has no contributions; (2, 0) and (0, 2) are given in two parts.
-        let parts =
-            [(2, 2, 4.0), (0, 2, 1.0), (2, 0, 0.5), (0, 0, 2.0), (0, 2, 0.5), (2, 0, 1.0)];
+        let parts = [
+            (2, 2, 4.0),
+            (0, 2, 1.0),
+            (2, 0, 0.5),
+            (0, 0, 2.0),
+            (0, 2, 0.5),
+            (2, 0, 1.0),
+        ];
         let m = NormalMatrix::assemble(3, &[3, 0, 3], &parts);
         assert_eq!(m.row_ptr, [0, 2, 3, 5]);
         assert_eq!(m.col_idx, [0, 2, 1, 0, 2]);
         let lift = DIAGONAL_LIFT;
         assert_eq!(m.row_val, [2.0 + lift, 1.5, lift, 1.5, 4.0 + lift]);
-        assert_eq!(m.inv_diag, [1.0 / (2.0 + lift), 1.0 / lift, 1.0 / (4.0 + lift)]);
+        assert_eq!(
+            m.inv_diag,
+            [1.0 / (2.0 + lift), 1.0 / lift, 1.0 / (4.0 + lift)]
+        );
     }
 
     #[test]
@@ -4049,7 +4226,12 @@ mod tests {
             assert_eq!(f1.uvs.len(), f1.verts.len());
             assert_eq!(f1.uvs, f2.uvs);
             for &[u, v] in &f1.uvs {
-                assert!(u.is_finite() && v.is_finite() && (-1e-5..=1.0 + 1e-5).contains(&u) && (-1e-5..=1.0 + 1e-5).contains(&v));
+                assert!(
+                    u.is_finite()
+                        && v.is_finite()
+                        && (-1e-5..=1.0 + 1e-5).contains(&u)
+                        && (-1e-5..=1.0 + 1e-5).contains(&v)
+                );
             }
         }
 
@@ -4084,12 +4266,18 @@ mod tests {
         assert_eq!(stats.inverted_tris, 0, "{label}: {stats:?}");
         for (fi, face) in mesh.faces.iter().enumerate() {
             assert_eq!(face.uvs.len(), face.verts.len(), "{label}: face {fi}");
-            assert!(face.uvs.iter().flatten().all(|c| (0.0..=1.0).contains(c)), "{label}: face {fi}");
+            assert!(
+                face.uvs.iter().flatten().all(|c| (0.0..=1.0).contains(c)),
+                "{label}: face {fi}"
+            );
             let uvs: Vec<[f64; 2]> = face.uvs.iter().map(|t| t.map(f64::from)).collect();
             for tri in mesh.triangulate_face_corners(fi) {
                 let [a, b, c] = tri.map(|k| mesh.verts[face.verts[k]]);
                 if (b - a).cross(c - a).len() > 1e-6 {
-                    assert!(signed_uv_area(&uvs, tri) > 0.0, "{label}: face {fi} is folded");
+                    assert!(
+                        signed_uv_area(&uvs, tri) > 0.0,
+                        "{label}: face {fi} is folded"
+                    );
                 }
             }
         }
@@ -4116,9 +4304,18 @@ mod tests {
                 let stats = unwrap_lscm(mesh, angle, 0.01).expect("unwrap");
                 assert_sound_layout(label, mesh, &stats);
                 // At 20 degrees most edges of the knobbly shape are creases, and creases are seams.
-                assert!(angle < 45.0 || stats.charts <= 60, "{label} at {angle}: {stats:?}");
+                assert!(
+                    angle < 45.0 || stats.charts <= 60,
+                    "{label} at {angle}: {stats:?}"
+                );
                 unwrap_lscm(&mut again, angle, 0.01).expect("unwrap again");
-                assert!(mesh.faces.iter().zip(&again.faces).all(|(a, b)| a.uvs == b.uvs), "{label}");
+                assert!(
+                    mesh.faces
+                        .iter()
+                        .zip(&again.faces)
+                        .all(|(a, b)| a.uvs == b.uvs),
+                    "{label}"
+                );
             }
         }
     }
@@ -4133,23 +4330,48 @@ mod tests {
             }
             mesh
         };
-        let square = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]];
-        let sliver = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let square = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ];
+        let sliver = [
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ];
         for (label, mut mesh) in [
             ("crossed quad", build(&square, &[&[0, 2, 1, 3]])),
-            ("both sides of a triangle", build(&square, &[&[0, 1, 2], &[0, 2, 1]])),
-            ("repeated corner", build(&square, &[&[0, 1, 1, 2], &[0, 2, 3]])),
-            ("sliver beside a face", build(&sliver, &[&[0, 2, 1], &[0, 1, 3]])),
+            (
+                "both sides of a triangle",
+                build(&square, &[&[0, 1, 2], &[0, 2, 1]]),
+            ),
+            (
+                "repeated corner",
+                build(&square, &[&[0, 1, 1, 2], &[0, 2, 3]]),
+            ),
+            (
+                "sliver beside a face",
+                build(&sliver, &[&[0, 2, 1], &[0, 1, 3]]),
+            ),
             ("only a sliver", build(&sliver, &[&[0, 1, 2]])),
             ("all corners equal", build(&[[1.0; 3]; 3], &[&[0, 1, 2]])),
         ] {
             let stats = unwrap_lscm(&mut mesh, 45.0, f32::NAN).expect(label);
             for (fi, face) in mesh.faces.iter().enumerate() {
                 assert_eq!(face.uvs.len(), face.verts.len(), "{label}: face {fi}");
-                assert!(face.uvs.iter().flatten().all(|c| (0.0..=1.0).contains(c)), "{label}: {face:?}");
+                assert!(
+                    face.uvs.iter().flatten().all(|c| (0.0..=1.0).contains(c)),
+                    "{label}: {face:?}"
+                );
             }
             assert_eq!(stats.inverted_tris, 0, "{label}: {stats:?}");
         }
-        assert_eq!(unwrap_lscm(&mut PolyMesh::new(), 45.0, 0.0).unwrap_err(), "unwrap: empty mesh");
+        assert_eq!(
+            unwrap_lscm(&mut PolyMesh::new(), 45.0, 0.0).unwrap_err(),
+            "unwrap: empty mesh"
+        );
     }
 }

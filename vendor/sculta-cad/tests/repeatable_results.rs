@@ -17,17 +17,30 @@ fn build(script: &str) -> Scene {
 fn step_colours_are_listed_in_file_order() {
     let script: String = (0..6)
         .map(|i| {
-            format!("p{i} = box(1,1,1) | mat(\"m{i}\", color=(0.{}, 0.5, 0.2)) | move({}, 0, 0)\n", i + 1, 3 * i)
+            format!(
+                "p{i} = box(1,1,1) | mat(\"m{i}\", color=(0.{}, 0.5, 0.2)) | move({}, 0, 0)\n",
+                i + 1,
+                3 * i
+            )
         })
         .collect();
-    let step = build(&script).export_scene_bytes("step").expect("export STEP");
+    let step = build(&script)
+        .export_scene_bytes("step")
+        .expect("export STEP");
     let colours = || -> Vec<_> {
         let summary = inspect_step_bytes(&step).expect("inspect STEP");
-        summary.colors.into_iter().map(|c| c.rgb.map(f64::to_bits)).collect()
+        summary
+            .colors
+            .into_iter()
+            .map(|c| c.rgb.map(f64::to_bits))
+            .collect()
     };
     let first = colours();
     assert_eq!(first.len(), 6);
-    assert!((1..CALLS).all(|_| colours() == first), "the colour order varies");
+    assert!(
+        (1..CALLS).all(|_| colours() == first),
+        "the colour order varies"
+    );
 }
 
 #[test]
@@ -44,9 +57,11 @@ fn workplane_lists_its_faces_in_one_order() {
         dependent_features: Vec::new(),
     };
     let faces = || match resolve_face_reference(&scene, &reference) {
-        ReferenceStatus::Resolved { workplane } => {
-            (workplane.face_indices, workplane.origin.map(f64::to_bits), workplane.normal.map(f64::to_bits))
-        }
+        ReferenceStatus::Resolved { workplane } => (
+            workplane.face_indices,
+            workplane.origin.map(f64::to_bits),
+            workplane.normal.map(f64::to_bits),
+        ),
         other => panic!("{other:?}"),
     };
     let first = faces();

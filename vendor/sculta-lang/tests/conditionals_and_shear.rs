@@ -16,10 +16,7 @@ fn assert_num(expr: &str, want: f64) {
     let got = s
         .get_scalar("v")
         .unwrap_or_else(|| panic!("{expr}: no scalar"));
-    assert!(
-        (got - want).abs() < 1e-9,
-        "{expr} = {got:?}, want {want:?}"
-    );
+    assert!((got - want).abs() < 1e-9, "{expr} = {got:?}, want {want:?}");
 }
 
 fn err(src: &str) -> String {
@@ -60,8 +57,9 @@ fn comparisons_and_boolean_logic_work_and_short_circuit() {
     assert_num("1 if not true or false else 0", 0.0);
 
     // Short-circuiting prevents division by zero in untaken RHS
-    let s = run("x = 0\nv = 1 if x != 0 and 10 / x > 2 else 7\nw = 1 if x == 0 or 10 / x > 2 else 0")
-        .expect("short-circuit should avoid div-by-zero");
+    let s =
+        run("x = 0\nv = 1 if x != 0 and 10 / x > 2 else 7\nw = 1 if x == 0 or 10 / x > 2 else 0")
+            .expect("short-circuit should avoid div-by-zero");
     assert_eq!(s.get_scalar("v"), Some(7.0));
     assert_eq!(s.get_scalar("w"), Some(1.0));
 
@@ -112,9 +110,11 @@ fn conditional_expressions_support_pipes_chaining_macros_and_lazy_branches() {
     assert!((s_pipe.get_part("b").unwrap().aabb().center().z - 1.0).abs() < 1e-9);
 
     // Macro with axis comparison using bare axis default
-    let s_ax = run("def post(ax=z) = cyl(0.2, 2, axis=ax) if ax == \"z\" else box(2, 0.4, 0.4)\n\
+    let s_ax = run(
+        "def post(ax=z) = cyl(0.2, 2, axis=ax) if ax == \"z\" else box(2, 0.4, 0.4)\n\
                     p1 = post()\n\
-                    p2 = post(x)")
+                    p2 = post(x)",
+    )
     .expect("macro with axis comparison");
     assert!((s_ax.get_part("p1").unwrap().aabb().size().z - 2.0).abs() < 1e-9);
     assert!((s_ax.get_part("p2").unwrap().aabb().size().x - 2.0).abs() < 1e-9);
@@ -176,7 +176,10 @@ fn deform_shear_leans_geometry_preserving_volume_and_base() {
     let m = s.get_part("p").unwrap();
     let inv = MeshInvariants::compute(m);
     assert!(inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0);
-    assert!((m.signed_volume() - 2.0).abs() < 1e-6, "shear must preserve volume");
+    assert!(
+        (m.signed_volume() - 2.0).abs() < 1e-6,
+        "shear must preserve volume"
+    );
     let bb = m.aabb();
     assert!((bb.min.z - 0.0).abs() < 1e-9 && (bb.max.z - 2.0).abs() < 1e-9);
     assert!((bb.min.x - (-0.5)).abs() < 1e-9 && (bb.max.x - 1.5).abs() < 1e-9);
@@ -201,10 +204,8 @@ fn deform_shear_leans_geometry_preserving_volume_and_base() {
         err("p = box(1,1,2) | deform(\"shear\", axis=z, factor=0.5, angle=15)")
             .contains("either 'factor' or 'angle', not both")
     );
-    assert!(
-        err("p = box(1,1,2) | deform(\"shear\", axis=z, angle=90)")
-            .contains("strictly between -89 and 89")
-    );
+    assert!(err("p = box(1,1,2) | deform(\"shear\", axis=z, angle=90)")
+        .contains("strictly between -89 and 89"));
     assert!(
         err("p = box(1,1,2) | deform(\"shear\", axis=z, factor=0.5, dir=z)")
             .contains("must differ from axis")

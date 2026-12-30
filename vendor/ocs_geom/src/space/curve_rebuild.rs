@@ -34,7 +34,11 @@ fn basis(knots: &[f64], degree: usize, span: usize, u: f64) -> Vec<f64> {
         let mut saved = 0.0;
         for r in 0..j {
             let denominator = right[r + 1] + left[j - r];
-            let term = if denominator.abs() > 0.0 { values[r] / denominator } else { 0.0 };
+            let term = if denominator.abs() > 0.0 {
+                values[r] / denominator
+            } else {
+                0.0
+            };
             values[r] = saved + right[r + 1] * term;
             saved = left[j - r] * term;
         }
@@ -48,7 +52,8 @@ fn basis(knots: &[f64], degree: usize, span: usize, u: f64) -> Vec<f64> {
 fn solve(mut matrix: Vec<Vec<f64>>, mut rhs: Vec<[f64; 3]>) -> Option<Vec<[f64; 3]>> {
     let n = rhs.len();
     for column in 0..n {
-        let pivot = (column..n).max_by(|&a, &b| matrix[a][column].abs().total_cmp(&matrix[b][column].abs()))?;
+        let pivot = (column..n)
+            .max_by(|&a, &b| matrix[a][column].abs().total_cmp(&matrix[b][column].abs()))?;
         if matrix[pivot][column].abs() < 1e-300 {
             return None;
         }

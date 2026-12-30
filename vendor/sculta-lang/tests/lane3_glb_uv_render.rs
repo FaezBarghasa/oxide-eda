@@ -24,13 +24,41 @@ wall = box(4, 0.5, 2) | box_uv(scale=0.25)
     assert!(inv.is_valid_solid());
     assert!(wall.faces.iter().all(|f| f.uvs.len() == f.verts.len()));
     // 4m wide wall at scale=0.25 => UV U span = 1.0; 2m tall wall => UV V span = 0.5.
-    let front = wall.faces.iter().find(|f| f.has_tag("front")).expect("front face");
-    let u_min = front.uvs.iter().map(|uv| uv[0]).fold(f32::INFINITY, f32::min);
-    let u_max = front.uvs.iter().map(|uv| uv[0]).fold(f32::NEG_INFINITY, f32::max);
-    let v_min = front.uvs.iter().map(|uv| uv[1]).fold(f32::INFINITY, f32::min);
-    let v_max = front.uvs.iter().map(|uv| uv[1]).fold(f32::NEG_INFINITY, f32::max);
-    assert!(((u_max - u_min) - 1.0).abs() < 1e-4, "u span={}", u_max - u_min);
-    assert!(((v_max - v_min) - 0.5).abs() < 1e-4, "v span={}", v_max - v_min);
+    let front = wall
+        .faces
+        .iter()
+        .find(|f| f.has_tag("front"))
+        .expect("front face");
+    let u_min = front
+        .uvs
+        .iter()
+        .map(|uv| uv[0])
+        .fold(f32::INFINITY, f32::min);
+    let u_max = front
+        .uvs
+        .iter()
+        .map(|uv| uv[0])
+        .fold(f32::NEG_INFINITY, f32::max);
+    let v_min = front
+        .uvs
+        .iter()
+        .map(|uv| uv[1])
+        .fold(f32::INFINITY, f32::min);
+    let v_max = front
+        .uvs
+        .iter()
+        .map(|uv| uv[1])
+        .fold(f32::NEG_INFINITY, f32::max);
+    assert!(
+        ((u_max - u_min) - 1.0).abs() < 1e-4,
+        "u span={}",
+        u_max - u_min
+    );
+    assert!(
+        ((v_max - v_min) - 0.5).abs() < 1e-4,
+        "v span={}",
+        v_max - v_min
+    );
 }
 
 /// Regression for #68: `merge([...])` combines multi-material parts into one glTF mesh node
@@ -48,13 +76,24 @@ building = merge([_wall, _trim])
     assert!(obs.ok);
     let m = scene.get_part("building").unwrap();
     let inv = MeshInvariants::compute(m);
-    assert!(inv.is_valid_solid(), "merged shells must stay watertight: {inv:?}");
+    assert!(
+        inv.is_valid_solid(),
+        "merged shells must stay watertight: {inv:?}"
+    );
     let glb = scene.export_scene_bytes("glb").expect("glb export");
     let root = parse_glb_json(&glb);
     let meshes = root["meshes"].as_array().expect("meshes");
-    assert_eq!(meshes.len(), 1, "merged asset should export as a single glTF mesh");
+    assert_eq!(
+        meshes.len(),
+        1,
+        "merged asset should export as a single glTF mesh"
+    );
     let prims = meshes[0]["primitives"].as_array().expect("primitives");
-    assert_eq!(prims.len(), 2, "single glTF mesh should carry 2 material primitives");
+    assert_eq!(
+        prims.len(),
+        2,
+        "single glTF mesh should carry 2 material primitives"
+    );
 }
 
 /// Regression for #822: `ellipsoid()` and `capsule()` primitives + per-part `smooth()`/`flat()`

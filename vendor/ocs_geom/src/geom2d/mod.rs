@@ -15,13 +15,13 @@ pub mod areas;
 pub mod arrangement;
 pub mod band;
 mod boundary_recovery;
-pub mod clip;
 pub mod centerline;
 pub mod cleanup;
-pub mod containment;
-pub mod construct;
+pub mod clip;
 pub mod constrained;
 pub mod constraint_inference;
+pub mod construct;
+pub mod containment;
 pub mod cross;
 pub mod curve;
 pub mod curve_offset;
@@ -42,40 +42,38 @@ pub mod shrink_wrap;
 pub mod snap;
 pub mod swept_path;
 pub mod tessellate;
-pub mod triangulate;
 pub mod transform;
+pub mod triangulate;
 pub mod vec;
 
 pub use angle::{angle_within_arc, arc_parameter, arc_span, normalize_angle};
 pub use areas::{area_within, area_without, as_one_ring, joined_areas};
 pub use arrangement::{bounded_faces, gap_bridges, segment_crossing, signed_area, SegmentCrossing};
-pub use band::{
-    polyline_band_boundary, BandBoundaryEdge, BandStationPiece, PolylineBandBoundary,
-};
+pub use band::{polyline_band_boundary, BandBoundaryEdge, BandStationPiece, PolylineBandBoundary};
 pub use boundary_recovery::refine_spline_boundary;
-pub use clip::{break_spans, inside_pieces, inside_spans, trim_spans};
 pub use centerline::{centerline_between, CenterLineGeometry};
-pub use containment::{closest_point, contains, distance_to, nearest_of, Closest};
+pub use clip::{break_spans, inside_pieces, inside_spans, trim_spans};
 pub use constraint_inference::{
     infer_constraints, infer_constraints_with_settings, Endpoint as ConstraintEndpoint,
     InferenceKind, InferenceSettings, InferredConstraint, ParametricPrimitive,
 };
-pub use dimension::linear_dimension_leader;
 pub use construct::{
-    arc_from_endpoints_angle, arc_from_endpoints_radius, arc_from_sagitta,
-    arc_from_start_tangent, arc_sweep_from_chord, arc_through_points, bounded_arc,
+    arc_from_endpoints_angle, arc_from_endpoints_radius, arc_from_sagitta, arc_from_start_tangent,
+    arc_sweep_from_chord, arc_through_points, bounded_arc,
 };
+pub use containment::{closest_point, contains, distance_to, nearest_of, Closest};
 pub use cross::{intersect, Crossing};
 pub use curve::{Arc, Circle, Curve, EllipseArc, Extent, Line, Ray, XLine};
 pub use curve_offset::offset_curve;
-pub use nurbs::{NurbsCurve, Parameterization};
-pub use frame::Frame;
+pub use dimension::linear_dimension_leader;
 pub use fillet::{fillet_between_rays, fillets_between, Fillet};
+pub use frame::Frame;
 pub use gradient::{gradient_frame, GradientFrame};
 pub use intersect::{
     circle_circle_angles, circle_circle_points, ellipse_circle, line_circle, line_ellipse,
     line_line,
 };
+pub use nurbs::{NurbsCurve, Parameterization};
 #[cfg(feature = "offset")]
 pub use offset::{offset_polyline, offset_polyline_with_gap, OffsetGap};
 pub use polyline::{
@@ -85,10 +83,10 @@ pub use polyline_edit::{
     move_polyline_segment_parallel, polyline_arc_radius_from_point,
     polyline_segment_parallel_offset, resize_polyline_arc,
 };
+pub use section::{PrincipalMoment, Section};
 pub use snap::{
     characteristic_points, nearest_to, perpendicular_from, tangent_from, SnapKind, SnapPoint,
 };
-pub use section::{PrincipalMoment, Section};
 pub use tessellate::{arc, ellipse_arc, lerp, DEFAULT_SEGMENTS_PER_RADIAN};
 pub use transform::Transform;
 pub use triangulate::{

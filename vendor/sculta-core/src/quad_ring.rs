@@ -104,9 +104,7 @@ pub fn cut_quad_ring(
     }
     for (fi, f) in mesh.faces.iter().enumerate() {
         if !f.uvs.is_empty() && f.uvs.len() != f.verts.len() {
-            return Err(format!(
-                "cut_quad_ring: incomplete UV array on face {fi}"
-            ));
+            return Err(format!("cut_quad_ring: incomplete UV array on face {fi}"));
         }
         if !f.colors.is_empty() && f.colors.len() != f.verts.len() {
             return Err(format!(

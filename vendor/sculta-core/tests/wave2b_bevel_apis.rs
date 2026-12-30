@@ -240,7 +240,11 @@ fn seam_mask_spreads_along_connected_edges() {
     let mut cube = make_box(2.0, 2.0, 2.0, 1);
     set_uvs(&mut cube, |face, p| {
         let odd = face == 2 && p == Vec3::new(1.0, -1.0, 1.0);
-        if odd { [0.25, 0.5] } else { [0.0, 0.0] }
+        if odd {
+            [0.25, 0.5]
+        } else {
+            [0.0, 0.0]
+        }
     });
     let charts = VertexCapCharts::new(&cube).unwrap();
     const SEAM: (usize, usize) = (1, 5);
@@ -255,7 +259,10 @@ fn seam_mask_spreads_along_connected_edges() {
                 }
             }
         }
-        edges.iter().map(|(a, _)| edges.contains(&SEAM) && reached.contains(a)).collect()
+        edges
+            .iter()
+            .map(|(a, _)| edges.contains(&SEAM) && reached.contains(a))
+            .collect()
     };
     for edges in [
         &[SEAM][..],
@@ -264,11 +271,20 @@ fn seam_mask_spreads_along_connected_edges() {
         &[(3, 7), (0, 3), (6, 7), (5, 6), SEAM],
         &[(6, 7), (0, 3), (2, 3)],
     ] {
-        let mask = charts.strip_layer_mask(edges).unwrap_or_else(|e| panic!("{edges:?}: {e}"));
-        assert_eq!(mask.seams, edges.iter().map(|&edge| edge == SEAM).collect::<Vec<_>>(), "{edges:?}");
+        let mask = charts
+            .strip_layer_mask(edges)
+            .unwrap_or_else(|e| panic!("{edges:?}: {e}"));
+        assert_eq!(
+            mask.seams,
+            edges.iter().map(|&edge| edge == SEAM).collect::<Vec<_>>(),
+            "{edges:?}"
+        );
         assert_eq!(mask.independent_samples, samples_alone(edges), "{edges:?}");
     }
-    for (why, edges) in [("the same edge twice", [SEAM, (5, 1)]), ("a diagonal", [SEAM, (0, 6)])] {
+    for (why, edges) in [
+        ("the same edge twice", [SEAM, (5, 1)]),
+        ("a diagonal", [SEAM, (0, 6)]),
+    ] {
         assert!(charts.strip_layer_mask(&edges).is_err(), "accepted: {why}");
     }
 }

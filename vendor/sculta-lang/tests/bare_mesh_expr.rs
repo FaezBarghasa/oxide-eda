@@ -44,7 +44,11 @@ fn a_bare_mesh_next_to_a_part_is_refused_with_the_repair() {
             assert!(e.contains(needle), "{src:?} lacks {needle:?}: {e}");
         }
         assert_eq!(s.part_names(), vec!["plate".to_string()], "{src:?}");
-        assert_eq!(s.get_part("plate").expect("plate").faces.len(), faces, "{src:?}");
+        assert_eq!(
+            s.get_part("plate").expect("plate").faces.len(),
+            faces,
+            "{src:?}"
+        );
     }
 }
 #[test]

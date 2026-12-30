@@ -39,7 +39,11 @@ fn fanned_box() -> PolyMesh {
     for (fi, face) in plain.faces.iter().enumerate() {
         let centre = mesh.add_vert(plain.face_centroid(fi));
         for i in 0..4 {
-            mesh.add_face(vec![face.verts[i], face.verts[(i + 1) % 4], centre], 1, None);
+            mesh.add_face(
+                vec![face.verts[i], face.verts[(i + 1) % 4], centre],
+                1,
+                None,
+            );
         }
     }
     mesh
@@ -67,38 +71,69 @@ fn glb_triangles_keep_file_order_and_corner_uvs() {
     // triangles. So the tile of a corner names its panel, and the place in the tile its position.
     let mut crate_box = make_box(2.0, 3.0, 5.0, 1);
     for (panel, face) in crate_box.faces.iter_mut().enumerate() {
-        face.uvs = UNIT_SQUARE.map(|[u, v]| [(panel as f32 + 0.5 * u) / 8.0, 0.5 * v]).to_vec();
+        face.uvs = UNIT_SQUARE
+            .map(|[u, v]| [(panel as f32 + 0.5 * u) / 8.0, 0.5 * v])
+            .to_vec();
     }
     let glb = write_glb_bytes(&crate_box, true).expect("GLB export");
 
-    let count = |parts: &[(String, PolyMesh)]| parts.iter().map(|(_, part)| part.faces.len()).sum::<usize>();
-    assert_eq!(count(&read_glb_parts(&glb, Some(true)).expect("import of polygons")), 6);
+    let count = |parts: &[(String, PolyMesh)]| {
+        parts
+            .iter()
+            .map(|(_, part)| part.faces.len())
+            .sum::<usize>()
+    };
+    assert_eq!(
+        count(&read_glb_parts(&glb, Some(true)).expect("import of polygons")),
+        6
+    );
     let parts = read_glb_triangle_parts(&glb, Some(true)).expect("import of triangles");
     assert_eq!(count(&parts), 12);
 
     let mut area = 0.0;
-    for (i, (part, face)) in parts.iter().flat_map(|(_, part)| part.faces.iter().map(move |f| (part, f))).enumerate() {
+    for (i, (part, face)) in parts
+        .iter()
+        .flat_map(|(_, part)| part.faces.iter().map(move |f| (part, f)))
+        .enumerate()
+    {
         let panel = &crate_box.faces[i / 2];
         let corners = [0, 1, 2].map(|c| {
             let [u, v] = face.uvs[c];
             let tile = [(u * 8.0 - (i / 2) as f32) * 2.0, v * 2.0];
-            let near = |want: &[f32; 2]| (tile[0] - want[0]).abs() < 1e-4 && (tile[1] - want[1]).abs() < 1e-4;
+            let near = |want: &[f32; 2]| {
+                (tile[0] - want[0]).abs() < 1e-4 && (tile[1] - want[1]).abs() < 1e-4
+            };
             let source = UNIT_SQUARE.iter().position(near);
-            let source = source.unwrap_or_else(|| panic!("triangle {i}: {:?} is not in its panel's tile", face.uvs[c]));
+            let source = source.unwrap_or_else(|| {
+                panic!("triangle {i}: {:?} is not in its panel's tile", face.uvs[c])
+            });
             let position = part.verts[face.verts[c]];
             let expected = crate_box.verts[panel.verts[source]];
-            assert!((position - expected).len() < 1e-5, "triangle {i}: {position:?} is not {expected:?}");
+            assert!(
+                (position - expected).len() < 1e-5,
+                "triangle {i}: {position:?} is not {expected:?}"
+            );
             position
         });
         assert_eq!((face.verts.len(), face.uvs.len()), (3, 3));
         let twice = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
-        assert!(twice.dot(crate_box.face_normal(i / 2)) > 0.0, "triangle {i} is turned over");
+        assert!(
+            twice.dot(crate_box.face_normal(i / 2)) > 0.0,
+            "triangle {i} is turned over"
+        );
         area += 0.5 * twice.len();
     }
-    assert!((area - 2.0 * (6.0 + 10.0 + 15.0)).abs() < 1e-4, "the triangles cover {area}");
+    assert!(
+        (area - 2.0 * (6.0 + 10.0 + 15.0)).abs() < 1e-4,
+        "the triangles cover {area}"
+    );
 
     for broken in [&glb[..0], &glb[..12], &glb[1..]] {
-        assert!(read_glb_triangle_parts(broken, Some(true)).is_err(), "{} bytes", broken.len());
+        assert!(
+            read_glb_triangle_parts(broken, Some(true)).is_err(),
+            "{} bytes",
+            broken.len()
+        );
     }
 }
 
@@ -120,7 +155,14 @@ fn accessor_counts(glb: &[u8]) -> (u64, Option<u64>) {
 #[test]
 fn glb_by_corner_never_shares_vertices_between_faces() {
     let options = GlbOptions::new(true, Unit::Meter);
-    let node = |mesh| [GlbNode { name: "part", mesh, translation: [0.0; 3], extras: None }];
+    let node = |mesh| {
+        [GlbNode {
+            name: "part",
+            mesh,
+            translation: [0.0; 3],
+            extras: None,
+        }]
+    };
 
     let mut square = PolyMesh::new();
     square.verts = vec![Vec3::ZERO, Vec3::X, Vec3::X + Vec3::Y, Vec3::Y];
@@ -160,7 +202,10 @@ fn boolean_carries_uvs_and_corner_samples() {
             })
             .expect("boolean");
         assert_eq!(sources.len(), out.faces.len());
-        assert_eq!((mapped.faces.len(), &mapped_sources), (out.faces.len(), &sources));
+        assert_eq!(
+            (mapped.faces.len(), &mapped_sources),
+            (out.faces.len(), &sources)
+        );
         assert!(sources.iter().any(|s| matches!(s, BooleanSource::Tool(_))));
 
         for (face, &source) in out.faces.iter().zip(&sources) {
@@ -189,7 +234,10 @@ fn boolean_carries_uvs_and_corner_samples() {
                 let v = mesh.faces[source_face].verts[sample.indices[k]];
                 sum + mesh.verts[v] * sample.weights[k]
             });
-            assert!((blend - *position).len() < 2e-6, "{blend:?} is not {position:?}");
+            assert!(
+                (blend - *position).len() < 2e-6,
+                "{blend:?} is not {position:?}"
+            );
         }
     }
 
@@ -229,7 +277,9 @@ fn boolean_returns_untouched_quads_whole() {
         let pieces = |face: usize| {
             let own = BooleanSource::Base(face);
             let of_face = out.faces.iter().zip(&sources).filter(|(_, &s)| s == own);
-            of_face.map(|(f, _)| (f.verts.len(), f.uvs.clone())).collect::<Vec<_>>()
+            of_face
+                .map(|(f, _)| (f.verts.len(), f.uvs.clone()))
+                .collect::<Vec<_>>()
         };
         (0..6).map(pieces).collect::<Vec<_>>()
     };
@@ -250,9 +300,14 @@ fn issue_836_hlr_step_and_inplace_boolean_smoke() {
     for ix in 0..4 {
         for iy in 0..4 {
             let mut hole = make_cylinder(0.4, 2.0, 16, op_id);
-            hole.translate(Vec3::new(-4.5 + 3.0 * ix as f64, -4.5 + 3.0 * iy as f64, 0.0));
-            plate = sculta_core::boolean::boolean_op(&plate, &hole, BoolOp::Difference, None, op_id)
-                .expect("plate hole cut");
+            hole.translate(Vec3::new(
+                -4.5 + 3.0 * ix as f64,
+                -4.5 + 3.0 * iy as f64,
+                0.0,
+            ));
+            plate =
+                sculta_core::boolean::boolean_op(&plate, &hole, BoolOp::Difference, None, op_id)
+                    .expect("plate hole cut");
             op_id += 1;
         }
     }

@@ -92,7 +92,11 @@ fn weld_order_matches_total_cmp_at_sign_and_payload_boundaries() {
         f64::from_bits(0xfff8_0000_0000_0002),
     ];
     // Distinct y coordinates keep every position observable after welding.
-    let points: Vec<_> = xs.iter().enumerate().map(|(i, &x)| Vec3::new(x, i as f64, 0.0)).collect();
+    let points: Vec<_> = xs
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| Vec3::new(x, i as f64, 0.0))
+        .collect();
     check(&points, 1e-6);
 }
 

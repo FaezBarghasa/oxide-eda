@@ -24,7 +24,8 @@ fn verdict(m: &PolyMesh) -> OverlapCheck {
 fn assert_strict_accepts(m: &PolyMesh, what: &str) {
     let mut s = Scene::new();
     s.strict_manifold = true;
-    s.set_part("p", m.clone()).unwrap_or_else(|e| panic!("strict refused the {what}: {e}"));
+    s.set_part("p", m.clone())
+        .unwrap_or_else(|e| panic!("strict refused the {what}: {e}"));
 }
 
 /// Decimate the clean solid `input` to a quarter and check that the result is a clean solid too.
@@ -37,10 +38,19 @@ fn decimate_cleanly(input: &PolyMesh) -> PolyMesh {
     assert!(out.self_intersection_certified());
     assert_eq!(verdict(&out), OverlapCheck::Clear, "output");
     assert_strict_accepts(&out, "output");
-    let triangles: usize = (0..input.faces.len()).map(|fi| input.triangulate_face(fi).len()).sum();
-    assert!(out.faces.len() * 10 <= triangles * 9, "{} of {triangles} triangles left", out.faces.len());
+    let triangles: usize = (0..input.faces.len())
+        .map(|fi| input.triangulate_face(fi).len())
+        .sum();
+    assert!(
+        out.faces.len() * 10 <= triangles * 9,
+        "{} of {triangles} triangles left",
+        out.faces.len()
+    );
     let after = MeshInvariants::compute(&out);
-    assert!(after.watertight && after.non_manifold_edges == 0 && after.signed_volume > 0.0, "{after:?}");
+    assert!(
+        after.watertight && after.non_manifold_edges == 0 && after.signed_volume > 0.0,
+        "{after:?}"
+    );
     assert_eq!(after.components, before.components);
     out
 }
@@ -49,13 +59,19 @@ fn decimate_cleanly(input: &PolyMesh) -> PolyMesh {
 fn thin_pipe_stays_clean_and_keeps_its_settings() {
     // The wall is a hundredth of the radius thick.
     let mut sleeve = make_pipe(2.0, 1.98, 3.0, 56, 1).expect("sleeve");
-    let named = |name: &str| Material { name: name.to_owned(), ..Material::default() };
+    let named = |name: &str| Material {
+        name: name.to_owned(),
+        ..Material::default()
+    };
     sleeve.assign_material(named("steel"), None);
     sleeve.assign_material(named("ptfe"), Some("bore"));
     (sleeve.smooth_angle_deg, sleeve.weighted_normals) = (Some(41.5), false);
 
     let coarse = decimate_cleanly(&sleeve);
-    assert_eq!((coarse.smooth_angle_deg, coarse.weighted_normals), (Some(41.5), false));
+    assert_eq!(
+        (coarse.smooth_angle_deg, coarse.weighted_normals),
+        (Some(41.5), false)
+    );
     // The inside keeps its tag and its material, and shares neither with the outside.
     let (inside, outside): (Vec<_>, Vec<_>) = coarse.faces.iter().partition(|f| f.has_tag("bore"));
     assert!(!inside.is_empty() && !outside.is_empty());
@@ -97,7 +113,9 @@ fn close_concentric_spheres_stay_clean_and_repeatable() {
     for f in &mut cavity.faces {
         f.verts.reverse();
         f.uvs.reverse();
-        f.surface = f.surface.map(|s| sculta_core::SurfaceRef::new(s.id, !s.same_sense));
+        f.surface = f
+            .surface
+            .map(|s| sculta_core::SurfaceRef::new(s.id, !s.same_sense));
     }
     hollow.append_mesh(&cavity);
     let first = decimate_cleanly(&hollow);

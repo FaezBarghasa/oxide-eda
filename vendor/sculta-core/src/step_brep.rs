@@ -451,7 +451,11 @@ impl<'a> StepWriter<'a> {
 
 #[inline]
 fn clean_zero(x: f64) -> f64 {
-    if x.abs() < 1e-13 { 0.0 } else { x }
+    if x.abs() < 1e-13 {
+        0.0
+    } else {
+        x
+    }
 }
 
 #[inline]
@@ -1170,271 +1174,162 @@ fn append_analytic_step_solid_inner(
             surf_tols,
             ..
         } = &mut *guard.scratch;
-    canon_surfs.clear();
-    surf_tols.clear();
-    canon_map.clear();
-    canon_map.resize(mesh.surfaces.len() * 2, None);
-    let (mut canon_planes, mut canon_quadrics): (SmallVec<[u32; 32]>, SmallVec<[u32; 32]>) =
-        (SmallVec::new(), SmallVec::new());
-    let mut canonicalize = |sr: SurfaceRef,
-                            canon_surfs: &mut Vec<AnalyticSurface>,
-                            surf_tols: &mut Vec<(f64, f64)>|
-     -> Option<SurfaceRef> {
-        let slot = (sr.id as usize) * 2 + usize::from(sr.same_sense);
-        if let Some(mapped) = canon_map.get(slot).copied().flatten() {
-            return Some(mapped);
-        }
-        let s = *mesh.surfaces.get(sr.id as usize)?;
-        if !s.is_valid() {
-            return None;
-        }
-        // Registered planes already face outward; quadrics keep their own orientation flag.
-        let is_plane = matches!(s, AnalyticSurface::Plane { .. });
-        let sense = is_plane || sr.same_sense;
-        let known_id = if is_plane {
-            canon_planes.iter().find(|&&id| {
-                canon_surfs[id as usize].same_oriented_plane(true, &s, sr.same_sense, merge_tol)
-            })
-        } else {
-            canon_quadrics.iter().find(|&&id| {
-                canon_surfs[id as usize].same_oriented_quadric(true, &s, true, merge_tol)
-            })
-        };
-        let id = match known_id {
-            Some(&id) => id,
-            None => {
-                let new_id = canon_surfs.len() as u32;
-                let stored = match s {
-                    AnalyticSurface::Plane { origin, normal, ref_dir } if !sr.same_sense => {
+        canon_surfs.clear();
+        surf_tols.clear();
+        canon_map.clear();
+        canon_map.resize(mesh.surfaces.len() * 2, None);
+        let (mut canon_planes, mut canon_quadrics): (SmallVec<[u32; 32]>, SmallVec<[u32; 32]>) =
+            (SmallVec::new(), SmallVec::new());
+        let mut canonicalize = |sr: SurfaceRef,
+                                canon_surfs: &mut Vec<AnalyticSurface>,
+                                surf_tols: &mut Vec<(f64, f64)>|
+         -> Option<SurfaceRef> {
+            let slot = (sr.id as usize) * 2 + usize::from(sr.same_sense);
+            if let Some(mapped) = canon_map.get(slot).copied().flatten() {
+                return Some(mapped);
+            }
+            let s = *mesh.surfaces.get(sr.id as usize)?;
+            if !s.is_valid() {
+                return None;
+            }
+            // Registered planes already face outward; quadrics keep their own orientation flag.
+            let is_plane = matches!(s, AnalyticSurface::Plane { .. });
+            let sense = is_plane || sr.same_sense;
+            let known_id = if is_plane {
+                canon_planes.iter().find(|&&id| {
+                    canon_surfs[id as usize].same_oriented_plane(true, &s, sr.same_sense, merge_tol)
+                })
+            } else {
+                canon_quadrics.iter().find(|&&id| {
+                    canon_surfs[id as usize].same_oriented_quadric(true, &s, true, merge_tol)
+                })
+            };
+            let id = match known_id {
+                Some(&id) => id,
+                None => {
+                    let new_id = canon_surfs.len() as u32;
+                    let stored = match s {
                         AnalyticSurface::Plane {
+                            origin,
+                            normal,
+                            ref_dir,
+                        } if !sr.same_sense => AnalyticSurface::Plane {
                             origin,
                             normal: -normal,
                             ref_dir: ortho_ref_dir(-normal, Some(ref_dir)),
-                        }
-                    }
-                    _ => s,
-                };
-                if is_plane { &mut canon_planes } else { &mut canon_quadrics }.push(new_id);
-                surf_tols.push(surface_validation_tol(&stored, char_len));
-                canon_surfs.push(stored);
-                new_id
-            }
-        };
-        canon_map[slot] = Some(SurfaceRef::new(id, sense));
-        canon_map[slot]
-    };
-
-    // 2. Canonicalize surfaces inline, triangulate, and validate every triangle against its tagged
-    //    AnalyticSurface in a single pass. `band_mask` caches vertex band-tests for canonical
-    //    surfaces `sid < 64` regardless of raw `mesh.surfaces.len()`.
-    tris.clear();
-    tris.reserve(mesh.faces.len() * 2);
-    let mut any_valid_analytic = false;
-    let mut skipped_any = false;
-    let mut skipped_face = false;
-    let vol_origin = mesh
-        .faces
-        .iter()
-        .find_map(|f| f.verts.first())
-        .map_or(Vec3::ZERO, |&vi| mesh.verts[vi]);
-    let mut signed_vol6 = 0.0f64;
-    band_mask.clear();
-    band_mask.resize(mesh.verts.len(), (0u64, 0u64));
-    let mut push_tri_with_cross = |a: usize,
-                                   b: usize,
-                                   c: usize,
-                                   pa: Vec3,
-                                   pb: Vec3,
-                                   pc: Vec3,
-                                   cross: Vec3,
-                                   canon_sr: Option<SurfaceRef>,
-                                   mat_id: u16,
-                                   split_id: u32,
-                                   canon_surfs: &[AnalyticSurface],
-                                   surf_tols: &[(f64, f64)]| {
-        if a == b || b == c || c == a {
-            skipped_any = true;
-            return;
-        }
-        let cl_sq = cross.len_sq();
-        if !cl_sq.is_finite() || cl_sq <= 1e-48 {
-            skipped_any = true;
-            return;
-        }
-        if require_single_positive {
-            signed_vol6 += (pa - vol_origin).dot(cross);
-        }
-        let validated = canon_sr.filter(|sr| {
-            let sid = sr.id as usize;
-            let s = &canon_surfs[sid];
-            let (in_tol, out_tol) = surf_tols[sid];
-            let d_ok = if sid < 64 {
-                let bit = 1u64 << sid;
-                let mut check_v = |vi: usize, p: Vec3| -> bool {
-                    let entry = &mut band_mask[vi];
-                    if (entry.0 & bit) != 0 {
-                        return true;
-                    }
-                    if (entry.1 & bit) != 0 {
-                        return false;
-                    }
-                    let ok = in_surface_band(s, p, in_tol, out_tol);
-                    if ok {
-                        entry.0 |= bit;
+                        },
+                        _ => s,
+                    };
+                    if is_plane {
+                        &mut canon_planes
                     } else {
-                        entry.1 |= bit;
+                        &mut canon_quadrics
                     }
-                    ok
-                };
-                check_v(a, pa) && check_v(b, pb) && check_v(c, pc)
-            } else {
-                in_surface_band(s, pa, in_tol, out_tol)
-                    && in_surface_band(s, pb, in_tol, out_tol)
-                    && in_surface_band(s, pc, in_tol, out_tol)
+                    .push(new_id);
+                    surf_tols.push(surface_validation_tol(&stored, char_len));
+                    canon_surfs.push(stored);
+                    new_id
+                }
             };
-            d_ok && tri_normal_aligned(s, sr.same_sense, cross, cl_sq, pa, pb, pc)
-        });
-        if validated.is_some() {
-            any_valid_analytic = true;
-        }
-        tris.push(WorkTri {
-            v: [a as u32, b as u32, c as u32],
-            surf: validated,
-            mat_id,
-            split_id,
-        });
-    };
-    for (fi, face) in mesh.faces.iter().enumerate() {
-        let canon_sr = face
-            .surface
-            .and_then(|sr| canonicalize(sr, canon_surfs, surf_tols));
-        let split_id = if face.has_tag("imprint") || face.has_tag("imprint_split") {
-            face.surface.map_or(0, |sr| sr.id + 1)
-        } else {
-            0
+            canon_map[slot] = Some(SurfaceRef::new(id, sense));
+            canon_map[slot]
         };
-        let fv = &face.verts;
-        let len = fv.len();
-        let mat_id = face.mat_id;
-        if len == 3 {
-            let (a, b, c) = (fv[0], fv[1], fv[2]);
-            let (pa, pb, pc) = (mesh.verts[a], mesh.verts[b], mesh.verts[c]);
-            let cross = (pb - pa).cross(pc - pa);
-            push_tri_with_cross(
-                a,
-                b,
-                c,
-                pa,
-                pb,
-                pc,
-                cross,
-                canon_sr,
-                mat_id,
-                split_id,
-                canon_surfs,
-                surf_tols,
-            );
-        } else if len == 4 {
-            let (i0, i1, i2, i3) = (fv[0], fv[1], fv[2], fv[3]);
-            let v0 = mesh.verts[i0];
-            let v1 = mesh.verts[i1];
-            let v2 = mesh.verts[i2];
-            let v3 = mesh.verts[i3];
-            let e1 = v1 - v0;
-            let e2 = v2 - v0;
-            let e3 = v3 - v0;
-            let c012 = e1.cross(e2);
-            let c023 = e2.cross(e3);
-            let n_approx = c012 + c023;
-            let n_sq = n_approx.len_sq();
-            let c130 = e1.cross(e3);
-            let d0 = c012.dot(n_approx);
-            let d1 = n_sq - d0;
-            let d3 = c130.dot(n_approx);
-            let d2 = n_sq - d3;
-            let eps = 1e-12 * n_sq;
-            let (split02_ok, split13_ok) = if n_sq > 1e-24
-                && d0.abs() > eps
-                && d1.abs() > eps
-                && d2.abs() > eps
-                && d3.abs() > eps
-            {
-                (d0 >= 0.0 && d1 >= 0.0, d2 >= 0.0 && d3 >= 0.0)
-            } else {
-                let normal = mesh.face_normal(fi);
-                let c123 = (v2 - v1).cross(v3 - v1);
-                (
-                    c012.dot(normal) >= 0.0 && c023.dot(normal) >= 0.0,
-                    c123.dot(normal) >= 0.0 && c130.dot(normal) >= 0.0,
-                )
+
+        // 2. Canonicalize surfaces inline, triangulate, and validate every triangle against its tagged
+        //    AnalyticSurface in a single pass. `band_mask` caches vertex band-tests for canonical
+        //    surfaces `sid < 64` regardless of raw `mesh.surfaces.len()`.
+        tris.clear();
+        tris.reserve(mesh.faces.len() * 2);
+        let mut any_valid_analytic = false;
+        let mut skipped_any = false;
+        let mut skipped_face = false;
+        let vol_origin = mesh
+            .faces
+            .iter()
+            .find_map(|f| f.verts.first())
+            .map_or(Vec3::ZERO, |&vi| mesh.verts[vi]);
+        let mut signed_vol6 = 0.0f64;
+        band_mask.clear();
+        band_mask.resize(mesh.verts.len(), (0u64, 0u64));
+        let mut push_tri_with_cross =
+            |a: usize,
+             b: usize,
+             c: usize,
+             pa: Vec3,
+             pb: Vec3,
+             pc: Vec3,
+             cross: Vec3,
+             canon_sr: Option<SurfaceRef>,
+             mat_id: u16,
+             split_id: u32,
+             canon_surfs: &[AnalyticSurface],
+             surf_tols: &[(f64, f64)]| {
+                if a == b || b == c || c == a {
+                    skipped_any = true;
+                    return;
+                }
+                let cl_sq = cross.len_sq();
+                if !cl_sq.is_finite() || cl_sq <= 1e-48 {
+                    skipped_any = true;
+                    return;
+                }
+                if require_single_positive {
+                    signed_vol6 += (pa - vol_origin).dot(cross);
+                }
+                let validated = canon_sr.filter(|sr| {
+                    let sid = sr.id as usize;
+                    let s = &canon_surfs[sid];
+                    let (in_tol, out_tol) = surf_tols[sid];
+                    let d_ok = if sid < 64 {
+                        let bit = 1u64 << sid;
+                        let mut check_v = |vi: usize, p: Vec3| -> bool {
+                            let entry = &mut band_mask[vi];
+                            if (entry.0 & bit) != 0 {
+                                return true;
+                            }
+                            if (entry.1 & bit) != 0 {
+                                return false;
+                            }
+                            let ok = in_surface_band(s, p, in_tol, out_tol);
+                            if ok {
+                                entry.0 |= bit;
+                            } else {
+                                entry.1 |= bit;
+                            }
+                            ok
+                        };
+                        check_v(a, pa) && check_v(b, pb) && check_v(c, pc)
+                    } else {
+                        in_surface_band(s, pa, in_tol, out_tol)
+                            && in_surface_band(s, pb, in_tol, out_tol)
+                            && in_surface_band(s, pc, in_tol, out_tol)
+                    };
+                    d_ok && tri_normal_aligned(s, sr.same_sense, cross, cl_sq, pa, pb, pc)
+                });
+                if validated.is_some() {
+                    any_valid_analytic = true;
+                }
+                tris.push(WorkTri {
+                    v: [a as u32, b as u32, c as u32],
+                    surf: validated,
+                    mat_id,
+                    split_id,
+                });
             };
-            let use_02 = match (split02_ok, split13_ok) {
-                (true, false) => true,
-                (false, true) => false,
-                _ => e2.len_sq() <= (e1 - e3).len_sq(),
-            };
-            if use_02 {
-                push_tri_with_cross(
-                    i0,
-                    i1,
-                    i2,
-                    v0,
-                    v1,
-                    v2,
-                    c012,
-                    canon_sr,
-                    mat_id,
-                    split_id,
-                    canon_surfs,
-                    surf_tols,
-                );
-                push_tri_with_cross(
-                    i0,
-                    i2,
-                    i3,
-                    v0,
-                    v2,
-                    v3,
-                    c023,
-                    canon_sr,
-                    mat_id,
-                    split_id,
-                    canon_surfs,
-                    surf_tols,
-                );
+        for (fi, face) in mesh.faces.iter().enumerate() {
+            let canon_sr = face
+                .surface
+                .and_then(|sr| canonicalize(sr, canon_surfs, surf_tols));
+            let split_id = if face.has_tag("imprint") || face.has_tag("imprint_split") {
+                face.surface.map_or(0, |sr| sr.id + 1)
             } else {
-                let c123 = n_approx - c130;
-                push_tri_with_cross(
-                    i1,
-                    i2,
-                    i3,
-                    v1,
-                    v2,
-                    v3,
-                    c123,
-                    canon_sr,
-                    mat_id,
-                    split_id,
-                    canon_surfs,
-                    surf_tols,
-                );
-                push_tri_with_cross(
-                    i1,
-                    i3,
-                    i0,
-                    v1,
-                    v3,
-                    v0,
-                    c130,
-                    canon_sr,
-                    mat_id,
-                    split_id,
-                    canon_surfs,
-                    surf_tols,
-                );
-            }
-        } else if len > 4 {
-            for [a, b, c] in mesh.triangulate_face(fi) {
+                0
+            };
+            let fv = &face.verts;
+            let len = fv.len();
+            let mat_id = face.mat_id;
+            if len == 3 {
+                let (a, b, c) = (fv[0], fv[1], fv[2]);
                 let (pa, pb, pc) = (mesh.verts[a], mesh.verts[b], mesh.verts[c]);
                 let cross = (pb - pa).cross(pc - pa);
                 push_tri_with_cross(
@@ -1451,99 +1346,249 @@ fn append_analytic_step_solid_inner(
                     canon_surfs,
                     surf_tols,
                 );
+            } else if len == 4 {
+                let (i0, i1, i2, i3) = (fv[0], fv[1], fv[2], fv[3]);
+                let v0 = mesh.verts[i0];
+                let v1 = mesh.verts[i1];
+                let v2 = mesh.verts[i2];
+                let v3 = mesh.verts[i3];
+                let e1 = v1 - v0;
+                let e2 = v2 - v0;
+                let e3 = v3 - v0;
+                let c012 = e1.cross(e2);
+                let c023 = e2.cross(e3);
+                let n_approx = c012 + c023;
+                let n_sq = n_approx.len_sq();
+                let c130 = e1.cross(e3);
+                let d0 = c012.dot(n_approx);
+                let d1 = n_sq - d0;
+                let d3 = c130.dot(n_approx);
+                let d2 = n_sq - d3;
+                let eps = 1e-12 * n_sq;
+                let (split02_ok, split13_ok) = if n_sq > 1e-24
+                    && d0.abs() > eps
+                    && d1.abs() > eps
+                    && d2.abs() > eps
+                    && d3.abs() > eps
+                {
+                    (d0 >= 0.0 && d1 >= 0.0, d2 >= 0.0 && d3 >= 0.0)
+                } else {
+                    let normal = mesh.face_normal(fi);
+                    let c123 = (v2 - v1).cross(v3 - v1);
+                    (
+                        c012.dot(normal) >= 0.0 && c023.dot(normal) >= 0.0,
+                        c123.dot(normal) >= 0.0 && c130.dot(normal) >= 0.0,
+                    )
+                };
+                let use_02 = match (split02_ok, split13_ok) {
+                    (true, false) => true,
+                    (false, true) => false,
+                    _ => e2.len_sq() <= (e1 - e3).len_sq(),
+                };
+                if use_02 {
+                    push_tri_with_cross(
+                        i0,
+                        i1,
+                        i2,
+                        v0,
+                        v1,
+                        v2,
+                        c012,
+                        canon_sr,
+                        mat_id,
+                        split_id,
+                        canon_surfs,
+                        surf_tols,
+                    );
+                    push_tri_with_cross(
+                        i0,
+                        i2,
+                        i3,
+                        v0,
+                        v2,
+                        v3,
+                        c023,
+                        canon_sr,
+                        mat_id,
+                        split_id,
+                        canon_surfs,
+                        surf_tols,
+                    );
+                } else {
+                    let c123 = n_approx - c130;
+                    push_tri_with_cross(
+                        i1,
+                        i2,
+                        i3,
+                        v1,
+                        v2,
+                        v3,
+                        c123,
+                        canon_sr,
+                        mat_id,
+                        split_id,
+                        canon_surfs,
+                        surf_tols,
+                    );
+                    push_tri_with_cross(
+                        i1,
+                        i3,
+                        i0,
+                        v1,
+                        v3,
+                        v0,
+                        c130,
+                        canon_sr,
+                        mat_id,
+                        split_id,
+                        canon_surfs,
+                        surf_tols,
+                    );
+                }
+            } else if len > 4 {
+                for [a, b, c] in mesh.triangulate_face(fi) {
+                    let (pa, pb, pc) = (mesh.verts[a], mesh.verts[b], mesh.verts[c]);
+                    let cross = (pb - pa).cross(pc - pa);
+                    push_tri_with_cross(
+                        a,
+                        b,
+                        c,
+                        pa,
+                        pb,
+                        pc,
+                        cross,
+                        canon_sr,
+                        mat_id,
+                        split_id,
+                        canon_surfs,
+                        surf_tols,
+                    );
+                }
+            } else {
+                skipped_face = true;
             }
-        } else {
-            skipped_face = true;
         }
-    }
-    drop(push_tri_with_cross);
-    if !any_valid_analytic
-        || tris.len() < 4
-        || (require_single_positive && (skipped_any || skipped_face || signed_vol6 <= 0.0))
-    {
-        return None;
-    }
+        drop(push_tri_with_cross);
+        if !any_valid_analytic
+            || tris.len() < 4
+            || (require_single_positive && (skipped_any || skipped_face || signed_vol6 <= 0.0))
+        {
+            return None;
+        }
 
-    // 3. Build manifold half-edge table: every directed edge `(u, v)` must appear once with a
-    //    unique opposite twin `(v, u)`. Non-manifold/open meshes fall back to faceted STEP.
-    let nv = mesh.verts.len();
-    guard.dirty_head_len = nv;
-    let StepScratch {
-        tris,
-        head,
-        edges,
-        twin_he,
-        tri_region,
-        region_tris,
-        chain_verts,
-        loop_pts,
-        stage,
-        boundary_hes,
-        bhe_sorted,
-        bhe_counts,
-        vert_regions,
-        vert_undir_deg,
-        vert_nbrs,
-        is_brep_vert,
-        brep_verts,
-        visited_he,
-        he_map,
-        he_map_touched,
-        snapped_verts,
-        vert_step_ids,
-        edge_poly,
-        edge_use_counts,
-        canon_surfs,
-        regions,
-        reg_dir_chains,
-        brep_edges,
-        reg_oriented_chains,
-        canon_surf_step_id,
-        face_ids,
-        loops_buf,
-        bound_ids,
-        oe_ids,
-        ..
-    } = &mut *guard.scratch;
-    if !build_half_edges_into(nv, tris, head, edges, twin_he) {
-        return None;
-    }
-    let half_edge_tri = HalfEdgeView {
-        #[cfg(test)]
-        head: &head[..nv],
-        #[cfg(test)]
-        edges: &edges[..],
-        twin_he: &twin_he[..],
-    };
+        // 3. Build manifold half-edge table: every directed edge `(u, v)` must appear once with a
+        //    unique opposite twin `(v, u)`. Non-manifold/open meshes fall back to faceted STEP.
+        let nv = mesh.verts.len();
+        guard.dirty_head_len = nv;
+        let StepScratch {
+            tris,
+            head,
+            edges,
+            twin_he,
+            tri_region,
+            region_tris,
+            chain_verts,
+            loop_pts,
+            stage,
+            boundary_hes,
+            bhe_sorted,
+            bhe_counts,
+            vert_regions,
+            vert_undir_deg,
+            vert_nbrs,
+            is_brep_vert,
+            brep_verts,
+            visited_he,
+            he_map,
+            he_map_touched,
+            snapped_verts,
+            vert_step_ids,
+            edge_poly,
+            edge_use_counts,
+            canon_surfs,
+            regions,
+            reg_dir_chains,
+            brep_edges,
+            reg_oriented_chains,
+            canon_surf_step_id,
+            face_ids,
+            loops_buf,
+            bound_ids,
+            oe_ids,
+            ..
+        } = &mut *guard.scratch;
+        if !build_half_edges_into(nv, tris, head, edges, twin_he) {
+            return None;
+        }
+        let half_edge_tri = HalfEdgeView {
+            #[cfg(test)]
+            head: &head[..nv],
+            #[cfg(test)]
+            edges: &edges[..],
+            twin_he: &twin_he[..],
+        };
 
-    // 4. Cluster connected manifold triangles sharing the same validated `SurfaceRef` into
-    //    B-Rep face regions stored in flat `region_tris`, while fusing single-shell connectivity
-    //    verification via a tiny region-level DSU (eliminating a separate second full-mesh BFS).
-    tri_region.clear();
-    tri_region.resize(tris.len(), u32::MAX);
-    region_tris.clear();
-    region_tris.reserve(tris.len());
-    regions.clear();
-    let mut reg_parent: SmallVec<[u32; 64]> = SmallVec::new();
-    let mut reg_components = 0usize;
-    for start in 0..tris.len() {
-        if tri_region[start] != u32::MAX {
-            continue;
-        }
-        let reg_id = regions.len() as u32;
-        if require_single_positive {
-            reg_parent.push(reg_id);
-            reg_components += 1;
-        }
-        let surf = tris[start].surf;
-        let split_id = tris[start].split_id;
-        let tri_start = region_tris.len() as u32;
-        if surf.is_none() {
-            tri_region[start] = reg_id;
+        // 4. Cluster connected manifold triangles sharing the same validated `SurfaceRef` into
+        //    B-Rep face regions stored in flat `region_tris`, while fusing single-shell connectivity
+        //    verification via a tiny region-level DSU (eliminating a separate second full-mesh BFS).
+        tri_region.clear();
+        tri_region.resize(tris.len(), u32::MAX);
+        region_tris.clear();
+        region_tris.reserve(tris.len());
+        regions.clear();
+        let mut reg_parent: SmallVec<[u32; 64]> = SmallVec::new();
+        let mut reg_components = 0usize;
+        for start in 0..tris.len() {
+            if tri_region[start] != u32::MAX {
+                continue;
+            }
+            let reg_id = regions.len() as u32;
             if require_single_positive {
+                reg_parent.push(reg_id);
+                reg_components += 1;
+            }
+            let surf = tris[start].surf;
+            let split_id = tris[start].split_id;
+            let tri_start = region_tris.len() as u32;
+            if surf.is_none() {
+                tri_region[start] = reg_id;
+                if require_single_positive {
+                    for k in 0..3 {
+                        let nbr_reg = tri_region[half_edge_tri.twin_of(start, k)];
+                        if nbr_reg != u32::MAX && nbr_reg != reg_id {
+                            let ra = crate::invariants::dsu_find(&mut reg_parent, reg_id);
+                            let rb = crate::invariants::dsu_find(&mut reg_parent, nbr_reg);
+                            if ra != rb {
+                                reg_parent[rb as usize] = ra;
+                                reg_components -= 1;
+                            }
+                        }
+                    }
+                }
+                region_tris.push(start);
+                regions.push(BRepRegion {
+                    surf: None,
+                    tri_start,
+                    tri_len: 1,
+                });
+                continue;
+            }
+            tri_region[start] = reg_id;
+            // Use `region_tris` itself as the flat BFS queue (exact FIFO order, zero `VecDeque` traffic).
+            let mut q_cur = region_tris.len();
+            region_tris.push(start);
+            while q_cur < region_tris.len() {
+                let ti = region_tris[q_cur];
+                q_cur += 1;
                 for k in 0..3 {
-                    let nbr_reg = tri_region[half_edge_tri.twin_of(start, k)];
-                    if nbr_reg != u32::MAX && nbr_reg != reg_id {
+                    let nbr = half_edge_tri.twin_of(ti, k);
+                    let nbr_reg = tri_region[nbr];
+                    if nbr_reg == u32::MAX {
+                        if tris[nbr].surf == surf && tris[nbr].split_id == split_id {
+                            tri_region[nbr] = reg_id;
+                            region_tris.push(nbr);
+                        }
+                    } else if require_single_positive && nbr_reg != reg_id {
                         let ra = crate::invariants::dsu_find(&mut reg_parent, reg_id);
                         let rb = crate::invariants::dsu_find(&mut reg_parent, nbr_reg);
                         if ra != rb {
@@ -1553,804 +1598,795 @@ fn append_analytic_step_solid_inner(
                     }
                 }
             }
-            region_tris.push(start);
+            let tri_len = (region_tris.len() as u32) - tri_start;
             regions.push(BRepRegion {
-                surf: None,
+                surf,
                 tri_start,
-                tri_len: 1,
+                tri_len,
             });
-            continue;
         }
-        tri_region[start] = reg_id;
-        // Use `region_tris` itself as the flat BFS queue (exact FIFO order, zero `VecDeque` traffic).
-        let mut q_cur = region_tris.len();
-        region_tris.push(start);
-        while q_cur < region_tris.len() {
-            let ti = region_tris[q_cur];
-            q_cur += 1;
-            for k in 0..3 {
-                let nbr = half_edge_tri.twin_of(ti, k);
-                let nbr_reg = tri_region[nbr];
-                if nbr_reg == u32::MAX {
-                    if tris[nbr].surf == surf && tris[nbr].split_id == split_id {
-                        tri_region[nbr] = reg_id;
-                        region_tris.push(nbr);
-                    }
-                } else if require_single_positive && nbr_reg != reg_id {
-                    let ra = crate::invariants::dsu_find(&mut reg_parent, reg_id);
-                    let rb = crate::invariants::dsu_find(&mut reg_parent, nbr_reg);
-                    if ra != rb {
-                        reg_parent[rb as usize] = ra;
-                        reg_components -= 1;
-                    }
-                }
-            }
+
+        if require_single_positive && reg_components != 1 {
+            return None;
         }
-        let tri_len = (region_tris.len() as u32) - tri_start;
-        regions.push(BRepRegion {
-            surf,
-            tri_start,
-            tri_len,
-        });
-    }
 
-    if require_single_positive && reg_components != 1 {
-        return None;
-    }
-
-    // Special case: closed periodic solid with zero boundary edges (complete Sphere or Torus).
-    // These emitters are infallible once matched, so emit directly into `out` without a 4 KB staging buffer.
-    if regions.len() == 1 {
-        if let Some(sr) = regions[0].surf {
-            let default_mat = mesh.faces[0].mat_id;
-            match canon_surfs[sr.id as usize] {
-                AnalyticSurface::Sphere {
-                    center,
-                    axis,
-                    ref_dir,
-                    radius,
-                } => {
-                    let mut w = StepWriter { out, next_id };
-                    return Some(emit_full_sphere_solid(
-                        &mut w,
-                        solid_name,
+        // Special case: closed periodic solid with zero boundary edges (complete Sphere or Torus).
+        // These emitters are infallible once matched, so emit directly into `out` without a 4 KB staging buffer.
+        if regions.len() == 1 {
+            if let Some(sr) = regions[0].surf {
+                let default_mat = mesh.faces[0].mat_id;
+                match canon_surfs[sr.id as usize] {
+                    AnalyticSurface::Sphere {
                         center,
                         axis,
                         ref_dir,
                         radius,
-                        sr.same_sense,
-                        default_mat,
-                    ));
-                }
-                AnalyticSurface::Torus {
-                    center,
-                    axis,
-                    ref_dir,
-                    major_radius,
-                    minor_radius,
-                } => {
-                    let mut w = StepWriter { out, next_id };
-                    return Some(emit_full_torus_solid(
-                        &mut w,
-                        solid_name,
+                    } => {
+                        let mut w = StepWriter { out, next_id };
+                        return Some(emit_full_sphere_solid(
+                            &mut w,
+                            solid_name,
+                            center,
+                            axis,
+                            ref_dir,
+                            radius,
+                            sr.same_sense,
+                            default_mat,
+                        ));
+                    }
+                    AnalyticSurface::Torus {
                         center,
                         axis,
                         ref_dir,
                         major_radius,
                         minor_radius,
-                        sr.same_sense,
-                        default_mat,
-                    ));
-                }
-                _ => {}
-            }
-        }
-        return None;
-    }
-
-    // Reuse thread-local staging string so any abort leaves caller's `out` and `next_id` untouched.
-    guard.dirty_vr_len = nv;
-    let stage_cap = regions.len() * 1400 + 2048;
-    stage.clear();
-    if stage.capacity() < stage_cap {
-        stage.reserve(stage_cap - stage.capacity());
-    }
-    let mut stage_id = *next_id;
-
-    // 5. Extract all B-Rep boundary half-edges `(u -> v)` where `reg_left != reg_right`.
-    //    Use flat reusable scratch arrays and O(V + B) counting-bucket sort on `e.u` + tiny
-    //    per-bucket sort on `e.v` to match exact deterministic `(u, v)` order.
-    boundary_hes.clear();
-    if vert_regions.len() < nv {
-        vert_regions.resize_with(nv, SmallVec::new);
-    }
-    vert_undir_deg.clear();
-    vert_undir_deg.resize(nv, 0);
-    vert_nbrs.clear();
-    vert_nbrs.resize(nv, [u32::MAX; 2]);
-    bhe_counts.clear();
-    bhe_counts.resize(nv, 0);
-
-    for (ti_l, t) in tris.iter().enumerate() {
-        let rl32 = tri_region[ti_l];
-        let base = ti_l * 3;
-        let rr0 = tri_region[half_edge_tri.twin_of(ti_l, 0)];
-        let rr1 = tri_region[half_edge_tri.twin_of(ti_l, 1)];
-        let rr2 = tri_region[half_edge_tri.twin_of(ti_l, 2)];
-        if rl32 == rr0 && rl32 == rr1 && rl32 == rr2 {
-            continue;
-        }
-        let [v0, v1, v2] = t.v;
-        for (k, u32_u, u32_v, rr32) in [
-            (0usize, v0, v1, rr0),
-            (1, v1, v2, rr1),
-            (2, v2, v0, rr2),
-        ] {
-            if rl32 != rr32 {
-                let u = u32_u as usize;
-                let v = u32_v as usize;
-                boundary_hes.push(BoundaryHe {
-                    u: u32_u,
-                    v: u32_v,
-                    rl: rl32,
-                    rr: rr32,
-                    h: (base + k) as u32,
-                });
-                bhe_counts[u] += 1;
-                // Each twin half-edge `(v -> u)` is also visited in this loop, so updating only `u`
-                // records every incident region on both endpoints with half the insertions.
-                insert_sorted_pair_u32(&mut vert_regions[u], rl32, rr32);
-                if u32_u < u32_v {
-                    vert_undir_deg[u] += 1;
-                    vert_undir_deg[v] += 1;
-                }
-                let nbr = &mut vert_nbrs[u];
-                if nbr[0] == u32::MAX {
-                    nbr[0] = u32_v;
-                } else if nbr[0] != u32_v && nbr[1] == u32::MAX {
-                    nbr[1] = u32_v;
-                }
-            }
-        }
-    }
-    if boundary_hes.is_empty() {
-        return None;
-    }
-    // O(V + B) counting-bucket sort on `u` + per-bucket insertion sort on `v` (each bucket
-    // typically has len 1..2 because manifold boundary vertices have degree 2).
-    let mut bhe_acc = 0u32;
-    for slot in &mut bhe_counts[..nv] {
-        let cnt = *slot;
-        *slot = bhe_acc;
-        bhe_acc += cnt;
-    }
-    let n_bhe = boundary_hes.len();
-    bhe_sorted.clear();
-    bhe_sorted.reserve(n_bhe);
-    {
-        let spare = bhe_sorted.spare_capacity_mut();
-        for &e in boundary_hes.iter() {
-            let pos = bhe_counts[e.u as usize] as usize;
-            bhe_counts[e.u as usize] = (pos + 1) as u32;
-            spare[pos].write(e);
-        }
-    }
-    // SAFETY: `bhe_counts` prefix sums partition `0..n_bhe` across `e.u`, so each slot is
-    // written exactly once by the scatter loop above.
-    unsafe { bhe_sorted.set_len(n_bhe) };
-    let mut b_start = 0usize;
-    for &b_end_u32 in &bhe_counts[..nv] {
-        let b_end = b_end_u32 as usize;
-        if b_end - b_start > 1 {
-            let bucket = &mut bhe_sorted[b_start..b_end];
-            if bucket.len() <= 16 {
-                for idx in 1..bucket.len() {
-                    let cur = bucket[idx];
-                    let mut j = idx;
-                    while j > 0 && bucket[j - 1].v > cur.v {
-                        bucket[j] = bucket[j - 1];
-                        j -= 1;
+                    } => {
+                        let mut w = StepWriter { out, next_id };
+                        return Some(emit_full_torus_solid(
+                            &mut w,
+                            solid_name,
+                            center,
+                            axis,
+                            ref_dir,
+                            major_radius,
+                            minor_radius,
+                            sr.same_sense,
+                            default_mat,
+                        ));
                     }
-                    bucket[j] = cur;
+                    _ => {}
                 }
-            } else {
-                bucket.sort_unstable_by_key(|e| e.v);
+            }
+            return None;
+        }
+
+        // Reuse thread-local staging string so any abort leaves caller's `out` and `next_id` untouched.
+        guard.dirty_vr_len = nv;
+        let stage_cap = regions.len() * 1400 + 2048;
+        stage.clear();
+        if stage.capacity() < stage_cap {
+            stage.reserve(stage_cap - stage.capacity());
+        }
+        let mut stage_id = *next_id;
+
+        // 5. Extract all B-Rep boundary half-edges `(u -> v)` where `reg_left != reg_right`.
+        //    Use flat reusable scratch arrays and O(V + B) counting-bucket sort on `e.u` + tiny
+        //    per-bucket sort on `e.v` to match exact deterministic `(u, v)` order.
+        boundary_hes.clear();
+        if vert_regions.len() < nv {
+            vert_regions.resize_with(nv, SmallVec::new);
+        }
+        vert_undir_deg.clear();
+        vert_undir_deg.resize(nv, 0);
+        vert_nbrs.clear();
+        vert_nbrs.resize(nv, [u32::MAX; 2]);
+        bhe_counts.clear();
+        bhe_counts.resize(nv, 0);
+
+        for (ti_l, t) in tris.iter().enumerate() {
+            let rl32 = tri_region[ti_l];
+            let base = ti_l * 3;
+            let rr0 = tri_region[half_edge_tri.twin_of(ti_l, 0)];
+            let rr1 = tri_region[half_edge_tri.twin_of(ti_l, 1)];
+            let rr2 = tri_region[half_edge_tri.twin_of(ti_l, 2)];
+            if rl32 == rr0 && rl32 == rr1 && rl32 == rr2 {
+                continue;
+            }
+            let [v0, v1, v2] = t.v;
+            for (k, u32_u, u32_v, rr32) in
+                [(0usize, v0, v1, rr0), (1, v1, v2, rr1), (2, v2, v0, rr2)]
+            {
+                if rl32 != rr32 {
+                    let u = u32_u as usize;
+                    let v = u32_v as usize;
+                    boundary_hes.push(BoundaryHe {
+                        u: u32_u,
+                        v: u32_v,
+                        rl: rl32,
+                        rr: rr32,
+                        h: (base + k) as u32,
+                    });
+                    bhe_counts[u] += 1;
+                    // Each twin half-edge `(v -> u)` is also visited in this loop, so updating only `u`
+                    // records every incident region on both endpoints with half the insertions.
+                    insert_sorted_pair_u32(&mut vert_regions[u], rl32, rr32);
+                    if u32_u < u32_v {
+                        vert_undir_deg[u] += 1;
+                        vert_undir_deg[v] += 1;
+                    }
+                    let nbr = &mut vert_nbrs[u];
+                    if nbr[0] == u32::MAX {
+                        nbr[0] = u32_v;
+                    } else if nbr[0] != u32_v && nbr[1] == u32::MAX {
+                        nbr[1] = u32_v;
+                    }
+                }
             }
         }
-        b_start = b_end;
-    }
-    let boundary_hes = &bhe_sorted[..];
-
-    // 6. Identify true B-Rep topological corner vertices:
-    //    - incident to >= 3 distinct regions, OR
-    //    - undirected boundary degree != 2 (pinch / saddle vertex), OR
-    //    - sharp tangent kink (> ~45 deg) between the two incident boundary chords.
-    is_brep_vert.clear();
-    is_brep_vert.resize(nv, false);
-    brep_verts.clear();
-    for vi in 0..nv {
-        let deg = vert_undir_deg[vi];
-        if deg == 0 {
-            continue;
+        if boundary_hes.is_empty() {
+            return None;
         }
-        if vert_regions[vi].len() >= 3 || deg != 2 {
-            is_brep_vert[vi] = true;
-            brep_verts.push(vi as u32);
-            continue;
+        // O(V + B) counting-bucket sort on `u` + per-bucket insertion sort on `v` (each bucket
+        // typically has len 1..2 because manifold boundary vertices have degree 2).
+        let mut bhe_acc = 0u32;
+        for slot in &mut bhe_counts[..nv] {
+            let cnt = *slot;
+            *slot = bhe_acc;
+            bhe_acc += cnt;
         }
-        // Check turning angle across degree-2 boundary vertex (symmetric in `(nbr[0], nbr[1])`)
-        // using squared-dot guard to skip two `sqrt` + division normalizations on clear cases.
-        let nbr = vert_nbrs[vi];
-        if nbr[0] != u32::MAX && nbr[1] != u32::MAX {
-            let p_vi = mesh.verts[vi];
-            let v0 = p_vi - mesh.verts[nbr[0] as usize];
-            let v1 = mesh.verts[nbr[1] as usize] - p_vi;
-            let l0_sq = v0.len_sq();
-            let l1_sq = v1.len_sq();
-            let sharp = if l0_sq > 1e-30 && l1_sq > 1e-30 {
-                let dot = v0.dot(v1);
-                if dot <= 0.0 {
-                    true
+        let n_bhe = boundary_hes.len();
+        bhe_sorted.clear();
+        bhe_sorted.reserve(n_bhe);
+        {
+            let spare = bhe_sorted.spare_capacity_mut();
+            for &e in boundary_hes.iter() {
+                let pos = bhe_counts[e.u as usize] as usize;
+                bhe_counts[e.u as usize] = (pos + 1) as u32;
+                spare[pos].write(e);
+            }
+        }
+        // SAFETY: `bhe_counts` prefix sums partition `0..n_bhe` across `e.u`, so each slot is
+        // written exactly once by the scatter loop above.
+        unsafe { bhe_sorted.set_len(n_bhe) };
+        let mut b_start = 0usize;
+        for &b_end_u32 in &bhe_counts[..nv] {
+            let b_end = b_end_u32 as usize;
+            if b_end - b_start > 1 {
+                let bucket = &mut bhe_sorted[b_start..b_end];
+                if bucket.len() <= 16 {
+                    for idx in 1..bucket.len() {
+                        let cur = bucket[idx];
+                        let mut j = idx;
+                        while j > 0 && bucket[j - 1].v > cur.v {
+                            bucket[j] = bucket[j - 1];
+                            j -= 1;
+                        }
+                        bucket[j] = cur;
+                    }
                 } else {
-                    let dot_sq = dot * dot;
-                    let prod = l0_sq * l1_sq;
-                    dot_sq < 0.4899 * prod
-                        || (dot_sq <= 0.4901 * prod
-                            && (v0 / l0_sq.sqrt()).dot(v1 / l1_sq.sqrt()) < 0.70)
+                    bucket.sort_unstable_by_key(|e| e.v);
                 }
-            } else {
-                let d0 = v0.normalized();
-                let d1 = v1.normalized();
-                d0.dot(d1) < 0.70
-            };
-            if sharp {
+            }
+            b_start = b_end;
+        }
+        let boundary_hes = &bhe_sorted[..];
+
+        // 6. Identify true B-Rep topological corner vertices:
+        //    - incident to >= 3 distinct regions, OR
+        //    - undirected boundary degree != 2 (pinch / saddle vertex), OR
+        //    - sharp tangent kink (> ~45 deg) between the two incident boundary chords.
+        is_brep_vert.clear();
+        is_brep_vert.resize(nv, false);
+        brep_verts.clear();
+        for vi in 0..nv {
+            let deg = vert_undir_deg[vi];
+            if deg == 0 {
+                continue;
+            }
+            if vert_regions[vi].len() >= 3 || deg != 2 {
                 is_brep_vert[vi] = true;
                 brep_verts.push(vi as u32);
+                continue;
+            }
+            // Check turning angle across degree-2 boundary vertex (symmetric in `(nbr[0], nbr[1])`)
+            // using squared-dot guard to skip two `sqrt` + division normalizations on clear cases.
+            let nbr = vert_nbrs[vi];
+            if nbr[0] != u32::MAX && nbr[1] != u32::MAX {
+                let p_vi = mesh.verts[vi];
+                let v0 = p_vi - mesh.verts[nbr[0] as usize];
+                let v1 = mesh.verts[nbr[1] as usize] - p_vi;
+                let l0_sq = v0.len_sq();
+                let l1_sq = v1.len_sq();
+                let sharp = if l0_sq > 1e-30 && l1_sq > 1e-30 {
+                    let dot = v0.dot(v1);
+                    if dot <= 0.0 {
+                        true
+                    } else {
+                        let dot_sq = dot * dot;
+                        let prod = l0_sq * l1_sq;
+                        dot_sq < 0.4899 * prod
+                            || (dot_sq <= 0.4901 * prod
+                                && (v0 / l0_sq.sqrt()).dot(v1 / l1_sq.sqrt()) < 0.70)
+                    }
+                } else {
+                    let d0 = v0.normalized();
+                    let d1 = v1.normalized();
+                    d0.dot(d1) < 0.70
+                };
+                if sharp {
+                    is_brep_vert[vi] = true;
+                    brep_verts.push(vi as u32);
+                }
             }
         }
-    }
 
-    // 7. Trace maximal directed boundary chains for every region into flat `chain_verts`,
-    //    preserving exact manifold loop ordering around pinch vertices via O(1) twin-half-edge
-    //    triangle-fan stepping with zero per-chain heap allocations.
-    let n_reg = regions.len();
-    guard.dirty_reg_len = n_reg;
-    visited_he.clear();
-    visited_he.resize(tris.len() * 3, false);
-    chain_verts.clear();
-    chain_verts.reserve(boundary_hes.len() + n_reg * 4);
-    if reg_dir_chains.len() < n_reg {
-        reg_dir_chains.resize_with(n_reg, SmallVec::new);
-    }
+        // 7. Trace maximal directed boundary chains for every region into flat `chain_verts`,
+        //    preserving exact manifold loop ordering around pinch vertices via O(1) twin-half-edge
+        //    triangle-fan stepping with zero per-chain heap allocations.
+        let n_reg = regions.len();
+        guard.dirty_reg_len = n_reg;
+        visited_he.clear();
+        visited_he.resize(tris.len() * 3, false);
+        chain_verts.clear();
+        chain_verts.reserve(boundary_hes.len() + n_reg * 4);
+        if reg_dir_chains.len() < n_reg {
+            reg_dir_chains.resize_with(n_reg, SmallVec::new);
+        }
 
-    // 7a. First trace all open chains starting from B-Rep corner vertices.
-    for bhe in boundary_hes {
-        let u0 = bhe.u as usize;
-        let h0 = bhe.h as usize;
-        if !is_brep_vert[u0] || visited_he[h0] {
-            continue;
-        }
-        let v0 = bhe.v as usize;
-        let rl = bhe.rl as usize;
-        let rr = bhe.rr as usize;
-        let v_start = chain_verts.len() as u32;
-        chain_verts.push(u0);
-        chain_verts.push(v0);
-        visited_he[h0] = true;
-        let mut curr = v0;
-        let mut curr_h = h0;
-        let mut curr_ti = (h0 as u32 / 3) as usize;
-        let mut curr_k = h0 - curr_ti * 3;
-        let mut is_closed = false;
-        while !is_brep_vert[curr] {
-            let (next, next_ti, next_k, twin_ti) =
-                trace_fan_next_he_tik(tris, &half_edge_tri, tri_region, rl as u32, curr_ti, curr_k)?;
-            let next_h = next_ti * 3 + next_k;
-            if tri_region[twin_ti] != rr as u32 || visited_he[next_h] {
-                return None;
+        // 7a. First trace all open chains starting from B-Rep corner vertices.
+        for bhe in boundary_hes {
+            let u0 = bhe.u as usize;
+            let h0 = bhe.h as usize;
+            if !is_brep_vert[u0] || visited_he[h0] {
+                continue;
             }
-            visited_he[next_h] = true;
-            chain_verts.push(next);
-            curr = next;
-            curr_h = next_h;
-            curr_ti = next_ti;
-            curr_k = next_k;
-            if curr == u0 {
-                is_closed = true;
-                break;
-            }
-        }
-        if curr == u0 {
-            is_closed = true;
-        }
-        let v_len = (chain_verts.len() as u32) - v_start;
-        reg_dir_chains[rl].push(DirChain {
-            v_start,
-            v_len,
-            first_he: h0 as u32,
-            last_he: curr_h as u32,
-            is_closed,
-            reg_left: rl as u32,
-            reg_right: rr as u32,
-        });
-    }
-
-    // 7b. Next trace any remaining closed loops with zero B-Rep corner vertices (e.g., full 360°
-    //     cylinder cap circles, through-hole circles, or closed cross-drill SSI loops), tracking
-    //     the minimum vertex index on the fly and rotating in-place inside `chain_verts`.
-    let mut brep_verts_unsorted = false;
-    for bhe in boundary_hes {
-        let h0 = bhe.h as usize;
-        if visited_he[h0] {
-            continue;
-        }
-        let u0 = bhe.u as usize;
-        let v0 = bhe.v as usize;
-        let rl = bhe.rl as usize;
-        let rr = bhe.rr as usize;
-        let v_start = chain_verts.len();
-        chain_verts.push(u0);
-        chain_verts.push(v0);
-        visited_he[h0] = true;
-        let mut curr = v0;
-        let mut curr_h = h0;
-        let mut curr_ti = (h0 as u32 / 3) as usize;
-        let mut curr_k = h0 - curr_ti * 3;
-        let mut min_vi = u0;
-        let mut min_pos = 0usize;
-        let mut first_he = h0 as u32;
-        let mut last_he = 0u32;
-        while curr != u0 {
-            let (next, next_ti, next_k, twin_ti) =
-                trace_fan_next_he_tik(tris, &half_edge_tri, tri_region, rl as u32, curr_ti, curr_k)?;
-            let next_h = next_ti * 3 + next_k;
-            if tri_region[twin_ti] != rr as u32 || visited_he[next_h] {
-                return None;
-            }
-            visited_he[next_h] = true;
-            if curr < min_vi {
-                min_vi = curr;
-                min_pos = chain_verts.len() - v_start - 1;
-                first_he = next_h as u32;
-                last_he = curr_h as u32;
-            }
-            if next != u0 {
-                chain_verts.push(next);
-            }
-            curr = next;
-            curr_h = next_h;
-            curr_ti = next_ti;
-            curr_k = next_k;
-        }
-        if min_pos == 0 {
-            last_he = curr_h as u32;
-        }
-        // Canonicalize closed loop start to its minimum mesh vertex index so twin loops on
-        // `rl` and `rr` share the exact same single `VERTEX_POINT`!
-        chain_verts[v_start..].rotate_left(min_pos);
-        chain_verts.push(min_vi);
-        if !is_brep_vert[min_vi] {
-            is_brep_vert[min_vi] = true;
-            brep_verts.push(min_vi as u32);
-            brep_verts_unsorted = true;
-        }
-        let v_len = (chain_verts.len() - v_start) as u32;
-        reg_dir_chains[rl].push(DirChain {
-            v_start: v_start as u32,
-            v_len,
-            first_he,
-            last_he,
-            is_closed: true,
-            reg_left: rl as u32,
-            reg_right: rr as u32,
-        });
-    }
-
-    // 8. Deduplicate directed chains into canonical undirected B-Rep edges shared by twin regions.
-    //    Key a directed chain directly by its `first_he` index in flat scratch `he_map` and match
-    //    against its exact reverse twin `twin_he_of(last_he)` in O(1) without SipHash.
-    let n_he = tris.len() * 3;
-    if he_map.len() < n_he {
-        he_map.resize(n_he, u32::MAX);
-    }
-    brep_edges.clear();
-    if reg_oriented_chains.len() < n_reg {
-        reg_oriented_chains.resize_with(n_reg, SmallVec::new);
-    }
-
-    for rl in 0..n_reg {
-        for ch in &reg_dir_chains[rl] {
-            if ch.v_len < 2 {
-                return None;
-            }
-            let ch_verts = &chain_verts[ch.v_start as usize..(ch.v_start + ch.v_len) as usize];
-            let first_h = ch.first_he as usize;
-            let rev_first_h = half_edge_tri.twin_he_of(ch.last_he as usize);
-            let existing = he_map[rev_first_h];
-            let (e_idx, same_sense) = if existing != u32::MAX {
-                let idx = existing as usize;
-                // Verify twin matches exact reversed vertex sequence.
-                let edge_ref = &brep_edges[idx];
-                let canonical =
-                    &chain_verts[edge_ref.v_start as usize..(edge_ref.v_start + edge_ref.v_len) as usize];
-                if canonical.len() != ch_verts.len()
-                    || !canonical
-                        .iter()
-                        .rev()
-                        .zip(ch_verts.iter())
-                        .all(|(a, b)| a == b)
-                {
+            let v0 = bhe.v as usize;
+            let rl = bhe.rl as usize;
+            let rr = bhe.rr as usize;
+            let v_start = chain_verts.len() as u32;
+            chain_verts.push(u0);
+            chain_verts.push(v0);
+            visited_he[h0] = true;
+            let mut curr = v0;
+            let mut curr_h = h0;
+            let mut curr_ti = (h0 as u32 / 3) as usize;
+            let mut curr_k = h0 - curr_ti * 3;
+            let mut is_closed = false;
+            while !is_brep_vert[curr] {
+                let (next, next_ti, next_k, twin_ti) = trace_fan_next_he_tik(
+                    tris,
+                    &half_edge_tri,
+                    tri_region,
+                    rl as u32,
+                    curr_ti,
+                    curr_k,
+                )?;
+                let next_h = next_ti * 3 + next_k;
+                if tri_region[twin_ti] != rr as u32 || visited_he[next_h] {
                     return None;
                 }
-                if he_map[first_h] == u32::MAX {
-                    he_map_touched.push(ch.first_he);
+                visited_he[next_h] = true;
+                chain_verts.push(next);
+                curr = next;
+                curr_h = next_h;
+                curr_ti = next_ti;
+                curr_k = next_k;
+                if curr == u0 {
+                    is_closed = true;
+                    break;
                 }
-                he_map[first_h] = idx as u32;
-                (idx, false)
-            } else {
-                let idx = brep_edges.len();
-                brep_edges.push(BRepEdge {
-                    v_start: ch.v_start,
-                    v_len: ch.v_len,
-                    is_closed: ch.is_closed,
-                    reg_a: ch.reg_left as usize,
-                    reg_b: ch.reg_right as usize,
-                    step_edge_curve_id: 0,
-                    is_line: false,
-                });
-                if he_map[first_h] == u32::MAX {
-                    he_map_touched.push(ch.first_he);
-                }
-                he_map[first_h] = idx as u32;
-                (idx, true)
-            };
-            let v_start = ch_verts[0];
-            let v_end = ch_verts[ch_verts.len() - 1];
-            reg_oriented_chains[rl].push((e_idx, same_sense, v_start, v_end));
-        }
-    }
-    // Reset `he_map` to all-`u32::MAX` so `assemble_region_loops` can reuse it directly.
-    for &idx in he_map_touched.iter() {
-        he_map[idx as usize] = u32::MAX;
-    }
-    he_map_touched.clear();
-
-    // Verify every single B-Rep edge has exact twin usage (1 `.T.` + 1 `.F.`).
-    edge_use_counts.clear();
-    edge_use_counts.resize(brep_edges.len(), (0u8, 0u8));
-    for chains in &reg_oriented_chains[..n_reg] {
-        for &(e_idx, ss, _, _) in chains {
-            if ss {
-                edge_use_counts[e_idx].0 += 1;
-            } else {
-                edge_use_counts[e_idx].1 += 1;
             }
+            if curr == u0 {
+                is_closed = true;
+            }
+            let v_len = (chain_verts.len() as u32) - v_start;
+            reg_dir_chains[rl].push(DirChain {
+                v_start,
+                v_len,
+                first_he: h0 as u32,
+                last_he: curr_h as u32,
+                is_closed,
+                reg_left: rl as u32,
+                reg_right: rr as u32,
+            });
         }
-    }
-    if edge_use_counts.iter().any(|&(t, f)| t != 1 || f != 1) {
-        return None;
-    }
 
-    // 9 & 10. Snap every B-Rep corner vertex onto its exact analytic surface intersection and
-    //         immediately emit its STEP `VERTEX_POINT` in deterministic vertex-index order,
-    //         avoiding an O(nv) full-mesh `snapped_verts` copy (interior chain vertices read
-    //         `mesh.verts` directly).
-    if brep_verts_unsorted {
-        brep_verts.sort_unstable();
-    }
-    if snapped_verts.len() < nv {
-        snapped_verts.resize(nv, Vec3::ZERO);
-    }
-    if vert_step_ids.len() < nv {
-        vert_step_ids.resize(nv, (0, 0));
-    }
-    let mut w = StepWriter {
-        out: stage,
-        next_id: &mut stage_id,
-    };
-    let max_snap = 0.03 * char_len;
-    for &vi32 in brep_verts.iter() {
-        let vi = vi32 as usize;
-        let seed = mesh.verts[vi];
-        // If this vertex touches ANY untagged planar facet, keep its exact polyhedral position so
-        // adjacent planar facets never tilt out of plane.
-        let touches_untagged = vert_regions[vi]
-            .iter()
-            .any(|&ri| regions[ri as usize].surf.is_none());
-        let p_final = if touches_untagged {
-            seed
-        } else {
-            // Collect unique analytic surfaces incident to `vi` (in ascending `ri` order).
-            let mut inc_surfs: SmallVec<[AnalyticSurface; 4]> = SmallVec::new();
-            let mut seen_ids: SmallVec<[u32; 4]> = SmallVec::new();
-            for &ri in &vert_regions[vi] {
-                if let Some(sr) = regions[ri as usize].surf {
-                    if !seen_ids.contains(&sr.id) {
-                        seen_ids.push(sr.id);
-                        inc_surfs.push(canon_surfs[sr.id as usize]);
+        // 7b. Next trace any remaining closed loops with zero B-Rep corner vertices (e.g., full 360°
+        //     cylinder cap circles, through-hole circles, or closed cross-drill SSI loops), tracking
+        //     the minimum vertex index on the fly and rotating in-place inside `chain_verts`.
+        let mut brep_verts_unsorted = false;
+        for bhe in boundary_hes {
+            let h0 = bhe.h as usize;
+            if visited_he[h0] {
+                continue;
+            }
+            let u0 = bhe.u as usize;
+            let v0 = bhe.v as usize;
+            let rl = bhe.rl as usize;
+            let rr = bhe.rr as usize;
+            let v_start = chain_verts.len();
+            chain_verts.push(u0);
+            chain_verts.push(v0);
+            visited_he[h0] = true;
+            let mut curr = v0;
+            let mut curr_h = h0;
+            let mut curr_ti = (h0 as u32 / 3) as usize;
+            let mut curr_k = h0 - curr_ti * 3;
+            let mut min_vi = u0;
+            let mut min_pos = 0usize;
+            let mut first_he = h0 as u32;
+            let mut last_he = 0u32;
+            while curr != u0 {
+                let (next, next_ti, next_k, twin_ti) = trace_fan_next_he_tik(
+                    tris,
+                    &half_edge_tri,
+                    tri_region,
+                    rl as u32,
+                    curr_ti,
+                    curr_k,
+                )?;
+                let next_h = next_ti * 3 + next_k;
+                if tri_region[twin_ti] != rr as u32 || visited_he[next_h] {
+                    return None;
+                }
+                visited_he[next_h] = true;
+                if curr < min_vi {
+                    min_vi = curr;
+                    min_pos = chain_verts.len() - v_start - 1;
+                    first_he = next_h as u32;
+                    last_he = curr_h as u32;
+                }
+                if next != u0 {
+                    chain_verts.push(next);
+                }
+                curr = next;
+                curr_h = next_h;
+                curr_ti = next_ti;
+                curr_k = next_k;
+            }
+            if min_pos == 0 {
+                last_he = curr_h as u32;
+            }
+            // Canonicalize closed loop start to its minimum mesh vertex index so twin loops on
+            // `rl` and `rr` share the exact same single `VERTEX_POINT`!
+            chain_verts[v_start..].rotate_left(min_pos);
+            chain_verts.push(min_vi);
+            if !is_brep_vert[min_vi] {
+                is_brep_vert[min_vi] = true;
+                brep_verts.push(min_vi as u32);
+                brep_verts_unsorted = true;
+            }
+            let v_len = (chain_verts.len() - v_start) as u32;
+            reg_dir_chains[rl].push(DirChain {
+                v_start: v_start as u32,
+                v_len,
+                first_he,
+                last_he,
+                is_closed: true,
+                reg_left: rl as u32,
+                reg_right: rr as u32,
+            });
+        }
+
+        // 8. Deduplicate directed chains into canonical undirected B-Rep edges shared by twin regions.
+        //    Key a directed chain directly by its `first_he` index in flat scratch `he_map` and match
+        //    against its exact reverse twin `twin_he_of(last_he)` in O(1) without SipHash.
+        let n_he = tris.len() * 3;
+        if he_map.len() < n_he {
+            he_map.resize(n_he, u32::MAX);
+        }
+        brep_edges.clear();
+        if reg_oriented_chains.len() < n_reg {
+            reg_oriented_chains.resize_with(n_reg, SmallVec::new);
+        }
+
+        for rl in 0..n_reg {
+            for ch in &reg_dir_chains[rl] {
+                if ch.v_len < 2 {
+                    return None;
+                }
+                let ch_verts = &chain_verts[ch.v_start as usize..(ch.v_start + ch.v_len) as usize];
+                let first_h = ch.first_he as usize;
+                let rev_first_h = half_edge_tri.twin_he_of(ch.last_he as usize);
+                let existing = he_map[rev_first_h];
+                let (e_idx, same_sense) = if existing != u32::MAX {
+                    let idx = existing as usize;
+                    // Verify twin matches exact reversed vertex sequence.
+                    let edge_ref = &brep_edges[idx];
+                    let canonical = &chain_verts
+                        [edge_ref.v_start as usize..(edge_ref.v_start + edge_ref.v_len) as usize];
+                    if canonical.len() != ch_verts.len()
+                        || !canonical
+                            .iter()
+                            .rev()
+                            .zip(ch_verts.iter())
+                            .all(|(a, b)| a == b)
+                    {
+                        return None;
                     }
+                    if he_map[first_h] == u32::MAX {
+                        he_map_touched.push(ch.first_he);
+                    }
+                    he_map[first_h] = idx as u32;
+                    (idx, false)
+                } else {
+                    let idx = brep_edges.len();
+                    brep_edges.push(BRepEdge {
+                        v_start: ch.v_start,
+                        v_len: ch.v_len,
+                        is_closed: ch.is_closed,
+                        reg_a: ch.reg_left as usize,
+                        reg_b: ch.reg_right as usize,
+                        step_edge_curve_id: 0,
+                        is_line: false,
+                    });
+                    if he_map[first_h] == u32::MAX {
+                        he_map_touched.push(ch.first_he);
+                    }
+                    he_map[first_h] = idx as u32;
+                    (idx, true)
+                };
+                let v_start = ch_verts[0];
+                let v_end = ch_verts[ch_verts.len() - 1];
+                reg_oriented_chains[rl].push((e_idx, same_sense, v_start, v_end));
+            }
+        }
+        // Reset `he_map` to all-`u32::MAX` so `assemble_region_loops` can reuse it directly.
+        for &idx in he_map_touched.iter() {
+            he_map[idx as usize] = u32::MAX;
+        }
+        he_map_touched.clear();
+
+        // Verify every single B-Rep edge has exact twin usage (1 `.T.` + 1 `.F.`).
+        edge_use_counts.clear();
+        edge_use_counts.resize(brep_edges.len(), (0u8, 0u8));
+        for chains in &reg_oriented_chains[..n_reg] {
+            for &(e_idx, ss, _, _) in chains {
+                if ss {
+                    edge_use_counts[e_idx].0 += 1;
+                } else {
+                    edge_use_counts[e_idx].1 += 1;
                 }
             }
-            if inc_surfs.len() >= 3 {
-                // Pick the 3 best-conditioned incident surfaces maximizing |det([g0, g1, g2])|.
-                let mut best_triple: Option<(usize, usize, usize, f64)> = None;
-                let k = inc_surfs.len().min(8);
-                for a in 0..k {
-                    let ga = inc_surfs[a].unit_normal(seed);
-                    for b in (a + 1)..k {
-                        let gb = inc_surfs[b].unit_normal(seed);
-                        let ab = ga.cross(gb);
-                        for (off, sc) in inc_surfs[(b + 1)..k].iter().enumerate() {
-                            let c = b + 1 + off;
-                            let det = ab.dot(sc.unit_normal(seed)).abs();
-                            if best_triple.is_none_or(|bt| det > bt.3) {
-                                best_triple = Some((a, b, c, det));
-                            }
+        }
+        if edge_use_counts.iter().any(|&(t, f)| t != 1 || f != 1) {
+            return None;
+        }
+
+        // 9 & 10. Snap every B-Rep corner vertex onto its exact analytic surface intersection and
+        //         immediately emit its STEP `VERTEX_POINT` in deterministic vertex-index order,
+        //         avoiding an O(nv) full-mesh `snapped_verts` copy (interior chain vertices read
+        //         `mesh.verts` directly).
+        if brep_verts_unsorted {
+            brep_verts.sort_unstable();
+        }
+        if snapped_verts.len() < nv {
+            snapped_verts.resize(nv, Vec3::ZERO);
+        }
+        if vert_step_ids.len() < nv {
+            vert_step_ids.resize(nv, (0, 0));
+        }
+        let mut w = StepWriter {
+            out: stage,
+            next_id: &mut stage_id,
+        };
+        let max_snap = 0.03 * char_len;
+        for &vi32 in brep_verts.iter() {
+            let vi = vi32 as usize;
+            let seed = mesh.verts[vi];
+            // If this vertex touches ANY untagged planar facet, keep its exact polyhedral position so
+            // adjacent planar facets never tilt out of plane.
+            let touches_untagged = vert_regions[vi]
+                .iter()
+                .any(|&ri| regions[ri as usize].surf.is_none());
+            let p_final = if touches_untagged {
+                seed
+            } else {
+                // Collect unique analytic surfaces incident to `vi` (in ascending `ri` order).
+                let mut inc_surfs: SmallVec<[AnalyticSurface; 4]> = SmallVec::new();
+                let mut seen_ids: SmallVec<[u32; 4]> = SmallVec::new();
+                for &ri in &vert_regions[vi] {
+                    if let Some(sr) = regions[ri as usize].surf {
+                        if !seen_ids.contains(&sr.id) {
+                            seen_ids.push(sr.id);
+                            inc_surfs.push(canon_surfs[sr.id as usize]);
                         }
                     }
                 }
-                if let Some((ia, ib, ic, _)) = best_triple.filter(|bt| bt.3 > 1e-4) {
-                    snap_3_surfaces(
-                        &inc_surfs[ia],
-                        &inc_surfs[ib],
-                        &inc_surfs[ic],
-                        seed,
-                        max_snap,
-                    )
-                    .filter(|&p| {
-                        inc_surfs
-                            .iter()
-                            .all(|s| s.signed_distance(p).abs() <= 1e-6 * char_len)
-                    })
-                    .unwrap_or(seed)
-                } else {
+                if inc_surfs.len() >= 3 {
+                    // Pick the 3 best-conditioned incident surfaces maximizing |det([g0, g1, g2])|.
+                    let mut best_triple: Option<(usize, usize, usize, f64)> = None;
+                    let k = inc_surfs.len().min(8);
+                    for a in 0..k {
+                        let ga = inc_surfs[a].unit_normal(seed);
+                        for b in (a + 1)..k {
+                            let gb = inc_surfs[b].unit_normal(seed);
+                            let ab = ga.cross(gb);
+                            for (off, sc) in inc_surfs[(b + 1)..k].iter().enumerate() {
+                                let c = b + 1 + off;
+                                let det = ab.dot(sc.unit_normal(seed)).abs();
+                                if best_triple.is_none_or(|bt| det > bt.3) {
+                                    best_triple = Some((a, b, c, det));
+                                }
+                            }
+                        }
+                    }
+                    if let Some((ia, ib, ic, _)) = best_triple.filter(|bt| bt.3 > 1e-4) {
+                        snap_3_surfaces(
+                            &inc_surfs[ia],
+                            &inc_surfs[ib],
+                            &inc_surfs[ic],
+                            seed,
+                            max_snap,
+                        )
+                        .filter(|&p| {
+                            inc_surfs
+                                .iter()
+                                .all(|s| s.signed_distance(p).abs() <= 1e-6 * char_len)
+                        })
+                        .unwrap_or(seed)
+                    } else {
+                        project_2_surfaces(&inc_surfs[0], &inc_surfs[1], seed, max_snap)
+                    }
+                } else if inc_surfs.len() == 2 {
                     project_2_surfaces(&inc_surfs[0], &inc_surfs[1], seed, max_snap)
-                }
-            } else if inc_surfs.len() == 2 {
-                project_2_surfaces(&inc_surfs[0], &inc_surfs[1], seed, max_snap)
-            } else if inc_surfs.len() == 1 {
-                let proj = inc_surfs[0].project_point(seed);
-                if (proj - seed).len() <= max_snap {
-                    proj
+                } else if inc_surfs.len() == 1 {
+                    let proj = inc_surfs[0].project_point(seed);
+                    if (proj - seed).len() <= max_snap {
+                        proj
+                    } else {
+                        seed
+                    }
                 } else {
                     seed
                 }
-            } else {
-                seed
-            }
-        };
-        snapped_verts[vi] = p_final;
-        vert_step_ids[vi] = w.vertex_point(p_final);
-    }
-
-    // 11. Emit STEP EDGE_CURVE entities for every canonical B-Rep edge (LINE / CIRCLE / ELLIPSE /
-    //     C1 Hermite cubic B_SPLINE_CURVE_WITH_KNOTS).
-    let curve_tol = 2e-4 * char_len;
-    let region_plane = |ri: usize| -> Option<AnalyticSurface> {
-        let reg = regions[ri];
-        if reg.tri_len == 0 {
-            return None;
-        }
-        let t = &tris[region_tris[reg.tri_start as usize]];
-        let p0 = mesh.verts[t.v[0] as usize];
-        let p1 = mesh.verts[t.v[1] as usize];
-        let p2 = mesh.verts[t.v[2] as usize];
-        let n = (p1 - p0).cross(p2 - p0).normalized();
-        (n.len_sq() >= 0.5).then(|| AnalyticSurface::Plane {
-            origin: p0,
-            normal: n,
-            ref_dir: ortho_ref_dir(n, Some(p1 - p0)),
-        })
-    };
-    for edge in brep_edges.iter_mut() {
-        let edge_verts = &chain_verts[edge.v_start as usize..(edge.v_start + edge.v_len) as usize];
-        let v_start = edge_verts[0];
-        let v_end = edge_verts[edge_verts.len() - 1];
-        let (cp_start, vp_start) = vert_step_ids[v_start];
-        let (_, vp_end) = vert_step_ids[v_end];
-        let p_start = snapped_verts[v_start];
-        let p_end = snapped_verts[v_end];
-        // Guard against collapsed zero-length open edges after surface snapping (#358).
-        if !edge.is_closed && (p_start - p_end).len() <= 1e-7 * char_len {
-            return None;
-        }
-
-        let surf_a = regions[edge.reg_a]
-            .surf
-            .map(|sr| canon_surfs[sr.id as usize]);
-        let surf_b = regions[edge.reg_b]
-            .surf
-            .map(|sr| canon_surfs[sr.id as usize]);
-
-        // When an untagged planar facet borders a curved analytic surface, pass its exact facet
-        // Plane so the seam edge lifts to an exact Plane∩Quadric CIRCLE/ELLIPSE arc (zero sagitta!).
-        let eff_a = surf_a.or_else(|| surf_b.and_then(|_| region_plane(edge.reg_a)));
-        let eff_b = surf_b.or_else(|| surf_a.and_then(|_| region_plane(edge.reg_b)));
-
-        let (curve_id, is_line) = lift_edge_curve(
-            &mut w,
-            mesh,
-            edge_verts,
-            edge.is_closed,
-            cp_start,
-            p_start,
-            p_end,
-            eff_a.as_ref(),
-            eff_b.as_ref(),
-            surf_a.is_none() || surf_b.is_none(),
-            char_len,
-            curve_tol,
-            edge_poly,
-        )?;
-        edge.is_line = is_line;
-        edge.step_edge_curve_id = w.edge_curve(vp_start, vp_end, curve_id);
-    }
-
-    // 12. Emit STEP surfaces and ADVANCED_FACEs for every B-Rep region.
-    canon_surf_step_id.clear();
-    canon_surf_step_id.resize(canon_surfs.len(), None);
-    face_ids.clear();
-    let mut face_mats: Vec<(usize, u16)> = Vec::with_capacity(n_reg);
-
-    for (ri, &region) in regions.iter().enumerate() {
-        let reg_tris = &region_tris[region.tri_start as usize..(region.tri_start + region.tri_len) as usize];
-        // Assemble directed B-Rep chains of `ri` into closed `EDGE_LOOP`s using exact manifold
-        // triangle-fan pairing at any pinch vertex.
-        if !assemble_region_loops(
-            ri,
-            &reg_dir_chains[ri],
-            &reg_oriented_chains[ri],
-            chain_verts,
-            &mesh.verts,
-            snapped_verts,
-            is_brep_vert,
-            tris,
-            &half_edge_tri,
-            tri_region,
-            he_map,
-            he_map_touched,
-            loops_buf,
-            loop_pts,
-        ) {
-            return None;
-        }
-        if loops_buf.is_empty() {
-            return None;
-        }
-
-        // Determine surface entity and outer-bound index, rejecting degenerate/inverted snapped
-        // planar faces and rotating partial cylindrical/conical ref_dir into their angular gap
-        // so the periodic UV seam never cuts through an open patch (#358).
-        let min_face_area = 1e-10 * char_len * char_len;
-        let (surf_step_id, same_sense, outer_idx) = if let Some(sr) = region.surf {
-            let base_surf = &canon_surfs[sr.id as usize];
-            if let AnalyticSurface::Plane {
-                origin,
-                normal,
-                ref_dir,
-            } = *base_surf
-            {
-                if !validate_snapped_plane_loops(
-                    origin,
-                    normal,
-                    ref_dir,
-                    sr.same_sense,
-                    loops_buf,
-                    brep_edges,
-                    chain_verts,
-                    snapped_verts,
-                    is_brep_vert,
-                    mesh,
-                    min_face_area,
-                ) {
-                    return None;
-                }
-            }
-            let sid = if let Some(rotated) =
-                seam_free_surface_for_region(base_surf, reg_tris, tris, mesh)
-            {
-                w.surface(&rotated)
-            } else {
-                match canon_surf_step_id[sr.id as usize] {
-                    Some(id) => id,
-                    None => {
-                        let id = w.surface(base_surf);
-                        canon_surf_step_id[sr.id as usize] = Some(id);
-                        id
-                    }
-                }
             };
-            let outer_i = pick_outer_loop_index(base_surf, sr.same_sense, loops_buf, loop_pts);
-            (sid, sr.same_sense, outer_i)
-        } else {
-            // Untagged single triangle facet -> exact PLANE using snapped vertices (#358).
-            let t = &tris[reg_tris[0]];
-            let v0 = t.v[0] as usize;
-            let v1 = t.v[1] as usize;
-            let v2 = t.v[2] as usize;
-            let p0 = if is_brep_vert[v0] { snapped_verts[v0] } else { mesh.verts[v0] };
-            let p1 = if is_brep_vert[v1] { snapped_verts[v1] } else { mesh.verts[v1] };
-            let p2 = if is_brep_vert[v2] { snapped_verts[v2] } else { mesh.verts[v2] };
-            let cross = (p1 - p0).cross(p2 - p0);
-            let area2 = cross.len();
-            if !area2.is_finite() || 0.5 * area2 <= min_face_area {
+            snapped_verts[vi] = p_final;
+            vert_step_ids[vi] = w.vertex_point(p_final);
+        }
+
+        // 11. Emit STEP EDGE_CURVE entities for every canonical B-Rep edge (LINE / CIRCLE / ELLIPSE /
+        //     C1 Hermite cubic B_SPLINE_CURVE_WITH_KNOTS).
+        let curve_tol = 2e-4 * char_len;
+        let region_plane = |ri: usize| -> Option<AnalyticSurface> {
+            let reg = regions[ri];
+            if reg.tri_len == 0 {
                 return None;
             }
-            let n = cross / area2;
-            // Reject facets whose orientation inverted after snapping.
-            let orig_n = (mesh.verts[v1] - mesh.verts[v0])
-                .cross(mesh.verts[v2] - mesh.verts[v0]);
-            if orig_n.dot(cross) <= 0.0 {
-                return None;
-            }
-            let pl = AnalyticSurface::Plane {
+            let t = &tris[region_tris[reg.tri_start as usize]];
+            let p0 = mesh.verts[t.v[0] as usize];
+            let p1 = mesh.verts[t.v[1] as usize];
+            let p2 = mesh.verts[t.v[2] as usize];
+            let n = (p1 - p0).cross(p2 - p0).normalized();
+            (n.len_sq() >= 0.5).then(|| AnalyticSurface::Plane {
                 origin: p0,
                 normal: n,
                 ref_dir: ortho_ref_dir(n, Some(p1 - p0)),
-            };
-            (w.surface(&pl), true, Some(0))
+            })
         };
-
-        bound_ids.clear();
-        for (li, lp) in loops_buf.iter().enumerate() {
-            oe_ids.clear();
-            for &(e_idx, ss) in &lp.edges {
-                oe_ids.push(w.oriented_edge(brep_edges[e_idx].step_edge_curve_id, ss));
+        for edge in brep_edges.iter_mut() {
+            let edge_verts =
+                &chain_verts[edge.v_start as usize..(edge.v_start + edge.v_len) as usize];
+            let v_start = edge_verts[0];
+            let v_end = edge_verts[edge_verts.len() - 1];
+            let (cp_start, vp_start) = vert_step_ids[v_start];
+            let (_, vp_end) = vert_step_ids[v_end];
+            let p_start = snapped_verts[v_start];
+            let p_end = snapped_verts[v_end];
+            // Guard against collapsed zero-length open edges after surface snapping (#358).
+            if !edge.is_closed && (p_start - p_end).len() <= 1e-7 * char_len {
+                return None;
             }
-            let el_id = w.edge_loop(oe_ids);
-            let is_outer = outer_idx == Some(li);
-            bound_ids.push(w.face_bound(el_id, is_outer));
-        }
 
-        // Conical apex / spherical pole interior singular vertex -> ISO 10303-21 VERTEX_LOOP.
-        if let Some(sr) = region.surf {
-            if let Some(apex_pt) = find_interior_singular_apex(
-                &canon_surfs[sr.id as usize],
-                reg_tris,
-                tris,
+            let surf_a = regions[edge.reg_a]
+                .surf
+                .map(|sr| canon_surfs[sr.id as usize]);
+            let surf_b = regions[edge.reg_b]
+                .surf
+                .map(|sr| canon_surfs[sr.id as usize]);
+
+            // When an untagged planar facet borders a curved analytic surface, pass its exact facet
+            // Plane so the seam edge lifts to an exact Plane∩Quadric CIRCLE/ELLIPSE arc (zero sagitta!).
+            let eff_a = surf_a.or_else(|| surf_b.and_then(|_| region_plane(edge.reg_a)));
+            let eff_b = surf_b.or_else(|| surf_a.and_then(|_| region_plane(edge.reg_b)));
+
+            let (curve_id, is_line) = lift_edge_curve(
+                &mut w,
                 mesh,
-                is_brep_vert,
+                edge_verts,
+                edge.is_closed,
+                cp_start,
+                p_start,
+                p_end,
+                eff_a.as_ref(),
+                eff_b.as_ref(),
+                surf_a.is_none() || surf_b.is_none(),
                 char_len,
+                curve_tol,
+                edge_poly,
+            )?;
+            edge.is_line = is_line;
+            edge.step_edge_curve_id = w.edge_curve(vp_start, vp_end, curve_id);
+        }
+
+        // 12. Emit STEP surfaces and ADVANCED_FACEs for every B-Rep region.
+        canon_surf_step_id.clear();
+        canon_surf_step_id.resize(canon_surfs.len(), None);
+        face_ids.clear();
+        let mut face_mats: Vec<(usize, u16)> = Vec::with_capacity(n_reg);
+
+        for (ri, &region) in regions.iter().enumerate() {
+            let reg_tris = &region_tris
+                [region.tri_start as usize..(region.tri_start + region.tri_len) as usize];
+            // Assemble directed B-Rep chains of `ri` into closed `EDGE_LOOP`s using exact manifold
+            // triangle-fan pairing at any pinch vertex.
+            if !assemble_region_loops(
+                ri,
+                &reg_dir_chains[ri],
+                &reg_oriented_chains[ri],
+                chain_verts,
+                &mesh.verts,
+                snapped_verts,
+                is_brep_vert,
+                tris,
+                &half_edge_tri,
+                tri_region,
+                he_map,
+                he_map_touched,
+                loops_buf,
+                loop_pts,
             ) {
-                let (_, vp_apex) = w.vertex_point(apex_pt);
-                let vl_id = w.vertex_loop(vp_apex);
-                bound_ids.push(w.face_bound(vl_id, false));
+                return None;
             }
+            if loops_buf.is_empty() {
+                return None;
+            }
+
+            // Determine surface entity and outer-bound index, rejecting degenerate/inverted snapped
+            // planar faces and rotating partial cylindrical/conical ref_dir into their angular gap
+            // so the periodic UV seam never cuts through an open patch (#358).
+            let min_face_area = 1e-10 * char_len * char_len;
+            let (surf_step_id, same_sense, outer_idx) = if let Some(sr) = region.surf {
+                let base_surf = &canon_surfs[sr.id as usize];
+                if let AnalyticSurface::Plane {
+                    origin,
+                    normal,
+                    ref_dir,
+                } = *base_surf
+                {
+                    if !validate_snapped_plane_loops(
+                        origin,
+                        normal,
+                        ref_dir,
+                        sr.same_sense,
+                        loops_buf,
+                        brep_edges,
+                        chain_verts,
+                        snapped_verts,
+                        is_brep_vert,
+                        mesh,
+                        min_face_area,
+                    ) {
+                        return None;
+                    }
+                }
+                let sid = if let Some(rotated) =
+                    seam_free_surface_for_region(base_surf, reg_tris, tris, mesh)
+                {
+                    w.surface(&rotated)
+                } else {
+                    match canon_surf_step_id[sr.id as usize] {
+                        Some(id) => id,
+                        None => {
+                            let id = w.surface(base_surf);
+                            canon_surf_step_id[sr.id as usize] = Some(id);
+                            id
+                        }
+                    }
+                };
+                let outer_i = pick_outer_loop_index(base_surf, sr.same_sense, loops_buf, loop_pts);
+                (sid, sr.same_sense, outer_i)
+            } else {
+                // Untagged single triangle facet -> exact PLANE using snapped vertices (#358).
+                let t = &tris[reg_tris[0]];
+                let v0 = t.v[0] as usize;
+                let v1 = t.v[1] as usize;
+                let v2 = t.v[2] as usize;
+                let p0 = if is_brep_vert[v0] {
+                    snapped_verts[v0]
+                } else {
+                    mesh.verts[v0]
+                };
+                let p1 = if is_brep_vert[v1] {
+                    snapped_verts[v1]
+                } else {
+                    mesh.verts[v1]
+                };
+                let p2 = if is_brep_vert[v2] {
+                    snapped_verts[v2]
+                } else {
+                    mesh.verts[v2]
+                };
+                let cross = (p1 - p0).cross(p2 - p0);
+                let area2 = cross.len();
+                if !area2.is_finite() || 0.5 * area2 <= min_face_area {
+                    return None;
+                }
+                let n = cross / area2;
+                // Reject facets whose orientation inverted after snapping.
+                let orig_n =
+                    (mesh.verts[v1] - mesh.verts[v0]).cross(mesh.verts[v2] - mesh.verts[v0]);
+                if orig_n.dot(cross) <= 0.0 {
+                    return None;
+                }
+                let pl = AnalyticSurface::Plane {
+                    origin: p0,
+                    normal: n,
+                    ref_dir: ortho_ref_dir(n, Some(p1 - p0)),
+                };
+                (w.surface(&pl), true, Some(0))
+            };
+
+            bound_ids.clear();
+            for (li, lp) in loops_buf.iter().enumerate() {
+                oe_ids.clear();
+                for &(e_idx, ss) in &lp.edges {
+                    oe_ids.push(w.oriented_edge(brep_edges[e_idx].step_edge_curve_id, ss));
+                }
+                let el_id = w.edge_loop(oe_ids);
+                let is_outer = outer_idx == Some(li);
+                bound_ids.push(w.face_bound(el_id, is_outer));
+            }
+
+            // Conical apex / spherical pole interior singular vertex -> ISO 10303-21 VERTEX_LOOP.
+            if let Some(sr) = region.surf {
+                if let Some(apex_pt) = find_interior_singular_apex(
+                    &canon_surfs[sr.id as usize],
+                    reg_tris,
+                    tris,
+                    mesh,
+                    is_brep_vert,
+                    char_len,
+                ) {
+                    let (_, vp_apex) = w.vertex_point(apex_pt);
+                    let vl_id = w.vertex_loop(vp_apex);
+                    bound_ids.push(w.face_bound(vl_id, false));
+                }
+            }
+
+            let af_id = w.advanced_face(bound_ids, surf_step_id, same_sense);
+            face_ids.push(af_id);
+            let dominant_mat = dominant_region_mat(reg_tris, tris);
+            face_mats.push((af_id, dominant_mat));
         }
 
-        let af_id = w.advanced_face(bound_ids, surf_step_id, same_sense);
-        face_ids.push(af_id);
-        let dominant_mat = dominant_region_mat(reg_tris, tris);
-        face_mats.push((af_id, dominant_mat));
-    }
-
-    if face_ids.is_empty() {
-        return None;
-    }
-
-    let sh_id = w.alloc();
-    let msb_id = w.alloc();
-    w.out.push('#');
-    push_usize_str(w.out, sh_id);
-    w.out.push_str("=CLOSED_SHELL('',(");
-    for (idx, &id) in face_ids.iter().enumerate() {
-        if idx > 0 {
-            w.out.push(',');
+        if face_ids.is_empty() {
+            return None;
         }
+
+        let sh_id = w.alloc();
+        let msb_id = w.alloc();
         w.out.push('#');
-        push_usize_str(w.out, id);
-    }
-    w.out.push_str("));\n#");
-    push_usize_str(w.out, msb_id);
-    w.out.push_str("=MANIFOLD_SOLID_BREP('");
-    push_step_escaped_str(w.out, solid_name);
-    w.out.push_str("',#");
-    push_usize_str(w.out, sh_id);
-    w.out.push_str(");\n");
+        push_usize_str(w.out, sh_id);
+        w.out.push_str("=CLOSED_SHELL('',(");
+        for (idx, &id) in face_ids.iter().enumerate() {
+            if idx > 0 {
+                w.out.push(',');
+            }
+            w.out.push('#');
+            push_usize_str(w.out, id);
+        }
+        w.out.push_str("));\n#");
+        push_usize_str(w.out, msb_id);
+        w.out.push_str("=MANIFOLD_SOLID_BREP('");
+        push_step_escaped_str(w.out, solid_name);
+        w.out.push_str("',#");
+        push_usize_str(w.out, sh_id);
+        w.out.push_str(");\n");
 
-    out.push_str(stage);
-    *next_id = stage_id;
-    Some(StepSolidInfo { msb_id, face_mats })
+        out.push_str(stage);
+        *next_id = stage_id;
+        Some(StepSolidInfo { msb_id, face_mats })
     })
 }
 
@@ -2507,7 +2543,10 @@ fn assemble_region_loops(
                     break 'outer;
                 }
                 v as usize
-            } else if let Some(pos) = dir_chains.iter().position(|c| c.first_he as usize == next_h) {
+            } else if let Some(pos) = dir_chains
+                .iter()
+                .position(|c| c.first_he as usize == next_h)
+            {
                 pos
             } else {
                 ok = false;
@@ -2582,8 +2621,8 @@ fn pick_outer_loop_index(
 
     // Periodic surfaces (cylinders/cones) with >= 2 loops that each wrap around the axis have no
     // single enclosing outer boundary; emit all bounds as `FACE_BOUND` per ISO 10303-42 (#358).
-    if let AnalyticSurface::Cylinder { origin, axis, .. } | AnalyticSurface::Cone { origin, axis, .. } =
-        *surf
+    if let AnalyticSurface::Cylinder { origin, axis, .. }
+    | AnalyticSurface::Cone { origin, axis, .. } = *surf
     {
         let u_ax = ortho_ref_dir(axis, None);
         let v_ax = axis.cross(u_ax).normalized();
@@ -2891,7 +2930,8 @@ fn lift_edge_curve(
     // 2b. Tangent/ruling straight-line intersection between curved surfaces -> exact LINE.
     if !is_closed && is_polyline_collinear(poly, curve_tol) {
         let mid = (p_start + p_end) * 0.5;
-        if sa.signed_distance(mid).abs() <= curve_tol && sb.signed_distance(mid).abs() <= curve_tol {
+        if sa.signed_distance(mid).abs() <= curve_tol && sb.signed_distance(mid).abs() <= curve_tol
+        {
             return Some((w.line_curve(cp_start, p_start, p_end), true));
         }
     }
@@ -2941,7 +2981,11 @@ fn orient_ccw_axis(center: Vec3, axis: Vec3, poly: &[Vec3]) -> Vec3 {
         let r1 = seg[1] - center;
         signed_sweep += r0.cross(r1).dot(a);
     }
-    if signed_sweep < 0.0 { -a } else { a }
+    if signed_sweep < 0.0 {
+        -a
+    } else {
+        a
+    }
 }
 
 /// Verify all points in `poly` lie on a circle `(center, axis, radius)` within `tol`.
@@ -3268,20 +3312,12 @@ fn try_closed_form_curve(
                     let semi_major = semi_minor / cos_ang;
                     let major_dir = pn.cross(minor_dir).normalized();
                     let axis = orient_ccw_axis(center, pn, poly);
-                    if verify_ellipse_poly(center, axis, major_dir, semi_major, semi_minor, poly, tol)
-                        && verify_ellipse_arc_monotonic(
-                            center,
-                            axis,
-                            major_dir,
-                            semi_major,
-                            semi_minor,
-                            poly,
-                            is_closed,
-                            s0,
-                            s1,
-                            tol,
-                        )
-                    {
+                    if verify_ellipse_poly(
+                        center, axis, major_dir, semi_major, semi_minor, poly, tol,
+                    ) && verify_ellipse_arc_monotonic(
+                        center, axis, major_dir, semi_major, semi_minor, poly, is_closed, s0, s1,
+                        tol,
+                    ) {
                         return Some((
                             w.ellipse_curve(center, axis, major_dir, semi_major, semi_minor),
                             false,
@@ -3326,10 +3362,10 @@ fn try_closed_form_curve(
             // Exact coaxial circle solver (handles Cylinder∩Cone, Cylinder∩Sphere, Cone∩Sphere,
             // Cone∩Cone, Torus∩Cylinder, Torus∩Cone, Torus∩Sphere with zero chord bias).
             if let Some((ax, ax_orig)) = shared_revolution_axis(s0, s1, tol) {
-                let z_hint: f64 = poly.iter().map(|&p| (p - ax_orig).dot(ax)).sum::<f64>()
-                    / (poly.len() as f64);
-                let (z_exact, r_exact) =
-                    exact_coaxial_circle(s0, s1, ax, ax_orig, z_hint).unwrap_or_else(|| {
+                let z_hint: f64 =
+                    poly.iter().map(|&p| (p - ax_orig).dot(ax)).sum::<f64>() / (poly.len() as f64);
+                let (z_exact, r_exact) = exact_coaxial_circle(s0, s1, ax, ax_orig, z_hint)
+                    .unwrap_or_else(|| {
                         let c = ax_orig + ax * z_hint;
                         let r_mean = poly
                             .iter()
@@ -3455,8 +3491,18 @@ fn exact_coaxial_circle(
             let r = ra0 + sa_sl * z;
             (r > 1e-9).then_some((z, r))
         }
-        (AnalyticSurface::Cylinder { radius: cr, .. }, AnalyticSurface::Sphere { center, radius: sr, .. })
-        | (AnalyticSurface::Sphere { center, radius: sr, .. }, AnalyticSurface::Cylinder { radius: cr, .. }) => {
+        (
+            AnalyticSurface::Cylinder { radius: cr, .. },
+            AnalyticSurface::Sphere {
+                center, radius: sr, ..
+            },
+        )
+        | (
+            AnalyticSurface::Sphere {
+                center, radius: sr, ..
+            },
+            AnalyticSurface::Cylinder { radius: cr, .. },
+        ) => {
             let dz2 = sr * sr - cr * cr;
             if dz2 < -1e-12 {
                 return None;
@@ -3465,8 +3511,18 @@ fn exact_coaxial_circle(
             let zc = (center - ax_orig).dot(ax);
             pick_nearest(&[(zc + dz, cr), (zc - dz, cr)])
         }
-        (AnalyticSurface::Cone { .. }, AnalyticSurface::Sphere { center, radius: sr, .. })
-        | (AnalyticSurface::Sphere { center, radius: sr, .. }, AnalyticSurface::Cone { .. }) => {
+        (
+            AnalyticSurface::Cone { .. },
+            AnalyticSurface::Sphere {
+                center, radius: sr, ..
+            },
+        )
+        | (
+            AnalyticSurface::Sphere {
+                center, radius: sr, ..
+            },
+            AnalyticSurface::Cone { .. },
+        ) => {
             // (r0 + s*z)^2 + (z - zc)^2 = sr^2
             let (r0, sl) = cone_linear(sa).or_else(|| cone_linear(sb))?;
             let zc = (center - ax_orig).dot(ax);
@@ -3549,7 +3605,10 @@ fn lift_implicit_hermite_bspline(
     }
     if is_closed {
         if let Some(&first) = pts.first() {
-            if pts.last().is_none_or(|&last| (last - first).len() > min_seg) {
+            if pts
+                .last()
+                .is_none_or(|&last| (last - first).len() > min_seg)
+            {
                 pts.push(first);
             } else if let Some(last_mut) = pts.last_mut() {
                 *last_mut = first;
@@ -3795,13 +3854,33 @@ fn emit_full_torus_solid(
     // oriented CCW around outward normal (du × dv -> +u then +v then -u then -v):
     let patches: [[(usize, bool); 4]; 4] = [
         // u in [0, pi], v in [0, pi] (top-front): v_o0 -> v_o1 -> v_i1 -> v_i0 -> v_o0
-        [(ec_o_pos, true), (ec_m1_top, true), (ec_i_pos, false), (ec_m0_top, false)],
+        [
+            (ec_o_pos, true),
+            (ec_m1_top, true),
+            (ec_i_pos, false),
+            (ec_m0_top, false),
+        ],
         // u in [pi, 2pi], v in [0, pi] (top-back): v_o1 -> v_o0 -> v_i0 -> v_i1 -> v_o1
-        [(ec_o_neg, true), (ec_m0_top, true), (ec_i_neg, false), (ec_m1_top, false)],
+        [
+            (ec_o_neg, true),
+            (ec_m0_top, true),
+            (ec_i_neg, false),
+            (ec_m1_top, false),
+        ],
         // u in [0, pi], v in [pi, 2pi] (bot-front): v_i0 -> v_i1 -> v_o1 -> v_o0 -> v_i0
-        [(ec_i_pos, true), (ec_m1_bot, true), (ec_o_pos, false), (ec_m0_bot, false)],
+        [
+            (ec_i_pos, true),
+            (ec_m1_bot, true),
+            (ec_o_pos, false),
+            (ec_m0_bot, false),
+        ],
         // u in [pi, 2pi], v in [pi, 2pi] (bot-back): v_i1 -> v_i0 -> v_o0 -> v_o1 -> v_i1
-        [(ec_i_neg, true), (ec_m0_bot, true), (ec_o_neg, false), (ec_m1_bot, false)],
+        [
+            (ec_i_neg, true),
+            (ec_m0_bot, true),
+            (ec_o_neg, false),
+            (ec_m1_bot, false),
+        ],
     ];
 
     let mut f_ids = Vec::with_capacity(4);
@@ -3896,32 +3975,65 @@ mod tests {
         open_mesh.faces.pop();
         let mut out_bad = String::new();
         let mut id_bad = 20usize;
-        assert!(append_single_analytic_step_solid(&open_mesh, "open", &mut out_bad, &mut id_bad).is_none());
+        assert!(
+            append_single_analytic_step_solid(&open_mesh, "open", &mut out_bad, &mut id_bad)
+                .is_none()
+        );
         assert!(out_bad.is_empty());
         assert_eq!(id_bad, 20);
 
         // Subsequent valid lifts must produce byte-identical STEP output across repeated calls.
         let mut out1 = String::new();
         let mut id1 = 20usize;
-        assert!(append_single_analytic_step_solid(&sphere_mesh, "s", &mut out1, &mut id1).is_some());
+        assert!(
+            append_single_analytic_step_solid(&sphere_mesh, "s", &mut out1, &mut id1).is_some()
+        );
         let mut out2 = String::new();
         let mut id2 = 20usize;
-        assert!(append_single_analytic_step_solid(&sphere_mesh, "s", &mut out2, &mut id2).is_some());
+        assert!(
+            append_single_analytic_step_solid(&sphere_mesh, "s", &mut out2, &mut id2).is_some()
+        );
         assert_eq!(out1, out2);
         assert_eq!(id1, id2);
 
         // Verify `build_half_edges_into` accepts a closed tetrahedron, resolves `get_he` in both
         // directions (`u < v` and `u > v`), and rejects duplicate directed half-edges in all orderings.
         let tet = [
-            WorkTri { v: [0, 2, 1], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [0, 1, 3], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [1, 2, 3], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [2, 0, 3], surf: None, mat_id: 0, split_id: 0 },
+            WorkTri {
+                v: [0, 2, 1],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [0, 1, 3],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [1, 2, 3],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [2, 0, 3],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
         ];
         let mut head = vec![u32::MAX; 4];
         let mut edges = Vec::new();
         let mut twin_he = Vec::new();
-        assert!(build_half_edges_into(4, &tet, &mut head, &mut edges, &mut twin_he));
+        assert!(build_half_edges_into(
+            4,
+            &tet,
+            &mut head,
+            &mut edges,
+            &mut twin_he
+        ));
         let view = HalfEdgeView {
             head: &head,
             edges: &edges,
@@ -3944,10 +4056,21 @@ mod tests {
         ] {
             let bad_tris: Vec<WorkTri> = bad
                 .into_iter()
-                .map(|v| WorkTri { v, surf: None, mat_id: 0, split_id: 0 })
+                .map(|v| WorkTri {
+                    v,
+                    surf: None,
+                    mat_id: 0,
+                    split_id: 0,
+                })
                 .collect();
             head.fill(u32::MAX);
-            assert!(!build_half_edges_into(4, &bad_tris, &mut head, &mut edges, &mut twin_he));
+            assert!(!build_half_edges_into(
+                4,
+                &bad_tris,
+                &mut head,
+                &mut edges,
+                &mut twin_he
+            ));
         }
     }
 
@@ -3964,7 +4087,9 @@ mod tests {
 
         let mut out_a = String::new();
         let mut id_a = 20usize;
-        assert!(append_single_analytic_step_solid(&flange, "flange", &mut out_a, &mut id_a).is_some());
+        assert!(
+            append_single_analytic_step_solid(&flange, "flange", &mut out_a, &mut id_a).is_some()
+        );
 
         // Interleave smaller/different solids through TLS `STEP_SCRATCH` (`band_mask` & `dirty_vr_len`).
         for (name, m) in [("box", &small_box), ("sphere", &sphere)] {
@@ -3975,7 +4100,9 @@ mod tests {
 
         let mut out_b = String::new();
         let mut id_b = 20usize;
-        assert!(append_single_analytic_step_solid(&flange, "flange", &mut out_b, &mut id_b).is_some());
+        assert!(
+            append_single_analytic_step_solid(&flange, "flange", &mut out_b, &mut id_b).is_some()
+        );
         assert_eq!(out_a, out_b);
         assert_eq!(id_a, id_b);
 
@@ -3986,7 +4113,10 @@ mod tests {
         two_boxes.append_mesh(&box2);
         let mut out_two = String::new();
         let mut id_two = 20usize;
-        assert!(append_single_analytic_step_solid(&two_boxes, "two", &mut out_two, &mut id_two).is_none());
+        assert!(
+            append_single_analytic_step_solid(&two_boxes, "two", &mut out_two, &mut id_two)
+                .is_none()
+        );
         assert!(out_two.is_empty());
         assert_eq!(id_two, 20);
 
@@ -4008,14 +4138,41 @@ mod tests {
         let mut head = vec![u32::MAX; 8];
         let mut edges = Vec::new();
         let mut twin_he = Vec::new();
-        let one_tri = [WorkTri { v: [0, 1, 2], surf: None, mat_id: 0, split_id: 0 }];
-        assert!(!build_half_edges_into(3, &one_tri, &mut head, &mut edges, &mut twin_he));
+        let one_tri = [WorkTri {
+            v: [0, 1, 2],
+            surf: None,
+            mat_id: 0,
+            split_id: 0,
+        }];
+        assert!(!build_half_edges_into(
+            3,
+            &one_tri,
+            &mut head,
+            &mut edges,
+            &mut twin_he
+        ));
         head.fill(u32::MAX);
         let two_disjoint = [
-            WorkTri { v: [0, 1, 2], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [3, 4, 5], surf: None, mat_id: 0, split_id: 0 },
+            WorkTri {
+                v: [0, 1, 2],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [3, 4, 5],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
         ];
-        assert!(!build_half_edges_into(6, &two_disjoint, &mut head, &mut edges, &mut twin_he));
+        assert!(!build_half_edges_into(
+            6,
+            &two_disjoint,
+            &mut head,
+            &mut edges,
+            &mut twin_he
+        ));
     }
 
     #[test]
@@ -4026,12 +4183,38 @@ mod tests {
         let mut edges = Vec::new();
         let mut twin_he = Vec::new();
         let dup_twin = [
-            WorkTri { v: [0, 1, 2], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [1, 0, 3], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [1, 0, 4], surf: None, mat_id: 0, split_id: 0 },
-            WorkTri { v: [2, 3, 4], surf: None, mat_id: 0, split_id: 0 },
+            WorkTri {
+                v: [0, 1, 2],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [1, 0, 3],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [1, 0, 4],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
+            WorkTri {
+                v: [2, 3, 4],
+                surf: None,
+                mat_id: 0,
+                split_id: 0,
+            },
         ];
-        assert!(!build_half_edges_into(5, &dup_twin, &mut head, &mut edges, &mut twin_he));
+        assert!(!build_half_edges_into(
+            5,
+            &dup_twin,
+            &mut head,
+            &mut edges,
+            &mut twin_he
+        ));
         assert!(twin_he.is_empty());
 
         // Cylinder exercises Step 7b 360-deg closed loops (pushing `min_vi` to `brep_verts` + sort),
@@ -4056,10 +4239,12 @@ mod tests {
         let h1 = crate::primitives::make_cylinder(0.35, 1.0, 16, 11);
         let mut h2 = crate::primitives::make_cylinder(0.35, 1.0, 16, 12);
         h2.translate(Vec3::new(1.1, 0.0, 0.0));
-        let cut1 = crate::boolean::boolean_op(&plate, &h1, crate::boolean::BoolOp::Difference, None, 13)
-            .expect("cut1");
-        let cut2 = crate::boolean::boolean_op(&cut1, &h2, crate::boolean::BoolOp::Difference, None, 14)
-            .expect("cut2");
+        let cut1 =
+            crate::boolean::boolean_op(&plate, &h1, crate::boolean::BoolOp::Difference, None, 13)
+                .expect("cut1");
+        let cut2 =
+            crate::boolean::boolean_op(&cut1, &h2, crate::boolean::BoolOp::Difference, None, 14)
+                .expect("cut2");
         let mut p1 = String::new();
         let mut pid1 = 20usize;
         assert!(append_single_analytic_step_solid(&cut2, "plate2", &mut p1, &mut pid1).is_some());

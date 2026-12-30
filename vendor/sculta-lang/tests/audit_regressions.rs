@@ -107,7 +107,11 @@ fn glb_overflow_and_obj_isize_min_return_clean_err() {
 fn glb_import_ignores_base_color_alpha_for_opaque_materials() {
     let positions = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let bin: Vec<u8> = positions.into_iter().flat_map(f32::to_le_bytes).collect();
-    for (alpha_mode, alpha) in [("", 1.0), (r#""alphaMode":"OPAQUE","#, 1.0), (r#""alphaMode":"BLEND","#, 0.5)] {
+    for (alpha_mode, alpha) in [
+        ("", 1.0),
+        (r#""alphaMode":"OPAQUE","#, 1.0),
+        (r#""alphaMode":"BLEND","#, 0.5),
+    ] {
         let doc = r#"{
             "asset":{"version":"2.0"}, "scene":0, "scenes":[{"nodes":[0]}], "nodes":[{"mesh":0}],
             "buffers":[{"byteLength":36}], "bufferViews":[{"buffer":0,"byteLength":36}],
@@ -150,8 +154,18 @@ fn mid_expression_max_faces_enforced_on_subsurf_and_array() {
     let mut s = Scene::new();
     s.max_faces_per_part = 500;
     assert!(eval_script(&mut s, Dialect::Pipe, "p = box(1,1,1) | subsurf(4)").is_err());
-    assert!(eval_script(&mut s, Dialect::Pipe, "p = box(1,1,1) | array(100, (2,0,0), false)").is_err());
-    assert!(eval_script(&mut s, Dialect::Pipe, "p = box(1,1,1) | radial(100, 5.0, false)").is_err());
+    assert!(eval_script(
+        &mut s,
+        Dialect::Pipe,
+        "p = box(1,1,1) | array(100, (2,0,0), false)"
+    )
+    .is_err());
+    assert!(eval_script(
+        &mut s,
+        Dialect::Pipe,
+        "p = box(1,1,1) | radial(100, 5.0, false)"
+    )
+    .is_err());
 }
 
 #[test]
@@ -160,24 +174,49 @@ fn clearance_micro_scale_disjoint_boxes_not_false_positive() {
     let mut b = make_box(1e-4, 1e-4, 1e-4, 2);
     b.translate(Vec3::new(1.08e-4, 0.0, 0.0)); // 8e-6 m gap
     let rep = clearance(&a, &b);
-    assert!(!rep.intersecting, "disjoint micro-scale boxes must not report intersecting");
-    assert!((rep.min_distance - 8e-6).abs() < 1e-9, "got {}", rep.min_distance);
+    assert!(
+        !rep.intersecting,
+        "disjoint micro-scale boxes must not report intersecting"
+    );
+    assert!(
+        (rep.min_distance - 8e-6).abs() < 1e-9,
+        "got {}",
+        rep.min_distance
+    );
 }
 
 #[test]
 fn flip_winding_extrude_invariants_and_glb_json_escaping() {
     let mut b = make_box(1.0, 1.0, 1.0, 1);
-    b.faces[0].uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]].into_iter().collect();
+    b.faces[0].uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        .into_iter()
+        .collect();
     b.flip_winding();
-    assert_eq!(b.faces[0].uvs.as_slice(), &[[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]);
+    assert_eq!(
+        b.faces[0].uvs.as_slice(),
+        &[[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]
+    );
 
-    let ext = extrude_faces(&make_box(1.0, 1.0, 1.0, 1), &FaceSelector::Top, 1.0, None, 2).unwrap();
+    let ext = extrude_faces(
+        &make_box(1.0, 1.0, 1.0, 1),
+        &FaceSelector::Top,
+        1.0,
+        None,
+        2,
+    )
+    .unwrap();
     let inv = MeshInvariants::compute(&ext);
-    assert_eq!(inv.verts, 12, "extrude_faces must not leave orphan vertices");
+    assert_eq!(
+        inv.verts, 12,
+        "extrude_faces must not leave orphan vertices"
+    );
 
     let mut bad = make_box(1.0, 1.0, 1.0, 1);
     bad.add_face(vec![0, 0, 0], 2, None);
-    assert!(!MeshInvariants::compute(&bad).is_valid_solid(), "degenerate face must fail is_valid_solid");
+    assert!(
+        !MeshInvariants::compute(&bad).is_valid_solid(),
+        "degenerate face must fail is_valid_solid"
+    );
 
     let mut mat_box = make_box(1.0, 1.0, 1.0, 1);
     mat_box.assign_material(
@@ -191,13 +230,21 @@ fn flip_winding_extrude_invariants_and_glb_json_escaping() {
         None,
     );
     let glb = write_glb_bytes_with_unit(&mat_box, true, Unit::Meter).unwrap();
-    assert!(read_glb_bytes(&glb).is_ok(), "GLB with newline in material name must remain valid JSON");
+    assert!(
+        read_glb_bytes(&glb).is_ok(),
+        "GLB with newline in material name must remain valid JSON"
+    );
 }
 
 #[test]
 fn eval_script_transaction_atomicity_and_parser_vars_sync() {
     let mut s = Scene::new();
-    eval_script(&mut s, Dialect::Pipe, "a = box(1, 1, 1)\ncheckpoint(\"v1\")").unwrap();
+    eval_script(
+        &mut s,
+        Dialect::Pipe,
+        "a = box(1, 1, 1)\ncheckpoint(\"v1\")",
+    )
+    .unwrap();
 
     // 1. In-script rollback + error must restore pre-eval state (not mid-script state) and not leak checkpoints/notes
     let err = eval_script(
@@ -207,8 +254,14 @@ fn eval_script_transaction_atomicity_and_parser_vars_sync() {
     );
     assert!(err.is_err());
     assert!((MeshInvariants::compute(s.get_part("a").unwrap()).volume - 1.0).abs() < 1e-6);
-    assert!(s.rollback("leaked").is_err(), "aborted checkpoint must not persist");
-    assert!(s.query_notes.is_empty(), "aborted query_notes must not leak");
+    assert!(
+        s.rollback("leaked").is_err(),
+        "aborted checkpoint must not persist"
+    );
+    assert!(
+        s.query_notes.is_empty(),
+        "aborted query_notes must not leak"
+    );
 
     // 2. Standalone eval("undo()") actually undoes the prior transaction
     eval_script(&mut s, Dialect::Pipe, "a = box(2, 2, 2)").unwrap();
@@ -234,7 +287,12 @@ fn eval_script_transaction_atomicity_and_parser_vars_sync() {
 
     let mut s3 = Scene::new();
     assert!(
-        eval_script(&mut s3, Dialect::Pipe, "a = box(1, 1, 1)\ndel(\"a\")\nb = a").is_err(),
+        eval_script(
+            &mut s3,
+            Dialect::Pipe,
+            "a = box(1, 1, 1)\ndel(\"a\")\nb = a"
+        )
+        .is_err(),
         "deleted part must not be resurrected via Parser::vars"
     );
 }
@@ -248,7 +306,10 @@ fn insert_asset_overwrite_at_capacity_does_not_evict() {
     assert_eq!(s.assets.len(), 32);
     s.insert_asset("k15.obj", vec![99]);
     assert_eq!(s.assets.len(), 32);
-    assert!(s.assets.contains_key("k00.obj"), "overwriting existing key must not evict k00");
+    assert!(
+        s.assets.contains_key("k00.obj"),
+        "overwriting existing key must not evict k00"
+    );
     assert_eq!(s.assets.get("k15.obj").unwrap(), &vec![99]);
 }
 
@@ -262,7 +323,10 @@ fn remesh_voxel_unions_overlapping_shells_without_xor_cavity() {
     combined.append_mesh(&b2);
     let remeshed = remesh_voxel(&combined, 0.12, 3).expect("remesh_voxel overlapping shells");
     let inv = MeshInvariants::compute(&remeshed);
-    assert!(inv.is_valid_solid(), "remeshed union must be watertight solid");
+    assert!(
+        inv.is_valid_solid(),
+        "remeshed union must be watertight solid"
+    );
     assert!(
         inv.volume > 8.5,
         "non-zero winding must union overlapping shells (~10.0), got vol={:.3}",
@@ -291,7 +355,10 @@ fn decimate_mesh_preserves_4_tri_tetrahedron_component() {
 
     let dec = decimate_mesh(&m, 0.25, Some(4), 3).expect("decimate must succeed");
     let inv = MeshInvariants::compute(&dec);
-    assert!(inv.is_valid_solid(), "1-simplex link guard must prevent collapsed 2-tri tetrahedron");
+    assert!(
+        inv.is_valid_solid(),
+        "1-simplex link guard must prevent collapsed 2-tri tetrahedron"
+    );
 }
 
 #[test]
@@ -361,7 +428,12 @@ fn remove_part_keeps_last_modified_on_remaining_part_and_step_triangulates_nonpl
 
     let mut s = Scene::new();
     s.strict_manifold = true;
-    eval_script(&mut s, Dialect::Pipe, "a = box(1,1,1)\nb = box(1,1,1) | move(3,0,0)\ndel(\"b\")").unwrap();
+    eval_script(
+        &mut s,
+        Dialect::Pipe,
+        "a = box(1,1,1)\nb = box(1,1,1) | move(3,0,0)\ndel(\"b\")",
+    )
+    .unwrap();
     assert_eq!(s.last_part_name(), Some("a"));
 
     // Non-planar quad on a distorted box must export valid STEP without zero-length directions
@@ -377,14 +449,31 @@ fn issue_83_subsurf_levels_and_bevel_width_emit_clamp_warnings() {
     // 1. subsurf(levels > 4) warns; levels <= 4 does not
     let mut s_ok = Scene::new();
     s_ok.strict_manifold = true;
-    let obs_ok = eval_script(&mut s_ok, Dialect::Pipe, "pebble = box(1.2, 0.9, 0.7) | subsurf(4)").unwrap();
-    assert!(obs_ok.warnings.is_empty(), "subsurf(4) should not warn: {:?}", obs_ok.warnings);
+    let obs_ok = eval_script(
+        &mut s_ok,
+        Dialect::Pipe,
+        "pebble = box(1.2, 0.9, 0.7) | subsurf(4)",
+    )
+    .unwrap();
+    assert!(
+        obs_ok.warnings.is_empty(),
+        "subsurf(4) should not warn: {:?}",
+        obs_ok.warnings
+    );
 
     let mut s_hi = Scene::new();
     s_hi.strict_manifold = true;
-    let obs_hi = eval_script(&mut s_hi, Dialect::Pipe, "pebble = box(1.2, 0.9, 0.7) | subsurf(6)").unwrap();
+    let obs_hi = eval_script(
+        &mut s_hi,
+        Dialect::Pipe,
+        "pebble = box(1.2, 0.9, 0.7) | subsurf(6)",
+    )
+    .unwrap();
     assert!(
-        obs_hi.warnings.iter().any(|w| w.contains("subsurf: levels=6 clamped to 4")),
+        obs_hi
+            .warnings
+            .iter()
+            .any(|w| w.contains("subsurf: levels=6 clamped to 4")),
         "expected subsurf clamp warning, got {:?}",
         obs_hi.warnings
     );
@@ -392,9 +481,17 @@ fn issue_83_subsurf_levels_and_bevel_width_emit_clamp_warnings() {
     // 2. bevel(all, w) warns when w exceeds half of the shortest edge (0.7 / 2)
     let mut b_all = Scene::new();
     b_all.strict_manifold = true;
-    let obs_all = eval_script(&mut b_all, Dialect::Pipe, "brick = box(2.4, 1.1, 0.7) | bevel(all, 0.65)").unwrap();
+    let obs_all = eval_script(
+        &mut b_all,
+        Dialect::Pipe,
+        "brick = box(2.4, 1.1, 0.7) | bevel(all, 0.65)",
+    )
+    .unwrap();
     assert!(
-        obs_all.warnings.iter().any(|w| w.contains("bevel: width=0.65 clamped to")),
+        obs_all
+            .warnings
+            .iter()
+            .any(|w| w.contains("bevel: width=0.65 clamped to")),
         "expected bevel(all) width clamp warning, got {:?}",
         obs_all.warnings
     );
@@ -402,14 +499,31 @@ fn issue_83_subsurf_levels_and_bevel_width_emit_clamp_warnings() {
     // 3. bevel(top_rim, w) warns when clamped, clean when within range
     let mut c_ok = Scene::new();
     c_ok.strict_manifold = true;
-    let obs_c_ok = eval_script(&mut c_ok, Dialect::Pipe, "stub = cyl(0.8, 3) | bevel(top_rim, 0.3)").unwrap();
-    assert!(obs_c_ok.warnings.is_empty(), "bevel(top_rim, 0.3) should not warn: {:?}", obs_c_ok.warnings);
+    let obs_c_ok = eval_script(
+        &mut c_ok,
+        Dialect::Pipe,
+        "stub = cyl(0.8, 3) | bevel(top_rim, 0.3)",
+    )
+    .unwrap();
+    assert!(
+        obs_c_ok.warnings.is_empty(),
+        "bevel(top_rim, 0.3) should not warn: {:?}",
+        obs_c_ok.warnings
+    );
 
     let mut c_hi = Scene::new();
     c_hi.strict_manifold = true;
-    let obs_c_hi = eval_script(&mut c_hi, Dialect::Pipe, "stub = cyl(0.8, 3) | bevel(top_rim, 1.1)").unwrap();
+    let obs_c_hi = eval_script(
+        &mut c_hi,
+        Dialect::Pipe,
+        "stub = cyl(0.8, 3) | bevel(top_rim, 1.1)",
+    )
+    .unwrap();
     assert!(
-        obs_c_hi.warnings.iter().any(|w| w.contains("bevel: width=1.1 clamped to")),
+        obs_c_hi
+            .warnings
+            .iter()
+            .any(|w| w.contains("bevel: width=1.1 clamped to")),
         "expected bevel(top_rim) width clamp warning, got {:?}",
         obs_c_hi.warnings
     );
@@ -417,14 +531,31 @@ fn issue_83_subsurf_levels_and_bevel_width_emit_clamp_warnings() {
     // 4. bevel(vertical, w) warns when clamped, clean when within range
     let mut v_ok = Scene::new();
     v_ok.strict_manifold = true;
-    let obs_v_ok = eval_script(&mut v_ok, Dialect::Pipe, "v = box(1, 1, 1) | bevel(vertical, 0.2, segs=2)").unwrap();
-    assert!(obs_v_ok.warnings.is_empty(), "bevel(vertical, 0.2) should not warn: {:?}", obs_v_ok.warnings);
+    let obs_v_ok = eval_script(
+        &mut v_ok,
+        Dialect::Pipe,
+        "v = box(1, 1, 1) | bevel(vertical, 0.2, segs=2)",
+    )
+    .unwrap();
+    assert!(
+        obs_v_ok.warnings.is_empty(),
+        "bevel(vertical, 0.2) should not warn: {:?}",
+        obs_v_ok.warnings
+    );
 
     let mut v_hi = Scene::new();
     v_hi.strict_manifold = true;
-    let obs_v_hi = eval_script(&mut v_hi, Dialect::Pipe, "v = box(1, 1, 1) | bevel(vertical, 0.8, segs=2)").unwrap();
+    let obs_v_hi = eval_script(
+        &mut v_hi,
+        Dialect::Pipe,
+        "v = box(1, 1, 1) | bevel(vertical, 0.8, segs=2)",
+    )
+    .unwrap();
     assert!(
-        obs_v_hi.warnings.iter().any(|w| w.contains("bevel: width=0.8 clamped to")),
+        obs_v_hi
+            .warnings
+            .iter()
+            .any(|w| w.contains("bevel: width=0.8 clamped to")),
         "expected bevel(vertical) width clamp warning, got {:?}",
         obs_v_hi.warnings
     );
@@ -432,14 +563,25 @@ fn issue_83_subsurf_levels_and_bevel_width_emit_clamp_warnings() {
     // 5. Compact DSL subdiv & bev propagate warnings too
     let mut sc = Scene::new();
     sc.strict_manifold = true;
-    let obs_c = eval_script(&mut sc, Dialect::Compact, "new p box 1 1 1\nbev p all 0.8\nsubdiv p 6").unwrap();
+    let obs_c = eval_script(
+        &mut sc,
+        Dialect::Compact,
+        "new p box 1 1 1\nbev p all 0.8\nsubdiv p 6",
+    )
+    .unwrap();
     assert!(
-        obs_c.warnings.iter().any(|w| w.contains("bevel: width=0.8 clamped to")),
+        obs_c
+            .warnings
+            .iter()
+            .any(|w| w.contains("bevel: width=0.8 clamped to")),
         "compact bev should warn: {:?}",
         obs_c.warnings
     );
     assert!(
-        obs_c.warnings.iter().any(|w| w.contains("subsurf: levels=6 clamped to 4")),
+        obs_c
+            .warnings
+            .iter()
+            .any(|w| w.contains("subsurf: levels=6 clamped to 4")),
         "compact subdiv should warn: {:?}",
         obs_c.warnings
     );
@@ -450,21 +592,42 @@ fn vertical_bevel_reaches_half_the_shortest_footprint_edge() {
     // A 6 mm thick plate rounded by 3 mm has full semicircular ends (a stadium footprint).
     let mut s = Scene::new();
     s.strict_manifold = true;
-    let obs = eval_script(&mut s, Dialect::Pipe, "plate = box(60, 6, 90) | bevel(vertical, 3, segs=4)").unwrap();
-    assert!(obs.warnings.is_empty(), "radius 3 fits a 6 mm edge: {:?}", obs.warnings);
+    let obs = eval_script(
+        &mut s,
+        Dialect::Pipe,
+        "plate = box(60, 6, 90) | bevel(vertical, 3, segs=4)",
+    )
+    .unwrap();
+    assert!(
+        obs.warnings.is_empty(),
+        "radius 3 fits a 6 mm edge: {:?}",
+        obs.warnings
+    );
     let inv = MeshInvariants::compute(s.get_part("plate").unwrap());
     assert!(inv.watertight, "{inv:?}");
     // 54 x 6 rectangle plus two half 16-gons of radius 3 (4 segments per corner), times 90.
     let ends = 0.5 * 16.0 * 9.0 * (2.0 * std::f64::consts::PI / 16.0).sin();
     let expected = (54.0 * 6.0 + ends) * 90.0;
-    assert!((inv.volume - expected).abs() < 1e-6 * expected, "volume {} expected {expected}", inv.volume);
+    assert!(
+        (inv.volume - expected).abs() < 1e-6 * expected,
+        "volume {} expected {expected}",
+        inv.volume
+    );
 
     // Past half the edge it still warns, and says it stopped at the half.
     let mut s_hi = Scene::new();
     s_hi.strict_manifold = true;
-    let obs_hi = eval_script(&mut s_hi, Dialect::Pipe, "plate = box(60, 6, 90) | bevel(vertical, 3.5, segs=4)").unwrap();
+    let obs_hi = eval_script(
+        &mut s_hi,
+        Dialect::Pipe,
+        "plate = box(60, 6, 90) | bevel(vertical, 3.5, segs=4)",
+    )
+    .unwrap();
     assert!(
-        obs_hi.warnings.iter().any(|w| w.contains("bevel: width=3.5 clamped to 3.0000")),
+        obs_hi
+            .warnings
+            .iter()
+            .any(|w| w.contains("bevel: width=3.5 clamped to 3.0000")),
         "{:?}",
         obs_hi.warnings
     );
@@ -507,7 +670,9 @@ fn reserved_constant_assignment_rejected_and_bare_selector_last_assignment_diagn
     )
     .unwrap();
     assert!(
-        obs.warnings.iter().any(|w| w.contains("selector keyword 'all'")),
+        obs.warnings
+            .iter()
+            .any(|w| w.contains("selector keyword 'all'")),
         "expected selector warning, got: {:?}",
         obs.warnings
     );
@@ -556,8 +721,14 @@ right = _body | add(_horn | rot(55, 0, 0) | move(0.12, -0.65, 0.42))
         let right = s.get_part("right").expect("right part");
         let inv_l = MeshInvariants::compute(left);
         let inv_r = MeshInvariants::compute(right);
-        assert!(inv_l.is_valid_solid() && inv_l.genus == 0 && !has_self_intersections(left), "{label} left: {inv_l:?}");
-        assert!(inv_r.is_valid_solid() && inv_r.genus == 0 && !has_self_intersections(right), "{label} right: {inv_r:?}");
+        assert!(
+            inv_l.is_valid_solid() && inv_l.genus == 0 && !has_self_intersections(left),
+            "{label} left: {inv_l:?}"
+        );
+        assert!(
+            inv_r.is_valid_solid() && inv_r.genus == 0 && !has_self_intersections(right),
+            "{label} right: {inv_r:?}"
+        );
         assert!(
             (inv_l.volume - inv_r.volume).abs() < 1e-4,
             "{label} mirror volumes diverged: left={} right={}",
@@ -592,7 +763,11 @@ fn issue_116_lattice_mast_crossing_box_and_tube_beams() {
         let height = tiers as f64 * TIER;
         for i in 0..3 {
             let (x, y) = corner(i);
-            lines.push(format!("box({POST}, {POST}, {}, at=({x}, {y}, {}))", height + 0.6, height / 2.0));
+            lines.push(format!(
+                "box({POST}, {POST}, {}, at=({x}, {y}, {}))",
+                height + 0.6,
+                height / 2.0
+            ));
         }
         for t in 0..tiers {
             let (low, high) = (t as f64 * TIER, (t + 1) as f64 * TIER);
@@ -601,7 +776,10 @@ fn issue_116_lattice_mast_crossing_box_and_tube_beams() {
                 let heading = (b.1 - a.1).atan2(b.0 - a.0).to_degrees();
                 let slope = TIER.atan2(SIDE).to_degrees();
                 let (mx, my) = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
-                for (k, (z0, z1, tilt)) in [(low, high, -slope), (high, low, slope)].into_iter().enumerate() {
+                for (k, (z0, z1, tilt)) in [(low, high, -slope), (high, low, slope)]
+                    .into_iter()
+                    .enumerate()
+                {
                     let (across, tall) = BRACE[k];
                     lines.push(if round {
                         format!(
@@ -640,7 +818,10 @@ fn issue_116_lattice_mast_crossing_box_and_tube_beams() {
     let beams_per_tier = 3.0
         * (POST * POST * TIER
             + RING * RING * SIDE
-            + BRACE.iter().map(|(a, b)| a * b * SIDE.hypot(TIER)).sum::<f64>());
+            + BRACE
+                .iter()
+                .map(|(a, b)| a * b * SIDE.hypot(TIER))
+                .sum::<f64>());
 
     // Box braces: 39, 84 and 147 beams.
     let mut prev_vol: Option<(usize, f64)> = None;
@@ -654,7 +835,9 @@ fn issue_116_lattice_mast_crossing_box_and_tube_beams() {
         let mast = s.get_part("tower").expect("tower part");
         let inv = MeshInvariants::compute(mast);
         assert!(
-            inv.is_valid_solid() && inv.genus == expected_genus(tiers) && !has_self_intersections(mast),
+            inv.is_valid_solid()
+                && inv.genus == expected_genus(tiers)
+                && !has_self_intersections(mast),
             "box tower tiers={tiers} invalid: {inv:?}"
         );
         if let Some((prev_t, pv)) = prev_vol {
@@ -684,7 +867,9 @@ fn issue_116_lattice_mast_crossing_box_and_tube_beams() {
         let mast = s.get_part("tower").expect("tower part");
         let inv = MeshInvariants::compute(mast);
         assert!(
-            inv.is_valid_solid() && inv.genus == expected_genus(tiers) && !has_self_intersections(mast),
+            inv.is_valid_solid()
+                && inv.genus == expected_genus(tiers)
+                && !has_self_intersections(mast),
             "tube tower tiers={tiers} invalid: {inv:?}"
         );
     }
@@ -696,8 +881,16 @@ fn glb_materials_use_the_gltf_defaults_for_omitted_pbr_factors() {
     let bin: Vec<u8> = positions.into_iter().flat_map(f32::to_le_bytes).collect();
     for (material, metallic, roughness) in [
         ("{}", 1.0, 1.0),
-        (r#"{"pbrMetallicRoughness":{"metallicFactor":0.25}}"#, 0.25, 1.0),
-        (r#"{"pbrMetallicRoughness":{"roughnessFactor":0.5}}"#, 1.0, 0.5),
+        (
+            r#"{"pbrMetallicRoughness":{"metallicFactor":0.25}}"#,
+            0.25,
+            1.0,
+        ),
+        (
+            r#"{"pbrMetallicRoughness":{"roughnessFactor":0.5}}"#,
+            1.0,
+            0.5,
+        ),
     ] {
         let doc = r#"{
             "asset":{"version":"2.0"}, "scene":0, "scenes":[{"nodes":[0]}], "nodes":[{"mesh":0}],
@@ -779,7 +972,9 @@ with_boss = _disc | add(cyl(11, 4, segs=96), at=(0, 0, 2.5)) | bevel(outer_rim, 
         "bored_diagonal",
         "with_boss",
     ] {
-        let m = s.get_part(name).unwrap_or_else(|e| panic!("missing part {name}: {e}"));
+        let m = s
+            .get_part(name)
+            .unwrap_or_else(|e| panic!("missing part {name}: {e}"));
         let inv = MeshInvariants::compute(m);
         assert!(
             inv.is_valid_solid() && !has_self_intersections(m),
@@ -891,7 +1086,12 @@ fn rim_bevel_preserves_a_material_boundary_inside_a_flat_cap() {
     .unwrap();
     let mesh = scene.get_part("result").unwrap();
     let mut covered = [0.0; 2];
-    for (i, face) in mesh.faces.iter().enumerate().filter(|(_, f)| f.has_tag("top")) {
+    for (i, face) in mesh
+        .faces
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.has_tag("top"))
+    {
         let right = mesh.face_centroid(i).x > 0.0;
         assert_eq!(
             mesh.materials[face.mat_id as usize].name,
@@ -940,7 +1140,8 @@ fn default_part_follows_surviving_assignments_across_history() {
         &mut s,
         Dialect::Pipe,
         "z = box(1,1,1)\na = box(2,2,2)\ntmp = box(3,3,3)",
-    ).unwrap();
+    )
+    .unwrap();
     s.checkpoint("before");
     eval_script(&mut s, Dialect::Pipe, r#"del("tmp")"#).unwrap();
     assert_eq!(s.last_part_name(), Some("a"));
@@ -1011,19 +1212,34 @@ fn load_scene_keeps_the_group_parents_of_each_part() {
     )
     .unwrap();
     let exported = source.export_scene_glb_bytes(true).unwrap();
-    assert_eq!(glb_mesh_node_paths(&exported).unwrap(), ["c", "house/floor/a", "house/roof/b"]);
+    assert_eq!(
+        glb_mesh_node_paths(&exported).unwrap(),
+        ["c", "house/floor/a", "house/roof/b"]
+    );
 
     // Loading the scene back and exporting it again keeps every parent node.
     let mut reloaded = Scene::new();
     // An incoming root node must also clear an old group on a replaced part.
-    eval_script(&mut reloaded, Dialect::Pipe, r#"c = box(1,1,1) | group("old")"#).unwrap();
+    eval_script(
+        &mut reloaded,
+        Dialect::Pipe,
+        r#"c = box(1,1,1) | group("old")"#,
+    )
+    .unwrap();
     reloaded.insert_asset("house.glb", exported);
     eval_script(&mut reloaded, Dialect::Pipe, "load_scene(\"house.glb\")").unwrap();
-    assert_eq!(reloaded.part_group("a"), Some("house/floor"), "load_scene dropped the parent nodes");
+    assert_eq!(
+        reloaded.part_group("a"),
+        Some("house/floor"),
+        "load_scene dropped the parent nodes"
+    );
     assert_eq!(reloaded.part_group("b"), Some("house/roof"));
     assert_eq!(reloaded.part_group("c"), None);
     let again = reloaded.export_scene_glb_bytes(true).unwrap();
-    assert_eq!(glb_mesh_node_paths(&again).unwrap(), ["c", "house/floor/a", "house/roof/b"]);
+    assert_eq!(
+        glb_mesh_node_paths(&again).unwrap(),
+        ["c", "house/floor/a", "house/roof/b"]
+    );
 
     // A file from another tool: named ancestors form the path, an unnamed one is skipped, and its
     // translation still reaches the world-space geometry.
@@ -1042,16 +1258,26 @@ fn load_scene_keeps_the_group_parents_of_each_part() {
     let mut other = Scene::new();
     other.strict_manifold = false; // one open triangle
     other.insert_asset("arm.glb", make_glb(json, &positions));
-    eval_script(&mut other, Dialect::Pipe, "load_scene(\"arm.glb\", yup=false)").unwrap();
+    eval_script(
+        &mut other,
+        Dialect::Pipe,
+        "load_scene(\"arm.glb\", yup=false)",
+    )
+    .unwrap();
     assert_eq!(other.part_group("hand"), Some("Scene/arm"));
     assert_eq!(other.part_group("free"), None);
     assert_eq!(other.get_part("hand").unwrap().aabb().min.x, 5.0);
-    assert_eq!(glb_mesh_node_paths(&other.export_scene_glb_bytes(true).unwrap()).unwrap(), ["Scene/arm/hand", "free"]);
+    assert_eq!(
+        glb_mesh_node_paths(&other.export_scene_glb_bytes(true).unwrap()).unwrap(),
+        ["Scene/arm/hand", "free"]
+    );
 }
 
 fn arm_fixture() -> (&'static str, Vec<u8>) {
     let positions = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
-        .into_iter().flat_map(f32::to_le_bytes).collect::<Vec<_>>();
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect::<Vec<_>>();
     let json = r#"{
         "asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
         "nodes":[{"name":"body","children":[1],"translation":[3,0,0]},
@@ -1070,20 +1296,43 @@ fn load_scene_frames_preserves_local_axes_after_world_edit() {
     let mut scene = Scene::new();
     scene.strict_manifold = false; // open triangle
     scene.insert_asset("arm.glb", make_glb(json, &positions));
-    eval_script(&mut scene, Dialect::Pipe, r#"load_scene("arm.glb", frames=true)
-hand = hand | move(1,0,0)"#).unwrap();
+    eval_script(
+        &mut scene,
+        Dialect::Pipe,
+        r#"load_scene("arm.glb", frames=true)
+hand = hand | move(1,0,0)"#,
+    )
+    .unwrap();
     let bytes = scene.export_scene_glb_bytes(true).unwrap();
     let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
     let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
-    let arm = doc["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "arm").unwrap();
+    let arm = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["name"] == "arm")
+        .unwrap();
     assert_eq!(arm["translation"], serde_json::json!([0.0, 2.0, 0.0]));
-    assert!((arm["rotation"][2].as_f64().unwrap().abs() - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-6);
+    assert!(
+        (arm["rotation"][2].as_f64().unwrap().abs() - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-6
+    );
     assert!((read_glb_bytes(&bytes).unwrap().aabb().min.x - 3.0).abs() < 1e-6);
-    for invalid in [r#""scale":[1,2,1]"#, r#""scale":[-1,1,1]"#, r#""scale":[1,1,0]"#,
-                    r#""matrix":[1,0,0,0,0.2,1,0,0,0,0,1,0,0,0,0,1]"#] {
-        let bad = json.replace(r#""translation":[3,0,0]"#, invalid).replace("body", "new");
+    for invalid in [
+        r#""scale":[1,2,1]"#,
+        r#""scale":[-1,1,1]"#,
+        r#""scale":[1,1,0]"#,
+        r#""matrix":[1,0,0,0,0.2,1,0,0,0,0,1,0,0,0,0,1]"#,
+    ] {
+        let bad = json
+            .replace(r#""translation":[3,0,0]"#, invalid)
+            .replace("body", "new");
         scene.insert_asset("bad.glb", make_glb(&bad, &positions));
-        let err = eval_script(&mut scene, Dialect::Pipe, r#"load_scene("bad.glb", frames=true)"#).unwrap_err();
+        let err = eval_script(
+            &mut scene,
+            Dialect::Pipe,
+            r#"load_scene("bad.glb", frames=true)"#,
+        )
+        .unwrap_err();
         assert!(err.contains("rigid"), "{err}");
         assert_eq!(bytes, scene.export_scene_glb_bytes(true).unwrap());
     }
@@ -1095,26 +1344,56 @@ fn load_scene_frames_combine_a_world_pivot_with_imported_axes() {
     let mut s = Scene::new();
     s.strict_manifold = false;
     s.insert_asset("arm.glb", make_glb(json, &positions));
-    eval_script(&mut s, Dialect::Pipe, r#"load_scene("arm.glb", frames=true)"#).unwrap();
+    eval_script(
+        &mut s,
+        Dialect::Pipe,
+        r#"load_scene("arm.glb", frames=true)"#,
+    )
+    .unwrap();
     let original = s.export_scene_glb_bytes(true).unwrap();
-    eval_script(&mut s, Dialect::Pipe, r#"group("body/arm", "hand", pivot=(4,0,3))"#).unwrap();
+    eval_script(
+        &mut s,
+        Dialect::Pipe,
+        r#"group("body/arm", "hand", pivot=(4,0,3))"#,
+    )
+    .unwrap();
     let bytes = s.export_scene_glb_bytes(true).unwrap();
     let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
     let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
-    let arm = doc["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "arm").unwrap();
+    let arm = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["name"] == "arm")
+        .unwrap();
     // New world point (4,3,0) in glTF, relative to body at (3,0,0).
     assert_eq!(arm["translation"], serde_json::json!([1.0, 3.0, 0.0]));
-    assert!((arm["rotation"][2].as_f64().unwrap().abs() - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-6);
+    assert!(
+        (arm["rotation"][2].as_f64().unwrap().abs() - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-6
+    );
     let bb = read_glb_bytes(&bytes).unwrap().aabb();
     assert!((bb.min - Vec3::new(2., 0., 2.)).len() < 1e-6);
     assert!((bb.max - Vec3::new(3., 0., 3.)).len() < 1e-6);
-    eval_script(&mut s, Dialect::Pipe, r#"group("body/arm", "hand", pivot="origin")"#).unwrap();
+    eval_script(
+        &mut s,
+        Dialect::Pipe,
+        r#"group("body/arm", "hand", pivot="origin")"#,
+    )
+    .unwrap();
     assert_eq!(original, s.export_scene_glb_bytes(true).unwrap());
-    eval_script(&mut s, Dialect::Pipe, r#"group("body/arm", "hand", pivot=(4,0,3))
-load_scene("arm.glb")"#).unwrap();
+    eval_script(
+        &mut s,
+        Dialect::Pipe,
+        r#"group("body/arm", "hand", pivot=(4,0,3))
+load_scene("arm.glb")"#,
+    )
+    .unwrap();
     let mut baked = Scene::new();
     baked.strict_manifold = false;
     baked.insert_asset("arm.glb", make_glb(json, &positions));
     eval_script(&mut baked, Dialect::Pipe, r#"load_scene("arm.glb")"#).unwrap();
-    assert_eq!(s.export_scene_glb_bytes(true).unwrap(), baked.export_scene_glb_bytes(true).unwrap());
+    assert_eq!(
+        s.export_scene_glb_bytes(true).unwrap(),
+        baked.export_scene_glb_bytes(true).unwrap()
+    );
 }

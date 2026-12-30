@@ -104,7 +104,10 @@ struct Grid {
 
 impl Grid {
     fn new(cell: f64) -> Self {
-        Grid { cell, cells: FxHashMap::default() }
+        Grid {
+            cell,
+            cells: FxHashMap::default(),
+        }
     }
 
     fn index(&self, v: f64) -> i64 {
@@ -114,13 +117,20 @@ impl Grid {
     /// Files a segment under every cell it passes, column by column.
     fn add(&mut self, id: u32, a: [f64; 2], b: [f64; 2]) {
         let (a, b) = if a[0] <= b[0] { (a, b) } else { (b, a) };
-        let slope = if b[0] > a[0] { (b[1] - a[1]) / (b[0] - a[0]) } else { 0.0 };
+        let slope = if b[0] > a[0] {
+            (b[1] - a[1]) / (b[0] - a[0])
+        } else {
+            0.0
+        };
         for column in self.index(a[0])..=self.index(b[0]) {
             let (from, to) = if b[0] - a[0] <= self.cell * 1e-9 {
                 (a[1], b[1])
             } else {
                 let at = |x: f64| a[1] + slope * (x.clamp(a[0], b[0]) - a[0]);
-                (at(column as f64 * self.cell), at((column + 1) as f64 * self.cell))
+                (
+                    at(column as f64 * self.cell),
+                    at((column + 1) as f64 * self.cell),
+                )
             };
             for row in self.index(from.min(to))..=self.index(from.max(to)) {
                 self.cells.entry((column, row)).or_default().push(id);
@@ -176,13 +186,19 @@ impl Chord {
 
     /// Where this chord and `other` cross or touch, as parameters on each.
     fn crossing(&self, other: &Chord) -> Option<(f64, f64)> {
-        let (d, e) = ([self.b[0] - self.a[0], self.b[1] - self.a[1]], [other.b[0] - other.a[0], other.b[1] - other.a[1]]);
+        let (d, e) = (
+            [self.b[0] - self.a[0], self.b[1] - self.a[1]],
+            [other.b[0] - other.a[0], other.b[1] - other.a[1]],
+        );
         let w = [other.a[0] - self.a[0], other.a[1] - self.a[1]];
         let cross = d[0] * e[1] - d[1] * e[0];
         if cross.abs() <= 1e-12 * d[0].hypot(d[1]) * e[0].hypot(e[1]) {
             return None;
         }
-        let (t, u) = ((w[0] * e[1] - w[1] * e[0]) / cross, (w[0] * d[1] - w[1] * d[0]) / cross);
+        let (t, u) = (
+            (w[0] * e[1] - w[1] * e[0]) / cross,
+            (w[0] * d[1] - w[1] * d[0]) / cross,
+        );
         ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some((t, u))
     }
 
@@ -197,12 +213,21 @@ const DIRECTIONS: usize = 32;
 /// The feet of `p` on the chords within `reach`, as chord and parameter.
 /// What lies beyond a nearer point (past the square line through it) is left
 /// out: the way there goes by that point in shorter steps.
-fn feet(p: [f64; 2], reach: f64, chords: &[Chord], by_place: &Grid, points: &[[f64; 2]], corners: &Grid) -> Vec<(u32, f64)> {
+fn feet(
+    p: [f64; 2],
+    reach: f64,
+    chords: &[Chord],
+    by_place: &Grid,
+    points: &[[f64; 2]],
+    corners: &Grid,
+) -> Vec<(u32, f64)> {
     let mut found = Vec::new();
     let mut before: Vec<[f64; 2]> = Vec::new();
     let mut open = [true; DIRECTIONS];
     let slack = (std::f64::consts::PI / DIRECTIONS as f64).cos();
-    let beyond = |g: &[f64; 2], f: [f64; 2]| g[0] * f[0] + g[1] * f[1] > (g[0] * g[0] + g[1] * g[1]) * (1.0 + 1e-9);
+    let beyond = |g: &[f64; 2], f: [f64; 2]| {
+        g[0] * f[0] + g[1] * f[1] > (g[0] * g[0] + g[1] * g[1]) * (1.0 + 1e-9)
+    };
     for ring in 0.. {
         // All that is nearer than this is filed in the rings before.
         let from = (ring - 1).max(0) as f64 * by_place.cell;
@@ -211,13 +236,18 @@ fn feet(p: [f64; 2], reach: f64, chords: &[Chord], by_place: &Grid, points: &[[f
         }
         for (k, open) in open.iter_mut().enumerate().filter(|(_, open)| **open) {
             let (sin, cos) = (k as f64 * std::f64::consts::TAU / DIRECTIONS as f64).sin_cos();
-            *open = !before.iter().any(|g| beyond(g, [cos * from * slack, sin * from * slack]));
+            *open = !before
+                .iter()
+                .any(|g| beyond(g, [cos * from * slack, sin * from * slack]));
         }
         if !open.contains(&true) {
             break;
         }
         let offset = |q: [f64; 2]| [q[0] - p[0], q[1] - p[1]];
-        let mut near: Vec<([f64; 2], Option<(u32, f64)>)> = corners.ring(p, ring).map(|k| (offset(points[k as usize]), None)).collect();
+        let mut near: Vec<([f64; 2], Option<(u32, f64)>)> = corners
+            .ring(p, ring)
+            .map(|k| (offset(points[k as usize]), None))
+            .collect();
         near.extend(by_place.ring(p, ring).map(|k| {
             let t = chords[k as usize].parameter(p);
             (offset(plan(chords[k as usize].at(t))), Some((k, t)))
@@ -267,7 +297,10 @@ impl Wrapper {
             for (k, w) in path.points.windows(2).enumerate() {
                 let (a, b) = (local(w[0]), local(w[1]));
                 if distance(plan(a), plan(b)) > WELD {
-                    let arc = path.arcs.get(k).copied().flatten().map(|arc| WrapArc { center: [arc.center[0] - origin[0], arc.center[1] - origin[1]], ..arc });
+                    let arc = path.arcs.get(k).copied().flatten().map(|arc| WrapArc {
+                        center: [arc.center[0] - origin[0], arc.center[1] - origin[1]],
+                        ..arc
+                    });
                     chords.push(Chord { a, b, arc });
                     path_of.push(number);
                 }
@@ -316,20 +349,34 @@ impl Wrapper {
             }
         }
 
-        let mut wrapper = Wrapper { origin, gap, mesh: Mesh::new(), chords, by_place, seats: vec![Vec::new(); paths.len()] };
+        let mut wrapper = Wrapper {
+            origin,
+            gap,
+            mesh: Mesh::new(),
+            chords,
+            by_place,
+            seats: vec![Vec::new(); paths.len()],
+        };
         let mut welded: FxHashMap<(i64, i64), Vec<FixedVertexHandle>> = FxHashMap::default();
         let mut vertex = |mesh: &mut Mesh, p: [f64; 3]| -> Result<FixedVertexHandle, WrapError> {
             let cell = |v: f64| (v / (2.0 * WELD)).floor() as i64;
             let (x, y) = (cell(p[0]), cell(p[1]));
             for near in (x - 1..=x + 1).flat_map(|x| (y - 1..=y + 1).map(move |y| (x, y))) {
-                if let Some(found) = welded.get(&near).and_then(|v| v.iter().find(|h| {
-                    let q = mesh.vertex(**h).position();
-                    distance([q.x, q.y], plan(p)) <= WELD
-                })) {
+                if let Some(found) = welded.get(&near).and_then(|v| {
+                    v.iter().find(|h| {
+                        let q = mesh.vertex(**h).position();
+                        distance([q.x, q.y], plan(p)) <= WELD
+                    })
+                }) {
                     return Ok(*found);
                 }
             }
-            let h = mesh.insert(Node { at: Point2::new(p[0], p[1]), z: p[2] }).map_err(|_| WrapError::Unreadable)?;
+            let h = mesh
+                .insert(Node {
+                    at: Point2::new(p[0], p[1]),
+                    z: p[2],
+                })
+                .map_err(|_| WrapError::Unreadable)?;
             welded.entry((x, y)).or_default().push(h);
             Ok(h)
         };
@@ -356,7 +403,11 @@ impl Wrapper {
             if a == b || wrapper.mesh.exists_constraint(a, b) {
                 continue;
             }
-            let crossed = wrapper.mesh.get_conflicting_edges_between_vertices(a, b).next().map(|e| [e.from().fix(), e.to().fix()]);
+            let crossed = wrapper
+                .mesh
+                .get_conflicting_edges_between_vertices(a, b)
+                .next()
+                .map(|e| [e.from().fix(), e.to().fix()]);
             let Some(ends) = crossed else {
                 wrapper.mesh.add_constraint(a, b);
                 continue;
@@ -365,9 +416,19 @@ impl Wrapper {
                 let v = wrapper.mesh.vertex(v);
                 [v.position().x, v.position().y, v.data().z]
             };
-            let side = Chord { a: at(a), b: at(b), arc: None };
-            let off = |v: FixedVertexHandle| distance(plan(at(v)), plan(side.at(side.parameter(plan(at(v))))));
-            let by = if off(ends[0]) <= off(ends[1]) { ends[0] } else { ends[1] };
+            let side = Chord {
+                a: at(a),
+                b: at(b),
+                arc: None,
+            };
+            let off = |v: FixedVertexHandle| {
+                distance(plan(at(v)), plan(side.at(side.parameter(plan(at(v))))))
+            };
+            let by = if off(ends[0]) <= off(ends[1]) {
+                ends[0]
+            } else {
+                ends[1]
+            };
             // Never more than the rounding of a crossing.
             if off(by) <= 100.0 * WELD {
                 sides.extend([(a, by), (by, b)]);
@@ -378,7 +439,11 @@ impl Wrapper {
 
     /// The inner faces reached from `from` over the edges `open` lets
     /// through (an edge is a line or not, and has a length).
-    fn reached(&self, from: impl IntoIterator<Item = Face>, open: impl Fn(bool, f64) -> bool) -> FxHashSet<Face> {
+    fn reached(
+        &self,
+        from: impl IntoIterator<Item = Face>,
+        open: impl Fn(bool, f64) -> bool,
+    ) -> FxHashSet<Face> {
         let mut seen: FxHashSet<Face> = from.into_iter().collect();
         let mut queue: Vec<Face> = seen.iter().copied().collect();
         while let Some(face) = queue.pop() {
@@ -401,7 +466,12 @@ impl Wrapper {
         self.mesh
             .convex_hull()
             .filter(|e| open(e.is_constraint_edge(), e.length_2().sqrt()))
-            .filter_map(|e| e.face().as_inner().or_else(|| e.rev().face().as_inner()).map(|f| f.fix()))
+            .filter_map(|e| {
+                e.face()
+                    .as_inner()
+                    .or_else(|| e.rev().face().as_inner())
+                    .map(|f| f.fix())
+            })
             .collect()
     }
 
@@ -412,8 +482,16 @@ impl Wrapper {
         let mut after: FxHashMap<FixedVertexHandle, Vec<FixedVertexHandle>> = FxHashMap::default();
         for face in faces {
             for edge in self.mesh.face(*face).adjacent_edges() {
-                if !edge.rev().face().as_inner().is_some_and(|f| faces.contains(&f.fix())) {
-                    after.entry(edge.from().fix()).or_default().push(edge.to().fix());
+                if !edge
+                    .rev()
+                    .face()
+                    .as_inner()
+                    .is_some_and(|f| faces.contains(&f.fix()))
+                {
+                    after
+                        .entry(edge.from().fix())
+                        .or_default()
+                        .push(edge.to().fix());
                 }
             }
         }
@@ -429,7 +507,9 @@ impl Wrapper {
                 let (mut ring, mut from, mut here) = (vec![start], start, next);
                 while here != start {
                     ring.push(here);
-                    let Some(choices) = after.get_mut(&here).filter(|c| !c.is_empty()) else { break };
+                    let Some(choices) = after.get_mut(&here).filter(|c| !c.is_empty()) else {
+                        break;
+                    };
                     // The sharpest left turn stays with the same part.
                     let (f, h) = (at(from), at(here));
                     let turn = |v: FixedVertexHandle| {
@@ -437,7 +517,9 @@ impl Wrapper {
                         let (a, b) = ([h[0] - f[0], h[1] - f[1]], [n[0] - h[0], n[1] - h[1]]);
                         (a[0] * b[1] - a[1] * b[0]).atan2(a[0] * b[0] + a[1] * b[1])
                     };
-                    let best = (0..choices.len()).max_by(|x, y| turn(choices[*x]).total_cmp(&turn(choices[*y]))).unwrap_or(0);
+                    let best = (0..choices.len())
+                        .max_by(|x, y| turn(choices[*x]).total_cmp(&turn(choices[*y])))
+                        .unwrap_or(0);
                     from = here;
                     here = choices.swap_remove(best);
                 }
@@ -454,7 +536,11 @@ impl Wrapper {
     /// The arc the side `a`-`b` is a piece of.
     fn arc_of(&self, a: [f64; 2], b: [f64; 2]) -> Option<WrapArc> {
         let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
-        self.by_place.ring(middle, 0).map(|k| &self.chords[k as usize]).find(|c| c.arc.is_some() && c.holds(a) && c.holds(b))?.arc
+        self.by_place
+            .ring(middle, 0)
+            .map(|k| &self.chords[k as usize])
+            .find(|c| c.arc.is_some() && c.holds(a) && c.holds(b))?
+            .arc
     }
 
     /// A loop as an outline: pieces of one arc joined, corners on a straight
@@ -465,9 +551,19 @@ impl Wrapper {
             let v = self.mesh.vertex(ring[k % n]);
             [v.position().x, v.position().y, v.data().z]
         };
-        let is_line = |k: usize| self.mesh.get_edge_from_neighbors(ring[k % n], ring[(k + 1) % n]).is_some_and(|e| e.is_constraint_edge());
+        let is_line = |k: usize| {
+            self.mesh
+                .get_edge_from_neighbors(ring[k % n], ring[(k + 1) % n])
+                .is_some_and(|e| e.is_constraint_edge())
+        };
         let bridges = (0..n).filter(|k| !is_line(*k)).count();
-        let arcs: Vec<Option<WrapArc>> = (0..n).map(|k| is_line(k).then(|| self.arc_of(plan(node(k)), plan(node(k + 1)))).flatten()).collect();
+        let arcs: Vec<Option<WrapArc>> = (0..n)
+            .map(|k| {
+                is_line(k)
+                    .then(|| self.arc_of(plan(node(k)), plan(node(k + 1))))
+                    .flatten()
+            })
+            .collect();
         let keeps = |k: usize| {
             let before = arcs[(k + n - 1) % n];
             if before != arcs[k] {
@@ -483,7 +579,10 @@ impl Wrapper {
             }
             let t = side.parameter(plan(p));
             let on = side.at(t);
-            distance(plan(on), plan(p)) > WELD || (on[2] - p[2]).abs() > WELD || t <= 0.0 || t >= 1.0
+            distance(plan(on), plan(p)) > WELD
+                || (on[2] - p[2]).abs() > WELD
+                || t <= 0.0
+                || t >= 1.0
         };
         let mut corners: Vec<usize> = (0..n).filter(|k| keeps(*k)).collect();
         // A whole circle has no corner of its own; a polyline needs two.
@@ -504,7 +603,8 @@ impl Wrapper {
                 let sweep: f64 = (0..steps)
                     .map(|s| {
                         let d = angle(node(k + s + 1)) - angle(node(k + s));
-                        (d + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+                        (d + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                            - std::f64::consts::PI
                     })
                     .sum();
                 bulge = (sweep / 4.0).tan();
@@ -526,7 +626,8 @@ impl Wrapper {
             (0..m)
                 .map(|k| {
                     let ((a, bulge), (b, _)) = (out[k], out[(k + 1) % m]);
-                    let straight = ((a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1])) / 2.0;
+                    let straight =
+                        ((a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1])) / 2.0;
                     let chord = distance(plan(a), plan(b));
                     let segment = if bulge == 0.0 {
                         0.0
@@ -540,16 +641,35 @@ impl Wrapper {
                 .sum::<f64>()
                 .abs()
         };
-        WrapOutline { corners: out, area, bridges }
+        WrapOutline {
+            corners: out,
+            area,
+            bridges,
+        }
     }
 
     fn outside(&self) -> (Vec<WrapOutline>, Vec<usize>) {
         let wide = |line: bool, length: f64| !line && length > self.gap;
         let air = self.reached(self.rim(wide), wide);
-        let wrapped: FxHashSet<Face> = self.mesh.inner_faces().map(|f| f.fix()).filter(|f| !air.contains(f)).collect();
-        let loops: Vec<_> = self.loops(&wrapped).into_iter().filter(|l| l.1 > WELD * WELD).collect();
-        let held: FxHashSet<FixedVertexHandle> = wrapped.iter().flat_map(|f| self.mesh.face(*f).vertices()).map(|v| v.fix()).collect();
-        let left_out = (0..self.seats.len()).filter(|k| !self.seats[*k].iter().any(|v| held.contains(v))).collect();
+        let wrapped: FxHashSet<Face> = self
+            .mesh
+            .inner_faces()
+            .map(|f| f.fix())
+            .filter(|f| !air.contains(f))
+            .collect();
+        let loops: Vec<_> = self
+            .loops(&wrapped)
+            .into_iter()
+            .filter(|l| l.1 > WELD * WELD)
+            .collect();
+        let held: FxHashSet<FixedVertexHandle> = wrapped
+            .iter()
+            .flat_map(|f| self.mesh.face(*f).vertices())
+            .map(|v| v.fix())
+            .collect();
+        let left_out = (0..self.seats.len())
+            .filter(|k| !self.seats[*k].iter().any(|v| held.contains(v)))
+            .collect();
         (loops.iter().map(|l| self.outline(&l.0)).collect(), left_out)
     }
 
@@ -561,7 +681,12 @@ impl Wrapper {
         let mut owner: FxHashMap<Face, usize> = FxHashMap::default();
         let mut spaces: Vec<FxHashSet<Face>> = Vec::new();
         for face in self.mesh.inner_faces().map(|f| f.fix()) {
-            let opens = self.mesh.face(face).adjacent_edges().iter().any(|e| wide(e.is_constraint_edge(), e.length_2().sqrt()));
+            let opens = self
+                .mesh
+                .face(face)
+                .adjacent_edges()
+                .iter()
+                .any(|e| wide(e.is_constraint_edge(), e.length_2().sqrt()));
             if opens && !air.contains(&face) && !owner.contains_key(&face) {
                 let space = self.reached([face], wide);
                 owner.extend(space.iter().map(|f| (*f, spaces.len())));
@@ -612,7 +737,12 @@ impl Wrapper {
 
 /// Draws the outlines `mode` asks for around `paths`, crossing openings up to
 /// `gap` wide. Holes smaller than `smallest` are counted but not drawn.
-pub fn shrink_wrap(paths: &[WrapPath], gap: f64, mode: &WrapMode, smallest: f64) -> Result<Wrapped, WrapError> {
+pub fn shrink_wrap(
+    paths: &[WrapPath],
+    gap: f64,
+    mode: &WrapMode,
+    smallest: f64,
+) -> Result<Wrapped, WrapError> {
     let wrapper = Wrapper::new(paths, gap)?;
     let mut wrapped = Wrapped::default();
     if *mode == WrapMode::Outside {
@@ -623,18 +753,32 @@ pub fn shrink_wrap(paths: &[WrapPath], gap: f64, mode: &WrapMode, smallest: f64)
             WrapMode::HolesAt(points) => {
                 let at: FxHashSet<Face> = points
                     .iter()
-                    .filter_map(|p| match wrapper.mesh.locate(Point2::new(p[0] - wrapper.origin[0], p[1] - wrapper.origin[1])) {
-                        spade::PositionInTriangulation::OnFace(f) => Some(f),
-                        _ => None,
+                    .filter_map(|p| {
+                        match wrapper.mesh.locate(Point2::new(
+                            p[0] - wrapper.origin[0],
+                            p[1] - wrapper.origin[1],
+                        )) {
+                            spade::PositionInTriangulation::OnFace(f) => Some(f),
+                            _ => None,
+                        }
                     })
                     .collect();
-                spaces.iter().filter(|s| at.iter().any(|f| s.contains(f))).collect()
+                spaces
+                    .iter()
+                    .filter(|s| at.iter().any(|f| s.contains(f)))
+                    .collect()
             }
             _ => spaces.iter().collect(),
         };
         for space in chosen {
             // Around the space, not around what floats in it.
-            let Some((ring, _)) = wrapper.loops(space).into_iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { continue };
+            let Some((ring, _)) = wrapper
+                .loops(space)
+                .into_iter()
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+            else {
+                continue;
+            };
             let outline = wrapper.outline(&ring);
             if outline.area < smallest {
                 wrapped.small += 1;

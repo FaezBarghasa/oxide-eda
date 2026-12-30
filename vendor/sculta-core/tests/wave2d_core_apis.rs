@@ -5,9 +5,7 @@ use sculta_core::bridge::bridge_loops;
 use sculta_core::invariants::MeshInvariants;
 use sculta_core::math::Vec3;
 use sculta_core::mesh::{DirectedFaceIndex, PolyMesh};
-use sculta_core::ops::{
-    extrude_faces, inset_faces, inset_individual_faces, subsurf_catmull_clark,
-};
+use sculta_core::ops::{extrude_faces, inset_faces, inset_individual_faces, subsurf_catmull_clark};
 use sculta_core::primitives::make_box;
 use sculta_core::quad_ring::cut_quad_ring;
 use sculta_core::selector::FaceSelector;
@@ -39,7 +37,9 @@ fn extrusion_walls_unfold_from_the_cap() {
     let base = make_box(2.0, 2.0, 1.0, 1);
     let mesh = extrude_faces(&base, &FaceSelector::Top, 0.5, None, 2).expect("extrude the top");
     let tagged = |tag: &str| -> Vec<usize> {
-        (0..mesh.faces.len()).filter(|&f| mesh.faces[f].has_tag(tag)).collect()
+        (0..mesh.faces.len())
+            .filter(|&f| mesh.faces[f].has_tag(tag))
+            .collect()
     };
     let (caps, walls) = (tagged("cap"), tagged("wall"));
     assert_eq!((caps.len(), walls.len()), (1, 4));
@@ -85,8 +85,10 @@ fn individual_inset_treats_neighbours_separately() {
     mesh.add_face([1, 2, 5, 4], 1, None);
     let inner = |m: &PolyMesh| m.faces.iter().filter(|f| f.has_tag("inner")).count();
 
-    let each = unchanged(&mesh, |m| inset_individual_faces(m, &FaceSelector::All, 0.1, 0.0, 2))
-        .expect("inset");
+    let each = unchanged(&mesh, |m| {
+        inset_individual_faces(m, &FaceSelector::All, 0.1, 0.0, 2)
+    })
+    .expect("inset");
     assert_eq!(each.faces.len(), 10);
     assert_eq!(inner(&each), 2);
     for (group, source) in each.faces.chunks(5).zip(&mesh.faces) {
@@ -119,9 +121,8 @@ fn bridge_joins_two_boxes() {
     let mut upper = mesh.clone();
     upper.translate(Vec3::new(0.0, 0.0, 4.0));
     mesh.append_mesh(&upper);
-    let bridge = |m: &PolyMesh| {
-        unchanged(m, |m| bridge_loops(m, &[4, 5, 6, 7], &[8, 11, 10, 9], 0, 2))
-    };
+    let bridge =
+        |m: &PolyMesh| unchanged(m, |m| bridge_loops(m, &[4, 5, 6, 7], &[8, 11, 10, 9], 0, 2));
 
     let closed = bridge(&mesh).expect("facing caps");
     assert_eq!(closed.rails, [[4, 8], [5, 9], [6, 10], [7, 11]]);
@@ -170,17 +171,28 @@ fn short_edge_dissolves_into_its_near_end() {
     assert_eq!((out.verts.len(), out.faces.len()), (8, 6));
     assert_eq!(map[extra], map[near]);
     assert!(is_solid(&out));
-    assert!(mesh.dissolve_short_edge([near, extra], 0.25).is_err(), "not below the threshold");
+    assert!(
+        mesh.dissolve_short_edge([near, extra], 0.25).is_err(),
+        "not below the threshold"
+    );
 
     // U runs along the edge. It may be dropped only where it is linear.
     let start = mesh.verts[near];
     let along = (mesh.verts[far] - start) / 2.0;
     let verts = mesh.verts.clone();
     for face in &mut mesh.faces {
-        face.uvs = face.verts.iter().map(|&v| [(verts[v] - start).dot(along) as f32, 0.5]).collect();
+        face.uvs = face
+            .verts
+            .iter()
+            .map(|&v| [(verts[v] - start).dot(along) as f32, 0.5])
+            .collect();
     }
     assert!(mesh.dissolve_short_edge([near, extra], 0.3).is_ok());
-    let corner = mesh.faces[0].verts.iter().position(|&v| v == extra).expect("on face 0");
+    let corner = mesh.faces[0]
+        .verts
+        .iter()
+        .position(|&v| v == extra)
+        .expect("on face 0");
     mesh.faces[0].uvs[corner][1] += 0.1;
     assert!(mesh.dissolve_short_edge([near, extra], 0.3).is_err());
 }
@@ -196,7 +208,10 @@ fn bisect_edges_adds_midpoints_to_both_faces() {
     assert_eq!((out.faces[0].verts.len(), out.faces[0].uvs.len()), (6, 6));
 
     assert!(mesh.bisect_edges(&[[0, 6]]).is_err(), "diagonal");
-    assert!(mesh.bisect_edges(&[[0, 1], [1, 0]]).is_err(), "same edge twice");
+    assert!(
+        mesh.bisect_edges(&[[0, 1], [1, 0]]).is_err(),
+        "same edge twice"
+    );
     mesh.faces[3].uvs.pop();
     assert!(mesh.bisect_edges(&edges).is_err(), "a UV is missing");
 }
@@ -208,23 +223,40 @@ fn unsubdivide_plan_recovers_the_original_box() {
     let plan = |m: &PolyMesh, passes| unchanged(m, |m| m.unsubdivide_plan(0, passes));
 
     let untouched = plan(&fine, 0).expect("a regular quad surface");
-    assert_eq!((untouched.survivors.len(), untouched.quads.len()), (0, fine.faces.len()));
+    assert_eq!(
+        (untouched.survivors.len(), untouched.quads.len()),
+        (0, fine.faces.len())
+    );
     assert_eq!(plan(&fine, 2).expect("one level").quads.len(), 24);
 
     let full = plan(&fine, 4).expect("two levels");
-    assert_eq!(full.survivors.iter().map(Vec::len).collect::<Vec<_>>(), [50, 26, 14, 8]);
-    assert!(full.survivors.iter().all(|kept| kept.is_sorted() && kept[0] == 0));
+    assert_eq!(
+        full.survivors.iter().map(Vec::len).collect::<Vec<_>>(),
+        [50, 26, 14, 8]
+    );
+    assert!(full
+        .survivors
+        .iter()
+        .all(|kept| kept.is_sorted() && kept[0] == 0));
     assert_eq!(full.quads.len(), 6);
     let mut faces = DirectedFaceIndex::new(coarse.faces.iter().map(|f| f.verts.as_slice()));
     let mut found: Vec<usize> = full
         .quads
         .iter()
-        .map(|quad| faces.take(quad).expect("a face of the box, wound the same way").0)
+        .map(|quad| {
+            faces
+                .take(quad)
+                .expect("a face of the box, wound the same way")
+                .0
+        })
         .collect();
     found.sort_unstable();
     assert_eq!(found, [0, 1, 2, 3, 4, 5]);
 
-    assert!(plan(&fine, 5).is_err(), "box corners have three quads, not four");
+    assert!(
+        plan(&fine, 5).is_err(),
+        "box corners have three quads, not four"
+    );
     fine.faces.pop();
     assert!(plan(&fine, 2).is_err(), "the surface is open");
 }
