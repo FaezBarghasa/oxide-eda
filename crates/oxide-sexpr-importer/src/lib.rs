@@ -4,6 +4,7 @@
 //! third-party or copyleft code.
 
 pub mod dru;
+pub mod footprint;
 pub mod lib_table;
 pub mod pcb;
 pub mod sch;

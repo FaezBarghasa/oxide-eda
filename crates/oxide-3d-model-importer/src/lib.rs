@@ -2,11 +2,15 @@ pub mod cache;
 pub mod error;
 pub mod glb;
 pub mod gltf;
+pub mod idf;
 pub mod native_step;
 pub mod normalize;
+pub mod ply;
+pub mod resolver;
 pub mod sculta_bridge;
 pub mod step;
 pub mod step_library;
+pub mod stl;
 pub mod vrml;
 
 use std::path::{Path, PathBuf};

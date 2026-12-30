@@ -4,13 +4,60 @@
 //! EasyEDA Std/Pro, web distributors, and future WASM plugins — normalize into
 //! a single [`ImportBundle`] carrying source SHA-256 provenance.
 
+pub mod mentor_hkp;
+pub mod zuken_ftf;
+pub mod binary_probe;
+pub mod diptrace_xml;
 pub mod easyeda;
 pub mod fpx;
+pub mod geda_fp;
+pub mod kicad_legacy;
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+/// Honest support classification for an imported library or 3D format.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FormatSupport {
+    #[default]
+    Native,
+    NativePartial,
+    BridgeRequired {
+        format: String,
+        detected_version: Option<String>,
+        sidecar_hint: String,
+    },
+}
+
+/// How a 2D footprint links to its 3D body geometry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Model3DSource {
+    Embedded(Vec<u8>),
+    ExternalUri(String),
+    PackageRef(String),
+}
+
+/// Normalized 3D model reference attached to an [`ImportedPart`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Model3DRef {
+    pub source: Model3DSource,
+    pub offset_mm: [f64; 3],
+    pub rotate_deg: [f64; 3],
+    pub scale: [f64; 3],
+}
+
+impl Default for Model3DRef {
+    fn default() -> Self {
+        Self {
+            source: Model3DSource::PackageRef(String::new()),
+            offset_mm: [0.0; 3],
+            rotate_deg: [0.0; 3],
+            scale: [1.0; 3],
+        }
+    }
+}
 
 /// One normalized component/symbol/footprint record produced by any importer.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -21,6 +68,10 @@ pub struct ImportedPart {
     pub package: Option<String>,
     pub pins: Vec<String>,
     pub pads: Vec<ImportedPad>,
+    #[serde(default)]
+    pub models_3d: Vec<Model3DRef>,
+    #[serde(default)]
+    pub format_support: FormatSupport,
     pub attributes: BTreeMap<String, String>,
 }
 

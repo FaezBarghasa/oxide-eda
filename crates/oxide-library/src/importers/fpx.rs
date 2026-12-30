@@ -71,6 +71,7 @@ impl FpxPart {
                 .collect(),
             pads: Vec::new(),
             attributes,
+            ..ImportedPart::default()
         }
     }
 }

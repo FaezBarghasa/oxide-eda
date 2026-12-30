@@ -121,6 +121,7 @@ pub fn parse_easyeda_json(bytes: &[u8]) -> Result<ImportBundle, String> {
             pins,
             pads,
             attributes,
+            ..ImportedPart::default()
         }],
         warnings,
     })
