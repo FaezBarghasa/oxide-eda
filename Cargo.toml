@@ -200,7 +200,6 @@ oxide-physics = { path = "crates/oxide-physics" }
 oxide-rules = { path = "crates/oxide-rules" }
 oxide-router = { path = "crates/oxide-router" }
 oxide-ai = { path = "crates/oxide-ai" }
-oxide-compute = { path = "crates/oxide-compute" }
 oxide-ml = { path = "crates/oxide-ml" }
 oxide-sim = { path = "crates/oxide-sim" }
 oxide-rf = { path = "crates/oxide-rf" }
@@ -251,7 +250,6 @@ tower-http = { version = "0.7.1", features = [
 # Per-IP rate limiting for the library server (HI-2). Closes the DoS surface
 # on `/locks` (unbounded acquire) + mutating routes. `governor` is the
 # underlying token-bucket impl.
-tower_governor = "0.8.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 

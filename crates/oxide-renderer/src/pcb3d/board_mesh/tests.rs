@@ -300,14 +300,14 @@ fn altium_top_bottom_layer_tracks_emit_copper() {
     let mut board = PcbBoard::default();
     board.thickness = 1.6;
     board.layers.push(oxide_types::pcb::LayerDef {
+        id: 0,
         name: "Top Layer".into(),
         layer_type: "copper".into(),
-        ..Default::default()
     });
     board.layers.push(oxide_types::pcb::LayerDef {
+        id: 1,
         name: "Bottom Layer".into(),
         layer_type: "copper".into(),
-        ..Default::default()
     });
     board.segments.push(Segment {
         start: Point { x: 0.0, y: 0.0 },

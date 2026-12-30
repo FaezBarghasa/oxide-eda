@@ -82,16 +82,21 @@ mod tests {
     use crate::build_ide_snapshot;
 
     #[test]
-    fn atspi_bridge_publishes_validated_snapshots_and_formats_paths() {
+    fn atspi_bridge_reports_inactive_without_dbus_connection() {
         let mut bridge = AtspiBridge::default();
         assert_eq!(bridge.backend_name(), "linux-atspi2");
+        assert!(!bridge.is_active());
+        assert!(!bridge.is_dbus_connected());
         assert_eq!(
             AtspiBridge::object_path(40),
             "/org/a11y/atspi/accessible/40"
         );
         let snap = build_ide_snapshot(1, "Board.oxpcb", &["File"], &["Board.oxpcb"], "Ready");
-        bridge.publish(&snap).expect("publish snapshot");
-        assert_eq!(bridge.publish_count(), 1);
+        let err = bridge
+            .publish(&snap)
+            .expect_err("publish must fail honestly when D-Bus is disconnected");
+        assert!(err.contains("not connected"));
+        assert_eq!(bridge.publish_count(), 0);
         assert!(bridge.last_snapshot().is_some());
     }
 }

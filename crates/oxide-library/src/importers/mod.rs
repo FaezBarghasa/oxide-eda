@@ -5,6 +5,7 @@
 //! a single [`ImportBundle`] carrying source SHA-256 provenance.
 
 pub mod easyeda;
+pub mod fpx;
 
 use std::collections::BTreeMap;
 
