@@ -37,6 +37,7 @@ pub mod step;
 pub mod substitution;
 pub mod svg;
 pub mod template;
+pub mod vector2d;
 
 pub use assembly::{AssemblyError, AssemblyLayer, PickAndPlaceExporter, PickAndPlaceOptions};
 pub use cbr::{CbrError, CbrExporter, CbrOptions};
