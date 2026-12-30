@@ -682,11 +682,13 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 }
             }
             // Skip fallback proxy boxes on mounting holes, NPTH/single-drill pads,
-            // open tube sockets, testpoints, fiducials, and USB edge fingers so
-            // open drills and gold fingers stay visible instead of occluded by grey bricks.
-            if body.is_none() && should_skip_fallback_proxy(fp) {
+            // open tube/valve sockets, testpoints, fiducials, and USB edge fingers so
+            // open drills and gold fingers stay visible instead of occluded by grey bricks
+            // (applies even if a synthetic library body was attached).
+            if should_skip_fallback_proxy(fp) {
                 continue;
             }
+            let (proc_top, proc_side, proc_shape) = procedural_body_style(fp);
             let height = body
                 .map(|b| (b.height_mm as f64).clamp(0.2, 18.0))
                 .unwrap_or(if fp.pads.len() >= 16 { 1.4 } else { 0.85 });
@@ -695,14 +697,14 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             } else if let Some(b) = body {
                 (b.top_color, b.side_color)
             } else {
-                (BODY_COLOR, BODY_COLOR)
+                (proc_top, proc_side)
             };
             let (z0, z1) = if is_bottom {
                 (-t / 2.0 - height, -t / 2.0)
             } else {
                 (t / 2.0 + 0.04, t / 2.0 + 0.04 + height)
             };
-            let shape = body.map(|b| b.shape).unwrap_or(BodyShape::Extrude);
+            let shape = body.map(|b| b.shape).unwrap_or(proc_shape);
             match shape {
                 BodyShape::Cylinder => {
                     // Cylinder radius: the smaller pad-bbox half-axis —
@@ -761,7 +763,13 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         } else {
             (t / 2.0 + 0.045) as f32
         };
-        let char_h = 1.0_f32;
+        let is_small_smd = fp.pads.len() <= 2
+            && fp
+                .pads
+                .iter()
+                .all(|p| p.pad_type == oxide_types::pcb::PadType::Smd);
+        let char_h = if is_small_smd { 0.62_f32 } else { 0.95_f32 };
+        let half_stroke = if is_small_smd { 0.045_f32 } else { 0.065_f32 };
         let text_w = ref_text.len() as f32 * char_h * 0.65;
         let ox = fp.position.x as f32 - text_w * 0.5;
         let top_edge_y = if fp.pads.is_empty() {
@@ -777,7 +785,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 })
                 .fold(f64::NEG_INFINITY, f64::max)
         };
-        let oy = top_edge_y as f32 + 0.55;
+        let oy = top_edge_y as f32 + if is_small_smd { 0.35 } else { 0.55 };
         let strokes = crate::lff_font::tessellate_text_run(lff, [ox, oy], char_h, 0.0, 1.0, ref_text);
         for stroke in strokes {
             for pair in stroke.windows(2) {
@@ -796,7 +804,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     &mut mesh,
                     [cx, cy],
                     (z_silk - 0.015, z_silk + 0.015),
-                    [len * 0.5, 0.07],
+                    [len * 0.5, half_stroke],
                     ang,
                     silk_color,
                     silk_color,
@@ -840,6 +848,41 @@ pub(crate) fn should_skip_fallback_proxy(fp: &oxide_types::pcb::Footprint) -> bo
         }
     }
     false
+}
+
+/// Procedural fallback body color & shape for unmodeled passives/ICs so boards
+/// distinguish capacitors, resistors, inductors, and ICs instead of rendering
+/// every unmodeled part as an identical charcoal brick.
+pub(crate) fn procedural_body_style(
+    fp: &oxide_types::pcb::Footprint,
+) -> ([f32; 4], [f32; 4], BodyShape) {
+    let ref_upper = fp.reference.trim().to_ascii_uppercase();
+    let pkg = fp.footprint_id.to_ascii_lowercase();
+    let has_tht = fp
+        .pads
+        .iter()
+        .any(|p| p.pad_type == oxide_types::pcb::PadType::Thru);
+    if ref_upper.starts_with('C') {
+        if has_tht && (pkg.contains("radial") || pkg.contains("cp_")) {
+            let blue = [0.16, 0.36, 0.72, 1.0];
+            let silver_top = [0.76, 0.78, 0.80, 1.0];
+            return (silver_top, blue, BodyShape::Cylinder);
+        }
+        let mlcc_tan = [0.62, 0.44, 0.24, 1.0];
+        return (mlcc_tan, [0.52, 0.36, 0.20, 1.0], BodyShape::Extrude);
+    }
+    if ref_upper.starts_with('R') {
+        if has_tht {
+            let beige = [0.78, 0.66, 0.44, 1.0];
+            return (beige, [0.68, 0.56, 0.36, 1.0], BodyShape::Extrude);
+        }
+        return ([0.14, 0.15, 0.17, 1.0], [0.11, 0.12, 0.14, 1.0], BodyShape::Extrude);
+    }
+    if ref_upper.starts_with('L') {
+        let ferrite = [0.28, 0.30, 0.33, 1.0];
+        return (ferrite, [0.22, 0.24, 0.27, 1.0], BodyShape::Extrude);
+    }
+    ([0.16, 0.17, 0.19, 1.0], [0.12, 0.13, 0.15, 1.0], BodyShape::Extrude)
 }
 
 #[cfg(test)]

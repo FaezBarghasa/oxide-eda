@@ -2003,6 +2003,10 @@ impl Oxide {
             crate::panels::PanelMsg::TestpointFocus(uuid) => {
                 self.handle_testpoint_focus(*uuid);
             }
+            crate::panels::PanelMsg::ActiveBomSort(col) => {
+                let s = &mut self.document_state.panel_ctx.active_bom_sort;
+                *s = if s.0 == *col { (*col, !s.1) } else { (*col, true) };
+            }
             _ => return None,
         }
 

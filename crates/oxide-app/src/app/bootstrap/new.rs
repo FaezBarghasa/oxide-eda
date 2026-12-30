@@ -445,6 +445,7 @@ impl Oxide {
                     // Phase 5 task 6 — per-layer copper-balance report.
                     // Recomputed after every re-pour.
                     copper_balance: Vec::new(),
+                    active_bom_sort: (0, true),
                     variant_state: crate::panels::variants::VariantManagerState::default(),
                     footprint_wizard_state:
                         crate::panels::footprint_wizard::FootprintWizardState::default(),

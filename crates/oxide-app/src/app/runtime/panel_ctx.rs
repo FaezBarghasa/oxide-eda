@@ -662,6 +662,7 @@ impl Oxide {
             testpoints: self.compute_testpoints(),
             pour_verdicts: Vec::new(),
             copper_balance: Vec::new(),
+            active_bom_sort: (0, true),
         };
         self.document_state.panel_ctx.project_tree =
             crate::panels::build_project_tree(&self.document_state.panel_ctx);

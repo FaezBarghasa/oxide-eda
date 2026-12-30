@@ -283,4 +283,6 @@ pub struct PanelContext {
     pub testpoints: Vec<super::testpoint_manager::TestpointEntry>,
     pub(crate) pour_verdicts: Vec<crate::app::handlers::zones::PourVerdict>,
     pub(crate) copper_balance: Vec<crate::app::handlers::zones::LayerBalance>,
+    /// ActiveBOM sortable column state `(column_index, ascending)`.
+    pub active_bom_sort: (usize, bool),
 }

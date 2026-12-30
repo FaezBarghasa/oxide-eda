@@ -78,7 +78,15 @@ pub fn view_active_bom<'a>(
     ));
     col = col.push(separator(&ctx.tokens));
 
-    let sort = SortState::new(0, SortDir::Asc);
+    let (sort_col, sort_asc) = ctx.active_bom_sort;
+    let sort = SortState::new(
+        sort_col,
+        if sort_asc {
+            SortDir::Asc
+        } else {
+            SortDir::Desc
+        },
+    );
     let ordered = sort_indices(items, sort, compare_bom_items);
 
     let mut total_cost = 0.0_f64;
@@ -137,7 +145,7 @@ pub fn view_active_bom<'a>(
         BOM_COLUMNS,
         rows,
         Some(sort),
-        Option::<fn(usize) -> PanelMsg>::None,
+        Some(PanelMsg::ActiveBomSort),
         &ctx.tokens,
         compact.enabled,
     ));

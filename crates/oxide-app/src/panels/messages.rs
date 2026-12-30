@@ -1163,6 +1163,8 @@ pub enum PanelMsg {
     /// S4.8 — Testpoint Manager: focus a testpoint candidate pad in
     /// the canvas.
     TestpointFocus(uuid::Uuid),
+    /// ActiveBOM panel: toggle/switch sort column.
+    ActiveBomSort(usize),
     /// No-op placeholder for unimplemented UI controls.
     Noop,
 }
