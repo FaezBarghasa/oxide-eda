@@ -5,11 +5,15 @@
 
 use crate::{A11yBackend, A11yTreeSnapshot};
 
-/// AT-SPI2 D-Bus bridge state holding the latest published semantic snapshot.
+/// AT-SPI2 D-Bus bridge state holding the latest validated snapshot.
+/// Note: actual D-Bus `org.a11y.atspi.*` object export requires a live bus
+/// transport (`zbus`/AccessKit); `connected` remains `false` until wired so
+/// callers never mistake in-memory validation for live OS accessibility.
 #[derive(Debug, Default)]
 pub struct AtspiBridge {
     bus_address: Option<String>,
     enabled: bool,
+    connected: bool,
     last_snapshot: Option<A11yTreeSnapshot>,
     publish_count: u64,
 }
@@ -24,9 +28,14 @@ impl AtspiBridge {
         Self {
             bus_address,
             enabled,
+            connected: false,
             last_snapshot: None,
             publish_count: 0,
         }
+    }
+
+    pub fn is_dbus_connected(&self) -> bool {
+        self.connected
     }
 
     pub fn bus_address(&self) -> Option<&str> {
@@ -53,12 +62,15 @@ impl A11yBackend for AtspiBridge {
     }
 
     fn is_active(&self) -> bool {
-        self.enabled
+        self.enabled && self.connected
     }
 
     fn publish(&mut self, snapshot: &A11yTreeSnapshot) -> Result<(), String> {
         snapshot.validate().map_err(|e| e.to_string())?;
         self.last_snapshot = Some(snapshot.clone());
+        if !self.connected {
+            return Err("AT-SPI2 D-Bus transport is not connected".to_string());
+        }
         self.publish_count += 1;
         Ok(())
     }

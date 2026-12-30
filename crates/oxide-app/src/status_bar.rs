@@ -75,7 +75,12 @@ pub fn view<'a>(
     };
 
     let grid_text = if grid_visible {
-        format!("{grid_size_mm:.3}mm")
+        match unit {
+            Unit::Mm => format!("{grid_size_mm:.3}mm"),
+            Unit::Mil => format!("{:.1}mil", grid_size_mm / 0.0254),
+            Unit::Inch => format!("{:.4}in", grid_size_mm / 25.4),
+            Unit::Micrometer => format!("{:.0}µm", grid_size_mm * 1000.0),
+        }
     } else {
         "OFF".to_string()
     };
@@ -85,25 +90,31 @@ pub fn view<'a>(
     let text_c = styles::ti(tokens.text);
     let muted_c = styles::ti(tokens.text_secondary);
 
-    let sep = move || text("|").size(10).color(border_c);
-    let lbl = move |s: String| text(s).size(11).color(text_c);
-    let dim = move |s: &'static str| text(s).size(11).color(muted_c);
+    let sep = move || {
+        container(iced::widget::Space::new())
+            .width(1)
+            .height(12)
+            .style(move |_: &iced::Theme| container::Style {
+                background: Some(iced::Background::Color(border_c)),
+                ..container::Style::default()
+            })
+    };
+    let lbl = move |s: String| text(s).size(12).color(text_c);
+    let dim = move |s: &'static str| text(s).size(12).color(muted_c);
 
     let mut bar = row![
         lbl(coord_text),
         sep(),
         dim("Grid:"),
-        button(text(grid_text).size(11).color(text_c))
+        button(text(grid_text).size(12).color(text_c))
             .padding([1, 4])
             .style(button::text)
             .on_press(StatusBarRequest::ToggleGrid),
         sep(),
-        button(text(snap_label).size(11).color(text_c))
+        button(text(snap_label).size(12).color(text_c))
             .padding([1, 4])
             .style(button::text)
             .on_press(StatusBarRequest::ToggleSnap),
-        sep(),
-        dim("E-Snap"),
         sep(),
         lbl(format!("{tool}")),
     ];

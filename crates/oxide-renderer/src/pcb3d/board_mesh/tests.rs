@@ -278,3 +278,52 @@ fn carrier_footprint_enclosing_two_parts_is_skipped() {
         "carrier enclosing >= 2 parts must not emit a fallback slab"
     );
 }
+
+#[test]
+fn resolve_layer_z_handles_altium_and_kicad_aliases() {
+    let mut z_map = std::collections::HashMap::new();
+    z_map.insert("F.Cu".to_string(), 0.8);
+    assert_eq!(super::resolve_layer_z(&z_map, "F.Cu", 1.6), Some(0.8));
+    assert_eq!(super::resolve_layer_z(&z_map, "f.cu", 1.6), Some(0.8));
+    assert_eq!(super::resolve_layer_z(&z_map, "Top Layer", 1.6), Some(0.8));
+    assert_eq!(
+        super::resolve_layer_z(&z_map, "Bottom Layer", 1.6),
+        Some(-0.8)
+    );
+    assert_eq!(super::resolve_layer_z(&z_map, "Top Overlay", 1.6), None);
+    assert_eq!(super::resolve_layer_z(&z_map, "Top Paste", 1.6), None);
+    assert_eq!(super::resolve_layer_z(&z_map, "Top Solder", 1.6), None);
+}
+
+#[test]
+fn altium_top_bottom_layer_tracks_emit_copper() {
+    let mut board = PcbBoard::default();
+    board.thickness = 1.6;
+    board.layers.push(oxide_types::pcb::LayerDef {
+        name: "Top Layer".into(),
+        layer_type: "copper".into(),
+        ..Default::default()
+    });
+    board.layers.push(oxide_types::pcb::LayerDef {
+        name: "Bottom Layer".into(),
+        layer_type: "copper".into(),
+        ..Default::default()
+    });
+    board.segments.push(Segment {
+        start: Point { x: 0.0, y: 0.0 },
+        end: Point { x: 20.0, y: 0.0 },
+        width: 0.5,
+        layer: "Top Layer".into(),
+        ..Default::default()
+    });
+    let mesh = build_board_mesh(&board, &BoardMeshOptions::default());
+    let copper_verts = mesh
+        .vertices
+        .iter()
+        .filter(|v| (v.position[2] - 0.8).abs() < 0.1)
+        .count();
+    assert!(
+        copper_verts > 0,
+        "Altium 'Top Layer' track must emit copper vertices on +thickness/2"
+    );
+}

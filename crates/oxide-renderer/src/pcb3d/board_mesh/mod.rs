@@ -112,11 +112,64 @@ impl Default for BoardMeshOptions {
 /// puts its copper on the top surface.
 /// Map every signal/jumper layer name to its Z (mm) within the board
 /// thickness, top-down. **Outermost signal layers sit ON the board
+/// Resolve a signal/copper layer name to its Z (mm) coordinate, accepting
+/// exact names, case-insensitive matches, and KiCad/Altium top/bottom aliases
+/// (`"F.Cu"` ↔ `"Top Layer"`, `"B.Cu"` ↔ `"Bottom Layer"`).
+pub fn resolve_layer_z(
+    z_map: &HashMap<String, f64>,
+    layer_name: &str,
+    thickness: f64,
+) -> Option<f64> {
+    if let Some(&z) = z_map.get(layer_name) {
+        return Some(z);
+    }
+    let norm = layer_name.trim().to_ascii_lowercase();
+    if let Some((_, &z)) = z_map.iter().find(|(k, _)| k.trim().to_ascii_lowercase() == norm) {
+        return Some(z);
+    }
+    let half_t = thickness.max(0.01) * 0.5;
+    let is_top = matches!(
+        norm.as_str(),
+        "f.cu" | "top" | "top layer" | "toplayer" | "l1" | "layer 1"
+    );
+    let is_bot = matches!(
+        norm.as_str(),
+        "b.cu" | "bottom" | "bottom layer" | "bottomlayer"
+    );
+    if is_top {
+        return Some(half_t);
+    }
+    if is_bot {
+        return Some(-half_t);
+    }
+    // Check explicit top/bottom substrings for copper aliases while ignoring
+    // solder mask / silkscreen / paste overlays.
+    if norm.contains("overlay") || norm.contains("silk") || norm.contains("paste") || norm.contains("solder") || norm.contains("mask") {
+        return None;
+    }
+    if norm.starts_with("mid") || norm.starts_with("in") {
+        return Some(0.0);
+    }
+    None
+}
+
 fn layer_z_map(board: &PcbBoard) -> HashMap<String, f64> {
     let signal: Vec<&oxide_types::pcb::LayerDef> = board
         .layers
         .iter()
-        .filter(|l| l.layer_type == "signal" || l.layer_type == "jumper")
+        .filter(|l| {
+            let lt = l.layer_type.trim().to_ascii_lowercase();
+            let nm = l.name.trim().to_ascii_lowercase();
+            lt == "signal"
+                || lt == "jumper"
+                || lt == "copper"
+                || lt == "power"
+                || lt == "mixed"
+                || nm == "top layer"
+                || nm == "bottom layer"
+                || nm == "f.cu"
+                || nm == "b.cu"
+        })
         .collect();
     let t = if board.thickness > 0.0 {
         board.thickness
@@ -406,7 +459,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         pad.layers.iter().map(|s| s.as_str()).collect()
                     };
                     for lname in layers {
-                        if let Some(&z) = z_map.get(lname) {
+                        if let Some(z) = resolve_layer_z(&z_map, lname, t) {
                             let corner_r = match pad.shape {
                                 oxide_types::pcb::PadShape::Circle => hx.min(hy),
                                 oxide_types::pcb::PadShape::Oval => hx.min(hy),
@@ -478,7 +531,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     let cap_segs = (options.via_segments / 2).clamp(12, 64);
     for seg in &board.segments {
         let w = if seg.width > 0.0 { seg.width } else { 0.25 };
-        if let Some(&z) = z_map.get(&seg.layer) {
+        if let Some(z) = resolve_layer_z(&z_map, &seg.layer, t) {
             push_track_capsule(
                 &mut mesh,
                 (seg.start.x, seg.start.y),
@@ -791,7 +844,6 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         let char_h = if is_small_smd { 0.62_f32 } else { 0.95_f32 };
         let half_stroke = if is_small_smd { 0.045_f32 } else { 0.065_f32 };
         let text_w = ref_text.len() as f32 * char_h * 0.65;
-        let ox = fp.position.x as f32 - text_w * 0.5;
         let top_edge_y = if fp.pads.is_empty() {
             fp.position.y
         } else {
@@ -806,27 +858,38 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 .fold(f64::NEG_INFINITY, f64::max)
         };
         let oy = top_edge_y as f32 + if is_small_smd { 0.35 } else { 0.55 };
-        let strokes = crate::lff_font::tessellate_text_run(lff, [ox, oy], char_h, 0.0, 1.0, ref_text);
+        let strokes = crate::lff_font::tessellate_text_run(lff, [0.0, 0.0], char_h, 0.0, 1.0, ref_text);
+        let (mut s_min_x, mut s_max_x) = (f32::INFINITY, f32::NEG_INFINITY);
+        for stroke in &strokes {
+            for pt in stroke {
+                s_min_x = s_min_x.min(pt[0]);
+                s_max_x = s_max_x.max(pt[0]);
+            }
+        }
+        let actual_w = if s_max_x.is_finite() && s_min_x.is_finite() {
+            s_max_x - s_min_x
+        } else {
+            text_w
+        };
+        let shift_x = fp.position.x as f32 - actual_w * 0.5 - if s_min_x.is_finite() { s_min_x } else { 0.0 };
+        let shift_y = oy;
         for stroke in strokes {
             for pair in stroke.windows(2) {
-                let p0 = pair[0];
-                let p1 = pair[1];
+                let p0 = [pair[0][0] + shift_x, pair[0][1] + shift_y];
+                let p1 = [pair[1][0] + shift_x, pair[1][1] + shift_y];
                 let dx = p1[0] - p0[0];
                 let dy = p1[1] - p0[1];
-                let len = (dx * dx + dy * dy).sqrt();
-                if len < 0.02 {
+                if (dx * dx + dy * dy).sqrt() < 0.005 {
                     continue;
                 }
-                let cx = 0.5 * (p0[0] + p1[0]);
-                let cy = 0.5 * (p0[1] + p1[1]);
-                let ang = dy.atan2(dx);
-                push_rotated_box(
+                push_track_capsule(
                     &mut mesh,
-                    [cx, cy],
-                    (z_silk - 0.015, z_silk + 0.015),
-                    [len * 0.5, half_stroke],
-                    ang,
-                    silk_color,
+                    (p0[0] as f64, p0[1] as f64),
+                    (p1[0] as f64, p1[1] as f64),
+                    (half_stroke * 2.0) as f64,
+                    (z_silk - 0.015) as f64,
+                    (z_silk + 0.015) as f64,
+                    8,
                     silk_color,
                 );
             }
