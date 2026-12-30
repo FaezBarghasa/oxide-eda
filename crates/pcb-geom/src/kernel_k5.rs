@@ -80,7 +80,7 @@ impl ExactTransform2d {
 
 /// Totality guard: strip non-finite points & zero-length duplicates; return `None` if `< 3` verts.
 pub fn sanitize_ring(ring: &[[f64; 2]]) -> Option<Vec<[f64; 2]>> {
-    let mut out = Vec::with_capacity(ring.len());
+    let mut out: Vec<[f64; 2]> = Vec::with_capacity(ring.len());
     for &p in ring {
         if !p[0].is_finite() || !p[1].is_finite() {
             continue;
