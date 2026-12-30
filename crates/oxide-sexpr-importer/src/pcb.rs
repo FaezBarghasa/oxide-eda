@@ -222,6 +222,17 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
     // Chain ALL loops and select the loop with the largest enclosed area
     // (outer board contour; inner slot/cutout loops are smaller).
     if !edge_segs.is_empty() {
+        let raw_segs_for_arrangement: Option<Vec<([f64; 2], [f64; 2])>> =
+            if edge_segs.len() <= 2000 {
+                Some(
+                    edge_segs
+                        .iter()
+                        .map(|(a, b)| ([a.x, a.y], [b.x, b.y]))
+                        .collect(),
+                )
+            } else {
+                None
+            };
         let mut best_loop: Vec<Point> = Vec::new();
         let mut best_area = 0.0_f64;
         while !edge_segs.is_empty() {
@@ -271,6 +282,20 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
                     best_area = area;
                     best_loop = loop_pts;
                 }
+            }
+        }
+        if best_loop.is_empty()
+            && let Some(raw_segs) = raw_segs_for_arrangement
+        {
+            // Self-healing fallback via `ocs_geom::geom2d::arrangement`
+            // (gap bridging + exact planar face extraction).
+            let faces = pcb_geom::ocs_ops::recover_closed_outlines_mm(&raw_segs, 0.5);
+            if let Some(largest) = faces.into_iter().max_by(|a, b| {
+                pcb_geom::ocs_ops::ring_area_mm2(a)
+                    .partial_cmp(&pcb_geom::ocs_ops::ring_area_mm2(b))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            }) {
+                best_loop = pcb_geom::ocs_ops::ring_to_points(&largest);
             }
         }
         if !best_loop.is_empty() {

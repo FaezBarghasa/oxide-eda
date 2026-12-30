@@ -9501,6 +9501,7 @@ dependencies = [
  "anyhow",
  "criterion",
  "oxide-types",
+ "pcb-geom",
  "serde_json",
  "uuid",
 ]

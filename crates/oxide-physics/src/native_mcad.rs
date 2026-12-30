@@ -174,6 +174,15 @@ pub fn diff_cad_params(
     sculta_cad::params::diff_params(baseline, overrides)
 }
 
+/// Evaluate a dimensional/feature spec contract against a mm-scaled 3D mesh
+/// via `sculta_print::gate::verify_spec_on_mesh`.
+pub fn verify_mcad_spec_on_mesh(
+    mesh: &sculta_core::PolyMesh,
+    contract: &sculta_print::gate::SpecContract,
+) -> sculta_print::gate::SpecReport {
+    sculta_print::gate::verify_spec_on_mesh(mesh, contract, None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

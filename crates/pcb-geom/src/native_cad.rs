@@ -95,6 +95,29 @@ pub fn remesh_solid_voxel(
     sculta_core::remesh::remesh_voxel(mesh, voxel_size_mm, 901)
 }
 
+/// Smooth-filleted SDF boolean blend (union / subtract / intersect) between two 3D solids
+/// via `sculta_core::sdf_blend::smooth_boolean`.
+pub fn smooth_boolean_solid(
+    a: &sculta_core::PolyMesh,
+    b: &sculta_core::PolyMesh,
+    op: sculta_core::sdf_blend::SmoothBoolOp,
+    blend_radius_mm: f64,
+    voxel_size_mm: f64,
+) -> Result<sculta_core::PolyMesh, String> {
+    sculta_core::sdf_blend::smooth_boolean(a, b, op, blend_radius_mm, voxel_size_mm, 902)
+}
+
+/// Extrude UTF-8 silkscreen / enclosure marking text from a TrueType font buffer
+/// into a watertight 3D mesh via `sculta_core::ttf::make_text_3d_ttf`.
+pub fn emboss_text_3d_ttf(
+    text: &str,
+    font_bytes: &[u8],
+    height_mm: f64,
+    depth_mm: f64,
+) -> Result<sculta_core::PolyMesh, String> {
+    sculta_core::ttf::make_text_3d_ttf(text, font_bytes, height_mm, depth_mm, 903)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +169,22 @@ mod tests {
             "expected ~0.5 volume ratio, got {:.3}",
             half_v / full_v
         );
+    }
+
+    #[test]
+    fn smooth_boolean_union_blends_two_overlapping_boxes() {
+        let a = sculta_primitives::make_box(10.0, 10.0, 10.0, 1);
+        let mut b = sculta_primitives::make_box(10.0, 10.0, 10.0, 2);
+        b.translate(sculta_core::math::Vec3::new(6.0, 0.0, 0.0));
+        let blended = smooth_boolean_solid(
+            &a,
+            &b,
+            sculta_core::sdf_blend::SmoothBoolOp::Union,
+            1.5,
+            0.8,
+        )
+        .expect("smooth_boolean union must succeed");
+        assert!(!blended.faces.is_empty());
+        assert!(blended.signed_volume().abs() > 1000.0);
     }
 }
