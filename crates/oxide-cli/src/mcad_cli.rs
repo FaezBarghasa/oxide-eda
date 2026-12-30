@@ -49,6 +49,22 @@ pub enum McadCommand {
         #[arg(long, default_value_t = 128)]
         height: usize,
     },
+    /// Look up a metric fastener and compute an ISO 286 hole/shaft fit (`sculta-cad::fits`).
+    IsoFit {
+        #[arg(long, default_value = "M3")]
+        fastener: String,
+        #[arg(long, default_value = "H7")]
+        hole_class: String,
+        #[arg(long, default_value = "g6")]
+        shaft_class: String,
+    },
+    /// Evaluate a parametric `sculta-lang` CAD script for RF shields / enclosures.
+    CadPipe {
+        #[arg(long)]
+        script: String,
+    },
+    /// Print the formal GBNF grammar for zero-syntax-error LLM CAD decoding (`sculta-lang`).
+    CadGrammar,
 }
 
 pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Error>> {
@@ -158,6 +174,40 @@ pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Erro
                 fb.height,
                 fb.checksum_fnv1a()
             );
+        }
+        McadCommand::IsoFit {
+            fastener,
+            hole_class,
+            shaft_class,
+        } => {
+            let spec = oxide_physics::native_mcad::lookup_metric_fastener_spec(&fastener)
+                .map_err(|e| format!("fastener lookup failed: {e}"))?;
+            let fit = oxide_physics::native_mcad::iso_mounting_hole_fit(
+                spec.nominal_mm,
+                &hole_class,
+                &shaft_class,
+            )
+            .map_err(|e| format!("ISO fit failed: {e}"))?;
+            println!(
+                "fastener={} nominal_mm={:.2} tap_drill_mm={:.2} clearance_normal_mm={:.2} fit={} min_cl_um={:.1} max_cl_um={:.1} class={:?}",
+                spec.size,
+                spec.nominal_mm,
+                spec.tap_drill_mm,
+                spec.clearance_normal_mm,
+                fit.fit_designation,
+                fit.min_clearance_um,
+                fit.max_clearance_um,
+                fit.fit_class
+            );
+        }
+        McadCommand::CadPipe { script } => {
+            let mut scene = sculta_core::Scene::new();
+            let obs = sculta_lang::eval_script(&mut scene, sculta_lang::Dialect::Pipe, &script)
+                .map_err(|e| format!("sculta-lang eval failed: {e}"))?;
+            println!("{obs:?}");
+        }
+        McadCommand::CadGrammar => {
+            print!("{}", sculta_lang::SPEC_PIPE_GBNF);
         }
     }
     Ok(())

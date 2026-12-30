@@ -9141,6 +9141,8 @@ dependencies = [
  "oxide-sim",
  "oxide-types",
  "pcb-geom",
+ "sculta-core",
+ "sculta-lang",
  "serde",
  "serde_json",
  "thiserror 2.0.24",

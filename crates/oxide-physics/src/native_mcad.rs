@@ -77,6 +77,31 @@ pub fn audit_enclosure_cnc(
     sculta_cad::cnc_dfm::audit_cnc_mesh(part_name, mesh, opts).map_err(|e| e.to_string())
 }
 
+/// Evaluate hinged/sliding enclosure joint motion for PCB interference via `sculta_cad::joints`.
+#[allow(clippy::too_many_arguments)]
+pub fn check_enclosure_joint_motion(
+    moving: &sculta_core::PolyMesh,
+    joint: &sculta_cad::joints::JointSpec,
+    obstacles: &[(String, &sculta_core::PolyMesh)],
+    start: f64,
+    end: f64,
+    steps: usize,
+    clearance_tol: f64,
+    bearing_parts: &[String],
+) -> Result<sculta_cad::joints::JointMotionReport, String> {
+    sculta_cad::joints::evaluate_joint_motion(
+        moving,
+        joint,
+        obstacles,
+        start,
+        end,
+        steps,
+        clearance_tol,
+        bearing_parts,
+    )
+    .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
