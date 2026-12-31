@@ -650,7 +650,7 @@ pub fn view(tokens: &ThemeTokens, ctx: MenuContext) -> Element<'static, MenuMess
     if ctx.has_pcb {
         tools_items.push(leaf(
             "Design Rule Check (DRC)",
-            shortcut_for(&ctx, "run_drc", "F9"),
+            shortcut_for(&ctx, "run_drc", "Ctrl+Shift+D"),
             MenuMessage::RunDrc,
             mc,
         ));

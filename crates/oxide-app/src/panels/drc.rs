@@ -11,25 +11,24 @@ use super::widgets::{section_title, separator};
 pub fn view_drc<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     let mut col: Column<'a, PanelMsg> = Column::new().spacing(4).padding(6).width(Length::Fill);
 
+    col = col.push(section_title("Design Rule Check (DRC)", &ctx.tokens));
     col = col.push(
         row![
-            section_title("Design Rule Check (DRC)", &ctx.tokens),
-            Space::new().width(Length::Fill).height(Length::Shrink),
             button(
-                text("Run DRC (F9)")
-                    .size(11)
+                text("Run DRC (Ctrl+Shift+D)")
+                    .size(10)
                     .color(theme_ext::text_primary(&ctx.tokens)),
             )
-            .padding([3, 10])
+            .padding([3, 8])
             .on_press(PanelMsg::RunDrc)
             .style(crate::styles::menu_item(&ctx.tokens)),
-            Space::new().width(6).height(Length::Shrink),
+            Space::new().width(Length::Fill).height(Length::Shrink),
             button(
                 text("Clear")
-                    .size(11)
+                    .size(10)
                     .color(theme_ext::text_secondary(&ctx.tokens)),
             )
-            .padding([3, 10])
+            .padding([3, 8])
             .on_press(PanelMsg::ClearDrc)
             .style(crate::styles::menu_item(&ctx.tokens)),
         ]
@@ -66,7 +65,7 @@ pub fn view_drc<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
     if ctx.drc_violations.is_empty() {
         body_col = body_col
             .push(
-                text("No DRC violations detected. Click 'Run DRC (F9)' to evaluate all multilayer geometric and electrical constraints.")
+                text("No DRC violations detected. Click 'Run DRC (Ctrl+Shift+D)' to evaluate all multilayer geometric and electrical constraints.")
                     .size(10)
                     .color(theme_ext::text_secondary(&ctx.tokens)),
             )

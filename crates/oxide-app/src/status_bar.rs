@@ -245,7 +245,16 @@ pub fn view_pcb_layer_strip<'a>(
     let is_kicad_stack = layer_names
         .iter()
         .any(|l| l.to_ascii_lowercase().ends_with(".cu"));
-    if !is_kicad_stack {
+    if is_kicad_stack {
+        // Drop redundant Altium-named duplicates when the KiCad board already
+        // supplies F.SilkS / B.SilkS / Edge.Cuts / *.Cu layers.
+        layer_names.retain(|l| {
+            !matches!(
+                l.to_ascii_lowercase().as_str(),
+                "top overlay" | "bottom overlay" | "keep-out layer" | "multi-layer"
+            )
+        });
+    } else {
         for extra in [
             "Top Overlay",
             "Bottom Overlay",
