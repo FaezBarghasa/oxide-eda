@@ -146,3 +146,45 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
     let alpha = analytic_cov(d, camera.mm_per_px);
     return vec4<f32>(input.color.rgb, input.color.a * alpha);
 }
+
+// Analytic signed distance to a stroked quadratic Bezier (zero flattening,
+// zero fwidth()). Used for G1-G5 curved/teardrop/serpentine traces.
+fn sdf_quad_bezier(
+    pos: vec2<f32>,
+    a: vec2<f32>,
+    b: vec2<f32>,
+    c: vec2<f32>,
+    half_width: f32,
+) -> f32 {
+    let ab = b - a;
+    let bc = a - 2.0 * b + c;
+    let cc = ab * 2.0;
+    let dd = a - pos;
+    let kk = 1.0 / max(dot(bc, bc), 1e-12);
+    let kx = kk * dot(ab, bc);
+    let ky = kk * (2.0 * dot(ab, ab) + dot(dd, bc)) / 3.0;
+    let kz = kk * dot(dd, ab);
+    let p = ky - kx * kx;
+    let p3 = p * p * p;
+    let q = kx * (2.0 * kx * kx - 3.0 * ky) + kz;
+    let h = q * q + 4.0 * p3;
+    var res: f32 = 0.0;
+    if (h >= 0.0) {
+        let sh = sqrt(h);
+        let x = (vec2<f32>(sh, -sh) - q) * 0.5;
+        let uv = sign(x) * pow(abs(x), vec2<f32>(1.0 / 3.0));
+        let t = clamp(uv.x + uv.y - kx, 0.0, 1.0);
+        let v = dd + (cc + bc * t) * t;
+        res = dot(v, v);
+    } else {
+        let z = sqrt(-p);
+        let v = acos(clamp(q / (p * z * 2.0), -1.0, 1.0)) / 3.0;
+        let m = cos(v);
+        let n = sin(v) * 1.732050808;
+        let t = clamp(vec2<f32>(m + m, -n - m) * z - kx, vec2<f32>(0.0), vec2<f32>(1.0));
+        let qx = dd + (cc + bc * t.x) * t.x;
+        let qy = dd + (cc + bc * t.y) * t.y;
+        res = min(dot(qx, qx), dot(qy, qy));
+    }
+    return sqrt(res) - half_width;
+}

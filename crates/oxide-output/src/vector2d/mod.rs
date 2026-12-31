@@ -5,6 +5,7 @@
 //! - CAD / Drafting: `.dwg`, `.dxf`, `.dwf`, `.dgn`, `.iges` (`.igs`), `.hpgl` (`.plt`)
 //! - Font / Outline Collections: `.ttf`, `.ttc`, `.otc` (via `ttf-parser` multi-face `ttcf`)
 
+pub mod bitmap_underlay;
 pub mod cad_legacy;
 pub mod eps_ai_pdf;
 pub mod fonts;
@@ -341,11 +342,45 @@ pub(crate) fn write_svg_simple(doc: &VectorDoc2D) -> String {
     let mut s = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {w:.3} {h:.3}\" width=\"{w:.3}mm\" height=\"{h:.3}mm\">\n"
     );
-    for (p0, p1) in doc.flatten_segments() {
-        s.push_str(&format!(
-            "  <line x1=\"{:.3}\" y1=\"{:.3}\" x2=\"{:.3}\" y2=\"{:.3}\" stroke=\"#000\" stroke-width=\"0.2\" />\n",
-            p0[0], p0[1], p1[0], p1[1]
-        ));
+    for prim in &doc.primitives {
+        match prim {
+            VectorPrim::Line { p0, p1 } => {
+                s.push_str(&format!(
+                    "  <line x1=\"{:.4}\" y1=\"{:.4}\" x2=\"{:.4}\" y2=\"{:.4}\" stroke=\"#000\" stroke-width=\"0.2\" />\n",
+                    p0[0], p0[1], p1[0], p1[1]
+                ));
+            }
+            VectorPrim::Circle { center, radius } => {
+                s.push_str(&format!(
+                    "  <circle cx=\"{:.4}\" cy=\"{:.4}\" r=\"{:.4}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.2\" />\n",
+                    center[0], center[1], radius
+                ));
+            }
+            VectorPrim::Rect { min, max } => {
+                s.push_str(&format!(
+                    "  <rect x=\"{:.4}\" y=\"{:.4}\" width=\"{:.4}\" height=\"{:.4}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.2\" />\n",
+                    min[0], min[1], max[0] - min[0], max[1] - min[1]
+                ));
+            }
+            VectorPrim::CubicBezier { p0, p1, p2, p3 } => {
+                s.push_str(&format!(
+                    "  <path d=\"M {:.4} {:.4} C {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.2\" />\n",
+                    p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]
+                ));
+            }
+            VectorPrim::Polyline { points, closed } if !points.is_empty() => {
+                let tag = if *closed { "polygon" } else { "polyline" };
+                let pts = points
+                    .iter()
+                    .map(|p| format!("{:.4},{:.4}", p[0], p[1]))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                s.push_str(&format!(
+                    "  <{tag} points=\"{pts}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.2\" />\n"
+                ));
+            }
+            VectorPrim::Polyline { .. } => {}
+        }
     }
     s.push_str("</svg>\n");
     s
@@ -403,11 +438,41 @@ pub(crate) fn read_svg_simple(bytes: &[u8]) -> Result<VectorDoc2D, String> {
 
 pub(crate) fn write_dxf_simple(doc: &VectorDoc2D) -> String {
     let mut s = String::from("0\nSECTION\n2\nENTITIES\n");
-    for (p0, p1) in doc.flatten_segments() {
-        s.push_str(&format!(
-            "0\nLINE\n8\n0\n10\n{:.4}\n20\n{:.4}\n11\n{:.4}\n21\n{:.4}\n",
-            p0[0], p0[1], p1[0], p1[1]
-        ));
+    for prim in &doc.primitives {
+        match prim {
+            VectorPrim::Line { p0, p1 } => {
+                s.push_str(&format!(
+                    "0\nLINE\n8\n0\n10\n{:.4}\n20\n{:.4}\n11\n{:.4}\n21\n{:.4}\n",
+                    p0[0], p0[1], p1[0], p1[1]
+                ));
+            }
+            VectorPrim::Circle { center, radius } => {
+                s.push_str(&format!(
+                    "0\nCIRCLE\n8\n0\n10\n{:.4}\n20\n{:.4}\n40\n{:.4}\n",
+                    center[0], center[1], radius
+                ));
+            }
+            VectorPrim::Rect { min, max } => {
+                s.push_str(&format!(
+                    "0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n{:.4}\n20\n{:.4}\n10\n{:.4}\n20\n{:.4}\n10\n{:.4}\n20\n{:.4}\n10\n{:.4}\n20\n{:.4}\n",
+                    min[0], min[1], max[0], min[1], max[0], max[1], min[0], max[1]
+                ));
+            }
+            VectorPrim::CubicBezier { p0, p1, p2, p3 } => {
+                s.push_str(&format!(
+                    "0\nSPLINE\n8\n0\n71\n3\n72\n8\n73\n4\n40\n0\n40\n0\n40\n0\n40\n0\n40\n1\n40\n1\n40\n1\n40\n1\n10\n{:.4}\n20\n{:.4}\n10\n{:.4}\n20\n{:.4}\n10\n{:.4}\n20\n{:.4}\n10\n{:.4}\n20\n{:.4}\n",
+                    p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]
+                ));
+            }
+            VectorPrim::Polyline { points, closed } if points.len() >= 2 => {
+                let flag = if *closed { 1 } else { 0 };
+                s.push_str(&format!("0\nLWPOLYLINE\n8\n0\n90\n{}\n70\n{flag}\n", points.len()));
+                for p in points {
+                    s.push_str(&format!("10\n{:.4}\n20\n{:.4}\n", p[0], p[1]));
+                }
+            }
+            VectorPrim::Polyline { .. } => {}
+        }
     }
     s.push_str("0\nENDSEC\n0\nEOF\n");
     s
@@ -529,5 +594,29 @@ mod tests {
         assert!(!ttc.primitives.is_empty());
         let otc = read_vector2d(&ttcf, VectorFormat::Otc).expect("otc parse");
         assert!(!otc.primitives.is_empty());
+    }
+
+    #[test]
+    fn svg_and_dxf_emit_native_circle_and_bezier_without_flattening() {
+        let mut doc = VectorDoc2D::new();
+        doc.primitives.push(VectorPrim::Circle {
+            center: [10.0, 20.0],
+            radius: 5.0,
+        });
+        doc.primitives.push(VectorPrim::CubicBezier {
+            p0: [0.0, 0.0],
+            p1: [10.0, 20.0],
+            p2: [20.0, 20.0],
+            p3: [30.0, 0.0],
+        });
+        let svg = write_svg_simple(&doc);
+        assert!(svg.contains("<circle "), "SVG must emit native <circle>");
+        assert!(svg.contains(" C "), "SVG must emit native cubic Bezier path");
+        assert!(!svg.contains("<line "), "SVG must not flatten circle/bezier");
+
+        let dxf = write_dxf_simple(&doc);
+        assert!(dxf.contains("\nCIRCLE\n"), "DXF must emit native CIRCLE");
+        assert!(dxf.contains("\nSPLINE\n"), "DXF must emit native SPLINE");
+        assert!(!dxf.contains("\nLINE\n"), "DXF must not flatten circle/bezier");
     }
 }
