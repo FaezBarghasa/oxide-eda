@@ -180,9 +180,7 @@ fn point_in_poly(x: f64, y: f64, poly: &[Point]) -> bool {
     for i in 0..n {
         let a = poly[i];
         let b = poly[j];
-        if ((a.y > y) != (b.y > y))
-            && (x < (b.x - a.x) * (y - a.y) / (b.y - a.y).max(1e-12) + a.x)
-        {
+        if ((a.y > y) != (b.y > y)) && (x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
             inside = !inside;
         }
         j = i;
@@ -252,7 +250,7 @@ pub fn render_board_2d(board: &PcbBoard, layer: &str, width: u32, height: u32, m
 
     // 3. Footprint pads (SMD & THT).
     for fp in &board.footprints {
-        let rot = fp.rotation.to_radians();
+        let rot = -fp.rotation.to_radians();
         let (sn, cs) = rot.sin_cos();
         for pad in &fp.pads {
             let on_layer = pad.layers.iter().any(|l| {

@@ -2642,14 +2642,16 @@ impl canvas::Program<Message> for PcbCanvas {
                         .active_layer
                         .clone()
                         .unwrap_or_else(|| "F.Cu".into()),
-                    single_layer_mode: self.single_layer_mode,
+                    single_layer_mode: state.single_layer_mode,
                     grid_mm: self.visible_grid_mm,
                     hotspot_snap_mm: Some(0.2),
                     drc_violations: snapshot.drc_markers.len(),
                     mode_label: crate::pcb_canvas_routing_session::RoutingSession::default()
                         .hud_mode_summary(),
                 };
-                draw_altium_overlays(frame, snapshot, &camera, bounds, &hud, None);
+                crate::pcb_canvas_draw::draw_altium_overlays(
+                    frame, snapshot, &camera, bounds, &hud, None,
+                );
                 // S1 (`Shift+T` translucent display): wash the content
                 // with a semi-transparent background pass so overlapping
                 // objects read through each other, AD-style.
