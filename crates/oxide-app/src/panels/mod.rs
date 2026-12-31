@@ -43,6 +43,8 @@ pub mod multi_board;
 mod palette;
 mod paper;
 pub mod pcb;
+pub mod pcb_filter_list;
+pub mod pcb_view_select;
 pub mod pin_swap;
 mod projects;
 mod properties;
