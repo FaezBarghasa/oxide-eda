@@ -181,11 +181,23 @@ pub fn view_pcb_layer_strip<'a>(
 
     let swatch_for = |name: &str| -> Color {
         let lower = name.to_ascii_lowercase();
-        if lower.contains("top") && lower.contains("overlay") || lower == "f.silks" {
+        if lower.contains("paste") {
+            if lower.contains("bottom") || lower.starts_with("b.") {
+                Color::from_rgb8(0x55, 0x8B, 0x8B)
+            } else {
+                Color::from_rgb8(0x9E, 0x9E, 0x9E)
+            }
+        } else if lower.contains("solder") || lower.contains("mask") {
+            if lower.contains("bottom") || lower.starts_with("b.") {
+                Color::from_rgb8(0x6A, 0x1B, 0x9A)
+            } else {
+                Color::from_rgb8(0x80, 0x00, 0x80)
+            }
+        } else if lower.contains("top") && lower.contains("overlay") || lower == "f.silks" {
             styles::dna::PCB_TOP_OVERLAY
         } else if lower.contains("bottom") && lower.contains("overlay") || lower == "b.silks" {
             Color::from_rgb8(0x80, 0x80, 0x00)
-        } else if lower.contains("keep") {
+        } else if lower.contains("keep") || lower == "edge.cuts" {
             Color::from_rgb8(0xFF, 0x00, 0xFF)
         } else if lower.contains("multi") {
             styles::dna::PCB_MULTI_PAD
@@ -230,14 +242,19 @@ pub fn view_pcb_layer_strip<'a>(
     } else {
         board_layers.to_vec()
     };
-    for extra in [
-        "Top Overlay",
-        "Bottom Overlay",
-        "Keep-Out Layer",
-        "Multi-Layer",
-    ] {
-        if !layer_names.iter().any(|l| l.eq_ignore_ascii_case(extra)) {
-            layer_names.push(extra.to_string());
+    let is_kicad_stack = layer_names
+        .iter()
+        .any(|l| l.to_ascii_lowercase().ends_with(".cu"));
+    if !is_kicad_stack {
+        for extra in [
+            "Top Overlay",
+            "Bottom Overlay",
+            "Keep-Out Layer",
+            "Multi-Layer",
+        ] {
+            if !layer_names.iter().any(|l| l.eq_ignore_ascii_case(extra)) {
+                layer_names.push(extra.to_string());
+            }
         }
     }
 

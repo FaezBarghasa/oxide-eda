@@ -330,15 +330,31 @@ pub(super) fn draw_texts(
             TextVAlign::Center => iced::alignment::Vertical::Center,
             TextVAlign::Bottom => iced::alignment::Vertical::Bottom,
         };
-        frame.fill_text(canvas::Text {
-            content: item.content.clone(),
-            position: pos,
-            color,
-            size: clamped_size.into(),
-            align_x,
-            align_y,
-            ..Default::default()
-        });
+        if item.rotation.abs() > 1e-4 {
+            frame.with_save(|f| {
+                f.translate(iced::Vector::new(pos.x, pos.y));
+                f.rotate(item.rotation);
+                f.fill_text(canvas::Text {
+                    content: item.content.clone(),
+                    position: iced::Point::ORIGIN,
+                    color,
+                    size: clamped_size.into(),
+                    align_x,
+                    align_y,
+                    ..Default::default()
+                });
+            });
+        } else {
+            frame.fill_text(canvas::Text {
+                content: item.content.clone(),
+                position: pos,
+                color,
+                size: clamped_size.into(),
+                align_x,
+                align_y,
+                ..Default::default()
+            });
+        }
     }
 }
 

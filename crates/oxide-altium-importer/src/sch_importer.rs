@@ -116,8 +116,11 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let lib_ref = rec.get("LIBREFERENCE").unwrap_or("").to_string();
                 let designator = rec.get("DESIGNATOR").unwrap_or("").to_string();
-                let rotation = rec.get_f64("ROTATION").unwrap_or(0.0);
-                let mirrored = rec.get_bool("MIRRORED");
+                let rotation = rec
+                    .get_f64("ROTATION")
+                    .or_else(|| rec.get_i64("ORIENTATION").map(|o| (o & 3) as f64 * 90.0))
+                    .unwrap_or(0.0);
+                let mirrored = rec.get_bool("MIRRORED") || rec.get_bool("ISMIRRORED");
                 let unit = rec.get_i64("CURRENTPARTID").unwrap_or(1).max(1) as u32;
 
                 let mut symbol = Symbol::empty();
@@ -300,9 +303,11 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=25: Bus Entry
             25 => {
                 let x = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let raw_y = rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let y = sheet_h_mm - raw_y;
                 let cx = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x + 2.54);
-                let cy = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y + 2.54);
+                let raw_cy = rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y - 2.54);
+                let cy = sheet_h_mm - raw_cy;
 
                 sheet.bus_entries.push(BusEntry {
                     uuid: Uuid::now_v7(),
@@ -383,7 +388,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                     let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
                     let length = rec.get_sch_coord_mm("PINLENGTH").unwrap_or(2.54);
                     let conglom = rec.get_i64("PINCONGLOMERATE").unwrap_or(0);
-                    let rotation = ((conglom & 0x03) as f64) * 90.0;
+                    let world_rotation = ((conglom & 0x03) as f64) * 90.0;
+                    let rotation = (world_rotation - sym.rotation).rem_euclid(360.0);
                     let visible = (conglom & 0x04) == 0;
                     let name_visible = (conglom & 0x08) != 0;
                     let number_visible = (conglom & 0x10) != 0;
@@ -440,7 +446,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         FillType::None
                     };
                     let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
-                    if let Some((lib_id, origin)) =
+                    if let Some((lib_id, origin, sym_rot, sym_mirror)) =
                         owner_symbol_info(rec, &component_indices, &sheet)
                     {
                         let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
@@ -448,7 +454,7 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                         if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
                             let local_pts = pts
                                 .into_iter()
-                                .map(|p| Point::new(p.x - origin.x, p.y - origin.y))
+                                .map(|p| world_to_symbol_local(p, origin, sym_rot, sym_mirror))
                                 .collect();
                             ensure_lib_symbol(&mut sheet, &lib_id)
                                 .graphics
@@ -485,8 +491,11 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 } else {
                     FillType::None
                 };
-                if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
-                    let local_center = Point::new(cx - origin.x, cy - origin.y);
+                if let Some((lib_id, origin, sym_rot, sym_mirror)) =
+                    owner_symbol_info(rec, &component_indices, &sheet)
+                {
+                    let local_center =
+                        world_to_symbol_local(Point::new(cx, cy), origin, sym_rot, sym_mirror);
                     let graphic = if record_type == 12 {
                         let start_deg = rec.get_f64("STARTANGLE").unwrap_or(0.0);
                         let end_deg = rec.get_f64("ENDANGLE").unwrap_or(180.0);
@@ -556,11 +565,15 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=13: Line
             13 => {
                 let x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let y1 = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let raw_y1 = rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(x1);
-                let y2 = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(y1);
+                let raw_y2 = rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y1);
+                let y1 = sheet_h_mm - raw_y1;
+                let y2 = sheet_h_mm - raw_y2;
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
-                if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
+                if let Some((lib_id, origin, sym_rot, sym_mirror)) =
+                    owner_symbol_info(rec, &component_indices, &sheet)
+                {
                     let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
                     let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
                     if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
@@ -571,8 +584,18 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                                 body_style: 1,
                                 graphic: Graphic::Polyline {
                                     points: vec![
-                                        Point::new(x1 - origin.x, y1 - origin.y),
-                                        Point::new(x2 - origin.x, y2 - origin.y),
+                                        world_to_symbol_local(
+                                            Point::new(x1, y1),
+                                            origin,
+                                            sym_rot,
+                                            sym_mirror,
+                                        ),
+                                        world_to_symbol_local(
+                                            Point::new(x2, y2),
+                                            origin,
+                                            sym_rot,
+                                            sym_mirror,
+                                        ),
                                     ],
                                     width,
                                     fill: FillType::None,
@@ -612,29 +635,33 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
             // RECORD=14: Rectangle without sheet markers → component body or sheet drawing.
             14 => {
                 let raw_x1 = rec.get_sch_coord_mm("LOCATION.X").unwrap_or(0.0);
-                let raw_y1 = sheet_h_mm - rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
+                let raw_y1 = rec.get_sch_coord_mm("LOCATION.Y").unwrap_or(0.0);
                 let raw_x2 = rec.get_sch_coord_mm("CORNER.X").unwrap_or(raw_x1);
-                let raw_y2 = sheet_h_mm - rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y1);
-                let (x1, x2) = (raw_x1.min(raw_x2), raw_x1.max(raw_x2));
-                let (y1, y2) = (raw_y1.min(raw_y2), raw_y1.max(raw_y2));
+                let raw_y2 = rec.get_sch_coord_mm("CORNER.Y").unwrap_or(raw_y1);
+                let p1 = Point::new(raw_x1, sheet_h_mm - raw_y1);
+                let p2 = Point::new(raw_x2, sheet_h_mm - raw_y2);
                 let fill = if rec.get_bool("ISSOLID") {
                     FillType::Background
                 } else {
                     FillType::None
                 };
                 let width = rec.get_sch_coord_mm("LINEWIDTH").unwrap_or(0.15);
-                if let Some((lib_id, origin)) = owner_symbol_info(rec, &component_indices, &sheet) {
+                if let Some((lib_id, origin, sym_rot, sym_mirror)) =
+                    owner_symbol_info(rec, &component_indices, &sheet)
+                {
                     let owner_idx = rec.get_i64("OWNERINDEX").unwrap_or(0) as usize;
                     let part_id = rec.get_i64("OWNERPARTID").unwrap_or(1).max(0) as u32;
                     if is_first_instance.get(&owner_idx).copied().unwrap_or(false) {
+                        let lp1 = world_to_symbol_local(p1, origin, sym_rot, sym_mirror);
+                        let lp2 = world_to_symbol_local(p2, origin, sym_rot, sym_mirror);
                         ensure_lib_symbol(&mut sheet, &lib_id)
                             .graphics
                             .push(LibGraphic {
                                 unit: part_id,
                                 body_style: 1,
                                 graphic: Graphic::Rectangle {
-                                    start: Point::new(x1 - origin.x, y1 - origin.y),
-                                    end: Point::new(x2 - origin.x, y2 - origin.y),
+                                    start: Point::new(lp1.x.min(lp2.x), lp1.y.min(lp2.y)),
+                                    end: Point::new(lp1.x.max(lp2.x), lp1.y.max(lp2.y)),
                                     width,
                                     fill,
                                 },
@@ -643,8 +670,8 @@ pub fn parse_schdoc_records(records: &[AltiumRecord]) -> Result<SchematicSheet, 
                 } else {
                     sheet.drawings.push(SchDrawing::Rect {
                         uuid: Uuid::now_v7(),
-                        start: Point::new(x1, y1),
-                        end: Point::new(x2, y2),
+                        start: Point::new(p1.x.min(p2.x), p1.y.min(p2.y)),
+                        end: Point::new(p1.x.max(p2.x), p1.y.max(p2.y)),
                         width,
                         fill,
                         stroke_color: None,
@@ -673,11 +700,11 @@ fn owner_symbol_info(
     rec: &AltiumRecord,
     component_indices: &HashMap<usize, usize>,
     sheet: &SchematicSheet,
-) -> Option<(String, Point)> {
+) -> Option<(String, Point, f64, bool)> {
     let owner_idx = rec.get_i64("OWNERINDEX")?;
     let &sym_idx = component_indices.get(&(owner_idx as usize))?;
     let sym = sheet.symbols.get(sym_idx)?;
-    Some((sym.lib_id.clone(), sym.position))
+    Some((sym.lib_id.clone(), sym.position, sym.rotation, sym.mirror_x))
 }
 
 fn ensure_lib_symbol<'a>(sheet: &'a mut SchematicSheet, lib_id: &str) -> &'a mut LibSymbol {
