@@ -20,6 +20,7 @@ Status key: `READY` (implemented & verified), `PARTIAL` (core exists, UX/E2E pol
 | 14 | **Import Fidelity Dock** | `.PrjPcb` / `.PcbDoc` | `CoverageLedger` warnings pinned to exact board coordinates, `0` silent drops | `PARTIAL` |
 
 ## Exit KPIs (Switcher GA `v1.0`)
+
 - **KPI-1:** >= 4/5 practicing Altium engineers complete 6-step 4-layer task in `< 10 min`, `< 2 misclicks/min`.
 - **KPI-2:** 100% of 40 core hotkeys, 15 mouse/selection gestures, 25 two-key chords, `0` conflicts.
 - **KPI-3:** 100% of 14 surfaces pass `blake3(frame_after) != blake3(frame_before)`.
@@ -30,6 +31,7 @@ Status key: `READY` (implemented & verified), `PARTIAL` (core exists, UX/E2E pol
 ## Verified Status Snapshot (`2026-12-29`)
 
 Exact verified results from Phases 0–11 (single `wgpu v27.0.1`, clean-room `Apache-2.0`):
+
 - **Build & policy gates:** `cargo check --workspace --all-targets` (`0` errors), `cargo build --bin oxide`, `cargo fmt --check`, `scripts/check_file_size.sh`, `scripts/check_async_rules.sh`, `scripts/capture_eval.py --check-only`, `oxide-renderer --test no_literal_colors` (`1/1`).
 - **STEP B-Rep & AP-242 round-trip:** `oxide-3d-model-importer` (`67/67`, `36/36` KiCad STEP corpus, `24,298 → 45,692` tris, `Crystal_AT310` `43 → 583` tris, `OVER_RIDING_STYLED_ITEM` handled); `oxide-output --test step_roundtrip_oracle` (`1/1`, fixed `brep_writer.rs` empty-solid bug with 6 `ADVANCED_FACE`s in `CLOSED_SHELL`).
 - **Gerber round-trip:** `oxide-output --test gerber_roundtrip_oracle` (`1/1`).
@@ -54,3 +56,19 @@ Exact verified results from Phases 0–11 (single `wgpu v27.0.1`, clean-room `Ap
   - `wgsl_validation_oracle` (`2/2`, `naga 27.0.3`, `WireSegmentGpu` exact `64 B`), `no_literal_colors` (`1/1`), `g0_g4_continuity_oracle` (`4/4`), `bvh4_oracle` (`2/2`), `vendored_kernel_oracles` (`2/2`), `sculta_step_roundtrip_oracle` (`1/1`), `step_watertight_oracle` (`2/2`), `native_cad`, `native_step`, `native_mcad` (`2/2`), `gpu_probe` (`2/2`).
 - **Workspace gates:** `cargo tree -i wgpu@27.0.1 --depth 0` (`wgpu v27.0.1` ONLY), `cargo check -p oxide-cli -p oxide-gfx -p oxide-app`, `scripts/check_file_size.sh` (`main.rs` shrunk `1,358 → 1,355`), `scripts/check_async_rules.sh`, and `cargo fmt -p ... -- --check` ALL PASS.
 - **Open GUI follow-on:** Interactive `oxide-app` toggles for Zebra stripes, ViewCube hover clicks, G0–G4 Curvature Comb, and async `/usr/share/kicad/3dmodels/*.step` auto-loader inside `pcb_canvas.rs`.
+
+## Verified Status Snapshot (`2026-12-31` — Rounds 14–18: Altium 2D Canvas, Overlays & `StickHub` Parity)
+
+- **Altium `Tracks6` decoding (`R17 Track 1`):** Fixed `rec[46]` → `rec[5]` in `crates/oxide-altium-importer/src/pcb_importer/binary.rs`; `LcdKey2V1.PcbDoc` decodes 197 `Bottom Layer`, 232 `Top Overlay`, 24 `Mechanical 15`, 7 `Keep-Out Layer`, 4 `Mechanical 17`, 1 `Top Layer`.
+- **Live 2D PCB Editor (`R17 Track 4–5`, `R18 Phases 1–3`):**
+  - `pcb_canvas_overlays.rs` wired live into `pcb_canvas.rs::draw` via `pcb_canvas_draw.rs::draw_altium_overlays` (purple mask halos, stacked pin/net labels `≥ 18 px`, in-track net names, translucent HUD, `LengthGaugeState`).
+  - `pcb_canvas_routing_session.rs`: Altium AD26 `RoutingSession` (`Shift+R`, `Shift+Space` default `45° Miter`, `Ctrl+Shift+G`, `Shift+D` loop pruning, `Backspace` unwind, `*` via swap, `Q` mm/mil, `Ctrl+M` measure).
+  - `pcb_canvas_palette.rs`: Migrated all `59` literal `Color::from_rgb`/`from_rgba` calls in `pcb_canvas.rs` (`62 → 3`) to `CANVAS_PALETTE` (`dark_altium`, `light_print`, `high_contrast`).
+  - `pcb_view_select` (`1`/`2`/`3`, `Ctrl+H`, `Ctrl+B`) and `pcb_filter_list` (`PCB List`, `PCB Filter`, `Polygons`, `HoleSize` `+0.1` resize) mounted live in `panels/pcb.rs` (17 modes) and `keymap.rs`.
+  - Orphaned `toolbar.rs` deleted (−147 lines); `ToolMessage` moved to `app/contracts/mod.rs`; `load_sibling_kicad_dru` wired into `load_gateway.rs::open_pcb_tab`.
+- **Analytic Curves, Bitmap Underlay & 2D/3D Rendering (`R17 Track 6`, `R18 Phases 4–5`):**
+  - Native un-flattened SVG (`<circle>`, `<path C>`), DXF (`CIRCLE`, `SPLINE`), EPS (`arc`, `curveto`), PDF (`c`); `vector2d/bitmap_underlay.rs` (`two_point_calibration`, `DpiPreset`); `arc.wgsl` `sdf_quad_bezier` (`cpu_gpu_parity_test` `1/1`).
+  - `oxide-cli render2d --layer F.Cu|B.Cu|all`: dark `#000000` canvas matching KiCad `10.0.9` 2D Top/Bottom on `StickHub.kicad_pcb` (fixed `point_in_poly` negative-delta banding and `-fp.rotation.to_radians()` Y-down alignment).
+  - `oxide-renderer/src/pcb3d/board_mesh/fallback.rs`: `J1` USB-A edge fingers unblocked, `DEFAULT_FR4_HEX = 0x0F2B1E`, `pick_up()` aligned `-Y` with KiCad top view, filled 3D zone copper pours (`emit_zone_pours_3d`), and rotated QFP/LQFP/SOIC gull-wing leads (`emit_rotated_qfp_leads`).
+- **Verification & Gates:** `God-file gate: OK`, `ALL ASYNC RULES PASS`, `oxide-cli draftsman` `12/12` gates pass on `StickHub.kicad_pcb`, `oxide-app` tests green (`8/8`, `6/6`, `5/5`, `4/4`), `oxide-renderer` `board_mesh` PASS.
+- **Honest open gaps:** `target/debug/oxide` live GUI launch + AT-SPI2 D-Bus/AccessKit (`is_active() == false`) remain open for R19.
