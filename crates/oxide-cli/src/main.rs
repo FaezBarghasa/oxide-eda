@@ -3,6 +3,7 @@
 mod aeda_cli;
 mod mcad_cli;
 mod protocol_cli;
+mod render_2d_cli;
 mod render_cli;
 mod import_cli;
 mod vector_cli;
@@ -314,6 +315,8 @@ enum Commands {
     AltiumCatalog(AltiumCatalogArgs),
     /// Headless 3D board render to PNG (KiCad `pcb render` parity subset)
     Render(RenderArgs),
+    /// Headless analytic 2D PCB copper-layer render to PNG (`F.Cu` | `B.Cu` | `all`)
+    Render2d(render_2d_cli::Render2dArgs),
     /// MCAD co-design bridge (H2H-PLAN B4 — OrCAD parity): STEP AP242
     /// B-Rep + AutoCAD DXF + OrCAD IDX V6 exchange from one board.
     Mcad {
@@ -1084,6 +1087,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Commands::Render(args) => {
             render_cli::run_render_command(args).await?;
+        }
+        Commands::Render2d(args) => {
+            render_2d_cli::run_render_2d_command(args)?;
         }
         Commands::Mcad { board, out_dir } => {
             println!("Oxide EDA MCAD Co-Design Bridge (OrCAD parity, H2H-PLAN B4)");

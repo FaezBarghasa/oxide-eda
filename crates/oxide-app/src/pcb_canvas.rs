@@ -2635,6 +2635,21 @@ impl canvas::Program<Message> for PcbCanvas {
             if let Some(snapshot) = self.active_renderer_snapshot() {
                 let scene = self.build_scene(snapshot);
                 draw_scene(frame, &scene, &camera, bounds);
+                let hud = crate::pcb_canvas_overlays::HudReadout {
+                    cursor_x_mm: f64::from(camera.offset.x),
+                    cursor_y_mm: f64::from(camera.offset.y),
+                    active_layer: snapshot
+                        .active_layer
+                        .clone()
+                        .unwrap_or_else(|| "F.Cu".into()),
+                    single_layer_mode: self.single_layer_mode,
+                    grid_mm: self.visible_grid_mm,
+                    hotspot_snap_mm: Some(0.2),
+                    drc_violations: snapshot.drc_markers.len(),
+                    mode_label: crate::pcb_canvas_routing_session::RoutingSession::default()
+                        .hud_mode_summary(),
+                };
+                draw_altium_overlays(frame, snapshot, &camera, bounds, &hud, None);
                 // S1 (`Shift+T` translucent display): wash the content
                 // with a semi-transparent background pass so overlapping
                 // objects read through each other, AD-style.

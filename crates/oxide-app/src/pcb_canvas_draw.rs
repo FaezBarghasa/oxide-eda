@@ -372,6 +372,159 @@ pub(super) fn draw_scene(
     }
 }
 
+/// R18 Phase 1 — live Altium Designer 26 overlay pass on the 2D PCB canvas:
+/// - Purple solder-mask expansion halos around pads
+/// - Stacked in-pad pin + net labels (culled below `18 px`)
+/// - In-track net labels centered on wide/long straight traces
+/// - Top-left translucent HUD readout (`HudReadout::lines()`)
+/// - Optional live length-tuning gauge bar (`LengthGaugeState`)
+pub(super) fn draw_altium_overlays(
+    frame: &mut canvas::Frame,
+    snapshot: &PcbSnapshot,
+    camera: &Camera,
+    bounds: Rectangle,
+    hud: &crate::pcb_canvas_overlays::HudReadout,
+    length_gauge: Option<&crate::pcb_canvas_overlays::LengthGaugeState>,
+) {
+    use crate::pcb_canvas_overlays as ov;
+    let mask_color = color_from_rgba(ov::MASK_EXPANSION_RGBA);
+    let mask_expansion_mm = 0.05_f32;
+
+    // 1. Pad purple solder-mask expansion halos + stacked pin/net labels.
+    for pad in &snapshot.pads {
+        let sx = (pad.size_mm[0] * camera.scale).abs();
+        let sy = (pad.size_mm[1] * camera.scale).abs();
+        let center = world_to_screen(camera, bounds, pad.center);
+        if sx >= 8.0 && sy >= 8.0 {
+            let [hx, hy] = ov::mask_expansion_half_extents(
+                pad.size_mm[0] * 0.5,
+                pad.size_mm[1] * 0.5,
+                mask_expansion_mm,
+            );
+            let hw = hx * camera.scale;
+            let hh = hy * camera.scale;
+            let rect = canvas::Path::rectangle(
+                iced::Point::new(center.x - hw, center.y - hh),
+                iced::Size::new(hw * 2.0, hh * 2.0),
+            );
+            frame.stroke(
+                &rect,
+                canvas::Stroke::default()
+                    .with_width(1.2)
+                    .with_color(mask_color),
+            );
+        }
+        if ov::should_draw_pad_label(sy) {
+            let net = pad.net_name.as_deref().unwrap_or("");
+            let (pin_txt, net_txt) = ov::format_pad_label(&pad.pad_number, net);
+            let font_sz = (sy * 0.28).clamp(7.0, 14.0);
+            let y_off = if net_txt.is_empty() { 0.0 } else { -font_sz * 0.55 };
+            if !pin_txt.is_empty() {
+                frame.fill_text(canvas::Text {
+                    content: pin_txt,
+                    position: iced::Point::new(center.x, center.y + y_off),
+                    color: Color::from_rgba(1.0, 1.0, 1.0, 0.92),
+                    size: font_sz.into(),
+                    align_x: iced::alignment::Horizontal::Center.into(),
+                    align_y: iced::alignment::Vertical::Center,
+                    ..Default::default()
+                });
+            }
+            if !net_txt.is_empty() {
+                frame.fill_text(canvas::Text {
+                    content: net_txt,
+                    position: iced::Point::new(center.x, center.y + font_sz * 0.55),
+                    color: Color::from_rgba(0.95, 0.95, 0.85, 0.88),
+                    size: (font_sz * 0.88).max(6.5).into(),
+                    align_x: iced::alignment::Horizontal::Center.into(),
+                    align_y: iced::alignment::Vertical::Center,
+                    ..Default::default()
+                });
+            }
+        }
+    }
+
+    // 2. In-track net names along wide/long traces.
+    for tr in &snapshot.traces {
+        let dx = (tr.p1[0] - tr.p0[0]) * camera.scale;
+        let dy = (tr.p1[1] - tr.p0[1]) * camera.scale;
+        let len_px = (dx * dx + dy * dy).sqrt();
+        let w_px = (tr.width_mm * camera.scale).abs();
+        if ov::should_draw_track_net_label(w_px, len_px)
+            && let Some(name) = snapshot.net_names.get(&tr.net)
+            && !name.is_empty()
+        {
+            let mid = [
+                (tr.p0[0] + tr.p1[0]) * 0.5,
+                (tr.p0[1] + tr.p1[1]) * 0.5,
+            ];
+            let pos = world_to_screen(camera, bounds, mid);
+            frame.fill_text(canvas::Text {
+                content: name.clone(),
+                position: pos,
+                color: Color::from_rgba(1.0, 1.0, 1.0, 0.88),
+                size: (w_px * 0.58).clamp(7.0, 13.0).into(),
+                align_x: iced::alignment::Horizontal::Center.into(),
+                align_y: iced::alignment::Vertical::Center,
+                ..Default::default()
+            });
+        }
+    }
+
+    // 3. Top-left translucent Altium HUD readout.
+    let lines = hud.lines();
+    let hud_h = lines.len() as f32 * 14.0 + 10.0;
+    let hud_bg = canvas::Path::rectangle(
+        iced::Point::new(8.0, 8.0),
+        iced::Size::new(340.0, hud_h),
+    );
+    frame.fill(&hud_bg, Color::from_rgba(0.05, 0.06, 0.08, 0.72));
+    for (i, line) in lines.iter().enumerate() {
+        frame.fill_text(canvas::Text {
+            content: line.clone(),
+            position: iced::Point::new(14.0, 14.0 + i as f32 * 14.0),
+            color: if i == 1 {
+                Color::from_rgba(1.0, 0.88, 0.35, 0.96)
+            } else {
+                Color::from_rgba(0.92, 0.94, 0.96, 0.92)
+            },
+            size: 11.0.into(),
+            ..Default::default()
+        });
+    }
+
+    // 4. Optional live Length Tuning gauge bar.
+    if let Some(g) = length_gauge {
+        let bx = 8.0;
+        let by = hud_h + 16.0;
+        let bw = 220.0;
+        let bh = 12.0;
+        frame.fill(
+            &canvas::Path::rectangle(iced::Point::new(bx, by), iced::Size::new(bw, bh)),
+            Color::from_rgba(0.08, 0.09, 0.12, 0.85),
+        );
+        let fill_color = if g.in_tolerance() {
+            Color::from_rgba(0.20, 0.85, 0.42, 0.92)
+        } else {
+            Color::from_rgba(0.95, 0.40, 0.22, 0.92)
+        };
+        frame.fill(
+            &canvas::Path::rectangle(
+                iced::Point::new(bx, by),
+                iced::Size::new(bw * g.normalized(g.current_mm), bh),
+            ),
+            fill_color,
+        );
+        frame.fill_text(canvas::Text {
+            content: g.readout(),
+            position: iced::Point::new(bx + bw + 6.0, by - 1.0),
+            color: Color::from_rgba(0.95, 0.95, 0.95, 0.95),
+            size: 11.0.into(),
+            ..Default::default()
+        });
+    }
+}
+
 #[cfg(test)]
 mod framing_tests {
     use super::*;
