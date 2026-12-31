@@ -45,6 +45,13 @@ fn sdf_ring(p: vec2<f32>, center: vec2<f32>, radius: f32, half_stroke: f32) -> f
     return abs(length(p - center) - radius) - half_stroke;
 }
 
+// Exact infinite-zoom analytic SDF for rounded-rect pads & capsules (0 px chord error).
+fn sdf_rounded_box(p: vec2<f32>, center: vec2<f32>, half_ext: vec2<f32>, corner_r: f32) -> f32 {
+    let r = min(corner_r, min(half_ext.x, half_ext.y));
+    let q = abs(p - center) - half_ext + vec2<f32>(r, r);
+    return length(max(q, vec2<f32>(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32, inst: CircleInstance) -> VertexOut {
     // Legibility floors in screen space, matching the CPU replays: a dot never
