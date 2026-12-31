@@ -400,6 +400,22 @@ impl Oxide {
 
     pub(crate) fn open_pcb_tab(&mut self, path: PathBuf, title: String, board: PcbBoard) {
         self.park_active_schematic_session();
+        if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("kicad_pcb"))
+            && let Some(dru) = oxide_sexpr_importer::pcb::load_sibling_kicad_dru(&path)
+        {
+            let rules = dru
+                .lines()
+                .filter(|l| l.trim_start().starts_with("(rule "))
+                .count();
+            crate::diagnostics::log_info(&format!(
+                "Loaded sibling .kicad_dru for {}: {rules} custom rule(s) ({} bytes)",
+                path.display(),
+                dru.len()
+            ));
+        }
         let project_id = self.document_state.project_for_path(&path).map(|p| p.id);
         self.document_state.pcb_engines.insert(
             path.clone(),

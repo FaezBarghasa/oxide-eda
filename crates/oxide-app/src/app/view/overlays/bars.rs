@@ -262,7 +262,7 @@ impl Oxide {
             btn(
                 crate::icons::icon_select(tid),
                 interaction.current_tool == crate::app::Tool::Select,
-                Message::Tool(crate::toolbar::ToolMessage::SelectTool(
+                Message::Tool(crate::app::ToolMessage::SelectTool(
                     crate::app::Tool::Select,
                 )),
                 "Select (Q)",
@@ -272,7 +272,7 @@ impl Oxide {
             btn(
                 crate::icons::icon_wire(tid),
                 interaction.current_tool == crate::app::Tool::Wire,
-                Message::Tool(crate::toolbar::ToolMessage::SelectTool(
+                Message::Tool(crate::app::ToolMessage::SelectTool(
                     crate::app::Tool::Wire,
                 )),
                 "Route Track (W)",
@@ -288,7 +288,7 @@ impl Oxide {
             btn(
                 crate::icons::icon_shape_circle(tid),
                 interaction.current_tool == crate::app::Tool::Circle,
-                Message::Tool(crate::toolbar::ToolMessage::SelectTool(
+                Message::Tool(crate::app::ToolMessage::SelectTool(
                     crate::app::Tool::Circle,
                 )),
                 "Place Via (V)",
@@ -297,7 +297,7 @@ impl Oxide {
             btn(
                 crate::icons::icon_shape_polygon(tid),
                 interaction.current_tool == crate::app::Tool::Polyline,
-                Message::Tool(crate::toolbar::ToolMessage::SelectTool(
+                Message::Tool(crate::app::ToolMessage::SelectTool(
                     crate::app::Tool::Polyline,
                 )),
                 "Polygon Pour (P)",
@@ -306,7 +306,7 @@ impl Oxide {
             btn(
                 crate::icons::icon_text(tid),
                 interaction.current_tool == crate::app::Tool::Text,
-                Message::Tool(crate::toolbar::ToolMessage::SelectTool(
+                Message::Tool(crate::app::ToolMessage::SelectTool(
                     crate::app::Tool::Text,
                 )),
                 "Place Text (T)",
@@ -316,7 +316,7 @@ impl Oxide {
             btn(
                 crate::icons::icon_align(tid),
                 false,
-                Message::Tool(crate::toolbar::ToolMessage::SelectTool(
+                Message::Tool(crate::app::ToolMessage::SelectTool(
                     crate::app::Tool::Line,
                 )),
                 "Measure (Ctrl+M)",

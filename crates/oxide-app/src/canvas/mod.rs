@@ -21,8 +21,7 @@ pub use grid::GridState;
 
 use crate::schematic_runtime::SchematicSheetExt as _;
 
-use crate::app::{ContextMenuMsg, Message};
-use crate::toolbar::ToolMessage;
+use crate::app::{ContextMenuMsg, Message, ToolMessage};
 
 // ─── Canvas State (per-canvas mutable state) ──────────────────
 

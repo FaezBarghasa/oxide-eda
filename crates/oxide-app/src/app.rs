@@ -9,7 +9,7 @@ pub use crate::dock::PanelPosition;
 pub use crate::menu_bar::{self, MenuMessage};
 use crate::status_bar;
 use crate::tab_bar::{self, TabMessage};
-use crate::toolbar::ToolMessage;
+pub use crate::app::contracts::ToolMessage;
 
 mod actions;
 pub mod autosave;
