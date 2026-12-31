@@ -52,7 +52,7 @@ pub fn view_drc<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 .color(theme_ext::text_secondary(&ctx.tokens)),
             Space::new().width(Length::Fill).height(Length::Shrink),
             text(count_label).size(10).color(if count > 0 {
-                iced::Color::from_rgb(0.95, 0.35, 0.35)
+                crate::styles::dna::STATUS_ERROR
             } else {
                 theme_ext::text_secondary(&ctx.tokens)
             }),
@@ -80,19 +80,17 @@ pub fn view_drc<'a>(ctx: &'a PanelContext) -> Element<'a, PanelMsg> {
                 Column::new()
                     .spacing(2)
                     .push(
-                        row![
-                            text(format!("{}. {:?}", i + 1, v.violation_type))
-                                .size(10)
-                                .color(iced::Color::from_rgb(0.95, 0.35, 0.35)),
-                            Space::new().width(Length::Fill).height(Length::Shrink),
-                            text(format!(
-                                "Req: {} | Act: {}",
-                                v.required_value, v.actual_value
-                            ))
-                            .size(9)
-                            .color(theme_ext::text_secondary(&ctx.tokens)),
-                        ]
-                        .align_y(iced::Alignment::Center),
+                        text(format!("{}. {:?}", i + 1, v.violation_type))
+                            .size(10)
+                            .color(crate::styles::dna::STATUS_ERROR),
+                    )
+                    .push(
+                        text(format!(
+                            "Req: {} | Act: {}",
+                            v.required_value, v.actual_value
+                        ))
+                        .size(9)
+                        .color(theme_ext::text_secondary(&ctx.tokens)),
                     )
                     .push(
                         text(&v.message)

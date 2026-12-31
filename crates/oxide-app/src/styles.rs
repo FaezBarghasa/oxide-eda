@@ -105,6 +105,29 @@ pub mod dna {
     pub const PCB_TOP_CU: Color = Color::from_rgb(1.0, 0.0, 0.0);
     pub const PCB_BOT_CU: Color = Color::from_rgb(0.0, 0.0, 0xFD as f32 / 255.0);
     pub const PCB_TOP_OVERLAY: Color = Color::from_rgb(1.0, 1.0, 0.0);
+    pub const PCB_BOT_OVERLAY: Color = Color::from_rgb(
+        0x80 as f32 / 255.0,
+        0x80 as f32 / 255.0,
+        0.0,
+    );
+    pub const PCB_TOP_PASTE: Color = Color::from_rgb(
+        0x9E as f32 / 255.0,
+        0x9E as f32 / 255.0,
+        0x9E as f32 / 255.0,
+    );
+    pub const PCB_BOT_PASTE: Color = Color::from_rgb(
+        0x55 as f32 / 255.0,
+        0x8B as f32 / 255.0,
+        0x8B as f32 / 255.0,
+    );
+    pub const PCB_TOP_MASK: Color = Color::from_rgb(0x80 as f32 / 255.0, 0.0, 0x80 as f32 / 255.0);
+    pub const PCB_BOT_MASK: Color = Color::from_rgb(
+        0x6A as f32 / 255.0,
+        0x1B as f32 / 255.0,
+        0x9A as f32 / 255.0,
+    );
+    pub const PCB_KEEPOUT: Color = Color::from_rgb(1.0, 0.0, 1.0);
+    pub const STATUS_ERROR: Color = Color::from_rgb(0.95, 0.35, 0.35);
     pub const PCB_MULTI_PAD: Color = Color::from_rgb(
         0xC0 as f32 / 255.0,
         0xC0 as f32 / 255.0,

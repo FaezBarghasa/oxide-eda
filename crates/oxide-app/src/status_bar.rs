@@ -183,22 +183,22 @@ pub fn view_pcb_layer_strip<'a>(
         let lower = name.to_ascii_lowercase();
         if lower.contains("paste") {
             if lower.contains("bottom") || lower.starts_with("b.") {
-                Color::from_rgb8(0x55, 0x8B, 0x8B)
+                styles::dna::PCB_BOT_PASTE
             } else {
-                Color::from_rgb8(0x9E, 0x9E, 0x9E)
+                styles::dna::PCB_TOP_PASTE
             }
         } else if lower.contains("solder") || lower.contains("mask") {
             if lower.contains("bottom") || lower.starts_with("b.") {
-                Color::from_rgb8(0x6A, 0x1B, 0x9A)
+                styles::dna::PCB_BOT_MASK
             } else {
-                Color::from_rgb8(0x80, 0x00, 0x80)
+                styles::dna::PCB_TOP_MASK
             }
         } else if lower.contains("top") && lower.contains("overlay") || lower == "f.silks" {
             styles::dna::PCB_TOP_OVERLAY
         } else if lower.contains("bottom") && lower.contains("overlay") || lower == "b.silks" {
-            Color::from_rgb8(0x80, 0x80, 0x00)
+            styles::dna::PCB_BOT_OVERLAY
         } else if lower.contains("keep") || lower == "edge.cuts" {
-            Color::from_rgb8(0xFF, 0x00, 0xFF)
+            styles::dna::PCB_KEEPOUT
         } else if lower.contains("multi") {
             styles::dna::PCB_MULTI_PAD
         } else if lower.contains("top") || lower == "f.cu" {
