@@ -107,6 +107,24 @@ fn test_corpus_import_lcd_key_pcbdoc() {
                 "Real PcbDoc must contain imported pads (found {})",
                 total_pads
             );
+            let bottom_tracks = board
+                .segments
+                .iter()
+                .filter(|s| s.layer == "Bottom Layer")
+                .count();
+            let bogus_mid14 = board
+                .segments
+                .iter()
+                .filter(|s| s.layer == "Mid Layer 14" || s.layer == "Layer_255")
+                .count();
+            assert!(
+                bottom_tracks >= 190,
+                "LcdKey2V1.PcbDoc must decode Bottom Layer copper tracks (got {bottom_tracks})"
+            );
+            assert_eq!(
+                bogus_mid14, 0,
+                "Tracks6 must not mis-decode rec[46] into Mid Layer 14 / Layer_255"
+            );
             assert!(
                 board.segments.len() >= 400,
                 "Real PcbDoc must contain imported tracks (found {})",

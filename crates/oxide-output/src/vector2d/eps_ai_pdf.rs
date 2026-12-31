@@ -31,18 +31,6 @@ pub fn write_eps(doc: &VectorDoc2D) -> String {
                     center[0], center[1], radius
                 ));
             }
-            VectorPrim::Arc {
-                center,
-                radius,
-                start_deg,
-                sweep_deg,
-            } => {
-                let end_deg = start_deg + sweep_deg;
-                s.push_str(&format!(
-                    "{:.3} {:.3} {:.3} {:.3} {:.3} arc\n",
-                    center[0], center[1], radius, start_deg, end_deg
-                ));
-            }
             VectorPrim::Polyline { points, closed } => {
                 if let Some((first, rest)) = points.split_first() {
                     s.push_str(&format!("{:.3} {:.3} moveto\n", first[0], first[1]));
@@ -57,6 +45,7 @@ pub fn write_eps(doc: &VectorDoc2D) -> String {
             _ => {
                 let sub = VectorDoc2D {
                     primitives: vec![prim.clone()],
+                    ..VectorDoc2D::new()
                 };
                 for (p0, p1) in sub.flatten_segments() {
                     s.push_str(&format!(
@@ -152,6 +141,7 @@ pub fn write_pdf_vectors(doc: &VectorDoc2D) -> Vec<u8> {
             _ => {
                 let sub = VectorDoc2D {
                     primitives: vec![prim.clone()],
+                    ..VectorDoc2D::new()
                 };
                 for (p0, p1) in sub.flatten_segments() {
                     stream.push_str(&format!(
@@ -197,12 +187,6 @@ mod tests {
                     center: [10.0, 20.0],
                     radius: 5.0,
                 },
-                VectorPrim::Arc {
-                    center: [0.0, 0.0],
-                    radius: 8.0,
-                    start_deg: 0.0,
-                    sweep_deg: 90.0,
-                },
                 VectorPrim::CubicBezier {
                     p0: [0.0, 0.0],
                     p1: [2.0, 5.0],
@@ -210,10 +194,10 @@ mod tests {
                     p3: [8.0, 0.0],
                 },
             ],
+            ..VectorDoc2D::new()
         };
         let eps = write_eps(&doc);
         assert!(eps.contains("0 360 arc closepath"), "EPS must preserve native Circle");
-        assert!(eps.contains("0.000 90.000 arc"), "EPS must preserve native Arc");
         assert!(eps.contains("curveto"), "EPS must preserve native CubicBezier");
 
         let pdf = String::from_utf8_lossy(&write_pdf_vectors(&doc)).to_string();

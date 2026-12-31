@@ -28,7 +28,10 @@ pub(super) fn parse_binary_tracks(data: &[u8], board: &mut PcbBoard) {
         let net_raw = u16::from_le_bytes(rec[8..10].try_into().unwrap_or_default());
         let net = if net_raw == 0xFFFF { 0 } else { net_raw as u32 };
 
-        let layer_id = rec[46];
+        // Altium PCB6 Track record layout: byte 0 = 0x04 tag, bytes 1..5 = u32
+        // payload length (49 = 0x31), byte 5 = true Altium layer ID (1=Top,
+        // 32=Bottom, 33=Top Overlay, 56=Keep-Out, 57..=73=Mechanical).
+        let layer_id = rec[5];
         let layer_name = match layer_id {
             1 => "Top Layer".to_string(),
             2..=31 => format!("Mid Layer {}", layer_id - 1),
@@ -42,6 +45,7 @@ pub(super) fn parse_binary_tracks(data: &[u8], board: &mut PcbBoard) {
             39..=54 => format!("Internal Plane {}", layer_id - 38),
             55 => "Drill Guide".to_string(),
             56 => "Keep-Out Layer".to_string(),
+            57..=73 => format!("Mechanical {}", layer_id - 56),
             74 => "Multi-Layer".to_string(),
             _ => format!("Layer_{layer_id}"),
         };

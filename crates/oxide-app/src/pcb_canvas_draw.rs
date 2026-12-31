@@ -425,4 +425,18 @@ mod framing_tests {
             bounds.height
         );
     }
+
+    #[test]
+    fn overlay_helpers_wired_for_altium_pad_labels_and_mask_halo() {
+        assert!(!crate::pcb_canvas_overlays::should_draw_pad_label(12.0));
+        assert!(crate::pcb_canvas_overlays::should_draw_pad_label(22.0));
+        assert_eq!(
+            crate::pcb_canvas_overlays::format_pad_label("1", "GND"),
+            ("1".into(), "GND".into())
+        );
+        assert_eq!(
+            crate::pcb_canvas_overlays::mask_expansion_half_extents(0.5, 0.5, 0.1),
+            [0.6, 0.6]
+        );
+    }
 }

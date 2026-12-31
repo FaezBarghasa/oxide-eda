@@ -352,3 +352,46 @@ fn degenerate_zero_length_tracks_are_skipped() {
         "zero-length (0,0)->(0,0) track must not emit stray origin geometry"
     );
 }
+
+#[test]
+fn castellated_pad_clipped_to_outline() {
+    let mut board = PcbBoard::default();
+    board.thickness = 1.6;
+    board.outline = vec![
+        Point { x: 0.0, y: 0.0 },
+        Point { x: 20.0, y: 0.0 },
+        Point { x: 20.0, y: 10.0 },
+        Point { x: 0.0, y: 10.0 },
+    ];
+    board.layers.push(oxide_types::pcb::LayerDef {
+        id: 0,
+        name: "F.Cu".into(),
+        layer_type: "signal".into(),
+    });
+    board.footprints.push(Footprint {
+        uuid: uuid::Uuid::now_v7(),
+        reference: "J1".into(),
+        layer: "F.Cu".into(),
+        position: Point { x: 10.0, y: 0.0 },
+        pads: vec![Pad {
+            pad_type: oxide_types::pcb::PadType::Thru,
+            size: Point { x: 2.0, y: 2.0 },
+            drill: Some(oxide_types::pcb::DrillDef {
+                diameter: 1.0,
+                shape: "circle".into(),
+            }),
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    let mesh = build_board_mesh(&board, &BoardMeshOptions::default());
+    let min_y = mesh
+        .vertices
+        .iter()
+        .map(|v| v.position[1])
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        min_y >= -0.01,
+        "castellated pad must clip flush to outline y=0.0, got min_y={min_y}"
+    );
+}

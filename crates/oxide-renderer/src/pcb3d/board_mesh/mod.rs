@@ -326,6 +326,21 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     } else {
         0.0
     };
+    let outline_bbox: Option<[f64; 4]> = if outline_area > 1.0 {
+        let mut x0 = f64::INFINITY;
+        let mut y0 = f64::INFINITY;
+        let mut x1 = f64::NEG_INFINITY;
+        let mut y1 = f64::NEG_INFINITY;
+        for p in &board.outline {
+            x0 = x0.min(p.x);
+            y0 = y0.min(p.y);
+            x1 = x1.max(p.x);
+            y1 = y1.max(p.y);
+        }
+        Some([x0, y0, x1, y1])
+    } else {
+        None
+    };
     let outline: Option<Vec<[f32; 2]>> = if outline_area > 1.0 {
         Some(
             board
@@ -365,7 +380,12 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     let hole_ring: pcb_geom::ocs_ops::RingMm = (0..hole_segs)
                         .map(|i| {
                             let ang = -std::f64::consts::TAU * (i as f64) / (hole_segs as f64);
-                            [wx + r * ang.cos(), wy + r * ang.sin()]
+                            let pt = [wx + r * ang.cos(), wy + r * ang.sin()];
+                            if let Some([x0, y0, x1, y1]) = outline_bbox {
+                                [pt[0].clamp(x0, x1), pt[1].clamp(y0, y1)]
+                            } else {
+                                pt
+                            }
                         })
                         .collect();
                     rings.push(hole_ring);
@@ -502,17 +522,24 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                     {
                         let dr = drill.diameter * 0.5;
                         let segs = (options.via_segments.max(16) as usize).min(128);
+                        let clamp_pt = |pt: [f64; 2]| -> [f64; 2] {
+                            if let Some([x0, y0, x1, y1]) = outline_bbox {
+                                [pt[0].clamp(x0, x1), pt[1].clamp(y0, y1)]
+                            } else {
+                                pt
+                            }
+                        };
                         let hole_ring: pcb_geom::ocs_ops::RingMm = (0..segs)
                             .map(|i| {
                                 let ang = -std::f64::consts::TAU * (i as f64) / (segs as f64);
-                                [wx + dr * ang.cos(), wy + dr * ang.sin()]
+                                clamp_pt([wx + dr * ang.cos(), wy + dr * ang.sin()])
                             })
                             .collect();
                         let outer_r = hx.max(hy).max(dr + 0.05);
                         let outer_ring: pcb_geom::ocs_ops::RingMm = (0..segs)
                             .map(|i| {
                                 let ang = std::f64::consts::TAU * (i as f64) / (segs as f64);
-                                [wx + outer_r * ang.cos(), wy + outer_r * ang.sin()]
+                                clamp_pt([wx + outer_r * ang.cos(), wy + outer_r * ang.sin()])
                             })
                             .collect();
                         let pad_color = rgba_from_hex(DEFAULT_PAD_HEX);
