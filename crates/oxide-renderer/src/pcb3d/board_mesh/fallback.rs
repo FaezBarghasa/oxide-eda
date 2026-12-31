@@ -222,4 +222,138 @@ mod r4_tests {
         let ic = mk_fp("U2", "QFN-24", Vec::new());
         assert!(!should_skip_fallback_proxy(&ic));
     }
+
+    #[test]
+    fn zone_pours_and_rotated_qfp_leads_emit_3d_triangles() {
+        use super::{emit_rotated_qfp_leads, emit_zone_pours_3d};
+        use oxide_gfx::pipeline::mesh::MeshData;
+        use oxide_types::pcb::{PcbBoard, Point, Zone};
+        use std::collections::HashMap;
+
+        let mut board = PcbBoard::default();
+        board.zones.push(Zone {
+            uuid: Uuid::nil(),
+            net: 1,
+            net_name: "GND".into(),
+            layer: "F.Cu".into(),
+            outline: vec![
+                Point::new(0.0, 0.0),
+                Point::new(20.0, 0.0),
+                Point::new(20.0, 10.0),
+                Point::new(0.0, 10.0),
+            ],
+            priority: 0,
+            fill_type: "solid".into(),
+            thermal_relief: true,
+            thermal_gap: 0.25,
+            thermal_width: 0.3,
+            clearance: 0.25,
+            min_thickness: 0.2,
+        });
+        let mut z_map = HashMap::new();
+        z_map.insert("F.Cu".to_string(), 0.78);
+        let mut mesh = MeshData::default();
+        emit_zone_pours_3d(&mut mesh, &board, &z_map, 0.035);
+        assert!(mesh.indices.len() >= 6, "expected triangulated zone pour");
+
+        let before = mesh.indices.len();
+        let mut qfp = mk_fp(
+            "U1",
+            "footprints:LQFP-48_7x7mm_P0.5mm",
+            vec![Pad {
+                uuid: Uuid::new_v4(),
+                number: "1".into(),
+                pad_type: PadType::Smd,
+                shape: PadShape::Rect,
+                position: Point::new(-4.0, 0.0),
+                size: Point::new(1.5, 0.3),
+                drill: None,
+                layers: vec!["B.Cu".into()],
+                net: None,
+                roundrect_ratio: 0.0,
+                testpoint: Default::default(),
+            }],
+        );
+        qfp.rotation = 45.0;
+        emit_rotated_qfp_leads(&mut mesh, &qfp, 0.0, 0.0, -0.8, true, 45.0_f64.to_radians());
+        assert!(mesh.indices.len() > before, "expected rotated QFP lead mesh");
+    }
+}
+
+/// R18 Phase 4 — emit filled copper-pour zone polygons slightly recessed under
+/// the solder mask so ground/power planes visually separate from bare FR-4.
+pub(crate) fn emit_zone_pours_3d(
+    mesh: &mut MeshData,
+    board: &oxide_types::pcb::PcbBoard,
+    z_map: &std::collections::HashMap<String, f64>,
+    copper_thickness_mm: f64,
+) {
+    let pour_color = [0.09, 0.26, 0.16, 1.0];
+    let dz = (copper_thickness_mm * 0.45).max(0.01);
+    for zone in &board.zones {
+        if zone.outline.len() < 3 {
+            continue;
+        }
+        let Some(&z_layer) = z_map.get(&zone.layer) else {
+            continue;
+        };
+        let ring: pcb_geom::ocs_ops::RingMm = zone.outline.iter().map(|p| [p.x, p.y]).collect();
+        let (z0, z1) = if z_layer >= 0.0 {
+            (z_layer - dz * 0.5, z_layer + dz * 0.5)
+        } else {
+            (z_layer - dz * 0.5, z_layer + dz * 0.5)
+        };
+        push_slab_with_holes(mesh, &[ring], z0, z1, pour_color, pour_color);
+    }
+}
+
+/// R18 Phase 4 — emit tin-silver gull-wing leads for rotated QFP/LQFP/TQFP/SOIC
+/// packages using each pad's actual world offset and footprint rotation angle.
+pub(crate) fn emit_rotated_qfp_leads(
+    mesh: &mut MeshData,
+    fp: &oxide_types::pcb::Footprint,
+    cx_w: f64,
+    cy_w: f64,
+    z_board: f64,
+    is_bottom: bool,
+    rot_rad: f64,
+) {
+    let pkg = fp.footprint_id.to_ascii_lowercase();
+    let leaded = ["lqfp", "tqfp", "qfp", "soic", "ssop", "tssop"]
+        .iter()
+        .any(|k| pkg.contains(k));
+    if !leaded || fp.pads.is_empty() {
+        return;
+    }
+    let lead_color = [0.76, 0.78, 0.80, 1.0];
+    let (sn, cs) = rot_rad.sin_cos();
+    let (z0, z1) = if is_bottom {
+        (z_board - 0.16, z_board - 0.01)
+    } else {
+        (z_board + 0.01, z_board + 0.16)
+    };
+    for pad in &fp.pads {
+        let px = fp.position.x + pad.position.x * cs - pad.position.y * sn;
+        let py = fp.position.y + pad.position.x * sn + pad.position.y * cs;
+        let dx = cx_w - px;
+        let dy = cy_w - py;
+        let dist = (dx * dx + dy * dy).sqrt();
+        if dist < 0.2 {
+            continue;
+        }
+        let mx = px + dx * 0.18;
+        let my = py + dy * 0.18;
+        let lead_len = (pad.size.x.max(pad.size.y) * 0.65).clamp(0.25, 0.9);
+        let lead_w = (pad.size.x.min(pad.size.y) * 0.85).clamp(0.14, 0.36);
+        let angle = dy.atan2(dx) as f32;
+        super::primitives::push_rotated_box(
+            mesh,
+            [mx as f32, my as f32],
+            (z0 as f32, z1 as f32),
+            [(lead_len * 0.5) as f32, (lead_w * 0.5) as f32],
+            angle,
+            lead_color,
+            lead_color,
+        );
+    }
 }

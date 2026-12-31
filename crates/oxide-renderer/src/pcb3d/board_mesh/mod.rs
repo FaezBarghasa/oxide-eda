@@ -31,7 +31,8 @@ use std::collections::{HashMap, HashSet};
 
 mod fallback;
 pub(crate) use fallback::{
-    procedural_body_style, push_slab_with_holes, should_skip_fallback_proxy,
+    emit_rotated_qfp_leads, emit_zone_pours_3d, procedural_body_style, push_slab_with_holes,
+    should_skip_fallback_proxy,
 };
 mod primitives;
 pub use primitives::{
@@ -600,6 +601,9 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
         }
     }
 
+    // 3b. Filled copper-pour zones (recessed under solder mask).
+    emit_zone_pours_3d(&mut mesh, board, &z_map, ct);
+
     // 4. Via barrels.
     if options.include_vias {
         for via in &board.vias {
@@ -859,6 +863,16 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                         rot_rad as f32,
                         top_color,
                         side_color,
+                    );
+                    let z_board = if is_bottom { -t / 2.0 } else { t / 2.0 };
+                    emit_rotated_qfp_leads(
+                        &mut mesh,
+                        fp,
+                        cx_w,
+                        cy_w,
+                        z_board,
+                        is_bottom,
+                        rot_rad,
                     );
                 }
             }

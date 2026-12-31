@@ -1354,7 +1354,7 @@ impl canvas::Program<Message> for PcbCanvas {
             frame3d.fill_rectangle(
                 iced::Point::ORIGIN,
                 bounds.size(),
-                Color::from_rgb(0.03, 0.04, 0.07),
+                crate::pcb_canvas_palette::CANVAS_PALETTE.bg_3d,
             );
             if self.gpu_render {
                 // The app view stacks the wgpu mesh shader above this
@@ -1414,7 +1414,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 let thickness = 1.6f32;
 
                 // Bottom copper layer traces/pads (under substrate)
-                let bot_copper_color = Color::from_rgba(0.25, 0.55, 0.90, 0.78);
+                let bot_copper_color = crate::pcb_canvas_palette::CANVAS_PALETTE.copper_bot;
                 for trace in &snapshot.traces {
                     if !self.is_layer_hidden(&trace.layer_name)
                         && (trace.layer_name.eq_ignore_ascii_case("b.cu")
@@ -1449,7 +1449,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     p.line_to(p_bot0);
                     p.close();
                 });
-                frame3d.fill(&side_path_1, Color::from_rgba(0.04, 0.22, 0.12, 0.98));
+                frame3d.fill(&side_path_1, crate::pcb_canvas_palette::CANVAS_PALETTE.fr4_side_a);
 
                 let side_path_2 = canvas::Path::new(|p| {
                     p.move_to(p_top1);
@@ -1458,7 +1458,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     p.line_to(p_bot1);
                     p.close();
                 });
-                frame3d.fill(&side_path_2, Color::from_rgba(0.03, 0.18, 0.09, 0.98));
+                frame3d.fill(&side_path_2, crate::pcb_canvas_palette::CANVAS_PALETTE.fr4_side_b);
 
                 let top_plane = canvas::Path::new(|p| {
                     p.move_to(p_top0);
@@ -1467,15 +1467,15 @@ impl canvas::Program<Message> for PcbCanvas {
                     p.line_to(p_top3);
                     p.close();
                 });
-                frame3d.fill(&top_plane, Color::from_rgba(0.08, 0.42, 0.22, 0.95));
+                frame3d.fill(&top_plane, crate::pcb_canvas_palette::CANVAS_PALETTE.fr4_top);
                 frame3d.stroke(
                     &top_plane,
                     canvas::Stroke::default()
                         .with_width(1.0)
-                        .with_color(Color::from_rgba(0.1, 0.7, 0.35, 0.8)),
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.fr4_edge),
                 );
 
-                let copper_color = Color::from_rgba(0.85, 0.58, 0.22, 0.9);
+                let copper_color = crate::pcb_canvas_palette::CANVAS_PALETTE.copper_top;
                 for trace in &snapshot.traces {
                     if !self.is_layer_hidden(&trace.layer_name)
                         && !(trace.layer_name.eq_ignore_ascii_case("b.cu")
@@ -1493,8 +1493,8 @@ impl canvas::Program<Message> for PcbCanvas {
                     }
                 }
 
-                let pad_color = Color::from_rgba(0.95, 0.82, 0.35, 0.95);
-                let drill_color = Color::from_rgba(0.02, 0.02, 0.03, 1.0);
+                let pad_color = crate::pcb_canvas_palette::CANVAS_PALETTE.pad_gold;
+                let drill_color = crate::pcb_canvas_palette::CANVAS_PALETTE.drill_hole;
                 for pad in &snapshot.pads {
                     let pad_pt = project_3d(pad.center[0], pad.center[1], 0.03);
                     let radius =
@@ -1508,7 +1508,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     }
                 }
 
-                let via_color = Color::from_rgba(0.85, 0.58, 0.22, 0.95);
+                let via_color = crate::pcb_canvas_palette::CANVAS_PALETTE.via_copper;
                 for via in &snapshot.vias {
                     let via_pt = project_3d(via.center[0], via.center[1], 0.03);
                     let via_rad = ((via.diameter_mm * 0.5) * iso_scale).clamp(1.0, 20.0);
@@ -1753,7 +1753,7 @@ impl canvas::Program<Message> for PcbCanvas {
                         p.line_to(b0);
                         p.close();
                     });
-                    frame3d.fill(&side_a, Color::from_rgba(0.11, 0.12, 0.14, 0.96));
+                    frame3d.fill(&side_a, crate::pcb_canvas_palette::CANVAS_PALETTE.body_side_a);
 
                     let side_b = canvas::Path::new(|p| {
                         p.move_to(t1);
@@ -1762,7 +1762,7 @@ impl canvas::Program<Message> for PcbCanvas {
                         p.line_to(b1);
                         p.close();
                     });
-                    frame3d.fill(&side_b, Color::from_rgba(0.08, 0.09, 0.11, 0.96));
+                    frame3d.fill(&side_b, crate::pcb_canvas_palette::CANVAS_PALETTE.body_side_b);
 
                     let cap = canvas::Path::new(|p| {
                         p.move_to(t0);
@@ -1774,9 +1774,9 @@ impl canvas::Program<Message> for PcbCanvas {
                     frame3d.fill(
                         &cap,
                         if is_colliding {
-                            Color::from_rgba(0.65, 0.14, 0.14, 0.96)
+                            crate::pcb_canvas_palette::CANVAS_PALETTE.body_top_drc
                         } else {
-                            Color::from_rgba(0.16, 0.17, 0.20, 0.98)
+                            crate::pcb_canvas_palette::CANVAS_PALETTE.body_top
                         },
                     );
                     frame3d.stroke(
@@ -1784,9 +1784,9 @@ impl canvas::Program<Message> for PcbCanvas {
                         canvas::Stroke::default()
                             .with_width(if is_colliding { 1.6 } else { 0.8 })
                             .with_color(if is_colliding {
-                                Color::from_rgba(1.0, 0.25, 0.25, 0.95)
+                                crate::pcb_canvas_palette::CANVAS_PALETTE.body_edge_drc
                             } else {
-                                Color::from_rgba(0.4, 0.45, 0.55, 0.7)
+                                crate::pcb_canvas_palette::CANVAS_PALETTE.body_edge
                             }),
                     );
 
@@ -1813,16 +1813,16 @@ impl canvas::Program<Message> for PcbCanvas {
                             frame3d.fill(
                                 &tri_path,
                                 if is_colliding {
-                                    Color::from_rgba(0.75, 0.16, 0.16, 0.92)
+                                    crate::pcb_canvas_palette::CANVAS_PALETTE.body_top_drc
                                 } else {
-                                    Color::from_rgba(0.22, 0.26, 0.32, 0.92)
+                                    crate::pcb_canvas_palette::CANVAS_PALETTE.body_tall_top
                                 },
                             );
                             frame3d.stroke(
                                 &tri_path,
                                 canvas::Stroke::default()
                                     .with_width(0.6)
-                                    .with_color(Color::from_rgba(0.55, 0.65, 0.78, 0.65)),
+                                    .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.body_tall_edge),
                             );
                         }
                     }
@@ -1832,7 +1832,7 @@ impl canvas::Program<Message> for PcbCanvas {
                         frame3d.fill_text(canvas::Text {
                             content: body.reference.clone(),
                             position: lbl_pt,
-                            color: Color::from_rgba(0.92, 0.95, 1.0, 0.9),
+                            color: crate::pcb_canvas_palette::CANVAS_PALETTE.body_label,
                             size: (0.7 * iso_scale).clamp(7.0, 18.0).into(),
                             align_x: iced::alignment::Horizontal::Center.into(),
                             align_y: iced::alignment::Vertical::Center,
@@ -1846,7 +1846,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     frame3d.fill_text(canvas::Text {
                         content: text_item.text.clone(),
                         position: pos,
-                        color: Color::from_rgba(0.95, 0.95, 0.95, 0.9),
+                        color: crate::pcb_canvas_palette::CANVAS_PALETTE.hud_text_bright,
                         size: (text_item.font_size_mm * iso_scale).clamp(7.0, 32.0).into(),
                         ..Default::default()
                     });
@@ -1877,9 +1877,9 @@ impl canvas::Program<Message> for PcbCanvas {
                     content: mc_status,
                     position: iced::Point::new(20.0, 96.0),
                     color: if violations_3d.is_empty() {
-                        Color::from_rgb(0.25, 0.92, 0.45)
+                        crate::pcb_canvas_palette::CANVAS_PALETTE.ok_green
                     } else {
-                        Color::from_rgb(1.0, 0.35, 0.35)
+                        crate::pcb_canvas_palette::CANVAS_PALETTE.err_red
                     },
                     size: 11.0.into(),
                     ..Default::default()
@@ -1972,7 +1972,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     &path,
                     canvas::Stroke::default()
                         .with_width(halo_width)
-                        .with_color(Color::from_rgba(0.0, 0.9, 1.0, 0.15)),
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.corridor_border),
                 );
             }
 
@@ -1997,9 +1997,9 @@ impl canvas::Program<Message> for PcbCanvas {
                 let track_width = ((seg.width as f32 / 1000.0) * camera.scale).max(1.0);
                 let path = canvas::Path::line(p0, p1);
                 let seg_color = if seg.layer == 0 {
-                    Color::from_rgba(0.9, 0.2, 0.2, 0.85) // F.Cu
+                    crate::pcb_canvas_palette::CANVAS_PALETTE.layer_f_cu // F.Cu
                 } else {
-                    Color::from_rgba(0.2, 0.5, 0.9, 0.85) // B.Cu
+                    crate::pcb_canvas_palette::CANVAS_PALETTE.layer_b_cu // B.Cu
                 };
                 overlay_frame.stroke(
                     &path,
@@ -2020,10 +2020,10 @@ impl canvas::Program<Message> for PcbCanvas {
                 let drill_r = ((via.drill_size as f32 / 2000.0) * camera.scale).max(0.5);
 
                 let pad_path = canvas::Path::circle(center, pad_r);
-                overlay_frame.fill(&pad_path, Color::from_rgba(0.85, 0.85, 0.2, 0.9));
+                overlay_frame.fill(&pad_path, crate::pcb_canvas_palette::CANVAS_PALETTE.pad_preview);
 
                 let drill_path = canvas::Path::circle(center, drill_r);
-                overlay_frame.fill(&drill_path, Color::from_rgba(0.1, 0.1, 0.1, 1.0));
+                overlay_frame.fill(&drill_path, crate::pcb_canvas_palette::CANVAS_PALETTE.drill_preview);
             }
 
             // Draw Length / Tuning HUD badge if tuning hud is active
@@ -2036,13 +2036,13 @@ impl canvas::Program<Message> for PcbCanvas {
                 overlay_frame.fill_rectangle(
                     badge_pos,
                     badge_size,
-                    Color::from_rgba(0.06, 0.08, 0.12, 0.94),
+                    crate::pcb_canvas_palette::CANVAS_PALETTE.hud_bg,
                 );
                 overlay_frame.stroke(
                     &canvas::Path::rectangle(badge_pos, badge_size),
                     canvas::Stroke::default()
                         .with_width(1.0)
-                        .with_color(Color::from_rgba(0.0, 0.85, 1.0, 0.8)),
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.hud_border),
                 );
 
                 let cur_len_um = state
@@ -2060,9 +2060,9 @@ impl canvas::Program<Message> for PcbCanvas {
                     content: title,
                     position: iced::Point::new(badge_pos.x + 8.0, badge_pos.y + 6.0),
                     color: if in_tol {
-                        Color::from_rgb(0.2, 0.9, 0.3)
+                        crate::pcb_canvas_palette::CANVAS_PALETTE.ok_green
                     } else {
-                        Color::from_rgb(1.0, 0.8, 0.2)
+                        crate::pcb_canvas_palette::CANVAS_PALETTE.warn_amber
                     },
                     size: 13.0.into(),
                     ..Default::default()
@@ -2084,7 +2084,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 overlay_frame.fill_text(canvas::Text {
                     content: status,
                     position: iced::Point::new(badge_pos.x + 8.0, badge_pos.y + 26.0),
-                    color: Color::from_rgb(0.9, 0.9, 0.9),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.hud_text,
                     size: 11.0.into(),
                     ..Default::default()
                 });
@@ -2096,7 +2096,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 overlay_frame.fill_text(canvas::Text {
                     content: controls,
                     position: iced::Point::new(badge_pos.x + 8.0, badge_pos.y + 44.0),
-                    color: Color::from_rgba(0.7, 0.7, 0.7, 0.8),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.hud_muted,
                     size: 10.0.into(),
                     ..Default::default()
                 });
@@ -2106,7 +2106,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     iced::Point::new(badge_pos.x + 8.0, badge_pos.y + 62.0),
                     iced::Size::new(224.0, 6.0),
                 );
-                overlay_frame.fill(&bar_rect, Color::from_rgba(0.2, 0.2, 0.2, 1.0));
+                overlay_frame.fill(&bar_rect, crate::pcb_canvas_palette::CANVAS_PALETTE.bar_track);
                 let progress = ((cur_mm / target_mm.max(0.01)) as f32).clamp(0.0, 1.0);
                 let fill_rect = canvas::Path::rectangle(
                     iced::Point::new(badge_pos.x + 8.0, badge_pos.y + 62.0),
@@ -2115,9 +2115,9 @@ impl canvas::Program<Message> for PcbCanvas {
                 overlay_frame.fill(
                     &fill_rect,
                     if in_tol {
-                        Color::from_rgb(0.2, 0.9, 0.3)
+                        crate::pcb_canvas_palette::CANVAS_PALETTE.ok_green
                     } else {
-                        Color::from_rgb(0.9, 0.3, 0.2)
+                        crate::pcb_canvas_palette::CANVAS_PALETTE.err_red
                     },
                 );
             }
@@ -2133,7 +2133,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 };
                 for m in &retained {
                     let stroke = canvas::Stroke::default()
-                        .with_color(Color::from_rgba(0.95, 0.75, 0.25, 0.95))
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.measure_amber)
                         .with_width(1.5);
                     for w in m.points.windows(2) {
                         let path = canvas::Path::line(to_screen(w[0]), to_screen(w[1]));
@@ -2142,7 +2142,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     for p in &m.points {
                         let c = to_screen(*p);
                         let dot = canvas::Path::circle(c, 3.0);
-                        overlay_frame.fill(&dot, Color::from_rgb(0.95, 0.75, 0.25));
+                        overlay_frame.fill(&dot, crate::pcb_canvas_palette::CANVAS_PALETTE.measure_amber);
                     }
                     if let (Some(first), Some(last)) = (m.points.first(), m.points.last()) {
                         let mid = to_screen(oxide_types::schematic::Point::new(
@@ -2152,7 +2152,7 @@ impl canvas::Program<Message> for PcbCanvas {
                         overlay_frame.fill_text(canvas::Text {
                             content: format!("{} {:.3} mm", m.mode.label(), m.length_mm),
                             position: iced::Point::new(mid.x + 6.0, mid.y - 6.0),
-                            color: Color::from_rgb(0.95, 0.85, 0.4),
+                            color: crate::pcb_canvas_palette::CANVAS_PALETTE.measure_text,
                             size: 11.0.into(),
                             ..Default::default()
                         });
@@ -2160,7 +2160,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 }
                 if armed_mode.is_some() && in_progress.len() >= 2 {
                     let stroke = canvas::Stroke::default()
-                        .with_color(Color::from_rgba(0.95, 0.75, 0.25, 0.6))
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.measure_line)
                         .with_width(1.0);
                     for w in in_progress.windows(2) {
                         let path = canvas::Path::line(to_screen(w[0]), to_screen(w[1]));
@@ -2237,20 +2237,20 @@ impl canvas::Program<Message> for PcbCanvas {
                 overlay_frame.fill_rectangle(
                     hud_pos,
                     hud_size,
-                    Color::from_rgba(0.04, 0.06, 0.10, 0.93),
+                    crate::pcb_canvas_palette::CANVAS_PALETTE.hud_bg_dark,
                 );
                 overlay_frame.stroke(
                     &canvas::Path::rectangle(hud_pos, hud_size),
                     canvas::Stroke::default()
                         .with_width(1.0)
-                        .with_color(Color::from_rgba(0.0, 0.85, 1.0, 0.8)),
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.hud_border),
                 );
 
                 // Line 1: Net & Layer
                 overlay_frame.fill_text(canvas::Text {
                     content: format!("Net: {net_name} | {layer_name}"),
                     position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 5.0),
-                    color: Color::from_rgb(0.0, 0.9, 1.0),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.info_cyan,
                     size: 11.0.into(),
                     ..Default::default()
                 });
@@ -2261,7 +2261,7 @@ impl canvas::Program<Message> for PcbCanvas {
                         "Z0: {z0_ohms:.1}Ω | L: {total_mm:.2}mm | {delay_ps:.1}ps{skew_text}"
                     ),
                     position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 21.0),
-                    color: Color::from_rgb(0.95, 0.95, 0.95),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.hud_text_bright,
                     size: 11.0.into(),
                     ..Default::default()
                 });
@@ -2270,7 +2270,7 @@ impl canvas::Program<Message> for PcbCanvas {
                 overlay_frame.fill_text(canvas::Text {
                     content: format!("Mode: {:?} | Space: Corner | V: Via", state.corner_mode),
                     position: iced::Point::new(hud_pos.x + 8.0, hud_pos.y + 37.0),
-                    color: Color::from_rgb(1.0, 0.8, 0.2),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.warn_amber,
                     size: 9.0.into(),
                     ..Default::default()
                 });
@@ -2298,18 +2298,18 @@ impl canvas::Program<Message> for PcbCanvas {
                         overlay_frame.fill_rectangle(
                             tip_pos,
                             tip_size,
-                            Color::from_rgba(0.06, 0.08, 0.12, 0.92),
+                            crate::pcb_canvas_palette::CANVAS_PALETTE.hud_bg_panel,
                         );
                         overlay_frame.stroke(
                             &canvas::Path::rectangle(tip_pos, tip_size),
                             canvas::Stroke::default()
                                 .with_width(1.0)
-                                .with_color(Color::from_rgba(0.9, 0.7, 0.1, 0.8)),
+                                .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.hud_border_amber),
                         );
                         overlay_frame.fill_text(canvas::Text {
                             content: tip_text,
                             position: iced::Point::new(tip_pos.x + 8.0, tip_pos.y + 6.0),
-                            color: Color::from_rgb(0.95, 0.95, 0.95),
+                            color: crate::pcb_canvas_palette::CANVAS_PALETTE.hud_text_bright,
                             size: 12.0.into(),
                             ..Default::default()
                         });
@@ -2332,13 +2332,13 @@ impl canvas::Program<Message> for PcbCanvas {
             overlay_frame.fill_rectangle(
                 badge_pos,
                 badge_size,
-                Color::from_rgba(0.05, 0.07, 0.11, 0.92),
+                crate::pcb_canvas_palette::CANVAS_PALETTE.hud_bg_alt,
             );
             overlay_frame.stroke(
                 &canvas::Path::rectangle(badge_pos, badge_size),
                 canvas::Stroke::default()
                     .with_width(1.0)
-                    .with_color(Color::from_rgba(0.3, 0.7, 1.0, 0.8)),
+                    .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.hud_border_blue),
             );
             let diff_summary = format!(
                 "DIFF: {} | +{} Added  -{} Removed  ~{} Mod (Tab to Cycle)",
@@ -2347,7 +2347,7 @@ impl canvas::Program<Message> for PcbCanvas {
             overlay_frame.fill_text(canvas::Text {
                 content: diff_summary,
                 position: iced::Point::new(badge_pos.x + 12.0, badge_pos.y + 10.0),
-                color: Color::from_rgb(0.95, 0.95, 0.95),
+                color: crate::pcb_canvas_palette::CANVAS_PALETTE.hud_text_bright,
                 size: 11.0.into(),
                 ..Default::default()
             });
@@ -2363,7 +2363,7 @@ impl canvas::Program<Message> for PcbCanvas {
                     iced::Point::new(swipe_x - 12.0, 0.0),
                     iced::Size::new(24.0, bounds.height),
                 );
-                overlay_frame.fill(&corridor_rect, Color::from_rgba(0.0, 0.9, 1.0, 0.04));
+                overlay_frame.fill(&corridor_rect, crate::pcb_canvas_palette::CANVAS_PALETTE.corridor_fill);
 
                 let swipe_line = canvas::Path::line(
                     iced::Point::new(swipe_x, 0.0),
@@ -2373,14 +2373,14 @@ impl canvas::Program<Message> for PcbCanvas {
                     &swipe_line,
                     canvas::Stroke::default()
                         .with_width(2.0)
-                        .with_color(Color::from_rgba(0.0, 0.9, 1.0, 0.95)),
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.corridor_active),
                 );
                 // Handle badge at middle
                 let handle_rect = canvas::Path::rectangle(
                     iced::Point::new(swipe_x - 18.0, bounds.height / 2.0 - 12.0),
                     iced::Size::new(36.0, 24.0),
                 );
-                overlay_frame.fill(&handle_rect, Color::from_rgba(0.0, 0.8, 0.9, 0.9));
+                overlay_frame.fill(&handle_rect, crate::pcb_canvas_palette::CANVAS_PALETTE.handle_fill);
                 overlay_frame.fill_text(canvas::Text {
                     content: "< >".to_string(),
                     position: iced::Point::new(swipe_x - 10.0, bounds.height / 2.0 - 6.0),
@@ -2398,19 +2398,19 @@ impl canvas::Program<Message> for PcbCanvas {
                     &divider,
                     canvas::Stroke::default()
                         .with_width(1.5)
-                        .with_color(Color::from_rgba(0.6, 0.6, 0.7, 0.6)),
+                        .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.axis_line),
                 );
                 overlay_frame.fill_text(canvas::Text {
                     content: "BASELINE (HEAD~1)".to_string(),
                     position: iced::Point::new((mid_x - 140.0).max(10.0), 56.0),
-                    color: Color::from_rgba(0.9, 0.3, 0.3, 0.8),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.axis_x,
                     size: 11.0.into(),
                     ..Default::default()
                 });
                 overlay_frame.fill_text(canvas::Text {
                     content: "COMPARISON (WORKTREE)".to_string(),
                     position: iced::Point::new(mid_x + 20.0, 56.0),
-                    color: Color::from_rgba(0.2, 0.9, 0.3, 0.8),
+                    color: crate::pcb_canvas_palette::CANVAS_PALETTE.axis_y,
                     size: 11.0.into(),
                     ..Default::default()
                 });
@@ -2606,7 +2606,7 @@ impl canvas::Program<Message> for PcbCanvas {
             );
             let stroke = canvas::Stroke::default()
                 .with_width(0.75)
-                .with_color(Color::from_rgba(0.0, 0.94, 1.0, 0.35));
+                .with_color(crate::pcb_canvas_palette::CANVAS_PALETTE.crosshair);
             overlay_frame.stroke(&h_line, stroke);
             overlay_frame.stroke(&v_line, stroke);
         }
