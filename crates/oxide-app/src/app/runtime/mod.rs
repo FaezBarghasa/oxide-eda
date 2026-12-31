@@ -141,7 +141,10 @@ impl Oxide {
             .iter()
             .map(|t| t.title.as_str())
             .collect();
-        let menus: &[&str] = &["File", "Edit", "View", "Project", "Place", "Design", "Route", "Tools", "Help"];
+        let menus: &[&str] = &[
+            "File", "Edit", "View", "Project", "Place", "Design", "Route", "Tools", "Window",
+            "Help",
+        ];
         let status = if self.document_state.tabs.is_empty() {
             "Ready"
         } else {
@@ -150,7 +153,13 @@ impl Oxide {
         let rev = self.ui_state.a11y_bridge.publish_count() + 1;
         let snapshot = build_ide_snapshot(rev, active_title, menus, &open_tabs, status);
         if let Err(err) = self.ui_state.a11y_bridge.publish(&snapshot) {
-            tracing::warn!(target: "oxide::a11y", "a11y snapshot rejected: {err}");
+            // `AtspiBridge` stays disconnected until a live zbus/AccessKit
+            // object export is wired; avoid spamming WARN on every UI refresh.
+            if self.ui_state.a11y_bridge.is_dbus_connected() {
+                tracing::warn!(target: "oxide::a11y", "a11y snapshot rejected: {err}");
+            } else {
+                tracing::debug!(target: "oxide::a11y", "a11y snapshot validated (offline): {err}");
+            }
         }
     }
 
