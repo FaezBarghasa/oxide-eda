@@ -234,11 +234,11 @@ fn side_direction(side: &str) -> Option<glam::Vec3> {
 }
 
 /// Up vector that never degenerates against `forward` (Z-up for PCB 3D
-/// views so the XY board sits flat like a tabletop; Y-up only for straight
-/// top/bottom orthographic views where forward ∥ Z).
+/// views so the XY board sits flat like a tabletop; `-Y` for straight
+/// top/bottom orthographic views so `+Y` points down like KiCad).
 fn pick_up(forward: glam::Vec3) -> glam::Vec3 {
     if forward.abs().dot(glam::Vec3::Z) > 0.99 {
-        glam::Vec3::Y
+        -glam::Vec3::Y
     } else {
         glam::Vec3::Z
     }
