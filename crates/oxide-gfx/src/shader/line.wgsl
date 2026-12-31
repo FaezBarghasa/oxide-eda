@@ -39,9 +39,10 @@ struct VertexOut {
     @location(5) @interpolate(flat) style: u32,
 };
 
-// Low `style` bit selects the dash pattern — mirrors `LineSegment::STYLE_DASHED`
-// (`crates/oxide-gfx/src/primitive/line.rs`).
+// `style` bitflags — mirror `LineSegment::STYLE_*` (`crates/oxide-gfx/src/primitive/line.rs`).
 const STYLE_DASHED: u32 = 1u;
+const STYLE_HATCHED: u32 = 2u;
+const STYLE_DRC_HATCH: u32 = 4u;
 
 fn sdf_segment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
     let pa = p - a;
@@ -132,5 +133,27 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
         alpha = alpha * analytic_cov(dash_sdf, aa_mm);
     }
 
-    return vec4<f32>(input.color.rgb, input.color.a * alpha);
+    var out_rgb = input.color.rgb;
+    if ((input.style & STYLE_HATCHED) != 0u) {
+        // 45° diagonal hatch for in-flight routing/push preview traces (Altium style).
+        let period_mm = 6.0 * aa_mm;
+        let u = input.world_pos.x + input.world_pos.y;
+        let phase = u - period_mm * floor(u / period_mm);
+        let stripe_sdf = abs(phase - period_mm * 0.5) - 1.2 * aa_mm;
+        alpha = alpha * max(0.28, analytic_cov(stripe_sdf, aa_mm));
+    }
+    if ((input.style & STYLE_DRC_HATCH) != 0u) {
+        // Analytic green × cross-hatch overlay on DRC-violating copper segments.
+        let period_mm = 8.0 * aa_mm;
+        let u = input.world_pos.x + input.world_pos.y;
+        let v = input.world_pos.x - input.world_pos.y;
+        let pu = u - period_mm * floor(u / period_mm);
+        let pv = v - period_mm * floor(v / period_mm);
+        let du = abs(pu - period_mm * 0.5) - 1.0 * aa_mm;
+        let dv = abs(pv - period_mm * 0.5) - 1.0 * aa_mm;
+        let x_cov = analytic_cov(min(du, dv), aa_mm);
+        out_rgb = mix(out_rgb, vec3<f32>(0.15, 0.95, 0.25), x_cov * 0.85);
+    }
+
+    return vec4<f32>(out_rgb, input.color.a * alpha);
 }

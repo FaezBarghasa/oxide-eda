@@ -76,6 +76,11 @@ pub fn view<'a>(
             format!("{}{}", tab.title, ext)
         };
 
+        let label = if tab.dirty {
+            format!("{label} *")
+        } else {
+            label
+        };
         let is_active = i == active;
         let is_dragging = dragging == Some(i);
         let is_last = Some(i) == last_idx;
@@ -104,7 +109,7 @@ pub fn view<'a>(
             accent_position: AccentPosition::Bottom,
         };
         let inner = container(
-            row![text(label).size(11).color(text_c)]
+            row![text(label).size(12).color(text_c)]
                 .spacing(6.0)
                 .align_y(iced::Alignment::Center),
         )

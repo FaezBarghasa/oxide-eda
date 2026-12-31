@@ -45,15 +45,10 @@ pub(super) fn include_world_span(
 /// [`PcbCanvas::gpu_mesh`] cache key. Sorted so two callers with the
 /// same set (any iteration order) share the cached mesh.
 pub(super) fn mid_drc_cache_key(colliding: &std::collections::HashSet<String>) -> u64 {
-    use std::hash::{Hash, Hasher};
     let mut sorted: Vec<&str> = colliding.iter().map(|s| s.as_str()).collect();
     sorted.sort_unstable();
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    sorted.len().hash(&mut h);
-    for s in sorted {
-        s.hash(&mut h);
-    }
-    h.finish()
+    let d = pcb_geom::canonical_hash::digest_sorted_strings(&sorted).0;
+    u64::from_le_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]])
 }
 
 /// 3D MID DRC (Altium `3DMID_DRC1..3_AD26`, H2H-PLAN B3): the

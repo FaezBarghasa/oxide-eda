@@ -37,9 +37,9 @@ pub struct DrillTable {
 }
 
 impl DrillTable {
-    /// Available standard symbol characters for drill legends.
+    /// Available universal symbol characters for drill legends.
     const SYMBOL_PALETTE: &'static [char] = &[
-        '⊕', '⊗', '⊙', '⊘', '⊚', '⊛', '⊜', '⊝', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K',
+        '+', '×', '○', '◇', '△', '□', '▽', '☆', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K',
         'L', 'M', 'N', 'P', 'R', 'S',
     ];
 
@@ -69,9 +69,10 @@ impl DrillTable {
             }
         }
 
-        // 2. Collect through-hole, blind, and buried vias
+        // 2. Collect through-hole, blind, and buried vias (ignore non-physical
+        //    placeholder stub drills < 0.05 mm such as KiCad's 0.00001 mm marker).
         for via in &board.vias {
-            if via.drill > 0.0 {
+            if via.drill >= 0.05 {
                 let plating = HolePlating::Plated;
                 let layer_pair = if let Some(ref span) = via.via_span {
                     format!("L{}-L{}", span.start_layer, span.end_layer)
