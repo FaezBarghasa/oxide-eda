@@ -465,14 +465,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(dru_src) = oxide_sexpr_importer::pcb::load_sibling_kicad_dru(&board) {
                         println!("Detected sibling .kicad_dru ({} bytes)", dru_src.len());
                     }
-                    if pcb.layers.len() > 6 || pcb.vias.iter().any(|v| v.drill < 0.25) {
+                    let copper_layers = pcb.copper_layer_count();
+                    if copper_layers > 6 || pcb.vias.iter().any(|v| v.drill < 0.25) {
                         println!(
-                            "Using HDI advanced default rules (board has {} layers, microvias)",
-                            pcb.layers.len()
+                            "Using HDI advanced default rules (board has {copper_layers} copper layers, microvias)"
                         );
                         ConstraintManager::hdi_advanced_default()
                     } else {
-                        println!("Using standard default rules");
+                        println!(
+                            "Using standard default rules ({copper_layers} copper layers)"
+                        );
                         ConstraintManager::standard_default()
                     }
                 }
@@ -795,14 +797,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(dru_src) = oxide_sexpr_importer::pcb::load_sibling_kicad_dru(&board) {
                         println!("Detected sibling .kicad_dru ({} bytes)", dru_src.len());
                     }
-                    if pcb.layers.len() > 6 || pcb.vias.iter().any(|v| v.drill < 0.25) {
+                    let copper_layers = pcb.copper_layer_count();
+                    if copper_layers > 6 || pcb.vias.iter().any(|v| v.drill < 0.25) {
                         println!(
-                            "    Using HDI advanced default rules (board has {} layers, microvias)",
-                            pcb.layers.len()
+                            "    Using HDI advanced default rules (board has {copper_layers} copper layers, microvias)"
                         );
                         ConstraintManager::hdi_advanced_default()
                     } else {
-                        println!("    Using standard default rules");
+                        println!(
+                            "    Using standard default rules ({copper_layers} copper layers)"
+                        );
                         ConstraintManager::standard_default()
                     }
                 }
@@ -1035,6 +1039,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let json = serde_json::to_string_pretty(&items)?;
                 oxide_types::atomic_io::atomic_write(&out_path, json.as_bytes())?;
                 println!("Wrote BOM to {}", out_path.display());
+            } else {
+                println!("{:<12} {:<24} {}", "RefDes", "Value", "Footprint");
+                for item in &items {
+                    println!("{:<12} {:<24} {}", item.refdes, item.value, item.footprint);
+                }
+                println!("Total: {} component(s)", items.len());
             }
         }
         Commands::Quicknav { board, schematic } => {

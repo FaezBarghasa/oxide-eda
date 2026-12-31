@@ -511,23 +511,7 @@ impl Oxide {
                 .map(|snapshot| snapshot.paper_size.clone())
                 .or_else(|| {
                     active_pcb_snapshot.map(|snapshot| {
-                        let copper_layers = snapshot
-                            .layers
-                            .iter()
-                            .filter(|l| {
-                                let name = l.name.to_ascii_lowercase();
-                                let kind = l.layer_type.to_ascii_lowercase();
-                                kind == "signal"
-                                    || kind == "power"
-                                    || kind == "mixed"
-                                    || name.ends_with(".cu")
-                                    || name.contains("top layer")
-                                    || name.contains("bottom layer")
-                                    || name.contains("mid layer")
-                                    || name.contains("internal plane")
-                            })
-                            .count()
-                            .max(1);
+                        let copper_layers = snapshot.copper_layer_count().max(1);
                         format!("PCB • {copper_layers} layers")
                     })
                 })

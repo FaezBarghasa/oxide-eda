@@ -123,6 +123,23 @@ pub struct LayerDef {
     pub layer_type: String,
 }
 
+impl LayerDef {
+    /// True when this layer represents physical copper (`*.Cu`, signal, power,
+    /// mixed, or Altium top/bottom/mid/internal-plane copper layers).
+    pub fn is_copper(&self) -> bool {
+        let name = self.name.to_ascii_lowercase();
+        let kind = self.layer_type.to_ascii_lowercase();
+        kind == "signal"
+            || kind == "power"
+            || kind == "mixed"
+            || name.ends_with(".cu")
+            || name.contains("top layer")
+            || name.contains("bottom layer")
+            || name.contains("mid layer")
+            || name.contains("internal plane")
+    }
+}
+
 /// Rigid-flex substack (OrCAD `Manage Bends`, H2H-PLAN B3): a group
 /// of layers that flex together in a flex region, with its IPC-2223
 /// bend parameters. The bend solver is `oxide_physics::kinematics`;
@@ -639,9 +656,84 @@ impl Default for PcbBoard {
     }
 }
 
+impl PcbBoard {
+    /// Count physical copper layers (excluding silk, mask, paste, courtyard, fab, etc.).
+    pub fn copper_layer_count(&self) -> usize {
+        self.layers.iter().filter(|l| l.is_copper()).count()
+    }
+}
+
+impl Footprint {
+    /// Transform a pad's local position into board-world mm coordinates using
+    /// the single canonical positive-angle rotation convention shared across
+    /// DRC, 2D rendering, and 3D geometry.
+    pub fn pad_world_position(&self, pad: &Pad) -> Point {
+        let (sin_a, cos_a) = self.rotation.to_radians().sin_cos();
+        Point::new(
+            self.position.x + pad.position.x * cos_a - pad.position.y * sin_a,
+            self.position.y + pad.position.x * sin_a + pad.position.y * cos_a,
+        )
+    }
+
+    /// True when this footprint is placed on the bottom side of the board.
+    pub fn is_bottom_layer(&self) -> bool {
+        let layer = self.layer.to_ascii_lowercase();
+        layer == "b.cu" || layer.contains("bottom")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copper_layer_count_excludes_technical_layers() {
+        let mut board = PcbBoard::default();
+        board.layers = vec![
+            LayerDef { id: 0, name: "F.Cu".into(), layer_type: "signal".into() },
+            LayerDef { id: 31, name: "B.Cu".into(), layer_type: "signal".into() },
+            LayerDef { id: 32, name: "B.Adhes".into(), layer_type: "user".into() },
+            LayerDef { id: 36, name: "B.SilkS".into(), layer_type: "user".into() },
+            LayerDef { id: 37, name: "F.SilkS".into(), layer_type: "user".into() },
+            LayerDef { id: 44, name: "Edge.Cuts".into(), layer_type: "user".into() },
+        ];
+        assert_eq!(board.copper_layer_count(), 2);
+    }
+
+    #[test]
+    fn pad_world_position_rotates_ccw_by_footprint_angle() {
+        let fp = Footprint {
+            uuid: Uuid::nil(),
+            footprint_id: "R".into(),
+            reference: "R1".into(),
+            value: "10k".into(),
+            position: Point::new(10.0, 20.0),
+            rotation: 90.0,
+            layer: "F.Cu".into(),
+            pads: vec![],
+            graphics: vec![],
+            properties: vec![],
+            locked: false,
+            bodies: vec![],
+            cavity: None,
+        };
+        let pad = Pad {
+            uuid: Uuid::nil(),
+            number: "1".into(),
+            pad_type: PadType::Smd,
+            shape: PadShape::Rect,
+            position: Point::new(1.0, 0.0),
+            size: Point::new(0.5, 0.5),
+            drill: None,
+            layers: vec!["F.Cu".into()],
+            net: None,
+            roundrect_ratio: 0.0,
+            testpoint: TestpointKind::None,
+        };
+        let w = fp.pad_world_position(&pad);
+        assert!((w.x - 10.0).abs() < 1e-6);
+        assert!((w.y - 21.0).abs() < 1e-6);
+    }
 
     /// K6 (H2H-PLAN §K, HFT injection): the segment store is
     /// cache-line aligned. Every `Segment` starts on a 64-byte

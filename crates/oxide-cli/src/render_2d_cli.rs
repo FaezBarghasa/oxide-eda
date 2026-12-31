@@ -248,10 +248,9 @@ pub fn render_board_2d(board: &PcbBoard, layer: &str, width: u32, height: u32, m
         draw_capsule(&mut img, p0, p1, r, layer_color(&seg.layer));
     }
 
-    // 3. Footprint pads (SMD & THT).
+    // 3. Footprint pads (SMD & THT) using canonical positive rotation.
     for fp in &board.footprints {
-        let rot = -fp.rotation.to_radians();
-        let (sn, cs) = rot.sin_cos();
+        let rot = fp.rotation.to_radians();
         for pad in &fp.pads {
             let on_layer = pad.layers.iter().any(|l| {
                 l == "*"
@@ -261,9 +260,8 @@ pub fn render_board_2d(board: &PcbBoard, layer: &str, width: u32, height: u32, m
             if !on_layer {
                 continue;
             }
-            let wx = fp.position.x + pad.position.x * cs - pad.position.y * sn;
-            let wy = fp.position.y + pad.position.x * sn + pad.position.y * cs;
-            let c = map(wx, wy);
+            let w = fp.pad_world_position(pad);
+            let c = map(w.x, w.y);
             let hx = (pad.size.x * 0.5 * scale) as f32;
             let hy = (pad.size.y * 0.5 * scale) as f32;
             let pcol = if layer.eq_ignore_ascii_case("all") {
