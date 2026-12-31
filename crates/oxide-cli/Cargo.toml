@@ -29,6 +29,7 @@ oxide-bom = { path = "../oxide-bom" }
 oxide-erc = { path = "../oxide-erc" }
 oxide-altium-importer = { path = "../oxide-altium-importer" }
 oxide-sexpr-importer = { path = "../oxide-sexpr-importer" }
+oxide-library = { path = "../oxide-library" }
 oxide-gerber-import = { path = "../oxide-gerber-import" }
 oxide-ai = { path = "../oxide-ai" }
 # `oxide-cli render` — headless 3D board render (PLAN Phase 1.6).

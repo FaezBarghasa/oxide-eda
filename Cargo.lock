@@ -9139,6 +9139,7 @@ dependencies = [
  "oxide-erc",
  "oxide-gerber-import",
  "oxide-gfx",
+ "oxide-library",
  "oxide-net",
  "oxide-output",
  "oxide-physics",

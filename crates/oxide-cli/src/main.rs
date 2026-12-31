@@ -4,6 +4,7 @@ mod aeda_cli;
 mod mcad_cli;
 mod protocol_cli;
 mod render_cli;
+mod import_cli;
 mod vector_cli;
 
 use aeda_cli::{AedaArgs, run_aeda_command};
@@ -385,6 +386,18 @@ enum Commands {
     /// Altium snapshot-sharing counterpart): render a self-contained
     /// HTML review page (board summary + ERC/DRC violations) a
     /// reviewer opens in any browser, or CI diffs like any golden.
+    /// Import or probe any 2D footprint/symbol library (.kicad_mod, .pretty, .mod, .fpx, .lbr, DipTrace .xml, .fp, .hkp, .FTF, closed binaries)
+    ImportLib {
+        /// Input library file or `.pretty` directory
+        #[arg(short, long)]
+        input: PathBuf,
+    },
+    /// Import or probe any 3D ECAD↔MCAD model (.emn/.emp, .stl, .ply, .igs/.iges, .xao, .wrl, STEP directory, closed binaries)
+    Import3d {
+        /// Input 3D model file or STEP directory
+        #[arg(short, long)]
+        input: PathBuf,
+    },
     ReviewHtml {
         /// Input board (`.snxpcb`, or JSON).
         board: PathBuf,
@@ -446,6 +459,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map_err(|e| format!("Failed to read rules: {e}"))?
                 }
                 None => {
+                    if let Some(dru_src) = oxide_sexpr_importer::pcb::load_sibling_kicad_dru(&board) {
+                        println!("Detected sibling .kicad_dru ({} bytes)", dru_src.len());
+                    }
                     if pcb.layers.len() > 6 || pcb.vias.iter().any(|v| v.drill < 0.25) {
                         println!(
                             "Using HDI advanced default rules (board has {} layers, microvias)",
@@ -773,6 +789,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Some(r_path) => ConstraintManager::from_file(r_path)
                     .map_err(|e| format!("Failed to read rules: {e}"))?,
                 None => {
+                    if let Some(dru_src) = oxide_sexpr_importer::pcb::load_sibling_kicad_dru(&board) {
+                        println!("Detected sibling .kicad_dru ({} bytes)", dru_src.len());
+                    }
                     if pcb.layers.len() > 6 || pcb.vias.iter().any(|v| v.drill < 0.25) {
                         println!(
                             "    Using HDI advanced default rules (board has {} layers, microvias)",
@@ -1215,6 +1234,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 oxide_output::stats::BoardStats::from_board(&pcb).render()
             );
         }
+        Commands::ImportLib { input } => import_cli::run_import_lib(&input)?,
+        Commands::Import3d { input } => import_cli::run_import_3d(&input)?,
         Commands::ReviewHtml {
             board,
             schematic,
