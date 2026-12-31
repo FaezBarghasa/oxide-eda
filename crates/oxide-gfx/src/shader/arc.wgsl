@@ -148,7 +148,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
 }
 
 // Analytic signed distance to a stroked quadratic Bezier (zero flattening,
-// zero fwidth()). Used for G1-G5 curved/teardrop/serpentine traces.
+// exact screen-space AA). Used for G1-G5 curved/teardrop/serpentine traces.
 fn sdf_quad_bezier(
     pos: vec2<f32>,
     a: vec2<f32>,
