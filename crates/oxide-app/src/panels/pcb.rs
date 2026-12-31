@@ -15,7 +15,7 @@
 //! Data arrives as a [`PcbPanelData`] snapshot built by
 //! `refresh_panel_ctx` — panels stay pure views of `PanelContext`.
 
-use iced::widget::{Column, Space, button, container, pick_list, row, scrollable, text};
+use iced::widget::{Column, Space, button, container, pick_list, row, scrollable, text, text_input};
 use iced::{Element, Length};
 use oxide_widgets::theme_ext;
 
@@ -24,8 +24,8 @@ use super::messages::PanelMsg;
 use super::widgets::{section_title, separator};
 
 /// The PCB-panel modes, in AD's dropdown order (+ Rooms /
-/// BoardInsight from the P1/P2 parity batches).
-pub const PCB_PANEL_MODES: [&str; 15] = [
+/// BoardInsight / PCB List / PCB Filter).
+pub const PCB_PANEL_MODES: [&str; 17] = [
     "Nets",
     "Components",
     "xSignals",
@@ -41,6 +41,8 @@ pub const PCB_PANEL_MODES: [&str; 15] = [
     "PadViaTemplates",
     "Rooms",
     "BoardInsight",
+    "PCB List",
+    "PCB Filter",
 ];
 
 /// One browsable row in a mode list.
@@ -78,10 +80,16 @@ pub struct PcbPanelData {
     pub rooms: Vec<PcbPanelRow>,
     /// P1 #10 — Board Insight overlay stats (clearance / density).
     pub board_insight: Vec<PcbPanelRow>,
+    /// R17 Track 4 — PCB List unified object table (`build_pcb_list`).
+    pub pcb_list: Vec<PcbPanelRow>,
+    /// R17 Track 4 — PCB Filter query results (`apply_pcb_filter`).
+    pub pcb_filter_results: Vec<PcbPanelRow>,
+    /// R17 Track 4 — `(diameter_mm, plated)` metadata parallel to `holesizes`.
+    pub hole_groups: Vec<(f64, bool)>,
 }
 
 impl PcbPanelData {
-    /// Rows for the given mode index (0–12, see [`PCB_PANEL_MODES`]).
+    /// Rows for the given mode index (0–16, see [`PCB_PANEL_MODES`]).
     pub fn rows_for(&self, mode: usize) -> &[PcbPanelRow] {
         match mode {
             0 => &self.nets,
@@ -99,6 +107,8 @@ impl PcbPanelData {
             12 => &self.pad_via_templates,
             13 => &self.rooms,
             14 => &self.board_insight,
+            15 => &self.pcb_list,
+            16 => &self.pcb_filter_results,
             _ => &[],
         }
     }
@@ -122,6 +132,8 @@ fn empty_state(mode: usize) -> &'static str {
         12 => "No pad/via templates — Route ▸ Save Via as Template captures the selected via.",
         13 => "No rooms — Design ▸ Create Room from Selection outlines the selected footprints.",
         14 => "Board Insight is off — Design ▸ Toggle Board Insight enables the overlay.",
+        15 => "No PCB objects on the board.",
+        16 => "No objects match the filter query (try: InNet('GND') AND IsTrack).",
         _ => "",
     }
 }
@@ -155,13 +167,27 @@ pub fn view_pcb_panel<'a>(ctx: &'a PanelContext, mode: usize) -> Element<'a, Pan
     );
     col = col.push(separator(tokens));
 
+    // Mode 16 (`PCB Filter`) query input box.
+    if mode == 16 {
+        col = col.push(
+            text_input(
+                "Filter: InNet('GND') AND IsTrack",
+                &ctx.pcb_filter_query,
+            )
+            .on_input(PanelMsg::PcbFilterQueryChanged)
+            .size(10)
+            .padding(4)
+            .width(Length::Fill),
+        );
+    }
+
     // Row list for the active mode.
     let rows = ctx.pcb_panel_data.rows_for(mode);
     if rows.is_empty() {
         col = col.push(text(empty_state(mode)).size(10).color(muted));
     } else {
         let mut list = Column::new().spacing(2).width(Length::Fill);
-        for row_data in rows.iter().take(500) {
+        for (idx, row_data) in rows.iter().take(500).enumerate() {
             let mut row_widget = row![
                 text(row_data.label.clone()).size(10).color(primary),
                 Space::new().width(Length::Fill),
@@ -169,6 +195,20 @@ pub fn view_pcb_panel<'a>(ctx: &'a PanelContext, mode: usize) -> Element<'a, Pan
             ]
             .align_y(iced::Alignment::Center)
             .padding([2, 4]);
+            if mode == 7
+                && let Some(&(dia, plated)) = ctx.pcb_panel_data.hole_groups.get(idx)
+            {
+                row_widget = row_widget.push(
+                    button(text("+0.1").size(9).color(accent))
+                        .padding([0, 4])
+                        .on_press(PanelMsg::PcbHoleResize {
+                            old_diameter_mm: dia,
+                            plated,
+                            new_diameter_mm: ((dia + 0.1) * 1000.0).round() / 1000.0,
+                        })
+                        .style(crate::styles::menu_item(tokens)),
+                );
+            }
             if let Some(uuid) = row_data.uuid {
                 row_widget = row_widget.push(
                     button(text("›").size(11).color(accent))
@@ -186,4 +226,75 @@ pub fn view_pcb_panel<'a>(ctx: &'a PanelContext, mode: usize) -> Element<'a, Pan
     }
 
     container(col).width(Length::Fill).into()
+}
+
+/// Populate `polygons`, `splitplanes`, `holesizes`, `hole_groups`,
+/// `pcb_list`, and `pcb_filter_results` from the R16 `pcb_filter_list`
+/// query engines. Kept here so `panel_ctx.rs` stays under the 1000-line cap.
+pub(crate) fn populate_from_filter_list(
+    data: &mut PcbPanelData,
+    board: &oxide_types::pcb::PcbBoard,
+    filter_query: &str,
+) {
+    for poly in super::pcb_filter_list::build_polygon_manager(board) {
+        let zone_uuid = board.zones.get(poly.index).map(|z| z.uuid);
+        let fill_type = board
+            .zones
+            .get(poly.index)
+            .map(|z| z.fill_type.clone())
+            .unwrap_or_default();
+        data.polygons.push(PcbPanelRow {
+            label: format!("{} · {}", poly.name, poly.layer),
+            detail: format!("{fill_type} · clr {:.2}", poly.clearance_mm),
+            uuid: zone_uuid,
+            focus_kind: "zone",
+        });
+        if fill_type == "split" || fill_type == "plane" {
+            let pts = board
+                .zones
+                .get(poly.index)
+                .map(|z| z.outline.len())
+                .unwrap_or(0);
+            data.splitplanes.push(PcbPanelRow {
+                label: poly.layer,
+                detail: format!("{pts} pts"),
+                uuid: zone_uuid,
+                focus_kind: "zone",
+            });
+        }
+    }
+    for hole in super::pcb_filter_list::build_hole_size_table(board) {
+        let kind = if hole.plated { "PTH" } else { "NPTH" };
+        data.holesizes.push(PcbPanelRow {
+            label: format!("Ø {:.2} mm ({kind})", hole.diameter_mm),
+            detail: format!("{}×", hole.count),
+            uuid: None,
+            focus_kind: "via",
+        });
+        data.hole_groups.push((hole.diameter_mm, hole.plated));
+    }
+    let kind_for = |k: &str| match k {
+        "Component" => "component",
+        "Track" => "segment",
+        "Via" => "via",
+        "Zone" => "zone",
+        _ => "component",
+    };
+    let list_rows = super::pcb_filter_list::build_pcb_list(board);
+    for r in &list_rows {
+        data.pcb_list.push(PcbPanelRow {
+            label: format!("{} · {}", r.object_kind, r.name),
+            detail: format!("{} · {}", r.layer, r.net_name),
+            uuid: uuid::Uuid::parse_str(&r.id).ok(),
+            focus_kind: kind_for(r.object_kind),
+        });
+    }
+    for r in super::pcb_filter_list::apply_pcb_filter(&list_rows, filter_query) {
+        data.pcb_filter_results.push(PcbPanelRow {
+            label: format!("{} · {}", r.object_kind, r.name),
+            detail: format!("{} · {}", r.layer, r.net_name),
+            uuid: uuid::Uuid::parse_str(&r.id).ok(),
+            focus_kind: kind_for(r.object_kind),
+        });
+    }
 }

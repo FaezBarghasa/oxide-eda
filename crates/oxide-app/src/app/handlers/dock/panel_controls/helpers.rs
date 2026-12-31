@@ -128,6 +128,140 @@ impl Oxide {
         }
         self.refresh_panel_ctx();
     }
+
+    /// R17 Track 4 — apply Altium `1` / `2` / `3` PCB view mode.
+    pub(crate) fn apply_pcb_view_mode(&mut self, mode: crate::panels::pcb_view_select::PcbViewMode) {
+        let is_3d = matches!(mode, crate::panels::pcb_view_select::PcbViewMode::Layout3D);
+        self.interaction_state.pcb_canvas.start_in_3d.set(is_3d);
+        self.interaction_state
+            .pcb_canvas
+            .view_mode_3d_mirror
+            .set(is_3d);
+        self.interaction_state.pcb_canvas.clear_content_cache();
+        self.interaction_state.pcb_canvas.clear_bg_cache();
+        crate::diagnostics::log_info(&format!("PCB view mode: {}", mode.label()));
+    }
+
+    /// R17 Track 4 — Altium `Ctrl+H`: select all copper connected to the
+    /// currently selected PCB item's net via `pcb_view_select::select_connected_copper`.
+    pub(crate) fn handle_pcb_select_connected_copper(&mut self) {
+        let items: Vec<oxide_engine::SelectedPcbItem> = {
+            let Some(engine) = self.active_pcb_engine() else {
+                return;
+            };
+            let board = engine.board();
+            let net_id = engine.selected_items().iter().find_map(|sel| match sel.kind {
+                oxide_engine::SelectedPcbKind::Segment => {
+                    board.segments.iter().find(|s| s.uuid == sel.uuid).map(|s| s.net)
+                }
+                oxide_engine::SelectedPcbKind::Via => {
+                    board.vias.iter().find(|v| v.uuid == sel.uuid).map(|v| v.net)
+                }
+                oxide_engine::SelectedPcbKind::Footprint => board
+                    .footprints
+                    .iter()
+                    .find(|f| f.uuid == sel.uuid)
+                    .and_then(|f| f.pads.iter().find_map(|p| p.net.as_ref().map(|n| n.number))),
+                _ => None,
+            });
+            let Some(net_id) = net_id else {
+                return;
+            };
+            let set = crate::panels::pcb_view_select::select_connected_copper(board, net_id);
+            Self::selection_set_to_items(board, &set)
+        };
+        if let Some(engine) = self.active_pcb_engine_mut() {
+            engine.set_selection(items);
+        }
+        self.interaction_state.pcb_canvas.clear_content_cache();
+        self.refresh_panel_ctx();
+    }
+
+    /// R17 Track 4 — Altium `Ctrl+B`: select all PCB objects inside the board
+    /// outline via `pcb_view_select::select_inside_board_shape`.
+    pub(crate) fn handle_pcb_select_inside_board_shape(&mut self) {
+        let items: Vec<oxide_engine::SelectedPcbItem> = {
+            let Some(engine) = self.active_pcb_engine() else {
+                return;
+            };
+            let board = engine.board();
+            let set = crate::panels::pcb_view_select::select_inside_board_shape(board);
+            Self::selection_set_to_items(board, &set)
+        };
+        if let Some(engine) = self.active_pcb_engine_mut() {
+            engine.set_selection(items);
+        }
+        self.interaction_state.pcb_canvas.clear_content_cache();
+        self.refresh_panel_ctx();
+    }
+
+    fn selection_set_to_items(
+        board: &oxide_types::pcb::PcbBoard,
+        set: &crate::panels::pcb_view_select::PcbSelectionSet,
+    ) -> Vec<oxide_engine::SelectedPcbItem> {
+        let mut out = Vec::new();
+        for r in &set.footprints {
+            if let Some(fp) = board.footprints.iter().find(|f| f.reference == *r) {
+                out.push(oxide_engine::SelectedPcbItem {
+                    uuid: fp.uuid,
+                    kind: oxide_engine::SelectedPcbKind::Footprint,
+                    name: Some(fp.reference.clone()),
+                });
+            }
+        }
+        for id in &set.tracks {
+            if let Ok(uuid) = uuid::Uuid::parse_str(id) {
+                out.push(oxide_engine::SelectedPcbItem {
+                    uuid,
+                    kind: oxide_engine::SelectedPcbKind::Segment,
+                    name: None,
+                });
+            }
+        }
+        for id in &set.vias {
+            if let Ok(uuid) = uuid::Uuid::parse_str(id) {
+                out.push(oxide_engine::SelectedPcbItem {
+                    uuid,
+                    kind: oxide_engine::SelectedPcbKind::Via,
+                    name: None,
+                });
+            }
+        }
+        out
+    }
+
+    /// R17 Track 4 — update PCB panel filter query and refresh snapshot.
+    pub(crate) fn handle_pcb_filter_query(&mut self, query: &str) {
+        self.interaction_state.pcb_filter_query = query.to_string();
+        self.refresh_panel_ctx();
+    }
+
+    /// R17 Track 4 — bulk-resize a drilled hole group via `pcb_filter_list::resize_hole_group`.
+    pub(crate) fn handle_pcb_resize_hole_group(
+        &mut self,
+        old_diameter_mm: f64,
+        plated: bool,
+        new_diameter_mm: f64,
+    ) {
+        let changed = if let Some(engine) = self.active_pcb_engine_mut() {
+            crate::panels::pcb_filter_list::resize_hole_group(
+                engine.board_mut(),
+                old_diameter_mm,
+                plated,
+                new_diameter_mm,
+            )
+        } else {
+            0
+        };
+        if changed > 0 {
+            self.interaction_state.pcb_canvas.clear_content_cache();
+            self.interaction_state.pcb_canvas.clear_bg_cache();
+            crate::diagnostics::log_info(&format!(
+                "Resized {changed} hole(s): Ø {old_diameter_mm:.2} → Ø {new_diameter_mm:.2} mm"
+            ));
+            self.refresh_panel_ctx();
+        }
+    }
 }
 
 /// Parse a SPICE-style value string ("10k", "4.7meg", "100n", "2M")

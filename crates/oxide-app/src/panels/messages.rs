@@ -1142,10 +1142,10 @@ pub enum PanelMsg {
     /// S2 — PCB panel: click a row → select the object in the canvas
     /// and focus the camera (AD panel semantics). `kind` is the focus
     /// kind ("net" | "component" | "zone" | "via" | "segment").
-    PcbFocusItem {
-        kind: String,
-        uuid: uuid::Uuid,
-    },
+    PcbFocusItem { kind: String, uuid: uuid::Uuid },
+    /// R17 Track 4 — PCB Filter query & HoleSize bulk resize.
+    PcbFilterQueryChanged(String),
+    PcbHoleResize { old_diameter_mm: f64, plated: bool, new_diameter_mm: f64 },
     /// S3 — Undo List: undo-to-here. Payload = the step's index from
     /// the OLDEST end; everything after it is undone.
     UndoListJump(usize),

@@ -656,6 +656,7 @@ impl Oxide {
             net_class_profile: self.document_state.panel_ctx.net_class_profile.clone(),
             ai_diff_items: self.document_state.panel_ctx.ai_diff_items.clone(),
             pcb_panel_mode: self.interaction_state.pcb_panel_mode,
+            pcb_filter_query: self.interaction_state.pcb_filter_query.clone(),
             pcb_panel_data: self.compute_pcb_panel_data(),
             undo_list: self.compute_undo_list(),
             multiboard_system: self.document_state.multiboard_system.clone(),
@@ -711,43 +712,12 @@ impl Oxide {
             });
         }
 
-        // Polygons — layer · fill type.
-        for zone in &board.zones {
-            data.polygons.push(PcbPanelRow {
-                label: zone.layer.clone(),
-                detail: zone.fill_type.clone(),
-                uuid: Some(zone.uuid),
-                focus_kind: "zone",
-            });
-            // SplitPlane mode shows only split/plane-filled zones.
-            if zone.fill_type == "split" || zone.fill_type == "plane" {
-                data.splitplanes.push(PcbPanelRow {
-                    label: zone.layer.clone(),
-                    detail: format!("{} pts", zone.outline.len()),
-                    uuid: Some(zone.uuid),
-                    focus_kind: "zone",
-                });
-            }
-        }
-
-        // HoleSize — drill diameters in use, with counts.
-        let mut diameters: Vec<f64> = board.vias.iter().map(|v| v.drill).collect();
-        diameters.sort_by(f64::total_cmp);
-        let mut drills: Vec<(f64, usize)> = Vec::new();
-        for d in diameters {
-            match drills.last_mut() {
-                Some((last, count)) if (*last - d).abs() < 1e-9 => *count += 1,
-                _ => drills.push((d, 1)),
-            }
-        }
-        for (diameter, count) in drills {
-            data.holesizes.push(PcbPanelRow {
-                label: format!("Ø {diameter:.2} mm"),
-                detail: format!("{count}×"),
-                uuid: None,
-                focus_kind: "via",
-            });
-        }
+        // Polygons, SplitPlane, HoleSize, PCB List & PCB Filter via R16 `pcb_filter_list`.
+        crate::panels::pcb::populate_from_filter_list(
+            &mut data,
+            board,
+            &self.interaction_state.pcb_filter_query,
+        );
         // Vias are browsable through the HoleSize mode's list; the
         // per-via focus rows live in the same mode when a single drill
         // size is selected — v1 keeps the aggregate view (AD's

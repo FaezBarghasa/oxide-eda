@@ -39,6 +39,11 @@ impl Oxide {
         // Alt chords that DO match (Alt+A annotate, Alt+3 3D view)
         // resolve above and never reach the fallback.
         let alt_root = Self::alt_menu_root_for(&stroke);
+        let pcb_shortcut = if contexts.contains(&ShortcutContext::Pcb) {
+            Some(stroke.clone())
+        } else {
+            None
+        };
         self.ui_state.keymap_pending_sequence.push(stroke.clone());
 
         // S1.1 — delayed single-key fire: when this stroke ALONE
@@ -76,6 +81,29 @@ impl Oxide {
         }
 
         self.ui_state.keymap_pending_sequence.clear();
+        if let Some(s) = pcb_shortcut {
+            let m = s.modifiers;
+            if let KeyToken::Character(ch) = &s.key {
+                if !m.ctrl && !m.alt && !m.shift && !m.command {
+                    if let Some(c) = ch.chars().next().filter(|_| ch.len() == 1)
+                        && let Some(mode) =
+                            crate::panels::pcb_view_select::PcbViewMode::from_shortcut_key(c)
+                    {
+                        self.apply_pcb_view_mode(mode);
+                        return self.finish_update();
+                    }
+                } else if m.ctrl && !m.alt && !m.shift {
+                    if ch.eq_ignore_ascii_case("h") {
+                        self.handle_pcb_select_connected_copper();
+                        return self.finish_update();
+                    }
+                    if ch.eq_ignore_ascii_case("b") {
+                        self.handle_pcb_select_inside_board_shape();
+                        return self.finish_update();
+                    }
+                }
+            }
+        }
         if let Some(label) = alt_root {
             let current = self.ui_state.alt_menu_open.take();
             self.ui_state.alt_menu_open = if current.as_deref() == Some(label.as_str()) {

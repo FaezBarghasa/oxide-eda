@@ -105,6 +105,8 @@ pub struct InteractionState {
     /// PadViaTemplates). Mirrored into `PanelContext::pcb_panel_mode`
     /// on every refresh.
     pub pcb_panel_mode: usize,
+    /// Active query string for PCB panel's **PCB Filter** mode.
+    pub pcb_filter_query: String,
     /// User-defined custom filter presets (capped at
     /// `crate::active_bar::CUSTOM_FILTER_PRESET_LIMIT`). Loaded from
     /// `~/.config/oxide/prefs.json` on launch and written back when

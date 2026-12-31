@@ -1971,6 +1971,8 @@ impl Oxide {
             crate::panels::PanelMsg::PcbFocusItem { kind, uuid } => {
                 self.handle_pcb_focus_item(kind, *uuid);
             }
+            crate::panels::PanelMsg::PcbFilterQueryChanged(q) => self.handle_pcb_filter_query(q),
+            crate::panels::PanelMsg::PcbHoleResize { old_diameter_mm: o, plated: p, new_diameter_mm: n } => self.handle_pcb_resize_hole_group(*o, *p, *n),
             // ── S3 — Undo List panel ──
             crate::panels::PanelMsg::UndoListJump(idx) => {
                 if let Some(engine) = self.active_pcb_engine_mut() {

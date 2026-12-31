@@ -270,6 +270,8 @@ pub struct PanelContext {
     /// PadViaTemplates, see [`crate::panels::pcb::PCB_PANEL_MODES`]).
     /// Mirrored from `InteractionState::pcb_panel_mode`.
     pub pcb_panel_mode: usize,
+    /// Active query string for PCB panel's **PCB Filter** mode.
+    pub pcb_filter_query: String,
     /// S2 — PCB panel: per-mode snapshot of the active board.
     pub pcb_panel_data: super::pcb::PcbPanelData,
     /// S3 — Undo List panel: named undo/redo steps from the active

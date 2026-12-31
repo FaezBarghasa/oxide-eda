@@ -455,6 +455,7 @@ impl Oxide {
                     net_class_profile: "Standard".to_string(),
                     ai_diff_items: Vec::new(),
                     pcb_panel_mode: 0,
+                    pcb_filter_query: String::new(),
                     pcb_panel_data: Default::default(),
                     undo_list: Default::default(),
                     multiboard_system: None,
@@ -524,6 +525,7 @@ impl Oxide {
                     .copied()
                     .collect(),
                 pcb_panel_mode: 0,
+                pcb_filter_query: String::new(),
                 custom_filter_presets: crate::fonts::read_custom_filter_presets(),
                 active_custom_filter_tab: 0,
                 footprint_filter_presets: crate::fonts::read_footprint_filter_presets(),
