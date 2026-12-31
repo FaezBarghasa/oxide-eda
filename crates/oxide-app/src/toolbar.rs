@@ -54,7 +54,49 @@ fn tool_btn(
     btn.into()
 }
 
-pub fn view(active: Tool, tokens: &ThemeTokens) -> Element<'static, ToolMessage> {
+/// Active document editor mode governing which tool buttons the Active Bar shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditorMode {
+    Schematic,
+    Pcb2D,
+    Pcb3D,
+}
+
+/// Ordered `(label, tool)` items displayed for the given [`EditorMode`].
+pub fn toolbar_items_for_mode(mode: EditorMode) -> &'static [(&'static str, Tool)] {
+    match mode {
+        EditorMode::Schematic => &[
+            ("Select", Tool::Select),
+            ("Wire (W)", Tool::Wire),
+            ("Bus (B)", Tool::Bus),
+            ("Label (L)", Tool::Label),
+            ("Comp (P)", Tool::Component),
+            ("Text (T)", Tool::Text),
+            ("Line", Tool::Line),
+            ("Rect", Tool::Rectangle),
+            ("Circle", Tool::Circle),
+        ],
+        EditorMode::Pcb2D => &[
+            ("Select", Tool::Select),
+            ("Route (P-T)", Tool::Wire),
+            ("Diff Pair", Tool::Bus),
+            ("Via (P-V)", Tool::Circle),
+            ("Polygon (P-G)", Tool::Rectangle),
+            ("Pad (P-P)", Tool::Component),
+            ("Text (P-S)", Tool::Text),
+            ("Measure", Tool::Line),
+        ],
+        EditorMode::Pcb3D => &[
+            ("Orbit", Tool::Select),
+            ("Top", Tool::Line),
+            ("Bottom", Tool::Rectangle),
+            ("Flip", Tool::Circle),
+            ("3D DRC", Tool::Label),
+        ],
+    }
+}
+
+pub fn view(active: Tool, mode: EditorMode, tokens: &ThemeTokens) -> Element<'static, ToolMessage> {
     let border_c = styles::ti(tokens.border);
     let sep = move || {
         container(iced::widget::Space::new())
@@ -66,21 +108,15 @@ pub fn view(active: Tool, tokens: &ThemeTokens) -> Element<'static, ToolMessage>
             })
     };
 
-    let bar: Row<'static, ToolMessage> = row![
-        tool_btn("Select", Tool::Select, active, tokens),
-        sep(),
-        tool_btn("Wire (W)", Tool::Wire, active, tokens),
-        tool_btn("Bus (B)", Tool::Bus, active, tokens),
-        tool_btn("Label (L)", Tool::Label, active, tokens),
-        tool_btn("Comp (P)", Tool::Component, active, tokens),
-        tool_btn("Text (T)", Tool::Text, active, tokens),
-        sep(),
-        tool_btn("Line", Tool::Line, active, tokens),
-        tool_btn("Rect", Tool::Rectangle, active, tokens),
-        tool_btn("Circle", Tool::Circle, active, tokens),
-    ]
-    .spacing(2)
-    .align_y(iced::Alignment::Center);
+    let mut bar: Row<'static, ToolMessage> = Row::new()
+        .spacing(2)
+        .align_y(iced::Alignment::Center);
+    for (idx, &(label, tool)) in toolbar_items_for_mode(mode).iter().enumerate() {
+        if idx == 1 {
+            bar = bar.push(sep());
+        }
+        bar = bar.push(tool_btn(label, tool, active, tokens));
+    }
 
     let bg = styles::ti(tokens.bg);
     container(bar)
@@ -91,4 +127,21 @@ pub fn view(active: Tool, tokens: &ThemeTokens) -> Element<'static, ToolMessage>
             ..container::Style::default()
         })
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toolbar_swaps_items_across_schematic_pcb2d_and_pcb3d() {
+        let sch = toolbar_items_for_mode(EditorMode::Schematic);
+        let p2d = toolbar_items_for_mode(EditorMode::Pcb2D);
+        let p3d = toolbar_items_for_mode(EditorMode::Pcb3D);
+        assert!(sch.iter().any(|(l, _)| l.contains("Wire")));
+        assert!(p2d.iter().any(|(l, _)| l.contains("Route")));
+        assert!(p2d.iter().any(|(l, _)| l.contains("Polygon")));
+        assert!(p3d.iter().any(|(l, _)| l.contains("Orbit")));
+        assert!(p3d.iter().any(|(l, _)| l.contains("3D DRC")));
+    }
 }

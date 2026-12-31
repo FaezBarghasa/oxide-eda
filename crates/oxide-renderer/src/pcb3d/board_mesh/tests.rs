@@ -327,3 +327,28 @@ fn altium_top_bottom_layer_tracks_emit_copper() {
         "Altium 'Top Layer' track must emit copper vertices on +thickness/2"
     );
 }
+
+#[test]
+fn degenerate_zero_length_tracks_are_skipped() {
+    let mut board = PcbBoard::default();
+    board.thickness = 1.6;
+    board.layers.push(oxide_types::pcb::LayerDef {
+        id: 0,
+        name: "Top Layer".into(),
+        layer_type: "copper".into(),
+    });
+    let empty_mesh = build_board_mesh(&board, &BoardMeshOptions::default());
+    board.segments.push(Segment {
+        start: Point { x: 0.0, y: 0.0 },
+        end: Point { x: 0.0, y: 0.0 },
+        width: 0.25,
+        layer: "Top Layer".into(),
+        ..Default::default()
+    });
+    let with_zero = build_board_mesh(&board, &BoardMeshOptions::default());
+    assert_eq!(
+        with_zero.vertices.len(),
+        empty_mesh.vertices.len(),
+        "zero-length (0,0)->(0,0) track must not emit stray origin geometry"
+    );
+}

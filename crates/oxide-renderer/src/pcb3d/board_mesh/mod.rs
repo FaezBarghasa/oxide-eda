@@ -215,6 +215,11 @@ pub fn board_bounds(board: &PcbBoard) -> Option<(f64, f64, f64, f64)> {
         }
     }
     for s in &board.segments {
+        let dx = s.end.x - s.start.x;
+        let dy = s.end.y - s.start.y;
+        if dx * dx + dy * dy < 1e-8 {
+            continue;
+        }
         extend(s.start.x, s.start.y);
         extend(s.end.x, s.end.y);
     }
@@ -530,6 +535,13 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     // 3. Track ribbons on their layer (capsule endcaps eliminate bend notches).
     let cap_segs = (options.via_segments / 2).clamp(12, 64);
     for seg in &board.segments {
+        let dx = seg.end.x - seg.start.x;
+        let dy = seg.end.y - seg.start.y;
+        // Skip degenerate zero-length tracks (e.g. unparsed (0,0)->(0,0) stubs)
+        // so they never emit stray copper dots at the origin.
+        if dx * dx + dy * dy < 1e-8 {
+            continue;
+        }
         let w = if seg.width > 0.0 { seg.width } else { 0.25 };
         if let Some(z) = resolve_layer_z(&z_map, &seg.layer, t) {
             push_track_capsule(

@@ -84,6 +84,48 @@ pub struct BackDrillRing {
     pub end_layer: u8,
 }
 
+impl BackDrillRing {
+    /// Returns start/end angular spans `(radians)` for the two split halves.
+    pub fn half_arcs_rad(&self) -> [(f32, f32); 2] {
+        let pi = std::f32::consts::PI;
+        [(0.0, pi), (pi, std::f32::consts::TAU)]
+    }
+}
+
+/// Translucent floating HUD readout matching Altium `0121fef6`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HudReadout {
+    pub cursor_x_mm: f64,
+    pub cursor_y_mm: f64,
+    pub active_layer: String,
+    pub single_layer_mode: bool,
+    pub grid_mm: f64,
+    pub hotspot_snap_mm: Option<f64>,
+    pub drc_violations: usize,
+    pub mode_label: String,
+}
+
+impl HudReadout {
+    /// Format the compact 4-line HUD overlay block drawn at top-left of the 2D canvas.
+    pub fn lines(&self) -> Vec<String> {
+        let layer = if self.single_layer_mode {
+            format!("{} (Single)", self.active_layer)
+        } else {
+            self.active_layer.clone()
+        };
+        let snap = match self.hotspot_snap_mm {
+            Some(hs) => format!("Snap: {:.3}mm  Hotspot Snap: {:.3}mm", self.grid_mm, hs),
+            None => format!("Snap: {:.3}mm", self.grid_mm),
+        };
+        vec![
+            format!("X:{:.3}mm  Y:{:.3}mm", self.cursor_x_mm, self.cursor_y_mm),
+            layer,
+            snap,
+            format!("DRC Violations: {}  {}", self.drc_violations, self.mode_label),
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,5 +162,33 @@ mod tests {
         assert_eq!(g.readout(), "47.197mm");
         assert!(g.normalized(g.min_mm) < g.normalized(g.current_mm));
         assert!(g.normalized(g.current_mm) <= g.normalized(g.max_mm));
+    }
+
+    #[test]
+    fn hud_readout_formats_single_layer_and_backdrill_arcs() {
+        let hud = HudReadout {
+            cursor_x_mm: 127.011,
+            cursor_y_mm: 117.328,
+            active_layer: "Top Layer".into(),
+            single_layer_mode: true,
+            grid_mm: 1.0,
+            hotspot_snap_mm: Some(0.2),
+            drc_violations: 0,
+            mode_label: "Walkaround".into(),
+        };
+        let lines = hud.lines();
+        assert_eq!(lines[1], "Top Layer (Single)");
+        assert!(lines[2].contains("Hotspot Snap: 0.200mm"));
+        assert!(lines[3].contains("DRC Violations: 0"));
+
+        let bd = BackDrillRing {
+            outer_radius_mm: 0.45,
+            drill_radius_mm: 0.20,
+            start_layer: 1,
+            end_layer: 4,
+        };
+        let arcs = bd.half_arcs_rad();
+        assert!((arcs[0].1 - std::f32::consts::PI).abs() < 1e-6);
+        assert!((arcs[1].1 - std::f32::consts::TAU).abs() < 1e-6);
     }
 }
