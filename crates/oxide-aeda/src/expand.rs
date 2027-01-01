@@ -336,14 +336,13 @@ pub fn expand_parametric_primitives(aspect: &AspectBlock) -> ExpandedGeometry {
 }
 
 /// Offset an open 2D polyline trace (in mm) into its cleaned closed copper band
-/// boundary edges by reusing `ocs_geom` (`MPL-2.0`, file-level copyleft, safe
-/// for Apache-2.0 `oxide-aeda`).
+/// boundary edges by reusing `ocs_geom` (`MPL-2.0`, file-level copyleft, compatible
+/// with workspace `GPL-3.0-or-later`).
 ///
 /// Note on P3 license boundaries:
 /// - `ocs_geom` (`MPL-2.0`) is reused directly here for 2D offsetting & area.
 /// - `ocs_expr` (`GPL-3.0-or-later`, `Plain | Length | Angle` only) is intentionally
-///   NOT linked into Apache-2.0 `oxide-aeda`; SI electrical/thermal checks stay in
-///   `crate::units`.
+///   not linked into `oxide-aeda`; SI electrical/thermal checks stay in `crate::units`.
 /// - `ocs_constraints` (`LGPL-2.1-or-later`) remains scoped to `pcb-geom`.
 pub fn offset_polyline_band_edges(points_mm: &[[f64; 2]], width_mm: f64) -> Vec<[[f64; 2]; 2]> {
     if points_mm.len() < 2 || !width_mm.is_finite() || width_mm <= 0.0 {

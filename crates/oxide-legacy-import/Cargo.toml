@@ -3,6 +3,7 @@ name = "oxide-legacy-import"
 version = "1.5.0"
 edition = "2024"
 rust-version = "1.97"
+license.workspace = true
 description = "Legacy EDA lineage importers (PADS, PCAD, CADSTAR text subsets; CR-5000/Xpedition honest-unsupported)"
 
 [dependencies]

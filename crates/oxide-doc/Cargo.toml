@@ -3,6 +3,7 @@ name = "oxide-doc"
 version = "1.5.0"
 edition = "2024"
 rust-version = "1.97"
+license.workspace = true
 description = "Token-oriented .doc* file format codec with gzip compression for Oxide-EDA"
 
 [dependencies]

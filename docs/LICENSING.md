@@ -1,15 +1,16 @@
 # Licensing
 
-> **Epoch Relicense Update (`2026-12-30`):** As of `v1.5.0` (current epoch), the
-> root `LICENSE` is **`GPL-3.0-or-later`** (see `LICENSE` and `NOTICE`), while
-> prior commits remain under `Apache-2.0` (`LICENSE-APACHE`). **Note:** root
-> `Cargo.toml` `[workspace.package].license` still reads `"Apache-2.0"` pending
-> explicit manifest alignment. Vendored pure-Rust dependencies carry:
-> `sculta-{core,lang,cad,print,sheet,fem}` (`MIT`), `ocs_constraints`
+> **Epoch Relicense Update (`2027-01-01`):** As of `v1.5.0` (current epoch), the
+> root `LICENSE`, root `Cargo.toml` `[workspace.package].license`, `xtask`, and
+> all first-party `oxide-*` / `chrome-catalog` / `pcb-geom` crates inherit
+> **`GPL-3.0-or-later`** (see `LICENSE` and `NOTICE`), while prior commits
+> remain under `Apache-2.0` (`LICENSE-APACHE`). Vendored third-party crates
+> retain their upstream SPDX license headers (required for attribution):
+> `sculta-{core,cad,print,sheet,fem}` (`MIT`), `ocs_constraints`
 > (`LGPL-2.1-or-later`), `ocs_expr` (`GPL-3.0-or-later`), and `ocs_geom`
-> (`MPL-2.0`, `nlib`/`solidcore` disabled). Within `oxide-aeda` (workspace
-> `Apache-2.0` header), only `ocs_geom` is linked directly; `ocs_expr` and
-> `ocs_constraints` remain excluded from `oxide-aeda`.
+> (`MPL-2.0`, `nlib`/`solidcore` disabled). Within `oxide-aeda`, only `ocs_geom`
+> is linked directly; `ocs_expr` and `ocs_constraints` remain excluded from
+> `oxide-aeda`.
 > Extracted WGSL shaders in `crates/oxide-renderer/src/shaders/` derive from
 > `OpenCADStudio` (`GPL-3.0-or-later`). `reference/signex/` (`FSL-1.1-ALv2`)
 > remains **strictly excluded**. Note: `crates/oxide-3d-model-importer/src/{native_step,resolver,step_library}.rs`
