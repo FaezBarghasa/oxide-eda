@@ -1,7 +1,7 @@
 //! Python habits that a first script brings along: `//`, list `+`, loops over lists, `for`.
-use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script, Dialect};
-use sculta_lang::{SPEC_PIPE, SPEC_PIPE_GBNF};
+use oxide_cad_core::{MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
+use oxide_cad_lang::{SPEC_PIPE, SPEC_PIPE_GBNF};
 
 fn strict_scene() -> Scene {
     let mut scene = Scene::new();

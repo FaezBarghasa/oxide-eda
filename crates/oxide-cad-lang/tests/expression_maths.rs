@@ -1,6 +1,6 @@
 //! Expression maths in Sculta-Pipe: the `%` operator, rounding and range functions, and seeded `rand`.
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect, SPEC_PIPE_GBNF};
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect, SPEC_PIPE_GBNF};
 
 fn run(src: &str) -> Result<Scene, String> {
     let mut s = Scene::new();

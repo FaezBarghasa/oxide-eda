@@ -1,4 +1,4 @@
-use sculta_core::import::{read_obj_bytes, read_obj_parts};
+use oxide_cad_core::import::{read_obj_bytes, read_obj_parts};
 
 #[test]
 fn comments_may_follow_any_record() {

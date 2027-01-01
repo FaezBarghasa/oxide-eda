@@ -1,10 +1,10 @@
-use sculta_core::export::{
+use oxide_cad_core::export::{
     export_mesh_bytes, export_mesh_bytes_with_unit, write_3mf_bytes, write_3mf_bytes_with_unit,
     write_glb_bytes_with_unit, write_scene_glb_bytes_with_unit, write_step_bytes,
     write_step_bytes_with_unit,
 };
-use sculta_core::primitives::make_box;
-use sculta_core::{PolyMesh, Scene, Unit};
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::{PolyMesh, Scene, Unit};
 
 /// The sides of [`slab`], in whatever unit a test gives them.
 const SLAB: [f64; 3] = [100.0, 50.0, 20.0];
@@ -105,7 +105,7 @@ fn step_declares_its_length_unit_and_accuracy() {
 
 #[test]
 fn exports_without_a_unit_mean_metres() {
-    use sculta_core::render::render_blueprint_svg_string_with_unit;
+    use oxide_cad_core::render::render_blueprint_svg_string_with_unit;
     let tray = make_box(64.0, 36.0, 12.0, 1);
     assert_eq!(Unit::Meter, Scene::new().unit, "a new scene is in metres");
     for format in ["step", "3mf", "stl", "obj", "glb"] {
@@ -149,7 +149,7 @@ fn an_fbx_export_names_the_glb_route() {
     let path = std::env::temp_dir().join(format!("sculta_fbx_route_{}.FBX", std::process::id()));
     let errors = [
         export_mesh_bytes(&m, "fbx").err(),
-        sculta_core::export::export_mesh(&m, &path).err(),
+        oxide_cad_core::export::export_mesh(&m, &path).err(),
         scene.export_scene_bytes("fbx").err().map(|e| e.to_string()),
         scene.export_scene_path(&path).err().map(|e| e.to_string()),
     ];
@@ -212,7 +212,7 @@ fn single_part_glb_preserves_the_selected_name_in_bytes_and_on_disk() {
 #[test]
 fn single_part_glb_keeps_its_name_when_an_export_pivot_moves_the_node() {
     let mut scene = Scene::new();
-    scene.export_settings.pivot = sculta_core::Pivot::Base;
+    scene.export_settings.pivot = oxide_cad_core::Pivot::Base;
     let mut raised = slab();
     for v in raised.verts.iter_mut() {
         v.z += 40.0;

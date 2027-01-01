@@ -1,5 +1,5 @@
-use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script_typed, Dialect};
+use oxide_cad_core::{MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script_typed, Dialect};
 
 /// Regression for #161: a dense, irregular loft cut from the edge of a box that is symmetric in X.
 /// The loft (`left`), its mirror image (`right`) and the loft in a mirrored box (`right2`) must all
@@ -78,14 +78,14 @@ body = box(2, 2, 2) | add(_cutter, at=(1.499999, 1.0, 1.5))
     // 2. Direct `Scene::boolean_parts` strict rejection also reports the failing operand pair.
     let mut s2 = Scene::new();
     s2.strict_manifold = true;
-    let a = sculta_core::primitives::make_box(2.0, 2.0, 2.0, 1);
-    let mut b = sculta_core::primitives::make_box(1.0, 1.0, 1.0, 2);
+    let a = oxide_cad_core::primitives::make_box(2.0, 2.0, 2.0, 1);
+    let mut b = oxide_cad_core::primitives::make_box(1.0, 1.0, 1.0, 2);
     b.rotate_deg(0.0, 0.0, 1e-7);
-    b.translate(sculta_core::math::Vec3::new(1.499999, 1.0, 1.5));
+    b.translate(oxide_cad_core::math::Vec3::new(1.499999, 1.0, 1.5));
     s2.set_part("hull", a).expect("hull");
     s2.set_part("rib_tool", b).expect("rib_tool");
     let err2 = s2
-        .boolean_parts("hull", "rib_tool", sculta_core::boolean::BoolOp::Union, false)
+        .boolean_parts("hull", "rib_tool", oxide_cad_core::boolean::BoolOp::Union, false)
         .expect_err("strict boolean_parts must reject shifted tool");
     let msg2 = err2.to_string();
     assert!(msg2.contains("SCULTA_BOOLEAN_APPROXIMATE"), "msg2={msg2}");
@@ -99,15 +99,15 @@ body = box(2, 2, 2) | add(_cutter, at=(1.499999, 1.0, 1.5))
     );
 
     // 3. Fallback when centroid & coplanar plane are absent still suggests all three fixes.
-    let fallback = sculta_core::boolean::tool_nudge_warning(&[sculta_core::boolean::ToolNudge {
+    let fallback = oxide_cad_core::boolean::tool_nudge_warning(&[oxide_cad_core::boolean::ToolNudge {
         op_id: 1,
         attempt: 1,
-        kind: sculta_core::boolean::ToolNudgeKind::Localized,
+        kind: oxide_cad_core::boolean::ToolNudgeKind::Localized,
         displacement: Some(1e-5),
         failure_centroid: None,
         coplanar_plane: None,
         suggested_delta: None,
-        op: Some(sculta_core::boolean::BoolOp::Difference),
+        op: Some(oxide_cad_core::boolean::BoolOp::Difference),
     }])
     .expect("fallback warning");
     assert!(

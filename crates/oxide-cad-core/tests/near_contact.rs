@@ -1,13 +1,13 @@
 //! Compare against analytic box volumes at face, edge and corner contacts,
 //! including small gaps, thin intersections and nearly aligned diagonals.
-use sculta_core::boolean::{
+use oxide_cad_core::boolean::{
     boolean_op, check_overlapping_components, check_self_intersections, BoolOp, OverlapCheck,
     SELF_INTERSECTION_BUDGET,
 };
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::primitives::make_box;
-use sculta_core::Material;
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::Material;
 
 #[test]
 fn near_contact_retains_box_volume_and_topology() {

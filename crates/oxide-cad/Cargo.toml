@@ -1,19 +1,22 @@
 [package]
-name = "sculta-cad"
+name = "oxide-cad"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/wrong-nebula/sculta"
-description = "Opt-in mechanical CAD, STEP/NURBS import, NURBS surfacing, CNC machinability DFM, and ISO 286 tolerance plugin for Sculta"
+repository = "https://github.com/FaezBarghasa/oxide-eda"
+description = "Opt-in mechanical CAD, STEP/NURBS import, NURBS surfacing, CNC machinability DFM, and ISO 286 tolerance plugin for Oxide EDA"
 
 [[bin]]
-name = "sculta-cad"
+name = "oxide-cad"
 path = "src/main.rs"
 
 [dependencies]
-sculta-core = { workspace = true }
-sculta-lang = { workspace = true }
+oxide-cad-core = { workspace = true }
+oxide-cad-lang = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 smallvec = { workspace = true }
 thiserror = { workspace = true }
+
+[lints]
+workspace = true

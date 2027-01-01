@@ -1,14 +1,14 @@
 //! Tests for per-corner vertex colors (`Face::colors`), `op_vcolor`, and glTF 2.0 `COLOR_0` export/import.
 
-use sculta_core::boolean::{boolean_op, BoolOp};
-use sculta_core::export::write_glb_bytes;
-use sculta_core::import::read_glb_bytes_with_opts;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::PolyMesh;
-use sculta_core::ops::{decimate_mesh, mirror_mesh, op_vcolor, VColorParams};
-use sculta_core::primitives::{make_box, make_sphere};
-use sculta_core::selector::FaceSelector;
-use sculta_core::{MeshInvariants, Scene};
+use oxide_cad_core::boolean::{boolean_op, BoolOp};
+use oxide_cad_core::export::write_glb_bytes;
+use oxide_cad_core::import::read_glb_bytes_with_opts;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::PolyMesh;
+use oxide_cad_core::ops::{decimate_mesh, mirror_mesh, op_vcolor, VColorParams};
+use oxide_cad_core::primitives::{make_box, make_sphere};
+use oxide_cad_core::selector::FaceSelector;
+use oxide_cad_core::{MeshInvariants, Scene};
 
 fn parse_glb_json(glb: &[u8]) -> serde_json::Value {
     assert!(
@@ -496,7 +496,7 @@ fn translucent_vcolor_emits_alpha_mode_blend_in_part_and_scene_glb() {
 
     // 2. Explicit opaque material + translucent vcolor: material must also get alphaMode = BLEND.
     let mut with_opaque_mat = make_box(1.0, 1.0, 1.0, 2);
-    with_opaque_mat.materials.push(sculta_core::mesh::Material {
+    with_opaque_mat.materials.push(oxide_cad_core::mesh::Material {
         name: "white".into(),
         color: [1.0, 1.0, 1.0, 1.0],
         ..Default::default()
@@ -536,7 +536,7 @@ fn translucent_vcolor_emits_alpha_mode_blend_in_part_and_scene_glb() {
     //    an opaque part sharing the same white material stays OPAQUE (no alphaMode).
     let mut scene = Scene::new();
     let mut plain_white = make_box(1.0, 1.0, 1.0, 4);
-    plain_white.materials.push(sculta_core::mesh::Material {
+    plain_white.materials.push(oxide_cad_core::mesh::Material {
         name: "white".into(),
         color: [1.0, 1.0, 1.0, 1.0],
         ..Default::default()

@@ -1,5 +1,5 @@
-//! Opt-in file-access roots shared by the MCP servers (`sculta-mcp`, `sculta-print --mcp`,
-//! `sculta-cad --mcp`): `--root DIR` (repeatable) or `SCULTA_MCP_ROOT=DIR[:DIR]`.
+//! Opt-in file-access roots shared by the MCP servers (`sculta-mcp`, `oxide-cad-print --mcp`,
+//! `oxide-cad --mcp`): `--root DIR` (repeatable) or `SCULTA_MCP_ROOT=DIR[:DIR]`.
 //!
 //! An empty root list means unrestricted (the default). With roots set, every path is
 //! resolved through symlinks (including dangling links) and `..` before it is compared, so
@@ -125,7 +125,7 @@ where
         .collect()
 }
 
-/// Parse the arguments that follow `--mcp` for `sculta-print` / `sculta-cad`: only
+/// Parse the arguments that follow `--mcp` for `oxide-cad-print` / `oxide-cad`: only
 /// `--root DIR` and `--root=DIR` are accepted, so a typo such as `--roots` fails loudly
 /// instead of starting an unrestricted server.
 pub fn parse_mcp_root_args<S: AsRef<str>>(
@@ -237,7 +237,7 @@ mod tests {
                 parse_roots_from(args.iter(), env.clone()).is_err(),
                 "{args:?} env={env:?} must be refused"
             );
-            // sculta-print and sculta-cad read the same environment variable.
+            // oxide-cad-print and oxide-cad read the same environment variable.
             if args.is_empty() {
                 assert!(
                     parse_mcp_root_args::<&str>(&[], env.clone()).is_err(),

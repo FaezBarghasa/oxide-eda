@@ -21,3 +21,6 @@ criterion = "0.5"
 [[bench]]
 name = "jetson_import"
 harness = false
+
+[lints]
+workspace = true

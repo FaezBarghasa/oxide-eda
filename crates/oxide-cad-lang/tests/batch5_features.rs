@@ -1,7 +1,7 @@
-use sculta_core::export::{write_glb_bytes, write_step_bytes};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::scene::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::export::{write_glb_bytes, write_step_bytes};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::scene::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn temp_dir(prefix: &str) -> std::path::PathBuf {

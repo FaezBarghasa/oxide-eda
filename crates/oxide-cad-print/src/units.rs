@@ -1,8 +1,8 @@
 //! Deterministic meters-to-millimeters unit detection and scaling bridge.
 
 use crate::PrintError;
-use sculta_core::math::{Aabb, Vec3};
-use sculta_core::{PolyMesh, Scene, Unit};
+use oxide_cad_core::math::{Aabb, Vec3};
+use oxide_cad_core::{PolyMesh, Scene, Unit};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -192,7 +192,7 @@ pub fn scene_aabb(scene: &Scene) -> Aabb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::primitives::make_box;
 
     #[test]
     fn test_unit_mode_parse_and_display() {

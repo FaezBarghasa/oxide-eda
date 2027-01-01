@@ -1,10 +1,10 @@
 use oxide_3d_model_importer::sculta_bridge::PolyMesh;
 use oxide_3d_model_importer::sculta_bridge::step_import::import_step_bytes;
-use sculta_core::export::write_step_bytes;
+use oxide_cad_core::export::write_step_bytes;
 
 #[test]
 fn sculta_step_brep_export_round_trips_watertight_through_step_import() {
-    let plate = sculta_core::primitives::make_box(60.0, 40.0, 1.6, 1);
+    let plate = oxide_cad_core::primitives::make_box(60.0, 40.0, 1.6, 1);
     let step_bytes = write_step_bytes(&plate).expect("sculta STEP export");
     let step_str = String::from_utf8_lossy(&step_bytes);
     assert!(step_str.contains("MANIFOLD_SOLID_BREP"));

@@ -1,4 +1,4 @@
-//! Adversarial & randomized fuzzing suite for `sculta_core::features`.
+//! Adversarial & randomized fuzzing suite for `oxide_cad_core::features`.
 //!
 //! Exercises:
 //! - Malformed, OOB-index, NaN/Inf, degenerate, and random triangle-soup meshes (0 panics, 0 NaNs)
@@ -9,20 +9,20 @@
 //! - Extreme scales (1e-3..1e4) and huge translations (1e6)
 //! - Scene `OnceLock` cache hit, invalidation on mutation, and CoW rollback/undo parity
 
-use sculta_core::boolean::BoolOp;
-use sculta_core::export::export_mesh_bytes_with_unit;
-use sculta_core::features::{extract_features, MeshFeatures};
-use sculta_core::import::import_mesh_bytes;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::PolyMesh;
-use sculta_core::ops::{bevel_edges, shell_solid, subsurf_catmull_clark};
-use sculta_core::primitives::{
+use oxide_cad_core::boolean::BoolOp;
+use oxide_cad_core::export::export_mesh_bytes_with_unit;
+use oxide_cad_core::features::{extract_features, MeshFeatures};
+use oxide_cad_core::import::import_mesh_bytes;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::PolyMesh;
+use oxide_cad_core::ops::{bevel_edges, shell_solid, subsurf_catmull_clark};
+use oxide_cad_core::primitives::{
     make_box, make_cone, make_cylinder, make_gear, make_loft, make_pipe, make_revolve, make_sphere,
     make_torus,
 };
-use sculta_core::remesh::{bisect_mesh, remesh_voxel};
-use sculta_core::selector::EdgeSelector;
-use sculta_core::{Scene, Unit};
+use oxide_cad_core::remesh::{bisect_mesh, remesh_voxel};
+use oxide_cad_core::selector::EdgeSelector;
+use oxide_cad_core::{Scene, Unit};
 
 struct Rng(u64);
 

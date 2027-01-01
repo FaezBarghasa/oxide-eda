@@ -1,13 +1,13 @@
 //! Results that depend on the order of edges or sources take that order from the input. Every
 //! standard hash map gets its own seed, so repeating a call in one process is enough to notice an
 //! order that comes from a map.
-use sculta_core::boundary::winding_plan;
-use sculta_core::import::read_dae_parts;
-use sculta_core::math::Vec3;
-use sculta_core::ops::{convex_hull_points, extract_mesh_imprint_segments};
-use sculta_core::primitives::make_cylinder;
-use sculta_core::repair::{repair_mesh, RepairOptions};
-use sculta_core::PolyMesh;
+use oxide_cad_core::boundary::winding_plan;
+use oxide_cad_core::import::read_dae_parts;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::ops::{convex_hull_points, extract_mesh_imprint_segments};
+use oxide_cad_core::primitives::make_cylinder;
+use oxide_cad_core::repair::{repair_mesh, RepairOptions};
+use oxide_cad_core::PolyMesh;
 use std::fmt::Debug;
 
 const CALLS: usize = 24;

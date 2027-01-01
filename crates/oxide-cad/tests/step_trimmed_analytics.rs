@@ -1,5 +1,5 @@
-use sculta_cad::step_import::import_step_bytes;
-use sculta_core::invariants::MeshInvariants;
+use oxide_cad::step_import::import_step_bytes;
+use oxide_cad_core::invariants::MeshInvariants;
 
 /// #855: a spherical face bounded by one circle and a seam must import as the cap it encloses, not
 /// as the whole ball. The sphere (R = 6.5, centre (3, -2, 1)) is cut 2.5 above its centre, so the

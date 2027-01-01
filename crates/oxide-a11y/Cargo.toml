@@ -8,3 +8,6 @@ description = "Out-of-tree OS accessibility semantic IR and Linux AT-SPI2 bridge
 [dependencies]
 serde = { workspace = true }
 thiserror = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,10 +1,10 @@
 [package]
-name = "sculta-core"
+name = "oxide-cad-core"
 version = "0.6.0"
 edition = "2024"
 rust-version.workspace = true
 license = "MIT"
-repository = "https://github.com/wrong-nebula/sculta"
+repository = "https://github.com/FaezBarghasa/oxide-eda"
 
 [dependencies]
 serde = { workspace = true }
@@ -17,3 +17,6 @@ jpeg = ["dep:cc"]
 
 [build-dependencies]
 cc = { version = "1", optional = true }
+
+[lints]
+workspace = true

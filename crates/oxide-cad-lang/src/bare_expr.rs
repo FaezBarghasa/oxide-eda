@@ -1,6 +1,6 @@
 //! Standalone expressions: which ones are refused, and which parts a committed result used up.
 
-use sculta_core::Scene;
+use oxide_cad_core::Scene;
 
 /// Error for a bare mesh expression whose geometry nothing would keep. `head` describes a
 /// statement of the form `part | op(...)`: the part, the first op, and whether more ops follow.

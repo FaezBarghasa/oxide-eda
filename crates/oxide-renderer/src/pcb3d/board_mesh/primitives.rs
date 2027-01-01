@@ -154,7 +154,7 @@ pub fn push_rotated_box(
 /// Cylindrical footprint body (H2H-PLAN B3 — electrolytics, crystals):
 /// a radial side strip plus flat caps. The lat/long ring maths mirrors
 /// sculta's `make_cone(radius, radius, height, segs)` (`reference/
-/// sculta/crates/sculta-core/src/primitives.rs`), adapted to the
+/// sculta/crates/oxide-cad-core/src/primitives.rs`), adapted to the
 /// board's per-face normal convention: side quads carry the radial
 /// normal, caps the axial one. `side_color` shades the strip,
 /// `top_color` the caps. Reused verbatim by the footprint-local mesh

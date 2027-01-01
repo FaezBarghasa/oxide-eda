@@ -1,6 +1,6 @@
 //! Icosphere primitive: counts, topology, roundness and limits.
-use sculta_core::primitives::{icosphere_face_count, make_icosphere, MAX_ICOSPHERE_SUBDIV};
-use sculta_core::MeshInvariants;
+use oxide_cad_core::primitives::{icosphere_face_count, make_icosphere, MAX_ICOSPHERE_SUBDIV};
+use oxide_cad_core::MeshInvariants;
 
 #[test]
 fn counts_follow_the_subdivision_formulas() {

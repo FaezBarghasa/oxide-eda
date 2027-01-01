@@ -1,5 +1,5 @@
 #![allow(deprecated)]
-//! sculta-core: Headless, transactional, agent-native 3D polyhedral modeling kernel.
+//! oxide-cad-core: Headless, transactional, agent-native 3D polyhedral modeling kernel.
 //!
 //! Designed around:
 //! - Double-precision polyhedral meshes with persistent topological lineage/tags

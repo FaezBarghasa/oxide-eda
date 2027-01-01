@@ -1,12 +1,12 @@
-//! Randomized fuzz and stress tests for Sculta-Pipe expressiveness & MCP ergonomics:
+//! Randomized fuzz and stress tests for Oxide EDA-Pipe expressiveness & MCP ergonomics:
 //! - 200 randomized involute spur gears (4..=200 teeth, varied module/height/pressure_angle/bore)
 //! - 50 randomized meshing gear pairs (even/odd combinations) verified collision-free with clearance > 0
 //! - 500 randomized parser/macro/comprehension/scalar-tx/strict-rollback fuzz episodes (zero panics, zero NaNs)
 
-use sculta_core::boolean::{check_self_intersections, OverlapCheck, SELF_INTERSECTION_BUDGET};
-use sculta_core::spatial::clearance;
-use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::boolean::{check_self_intersections, OverlapCheck, SELF_INTERSECTION_BUDGET};
+use oxide_cad_core::spatial::clearance;
+use oxide_cad_core::{MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 
 struct Rng(u64);
 

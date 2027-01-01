@@ -1,7 +1,7 @@
 //! Production GLB export: node pivots (`pivot(...)`) and the scene auto-smooth default (`smooth(35)`).
-use sculta_core::export_opts::ExportSettings;
-use sculta_core::{Pivot, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::export_opts::ExportSettings;
+use oxide_cad_core::{Pivot, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 use serde_json::Value;
 
 fn glb_json(glb: &[u8]) -> Value {
@@ -173,7 +173,7 @@ fn glb_carries_provenance_and_per_node_qa_extras() {
     let asset = &json["asset"]["extras"];
     assert_eq!(asset["sculta_unit"], "mm");
     assert_eq!(asset["sculta_version"], env!("CARGO_PKG_VERSION"));
-    assert!(json["asset"]["generator"].as_str().unwrap().starts_with("sculta-core "));
+    assert!(json["asset"]["generator"].as_str().unwrap().starts_with("oxide-cad-core "));
     let sculta = &node(&json, "bolt")["extras"]["sculta"];
     assert_eq!(sculta["watertight"], true);
     assert_eq!(sculta["non_manifold_edges"], 0);

@@ -1,6 +1,6 @@
-//! CLI and opt-in stdio MCP server for `sculta-fem`.
+//! CLI and opt-in stdio MCP server for `oxide-cad-fem`.
 
-use sculta_fem::{
+use oxide_cad_fem::{
     list_materials, solve_static_fem, BoundaryPlane, FemOptions, DEFAULT_GRID_CELLS,
     DEFAULT_MIN_GRID_CELLS,
 };
@@ -21,7 +21,7 @@ fn main() {
         "check" => {
             if args.len() < 7 {
                 eprintln!(
-                    "usage: sculta-fem check <mesh.stl|glb|obj> <material> <fixed_plane> <load_plane> <fx> <fy> <fz> [displacement_limit_mm]"
+                    "usage: oxide-cad-fem check <mesh.stl|glb|obj> <material> <fixed_plane> <load_plane> <fx> <fy> <fz> [displacement_limit_mm]"
                 );
                 std::process::exit(2);
             }
@@ -34,7 +34,7 @@ fn main() {
                 eprintln!("failed to read {path}: {e}");
                 std::process::exit(1);
             });
-            let mesh = sculta_core::import::import_mesh_bytes(&bytes, ext).unwrap_or_else(|e| {
+            let mesh = oxide_cad_core::import::import_mesh_bytes(&bytes, ext).unwrap_or_else(|e| {
                 eprintln!("failed to import {path}: {e}");
                 std::process::exit(1);
             });
@@ -81,7 +81,7 @@ fn main() {
             }
         }
         _ => {
-            println!("sculta-fem: materials | check <mesh> <mat> <fixed> <load> <fx> <fy> <fz> [displacement_limit_mm] | mcp");
+            println!("oxide-cad-fem: materials | check <mesh> <mat> <fixed> <load> <fx> <fy> <fz> [displacement_limit_mm] | mcp");
         }
     }
 }
@@ -106,7 +106,7 @@ fn run_mcp_stdio() -> io::Result<()> {
         let resp = match method {
             "initialize" => json!({
                 "jsonrpc": "2.0", "id": id,
-                "result": { "protocolVersion": "2024-11-05", "capabilities": { "tools": {} }, "serverInfo": { "name": "sculta-fem", "version": env!("CARGO_PKG_VERSION") } }
+                "result": { "protocolVersion": "2024-11-05", "capabilities": { "tools": {} }, "serverInfo": { "name": "oxide-cad-fem", "version": env!("CARGO_PKG_VERSION") } }
             }),
             "tools/list" => json!({
                 "jsonrpc": "2.0", "id": id,
@@ -136,7 +136,7 @@ fn run_mcp_stdio() -> io::Result<()> {
                             .and_then(|e| e.to_str())
                             .unwrap_or("stl");
                         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-                        let mesh = sculta_core::import::import_mesh_bytes(&bytes, ext)?;
+                        let mesh = oxide_cad_core::import::import_mesh_bytes(&bytes, ext)?;
                         let opts: FemOptions =
                             serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
                         let rep = solve_static_fem(&mesh, &opts).map_err(|e| e.to_string())?;

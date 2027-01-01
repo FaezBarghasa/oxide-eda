@@ -66,7 +66,7 @@ pub fn write_scene_dae_bytes_with_unit(
     let _ = writeln!(out, "  <asset>");
     let _ = writeln!(
         out,
-        "    <contributor><authoring_tool>sculta-core {}</authoring_tool></contributor>",
+        "    <contributor><authoring_tool>oxide-cad-core {}</authoring_tool></contributor>",
         env!("CARGO_PKG_VERSION")
     );
     let _ = writeln!(
@@ -779,7 +779,7 @@ pub fn write_scene_amf_bytes_with_unit(
     let _ = writeln!(out, r#"<amf unit="{}" version="1.1">"#, unit.threemf_name());
     let _ = writeln!(
         out,
-        "  <metadata type=\"producer\">sculta-core {}</metadata>",
+        "  <metadata type=\"producer\">oxide-cad-core {}</metadata>",
         env!("CARGO_PKG_VERSION")
     );
     for (idx, &(name, mesh)) in non_empty.iter().enumerate() {
@@ -1193,7 +1193,7 @@ pub fn write_scene_x3d_bytes(parts: &[(&str, &PolyMesh)], yup: bool) -> Result<V
     );
     let _ = writeln!(
         out,
-        r#"  <head><meta name="generator" content="sculta-core {}"/></head>"#,
+        r#"  <head><meta name="generator" content="oxide-cad-core {}"/></head>"#,
         env!("CARGO_PKG_VERSION")
     );
     let _ = writeln!(out, "  <Scene>");

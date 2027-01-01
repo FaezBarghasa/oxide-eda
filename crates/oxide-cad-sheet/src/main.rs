@@ -1,6 +1,6 @@
-//! CLI and opt-in stdio MCP server for `sculta-sheet`.
+//! CLI and opt-in stdio MCP server for `oxide-cad-sheet`.
 
-use sculta_sheet::{compute_bend, fold, list_materials, unfold, SheetPart};
+use oxide_cad_sheet::{compute_bend, fold, list_materials, unfold, SheetPart};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
@@ -12,7 +12,7 @@ fn main() {
         "bend" => {
             if args.len() < 4 {
                 eprintln!(
-                    "usage: sculta-sheet bend <thickness> <inside_radius> <angle_deg> [k_factor]"
+                    "usage: oxide-cad-sheet bend <thickness> <inside_radius> <angle_deg> [k_factor]"
                 );
                 std::process::exit(2);
             }
@@ -36,7 +36,7 @@ fn main() {
         }
         "unfold" => {
             let Some(spec_path) = args.get(1) else {
-                eprintln!("usage: sculta-sheet unfold <spec.json> [out.dxf]");
+                eprintln!("usage: oxide-cad-sheet unfold <spec.json> [out.dxf]");
                 std::process::exit(2);
             };
             let raw = std::fs::read_to_string(spec_path).unwrap_or_else(|e| {
@@ -61,7 +61,7 @@ fn main() {
         }
         "fold" => {
             let Some(spec_path) = args.get(1) else {
-                eprintln!("usage: sculta-sheet fold <spec.json> [out.step|out.glb]");
+                eprintln!("usage: oxide-cad-sheet fold <spec.json> [out.step|out.glb]");
                 std::process::exit(2);
             };
             let raw = std::fs::read_to_string(spec_path).unwrap_or_else(|e| {
@@ -82,10 +82,10 @@ fn main() {
                     .and_then(|e| e.to_str())
                     .unwrap_or("step")
                     .to_ascii_lowercase();
-                let bytes = sculta_core::export::export_mesh_bytes_with_unit(
+                let bytes = oxide_cad_core::export::export_mesh_bytes_with_unit(
                     &folded.mesh,
                     &ext,
-                    sculta_core::Unit::Millimeter,
+                    oxide_cad_core::Unit::Millimeter,
                 )
                 .unwrap_or_else(|e| {
                     eprintln!("export failed: {e}");
@@ -113,7 +113,7 @@ fn main() {
             }
         }
         _ => {
-            println!("sculta-sheet: bend | materials | unfold <spec.json> [out.dxf] | fold <spec.json> [out.step] | mcp");
+            println!("oxide-cad-sheet: bend | materials | unfold <spec.json> [out.dxf] | fold <spec.json> [out.step] | mcp");
         }
     }
 }
@@ -138,7 +138,7 @@ fn run_mcp_stdio() -> io::Result<()> {
         let resp = match method {
             "initialize" => json!({
                 "jsonrpc": "2.0", "id": id,
-                "result": { "protocolVersion": "2024-11-05", "capabilities": { "tools": {} }, "serverInfo": { "name": "sculta-sheet", "version": env!("CARGO_PKG_VERSION") } }
+                "result": { "protocolVersion": "2024-11-05", "capabilities": { "tools": {} }, "serverInfo": { "name": "oxide-cad-sheet", "version": env!("CARGO_PKG_VERSION") } }
             }),
             "tools/list" => json!({
                 "jsonrpc": "2.0", "id": id,

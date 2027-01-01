@@ -77,7 +77,7 @@ pub(crate) fn procedural_body_style(
 }
 
 /// Emit a top/bottom perforated slab + outer skirt + inner hole barrel walls
-/// using `pcb_geom::ocs_ops::triangulate_polygon_with_holes` (`ocs_geom`).
+/// using `pcb_geom::ocs_ops::triangulate_polygon_with_holes` (`oxide_geom`).
 pub(crate) fn push_slab_with_holes(
     mesh: &mut MeshData,
     rings: &[pcb_geom::ocs_ops::RingMm],

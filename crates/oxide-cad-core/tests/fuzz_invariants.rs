@@ -8,12 +8,12 @@
 //! 3. 100% deterministic byte-identical `.glb` export on repeated replays.
 //! 4. <50 ms typical script evaluation + export latency proof.
 
-use sculta_core::boolean::BoolOp;
-use sculta_core::export::write_glb;
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::selector::{EdgeSelector, FaceSelector};
-use sculta_core::Scene;
+use oxide_cad_core::boolean::BoolOp;
+use oxide_cad_core::export::write_glb;
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::selector::{EdgeSelector, FaceSelector};
+use oxide_cad_core::Scene;
 use std::time::Instant;
 
 /// Deterministic xorshift64* PRNG (zero external crate dependency, 100% reproducible).
@@ -433,7 +433,7 @@ fn chain_primitive(
     rng: &mut Rng,
     log: &mut Vec<String>,
 ) -> Result<(), String> {
-    use sculta_core::primitives as prim;
+    use oxide_cad_core::primitives as prim;
     let op = s.next_op();
     let at = if name == "p" {
         Vec3::ZERO
@@ -442,7 +442,7 @@ fn chain_primitive(
     };
     let kind = rng.usize(14);
     log.push(format!("{name} = primitive {kind} at {at:?}"));
-    let scene_err = |e: sculta_core::SceneError| e.to_string();
+    let scene_err = |e: oxide_cad_core::SceneError| e.to_string();
     let mut mesh = match kind {
         0 => {
             let (x, y, z) = (val(rng, 0.3, 2.0), val(rng, 0.3, 2.0), val(rng, 0.3, 2.0));
@@ -769,7 +769,7 @@ impl Step {
             Self::Ring { copies, joined } => drop(s.array_radial("p", copies, joined)?),
             Self::Decimate { target, ratio } => {
                 let fine = std::sync::Arc::clone(s.get_part("p")?);
-                let coarse = sculta_core::ops::decimate_mesh(&fine, ratio, target, s.next_op())?;
+                let coarse = oxide_cad_core::ops::decimate_mesh(&fine, ratio, target, s.next_op())?;
                 s.set_part("p", coarse)?;
             }
             Self::Smooth { levels } => drop(s.subsurf("p", levels)?),
@@ -792,10 +792,10 @@ fn chain_op(s: &mut Scene, rng: &mut Rng, log: &mut Vec<String>) -> Result<(), S
 
 /// Check every part of a strict scene from scratch, trusting no stored certificate.
 fn chain_audit(s: &Scene) -> Result<(), String> {
-    use sculta_core::boolean::{has_overlapping_components, has_self_intersections};
+    use oxide_cad_core::boolean::{has_overlapping_components, has_self_intersections};
     for name in s.part_names() {
         let stored = s.get_part(&name).map_err(|e| e.to_string())?;
-        let mut mesh = sculta_core::PolyMesh::new();
+        let mut mesh = oxide_cad_core::PolyMesh::new();
         mesh.verts = stored.verts.clone();
         mesh.faces = stored.faces.clone();
         if let Some(i) = mesh.verts.iter().position(|v| !v.is_finite()) {
@@ -1028,7 +1028,7 @@ const REPEATABLE_PARTS: [(&str, Build); 7] = [
     }),
     ("tyre_far", |s| {
         let near = std::sync::Arc::clone(s.get_part("tyre")?);
-        let far = sculta_core::ops::decimate_mesh(&near, 0.3, None, s.next_op())?;
+        let far = oxide_cad_core::ops::decimate_mesh(&near, 0.3, None, s.next_op())?;
         s.set_part("tyre_far", far)?;
         Ok(())
     }),
@@ -1048,7 +1048,7 @@ fn export_everything() -> std::collections::BTreeMap<String, Vec<u8>> {
         build(&mut scene).unwrap_or_else(|e| panic!("{part}: {e}"));
         let mesh = scene.get_part(part).expect("the part just built");
         for format in ["step", "3mf", "stl", "obj", "glb"] {
-            let file = sculta_core::export::export_mesh_bytes(mesh, format);
+            let file = oxide_cad_core::export::export_mesh_bytes(mesh, format);
             files.insert(
                 format!("{part}.{format}"),
                 file.unwrap_or_else(|e| panic!("{part}.{format}: {e}")),
@@ -1112,11 +1112,11 @@ fn test_exports_are_byte_identical_across_runs_and_threads() {
 /// with zero panics and zero NaN/Inf coordinates.
 #[test]
 fn test_import_parsers_adversarial_fuzz_zero_panics_zero_nans() {
-    use sculta_core::export::export_mesh_bytes;
-    use sculta_core::import::{
+    use oxide_cad_core::export::export_mesh_bytes;
+    use oxide_cad_core::import::{
         import_mesh_bytes, read_glb_bytes, read_gltf_bytes, read_obj_bytes, read_stl_bytes,
     };
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::primitives::make_box;
 
     let seed_mesh = make_box(2.0, 1.5, 1.0, 1);
     let valid_obj = export_mesh_bytes(&seed_mesh, "obj").expect("seed obj");
@@ -1129,7 +1129,7 @@ fn test_import_parsers_adversarial_fuzz_zero_panics_zero_nans() {
 
     let mut rng = Rng(0x2580_F022_CAFE_1234);
 
-    let assert_mesh_safe = |label: &str, res: Result<sculta_core::PolyMesh, String>| {
+    let assert_mesh_safe = |label: &str, res: Result<oxide_cad_core::PolyMesh, String>| {
         if let Ok(m) = res {
             assert!(
                 m.verts.iter().all(|v| v.is_finite()),
@@ -1239,9 +1239,9 @@ fn test_import_parsers_adversarial_fuzz_zero_panics_zero_nans() {
 /// the input unchanged.
 #[test]
 fn test_issue_245_bevel_vertical_on_boolean_union_produces_bevel_strips() {
-    use sculta_core::boolean::boolean_op;
-    use sculta_core::ops::bevel_edges_with_warning;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::boolean::boolean_op;
+    use oxide_cad_core::ops::bevel_edges_with_warning;
+    use oxide_cad_core::primitives::make_box;
 
     let a1 = make_box(1.0, 1.0, 1.0, 1);
     let mut b1 = make_box(1.0, 1.0, 1.0, 2);
@@ -1290,8 +1290,8 @@ fn test_issue_245_bevel_vertical_on_boolean_union_produces_bevel_strips() {
 /// `"all"`, `"top"`, etc.) in addition to literal face tags.
 #[test]
 fn test_issue_172_assign_material_honors_sides_and_all_selectors() {
-    use sculta_core::mesh::Material;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::mesh::Material;
+    use oxide_cad_core::primitives::make_box;
 
     let base = Material {
         name: "base".into(),

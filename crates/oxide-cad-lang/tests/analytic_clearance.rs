@@ -1,7 +1,7 @@
 //! Tests for opt-in `clearance(a, b, analytic=true)` in Sculta-Pipe (RFC-012 / issue #813).
 
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 #[test]
 fn sculta_pipe_analytic_clearance_is_opt_in_and_reports_source() {

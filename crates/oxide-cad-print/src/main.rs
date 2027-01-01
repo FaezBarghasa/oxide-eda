@@ -1,7 +1,7 @@
-//! sculta-print: CLI and opt-in MCP binary for 3D printing DFM audit,
+//! oxide-cad-print: CLI and opt-in MCP binary for 3D printing DFM audit,
 //! orientation, diagnostic heatmaps, and slicer-ready .3mf / .step export.
 
-use sculta_print::{
+use oxide_cad_print::{
     compute_checked_pose, default_material_for_printer, get_material, get_printer,
     list_heat_inserts, list_materials, list_printers, load_input_path, mcp, parse_tech,
     resolve_bore_fit, verify_spec_on_mesh, BoreOrientation, CheckedPose, DfmCheckStatus,
@@ -61,17 +61,17 @@ impl From<PrintError> for CliErr {
 
 fn print_help() {
     println!(
-        "sculta-print {} — pure-Rust 3D printing DFM audit, orientation & .3mf/.step export\n\
+        "oxide-cad-print {} — pure-Rust 3D printing DFM audit, orientation & .3mf/.step export\n\
          \n\
          USAGE:\n\
-           sculta-print check <input|-> [--printer <id>] [--material <id>] [--unit m|mm|auto] [--scale <f64>] [--placement auto|fixed] [--spec <path.json>] [--calibration <path.json>] [--heatmap <path.png>] [--skip-wall-thickness] [--layer-height <f64>] [--nozzle <f64>] [--json] [--detail summary|compact|full] [--include-faces]\n\
-           sculta-print orient <input|-> [--printer <id>] [--material <id>] [--unit m|mm|auto] [--scale <f64>] [--layer-height <f64>] [--nozzle <f64>] [--out <path>] [--json] [--detail summary|compact|full] [--include-faces]\n\
-           sculta-print export <input|-> --out <path.(3mf|step|stl|obj|glb)> [--printer <id>] [--material <id>] [--unit m|mm|auto] [--scale <f64>] [--placement fixed|auto] [--layer-height <f64>] [--nozzle <f64>] [--orient] [--no-thumbnail] [--modifier <part>] [--json]\n\
-           sculta-print fit --shaft <mm> --clearance <mm> --orientation vertical|horizontal|angled [--printer <id>] [--material <id>] [--nozzle <mm>] [--calibration <path.json>] [--json]\n\
-           sculta-print profiles [--tech fdm|sla|msla|sls] [--json]\n\
-           sculta-print --mcp [--root DIR]... [--log FILE]  limit MCP file access / write JSONL session journal\n\
-           sculta-print --version\n\
-           sculta-print --help",
+           oxide-cad-print check <input|-> [--printer <id>] [--material <id>] [--unit m|mm|auto] [--scale <f64>] [--placement auto|fixed] [--spec <path.json>] [--calibration <path.json>] [--heatmap <path.png>] [--skip-wall-thickness] [--layer-height <f64>] [--nozzle <f64>] [--json] [--detail summary|compact|full] [--include-faces]\n\
+           oxide-cad-print orient <input|-> [--printer <id>] [--material <id>] [--unit m|mm|auto] [--scale <f64>] [--layer-height <f64>] [--nozzle <f64>] [--out <path>] [--json] [--detail summary|compact|full] [--include-faces]\n\
+           oxide-cad-print export <input|-> --out <path.(3mf|step|stl|obj|glb)> [--printer <id>] [--material <id>] [--unit m|mm|auto] [--scale <f64>] [--placement fixed|auto] [--layer-height <f64>] [--nozzle <f64>] [--orient] [--no-thumbnail] [--modifier <part>] [--json]\n\
+           oxide-cad-print fit --shaft <mm> --clearance <mm> --orientation vertical|horizontal|angled [--printer <id>] [--material <id>] [--nozzle <mm>] [--calibration <path.json>] [--json]\n\
+           oxide-cad-print profiles [--tech fdm|sla|msla|sls] [--json]\n\
+           oxide-cad-print --mcp [--root DIR]... [--log FILE]  limit MCP file access / write JSONL session journal\n\
+           oxide-cad-print --version\n\
+           oxide-cad-print --help",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -145,7 +145,7 @@ struct ExportJson<'a> {
 struct ProfilesJson {
     printers: Vec<&'static PrinterProfile>,
     materials: Vec<&'static MaterialProfile>,
-    heat_inserts: &'static [sculta_print::HeatInsertSpec],
+    heat_inserts: &'static [oxide_cad_print::HeatInsertSpec],
 }
 
 struct CommonFlags {
@@ -405,7 +405,7 @@ fn run_check(args: &[String]) -> Result<ExitCode, CliErr> {
         let s = match detail {
             JsonDetail::Summary => {
                 let payload = CheckJson {
-                    report: sculta_print::SummaryDfmReport::from(&report),
+                    report: oxide_cad_print::SummaryDfmReport::from(&report),
                     unit: &unit,
                     ams_swaps: report.stats.ams_swap_count,
                     purge_grams: report.stats.purge_mass_g,
@@ -415,7 +415,7 @@ fn run_check(args: &[String]) -> Result<ExitCode, CliErr> {
             }
             JsonDetail::Compact => {
                 let payload = CheckJson {
-                    report: sculta_print::CompactDfmReport::from(&report),
+                    report: oxide_cad_print::CompactDfmReport::from(&report),
                     unit: &unit,
                     ams_swaps: report.stats.ams_swap_count,
                     purge_grams: report.stats.purge_mass_g,
@@ -571,7 +571,7 @@ fn run_orient(args: &[String]) -> Result<ExitCode, CliErr> {
                     rotated_from_input: orient_res.rotated_from_input,
                     candidates_evaluated: orient_res.candidates_evaluated,
                     best: &orient_res.best,
-                    report: sculta_print::SummaryDfmReport::from(&orient_res.report),
+                    report: oxide_cad_print::SummaryDfmReport::from(&orient_res.report),
                     ams_swaps: orient_res.report.stats.ams_swap_count,
                     purge_grams: orient_res.report.stats.purge_mass_g,
                     out_path,
@@ -587,7 +587,7 @@ fn run_orient(args: &[String]) -> Result<ExitCode, CliErr> {
                     rotated_from_input: orient_res.rotated_from_input,
                     candidates_evaluated: orient_res.candidates_evaluated,
                     best: &orient_res.best,
-                    report: sculta_print::CompactDfmReport::from(&orient_res.report),
+                    report: oxide_cad_print::CompactDfmReport::from(&orient_res.report),
                     ams_swaps: orient_res.report.stats.ams_swap_count,
                     purge_grams: orient_res.report.stats.purge_mass_g,
                     out_path,
@@ -766,7 +766,7 @@ fn run_export(args: &[String]) -> Result<ExitCode, CliErr> {
             ok: true,
             out: out_str,
             format: &ext,
-            output_unit: sculta_print::export_format_output_unit(&ext),
+            output_unit: oxide_cad_print::export_format_output_unit(&ext),
             bytes: bytes.len(),
             printer_id: printer.id,
             material_id: material.id,
@@ -978,16 +978,16 @@ fn run() -> Result<ExitCode, CliErr> {
 
     match args[0].as_str() {
         "-V" | "--version" | "version" => {
-            println!("sculta-print {}", env!("CARGO_PKG_VERSION"));
+            println!("oxide-cad-print {}", env!("CARGO_PKG_VERSION"));
             Ok(ExitCode::Ok)
         }
         "--mcp" => {
             let (log_path, root_args) =
                 mcp::extract_log_arg(&args[1..], std::env::var("SCULTA_MCP_LOG").ok())
                     .map_err(CliErr::usage)?;
-            let roots = sculta_core::fs_roots::parse_mcp_root_args(
+            let roots = oxide_cad_core::fs_roots::parse_mcp_root_args(
                 &root_args,
-                std::env::var(sculta_core::fs_roots::ROOT_ENV).ok(),
+                std::env::var(oxide_cad_core::fs_roots::ROOT_ENV).ok(),
             )
             .map_err(CliErr::usage)?;
             mcp::run_mcp_stdio_with_roots_and_log(&roots, log_path.as_deref())?;
@@ -999,7 +999,7 @@ fn run() -> Result<ExitCode, CliErr> {
         "fit" => run_fit(&args[1..]),
         "profiles" => run_profiles(&args[1..]),
         other => Err(CliErr::usage(format!(
-            "unknown subcommand '{other}'. Run `sculta-print --help`."
+            "unknown subcommand '{other}'. Run `oxide-cad-print --help`."
         ))),
     }
 }

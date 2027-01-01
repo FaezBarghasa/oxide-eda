@@ -7,7 +7,7 @@
 //! path dep would break a fresh clone — the sculta decision is
 //! documented in `reference/H2H-PLAN.md` §B5). The primitive maths
 //! this feeds (dome/cylinder bodies) mirrors sculta's `make_sphere` /
-//! `make_cone` (`reference/sculta/crates/sculta-core/src/primitives.rs`).
+//! `make_cone` (`reference/sculta/crates/oxide-cad-core/src/primitives.rs`).
 //!
 //! Units: millimetres (the board's own unit — glTF has no unit field;
 //! consumers scale on import). Orientation: the node carries the

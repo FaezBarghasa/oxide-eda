@@ -1,17 +1,20 @@
 [package]
-name = "sculta-fem"
+name = "oxide-cad-fem"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/wrong-nebula/sculta"
-description = "Opt-in pure-Rust lightweight static linear-elastic 3D FEM stress and deflection checker for Sculta"
+repository = "https://github.com/FaezBarghasa/oxide-eda"
+description = "Opt-in pure-Rust lightweight static linear-elastic 3D FEM stress and deflection checker for Oxide EDA"
 
 [[bin]]
-name = "sculta-fem"
+name = "oxide-cad-fem"
 path = "src/main.rs"
 
 [dependencies]
-sculta-core = { workspace = true }
+oxide-cad-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+
+[lints]
+workspace = true

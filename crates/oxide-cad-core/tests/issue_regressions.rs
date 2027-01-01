@@ -1,9 +1,9 @@
 //! Kernel invariant tests for multi-shell overlap checks, extreme-ratio CSG,
 //! self-intersection guards, exact inset geometry, text3d glyph validation, and revolve bounds.
-use sculta_core::boolean::{
+use oxide_cad_core::boolean::{
     check_overlapping_components, has_overlapping_components, OverlapCheck,
 };
-use sculta_core::{math::Vec3, MeshInvariants, PolyMesh, Scene};
+use oxide_cad_core::{math::Vec3, MeshInvariants, PolyMesh, Scene};
 use std::time::Instant;
 
 /// Add the tetrahedron with the base `a`, `b`, `c` to `m`, faces outward whatever the winding given.
@@ -237,7 +237,7 @@ fn overlap_check_detects_crossing_contained_and_coplanar_shells() {
 // Extreme part-to-cutter size ratios in boolean difference
 #[test]
 fn a_unit_drill_goes_through_a_block_of_any_size() {
-    use sculta_core::boolean::BoolOp;
+    use oxide_cad_core::boolean::BoolOp;
     // A regular 12-gon of radius 1 has an area of exactly 3.
     const DRILL_AREA: f64 = 3.0;
     let mut size = 1e3;
@@ -286,7 +286,7 @@ fn a_unit_drill_goes_through_a_block_of_any_size() {
 
 #[test]
 fn millimetre_plate_small_hole_is_clean() {
-    use sculta_core::boolean::{has_self_intersections, BoolOp};
+    use oxide_cad_core::boolean::{has_self_intersections, BoolOp};
     // A sheet of 420 x 260 x 3 with a hole of radius 0.4, away from the middle.
     let (area, thickness, radius, sides) = (420.0 * 260.0, 3.0, 0.4, 24);
     let mut scene = Scene::new();
@@ -320,7 +320,7 @@ fn millimetre_plate_small_hole_is_clean() {
 
 #[test]
 fn unresolvable_ratio_fails_loudly_never_silently() {
-    use sculta_core::boolean::BoolOp;
+    use oxide_cad_core::boolean::BoolOp;
     // The hole may be beyond what doubles can resolve; an untouched part must then be an error.
     for size in [1e9, 1e12, 1e15] {
         let mut s = Scene::new();
@@ -346,10 +346,10 @@ fn unresolvable_ratio_fails_loudly_never_silently() {
 // Single-shell self-intersection guards (deformed meshes, negative extrude, tube paths, empty CSG)
 #[test]
 fn strict_rejects_single_shell_self_intersection() {
-    use sculta_core::boolean::{check_overlapping_components, has_self_intersections};
+    use oxide_cad_core::boolean::{check_overlapping_components, has_self_intersections};
     // Drag the lower left front corner of a block out through its right wall. The surface stays
     // closed and in one piece, and passes through itself.
-    let mut twisted = sculta_core::primitives::make_box(4.0, 2.0, 3.0, 1);
+    let mut twisted = oxide_cad_core::primitives::make_box(4.0, 2.0, 3.0, 1);
     for v in &mut twisted.verts {
         if v.x < 0.0 && v.y < 0.0 && v.z < 0.0 {
             *v = Vec3::new(5.0, 0.3, 0.4);
@@ -389,11 +389,11 @@ fn strict_rejects_single_shell_self_intersection() {
 
 #[test]
 fn a_negative_extrude_takes_material_away_from_any_side() {
-    use sculta_core::boolean::has_self_intersections;
-    use sculta_core::ops::extrude_faces;
-    use sculta_core::selector::FaceSelector;
+    use oxide_cad_core::boolean::has_self_intersections;
+    use oxide_cad_core::ops::extrude_faces;
+    use oxide_cad_core::selector::FaceSelector;
     let sides = [3.0, 2.0, 1.5];
-    let block = sculta_core::primitives::make_box(sides[0], sides[1], sides[2], 1);
+    let block = oxide_cad_core::primitives::make_box(sides[0], sides[1], sides[2], 1);
     let scene_with_block = || {
         let mut scene = Scene::new();
         scene.strict_manifold = true;
@@ -478,7 +478,7 @@ fn a_negative_extrude_takes_material_away_from_any_side() {
 
 #[test]
 fn extrude_zero_distance_is_rejected() {
-    use sculta_core::selector::FaceSelector;
+    use oxide_cad_core::selector::FaceSelector;
     let mut scene = Scene::new();
     scene.strict_manifold = true;
     scene
@@ -487,7 +487,7 @@ fn extrude_zero_distance_is_rejected() {
     let before = std::sync::Arc::clone(scene.get_part("plinth").expect("plinth"));
     for side in [FaceSelector::Right, FaceSelector::Top] {
         for nothing in [-0.0, 0.0] {
-            let refusal = sculta_core::ops::extrude_faces(&before, &side, nothing, None, 7)
+            let refusal = oxide_cad_core::ops::extrude_faces(&before, &side, nothing, None, 7)
                 .expect_err("an extrusion by nothing");
             for word in ["non-zero", "extrude"] {
                 assert!(refusal.contains(word), "{side:?} by {nothing:?}: {refusal}");
@@ -508,7 +508,7 @@ fn extrude_zero_distance_is_rejected() {
 
 #[test]
 fn tube_repeated_closing_and_foldback_paths() {
-    use sculta_core::primitives::make_tube;
+    use oxide_cad_core::primitives::make_tube;
     let p = |x: f64, y: f64| Vec3::new(x, y, 0.0);
     let bend = make_tube(&[p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0)], 0.1, 12, false, 1).unwrap();
     // A repeated point adds nothing.
@@ -577,8 +577,8 @@ fn has_vertex(m: &PolyMesh, p: Vec3) -> bool {
 /// `make_sweep` and `make_sweep_advanced` without taper or twist, which must build the same rings.
 fn both_sweeps(profile: &[(f64, f64)], path: &[Vec3], closed: bool) -> [PolyMesh; 2] {
     let plain =
-        sculta_core::primitives::make_sweep(profile, path, closed, 1).expect("make_sweep succeeds");
-    let adv = sculta_core::curves::make_sweep_advanced(profile, path, 1.0, 0.0, closed, 1)
+        oxide_cad_core::primitives::make_sweep(profile, path, closed, 1).expect("make_sweep succeeds");
+    let adv = oxide_cad_core::curves::make_sweep_advanced(profile, path, 1.0, 0.0, closed, 1)
         .expect("make_sweep_advanced succeeds");
     assert_eq!(plain.verts.len(), adv.verts.len());
     for (i, (a, b)) in plain.verts.iter().zip(&adv.verts).enumerate() {
@@ -592,8 +592,8 @@ fn both_sweeps(profile: &[(f64, f64)], path: &[Vec3], closed: bool) -> [PolyMesh
 
 #[test]
 fn tube_and_sweep_keep_their_full_width_through_a_right_angle() {
-    use sculta_core::primitives::make_tube;
-    use sculta_core::spatial::section_z;
+    use oxide_cad_core::primitives::make_tube;
+    use oxide_cad_core::spatial::section_z;
     let l_path = [xyz(0.0, 0.0, 0.0), xyz(2.0, 0.0, 0.0), xyz(2.0, 2.0, 0.0)];
     let tube = make_tube(&l_path, 0.2, 12, false, 1).unwrap();
     assert_near(section_z(&tube, 0.0).area, 1.6, "tube L section"); // 0.4 wide, 4 long
@@ -608,7 +608,7 @@ fn tube_and_sweep_keep_their_full_width_through_a_right_angle() {
 
 #[test]
 fn closed_square_tube_and_sweep_reach_full_radius_at_every_corner() {
-    use sculta_core::primitives::make_tube;
+    use oxide_cad_core::primitives::make_tube;
     let square = [
         xyz(0.0, 0.0, 0.0),
         xyz(2.0, 0.0, 0.0),
@@ -632,8 +632,8 @@ fn closed_square_tube_and_sweep_reach_full_radius_at_every_corner() {
 
 #[test]
 fn corners_sit_on_the_true_bisector_for_unequal_legs_and_sharp_turns() {
-    use sculta_core::primitives::make_tube;
-    use sculta_core::spatial::section_z;
+    use oxide_cad_core::primitives::make_tube;
+    use oxide_cad_core::spatial::section_z;
     // Legs of 2 and 0.6: the inner corner is r in from both walls, not tilted toward the long leg.
     let t = make_tube(
         &[xyz(0.0, 0.0, 0.0), xyz(2.0, 0.0, 0.0), xyz(2.0, 0.6, 0.0)],
@@ -678,7 +678,7 @@ fn corners_sit_on_the_true_bisector_for_unequal_legs_and_sharp_turns() {
 /// start at +Z and turn toward -Y, and sweep profiles map x to -Y and y to -Z.
 #[test]
 fn straight_paths_keep_their_rings_and_frame_orientation() {
-    use sculta_core::primitives::make_tube;
+    use oxide_cad_core::primitives::make_tube;
     use std::f64::consts::PI;
     let line = [xyz(0.0, 0.0, 0.0), xyz(1.0, 0.0, 0.0), xyz(3.0, 0.0, 0.0)];
     let tube = make_tube(&line, 0.2, 12, false, 1).unwrap();
@@ -743,8 +743,8 @@ fn closed_vertical_loops_keep_their_profile_roll() {
 
 #[test]
 fn a_finely_segmented_arc_keeps_its_section() {
-    use sculta_core::primitives::make_tube;
-    use sculta_core::spatial::section_z;
+    use oxide_cad_core::primitives::make_tube;
+    use oxide_cad_core::spatial::section_z;
     use std::f64::consts::PI;
     // 16 chords of a quarter circle of radius 2; every joint turns 5.625 degrees.
     let arc: Vec<Vec3> = (0..=16)
@@ -800,8 +800,8 @@ fn a_non_planar_sweep_keeps_the_exact_profile_along_every_run() {
 
 #[test]
 fn a_path_that_turns_straight_back_is_a_named_error() {
-    use sculta_core::curves::make_sweep_advanced;
-    use sculta_core::primitives::{make_sweep, make_tube};
+    use oxide_cad_core::curves::make_sweep_advanced;
+    use oxide_cad_core::primitives::{make_sweep, make_tube};
     // A 180-degree turn has no miter plane; it must not become a spike or a self-intersection.
     let back = [xyz(0.0, 0.0, 0.0), xyz(2.0, 0.0, 0.0), xyz(1.0, 0.0, 0.0)];
     let err = make_tube(&back, 0.1, 12, false, 1).unwrap_err();
@@ -835,8 +835,8 @@ fn a_path_that_turns_straight_back_is_a_named_error() {
 
 #[test]
 fn a_segment_too_short_for_its_miter_is_a_named_error() {
-    use sculta_core::curves::make_sweep_advanced;
-    use sculta_core::primitives::{make_sweep, make_tube};
+    use oxide_cad_core::curves::make_sweep_advanced;
+    use oxide_cad_core::primitives::{make_sweep, make_tube};
     // The outlines reach 0.2 from the path. At a turn the inner corner of the miter then lies
     // 0.2 tan(turn / 2) along the next segment. If that segment is shorter, an edge runs backwards
     // and the solid folds over itself, which the triangle-pair self-intersection test can miss.
@@ -899,8 +899,8 @@ fn a_segment_too_short_for_its_miter_is_a_named_error() {
 /// zero-thickness perturbation skin.
 #[test]
 fn cut_or_intersect_with_empty_result_never_returns_a_skin() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::primitives::{make_box, make_cylinder};
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::primitives::{make_box, make_cylinder};
     let moved = |mut solid: PolyMesh, by: Vec3| {
         solid.translate(by);
         solid
@@ -965,9 +965,9 @@ fn cut_or_intersect_with_empty_result_never_returns_a_skin() {
 // Exact edge-offset inset geometry and bounds validation
 #[test]
 fn inset_border_is_exactly_amount_wide_on_every_side() {
-    use sculta_core::ops::inset_faces;
-    use sculta_core::primitives::{make_box, make_cylinder};
-    use sculta_core::selector::FaceSelector;
+    use oxide_cad_core::ops::inset_faces;
+    use oxide_cad_core::primitives::{make_box, make_cylinder};
+    use oxide_cad_core::selector::FaceSelector;
     // Moving every side of a convex outline inward by t leaves the area A - P t + C t^2, where P
     // is the perimeter and C the sum of tan(turn / 2) over the corners.
     let regular = |n: usize, r: f64| {
@@ -1063,7 +1063,7 @@ fn inset_border_is_exactly_amount_wide_on_every_side() {
 
 #[test]
 fn inset_that_cannot_fit_or_is_not_positive_is_an_error() {
-    use sculta_core::{ops::inset_faces, primitives::make_box, selector::FaceSelector};
+    use oxide_cad_core::{ops::inset_faces, primitives::make_box, selector::FaceSelector};
     let bar = make_box(4.0, 1.0, 1.0, 1);
     let inset = |amount: f64, depth: f64| inset_faces(&bar, &FaceSelector::Top, amount, depth, 2);
     // 0.5 collapses the 1-wide face completely and must return an error.
@@ -1082,7 +1082,7 @@ fn inset_that_cannot_fit_or_is_not_positive_is_an_error() {
 // Input validation for text3d glyphs and revolve radii
 #[test]
 fn text3d_names_unsupported_characters() {
-    use sculta_core::primitives::make_text_3d;
+    use oxide_cad_core::primitives::make_text_3d;
     // Letters, digits, the punctuation of labels, and Latin-1 letters with accents (#760).
     for label in [
         "Lid 12-3.4_5:6",
@@ -1115,7 +1115,7 @@ fn text3d_names_unsupported_characters() {
 
 #[test]
 fn a_loft_takes_each_elevation_once() {
-    use sculta_core::primitives::make_loft;
+    use oxide_cad_core::primitives::make_loft;
     let loft = |elevations: &[f64]| {
         let kite = [(0.0, -2.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)];
         let sections: Vec<_> = elevations.iter().map(|&z| (z, kite.to_vec())).collect();
@@ -1150,7 +1150,7 @@ fn a_loft_takes_each_elevation_once() {
 
 #[test]
 fn revolve_rejects_negative_and_non_finite_radii() {
-    use sculta_core::primitives::make_revolve;
+    use oxide_cad_core::primitives::make_revolve;
     // Half the outline of a bottle, from the axis back to the axis.
     let bottle = [
         (0.0, 0.0),
@@ -1187,10 +1187,10 @@ fn revolve_rejects_negative_and_non_finite_radii() {
 
 #[test]
 fn remesh_bisect_direct_watertight_across_offsets_and_hollow_shells() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::ops::shell_solid;
-    use sculta_core::primitives::{make_box, make_sphere};
-    use sculta_core::remesh::{bisect_mesh, remesh_voxel};
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::ops::shell_solid;
+    use oxide_cad_core::primitives::{make_box, make_sphere};
+    use oxide_cad_core::remesh::{bisect_mesh, remesh_voxel};
 
     let b = make_box(2.0, 2.0, 2.0, 1);
     let sp = make_sphere(1.25, 24, 16, 2);
@@ -1245,8 +1245,8 @@ fn remesh_bisect_direct_watertight_across_offsets_and_hollow_shells() {
 
 #[test]
 fn issue_188_blueprint_draws_outlines_of_smooth_surfaces() {
-    use sculta_core::primitives::{make_cylinder, make_sphere};
-    use sculta_core::render::render_blueprint_svg_string;
+    use oxide_cad_core::primitives::{make_cylinder, make_sphere};
+    use oxide_cad_core::render::render_blueprint_svg_string;
     let geometry_lines = |svg: &str| {
         let g = svg
             .split(r##"<g stroke="#0f172a""##)
@@ -1277,10 +1277,10 @@ fn loop_area(p: &[(f64, f64)]) -> f64 {
 }
 
 fn assert_plate(outer: &[(f64, f64)], holes: &[Vec<(f64, f64)>], label: &str) {
-    use sculta_core::curves::make_extrude_2d_with_holes;
+    use oxide_cad_core::curves::make_extrude_2d_with_holes;
     let m = make_extrude_2d_with_holes(outer, holes, 0.0, 1.0, 1)
         .unwrap_or_else(|e| panic!("{label}: {e}"));
-    let inv = sculta_core::MeshInvariants::compute(&m);
+    let inv = oxide_cad_core::MeshInvariants::compute(&m);
     assert!(
         inv.watertight && inv.non_manifold_edges == 0,
         "{label}: {inv:?}"
@@ -1397,7 +1397,7 @@ fn seeded_plates_with_many_holes_stay_watertight() {
 
 #[test]
 fn bisect_preserves_the_open_boundary_of_a_missing_face() {
-    use sculta_core::remesh::bisect_mesh;
+    use oxide_cad_core::remesh::bisect_mesh;
     let cap_verts = |m: &PolyMesh| -> Vec<Vec3> {
         let caps = m.faces.iter().filter(|f| f.has_tag("bisect_cap"));
         caps.flat_map(|f| f.verts.iter().map(|&v| m.verts[v]))
@@ -1405,7 +1405,7 @@ fn bisect_preserves_the_open_boundary_of_a_missing_face() {
     };
 
     // A 4 x 2 x 6 block, and the same block without its floor.
-    let mut block = sculta_core::primitives::make_box(4.0, 2.0, 6.0, 1);
+    let mut block = oxide_cad_core::primitives::make_box(4.0, 2.0, 6.0, 1);
     block.add_certificates(false, true);
     let mut bell = block.clone();
     bell.faces.retain(|f| !f.has_tag("bottom"));
@@ -1558,10 +1558,10 @@ fn mixed_material_glb() -> Vec<u8> {
 
 #[test]
 fn issue_187_glb_primitive_without_material_keeps_the_default() {
-    let m = sculta_core::import::import_mesh_bytes_with_opts(&mixed_material_glb(), "glb", None)
+    let m = oxide_cad_core::import::import_mesh_bytes_with_opts(&mixed_material_glb(), "glb", None)
         .unwrap();
     assert_eq!(m.materials.len(), 2, "default slot + red");
-    assert_eq!(m.materials[0], sculta_core::Material::default());
+    assert_eq!(m.materials[0], oxide_cad_core::Material::default());
     assert!(
         (m.materials[1].color[0] - 1.0).abs() < 1e-5 && m.materials[1].color[1] < 1e-5,
         "{:?}",
@@ -1572,19 +1572,19 @@ fn issue_187_glb_primitive_without_material_keeps_the_default() {
     assert_eq!((plain, red), (12, 12));
 
     // The per-part reader (scene import) keeps the default slot too.
-    let parts = sculta_core::import::read_glb_parts(&mixed_material_glb(), None).unwrap();
+    let parts = oxide_cad_core::import::read_glb_parts(&mixed_material_glb(), None).unwrap();
     assert_eq!(parts.len(), 1);
     let p = &parts[0].1;
     assert_eq!(p.materials.len(), 2, "default slot + red");
-    assert_eq!(p.materials[0], sculta_core::Material::default());
+    assert_eq!(p.materials[0], oxide_cad_core::Material::default());
     assert_eq!(p.faces.iter().filter(|f| f.mat_id == 0).count(), 12);
 }
 
 #[test]
 fn issue_282_shell_open_top_on_cone_is_byte_deterministic() {
-    use sculta_core::export::export_mesh_bytes;
-    use sculta_core::ops::shell_solid;
-    use sculta_core::primitives::{make_cone, make_loft};
+    use oxide_cad_core::export::export_mesh_bytes;
+    use oxide_cad_core::ops::shell_solid;
+    use oxide_cad_core::primitives::{make_cone, make_loft};
 
     let cone = make_cone(0.6, 1.6, 2.4, 32, 1);
     let loft = make_loft(
@@ -1658,8 +1658,8 @@ fn test_issue_183_concave_quad_triangulation_and_glb() {
             assert_near(area, 5.0, "direct concave quad triangle area");
         }
 
-        let glb = sculta_core::export::write_glb_bytes(&prism, true).expect("write glb");
-        let imported = sculta_core::import::read_glb_bytes(&glb).expect("read glb");
+        let glb = oxide_cad_core::export::write_glb_bytes(&prism, true).expect("write glb");
+        let imported = oxide_cad_core::import::read_glb_bytes(&glb).expect("read glb");
         let mut top_areas = Vec::new();
         for fi in 0..imported.faces.len() {
             for [ia, ib, ic] in imported.triangulate_face(fi) {
@@ -1682,9 +1682,9 @@ fn test_issue_183_concave_quad_triangulation_and_glb() {
 
 #[test]
 fn test_issue_186_section_loops_scale_invariant() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::primitives::make_cylinder;
-    use sculta_core::spatial::section_z;
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::primitives::make_cylinder;
+    use oxide_cad_core::spatial::section_z;
 
     let rod_m = make_cylinder(0.001, 0.02, 64, 1);
     let rod_mm = make_cylinder(1.0, 20.0, 64, 1);
@@ -1726,11 +1726,11 @@ fn test_issue_186_section_loops_scale_invariant() {
 
 #[test]
 fn issue_281_gear_shell_top_tear() {
-    let gear26 = sculta_core::primitives::make_gear(26, 0.81, 0.27, 20.0, 0.0, 1).unwrap();
+    let gear26 = oxide_cad_core::primitives::make_gear(26, 0.81, 0.27, 20.0, 0.0, 1).unwrap();
     for t in [
         0.07, 0.08, 0.09, 0.10, 0.105, 0.11, 0.115, 0.12, 0.13, 0.14, 0.15,
     ] {
-        let shelled = sculta_core::ops::shell_solid(&gear26, t, true, 2).unwrap();
+        let shelled = oxide_cad_core::ops::shell_solid(&gear26, t, true, 2).unwrap();
         let inv = MeshInvariants::compute(&shelled);
         assert!(
             inv.watertight
@@ -1750,9 +1750,9 @@ fn issue_281_gear_shell_top_tear() {
         );
     }
     for z in [12_usize, 20, 21, 30, 40] {
-        let g = sculta_core::primitives::make_gear(z, 0.81, 0.27, 20.0, 0.0, 1).unwrap();
+        let g = oxide_cad_core::primitives::make_gear(z, 0.81, 0.27, 20.0, 0.0, 1).unwrap();
         for open in [true, false] {
-            let shelled = sculta_core::ops::shell_solid(&g, 0.11, open, 2).unwrap();
+            let shelled = oxide_cad_core::ops::shell_solid(&g, 0.11, open, 2).unwrap();
             let inv = MeshInvariants::compute(&shelled);
             assert!(
                 inv.watertight
@@ -1777,7 +1777,7 @@ fn stl_over_face_budget_says_too_many_triangles() {
     let n: usize = 200_001;
     let mut bytes = vec![0u8; 84 + n * 50];
     bytes[80..84].copy_from_slice(&(n as u32).to_le_bytes());
-    let err = sculta_core::import::read_stl_bytes(&bytes).unwrap_err();
+    let err = oxide_cad_core::import::read_stl_bytes(&bytes).unwrap_err();
     assert!(
         err.contains("max face budget") && err.contains("200001"),
         "{err}"
@@ -1786,9 +1786,9 @@ fn stl_over_face_budget_says_too_many_triangles() {
 
 #[test]
 fn issue_398_loft_preserves_profile_corners() {
-    use sculta_core::ops::bevel_edges;
-    use sculta_core::primitives::{make_extrude_2d, make_loft};
-    use sculta_core::selector::EdgeSelector;
+    use oxide_cad_core::ops::bevel_edges;
+    use oxide_cad_core::primitives::{make_extrude_2d, make_loft};
+    use oxide_cad_core::selector::EdgeSelector;
 
     // Nine uneven points: a 31 x 0.6 arm along the bottom that meets the body in a sharp inner
     // corner, and a 0.3 long edge on the left. Fewer points than the 24 loft segments.
@@ -1860,7 +1860,7 @@ fn issue_398_loft_preserves_profile_corners() {
 
 #[test]
 fn obj_and_stl_weld_coincident_vertices_without_losing_small_triangles() {
-    use sculta_core::import::{read_obj_bytes, read_stl_bytes};
+    use oxide_cad_core::import::{read_obj_bytes, read_stl_bytes};
 
     let obj = b"v 0 0 0\nv 0.000001 0 0\nv 0 1 0\nf 1 2 3\n";
     let stl = b"solid micro\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 0.000001 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid micro\n";
@@ -1889,9 +1889,9 @@ fn obj_and_stl_weld_coincident_vertices_without_losing_small_triangles() {
 
 #[test]
 fn relief_band_keeps_both_cut_planes() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::import::read_obj_bytes;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::import::read_obj_bytes;
+    use oxide_cad_core::primitives::make_box;
 
     // #455. One seam left open edges, the other produced a closed but displaced band.
     let tile = read_obj_bytes(include_bytes!("fixtures/relief-grid.obj")).unwrap();
@@ -2014,7 +2014,7 @@ fn glb_import_accepts_indexed_and_nonindexed_triangle_strips() {
             "COLOR_0": file.add(FLOAT, 3, points.iter().flat_map(|&p| color_at(p)).map(bytes)),
             "POSITION": file.add(FLOAT, 3, points.iter().flatten().copied().map(bytes)),
         });
-        sculta_core::import::read_glb_bytes_with_opts(&file.finish(&primitive), Some(false))
+        oxide_cad_core::import::read_glb_bytes_with_opts(&file.finish(&primitive), Some(false))
             .expect("a triangle strip")
     };
     let spelled_out: Vec<[f32; 3]> = strip.iter().map(|&i| tips[usize::from(i)]).collect();
@@ -2057,13 +2057,13 @@ type Export = Box<dyn Fn(&str) -> Result<Vec<u8>, String>>;
 
 /// Both ways to export bytes, by the word that their errors use for them.
 fn exporters() -> [(&'static str, Export); 2] {
-    let block = sculta_core::primitives::make_box(1.0, 2.0, 3.0, 1);
+    let block = oxide_cad_core::primitives::make_box(1.0, 2.0, 3.0, 1);
     let mut scene = Scene::new();
     scene.set_part("block", block.clone()).expect("a box");
     [
         (
             "export",
-            Box::new(move |ext| sculta_core::export::export_mesh_bytes(&block, ext)),
+            Box::new(move |ext| oxide_cad_core::export::export_mesh_bytes(&block, ext)),
         ),
         (
             "scene export",
@@ -2156,9 +2156,9 @@ fn an_unsupported_extension_is_led_to_the_closest_supported_one() {
 
 #[test]
 fn a_refused_export_to_a_path_names_the_route_and_leaves_no_file() {
-    let block = sculta_core::primitives::make_box(1.0, 2.0, 3.0, 1);
+    let block = oxide_cad_core::primitives::make_box(1.0, 2.0, 3.0, 1);
     let path = std::env::temp_dir().join(format!("sculta_refused_{}.fbx", std::process::id()));
-    let by_mesh = sculta_core::export::export_mesh(&block, &path).expect_err("no FBX writer");
+    let by_mesh = oxide_cad_core::export::export_mesh(&block, &path).expect_err("no FBX writer");
     let mut scene = Scene::new();
     scene.set_part("block", block).expect("a box");
     let by_scene = scene
@@ -2175,9 +2175,9 @@ fn a_refused_export_to_a_path_names_the_route_and_leaves_no_file() {
 
 #[test]
 fn issue_795_scale_invariant_selectors_and_uppercase_coord_axes() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::primitives::make_box;
-    use sculta_core::selector::{EdgeSelector, FaceSelector};
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::primitives::make_box;
+    use oxide_cad_core::selector::{EdgeSelector, FaceSelector};
 
     // 1. Sub-mm box in metres: max_z must select only the top face (1 quad), same as mm.
     let box_m = make_box(0.01, 0.01, 0.001, 1);
@@ -2252,9 +2252,9 @@ fn issue_795_scale_invariant_selectors_and_uppercase_coord_axes() {
 
 #[test]
 fn issue_825_importers_share_single_imported_tag_allocation() {
-    use sculta_core::export::export_mesh_bytes;
-    use sculta_core::import::{import_mesh_bytes, read_stl_bytes};
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::export::export_mesh_bytes;
+    use oxide_cad_core::import::{import_mesh_bytes, read_stl_bytes};
+    use oxide_cad_core::primitives::make_box;
 
     let cube = make_box(2.0, 2.0, 2.0, 1);
     for ext in [
@@ -2289,8 +2289,8 @@ fn issue_825_importers_share_single_imported_tag_allocation() {
 
 #[test]
 fn issue_819_strict_rejects_inverted_outer_shell_but_allows_cavities() {
-    use sculta_core::boolean::{boolean_op, has_inverted_outer_shell, BoolOp};
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::boolean::{boolean_op, has_inverted_outer_shell, BoolOp};
+    use oxide_cad_core::primitives::make_box;
 
     // 1. Two disjoint boxes where the second outer shell is inverted (net volume stays > 0).
     let mut big = make_box(4.0, 4.0, 4.0, 1);
@@ -2329,11 +2329,11 @@ fn issue_819_strict_rejects_inverted_outer_shell_but_allows_cavities() {
 
 #[test]
 fn issue_799_inset_merges_coplanar_regions_on_boolean_and_bisected_faces() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::ops::inset_faces;
-    use sculta_core::primitives::{make_box, make_cylinder};
-    use sculta_core::remesh::bisect_mesh;
-    use sculta_core::selector::FaceSelector;
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::ops::inset_faces;
+    use oxide_cad_core::primitives::{make_box, make_cylinder};
+    use oxide_cad_core::remesh::bisect_mesh;
+    use oxide_cad_core::selector::FaceSelector;
 
     // 1. Box with through-hole: top face is boolean-triangulated into 36 triangles around the bore.
     let base = boolean_op(
@@ -2507,7 +2507,7 @@ fn planar_triangle_joins_need_a_fold_below_the_limit_and_equal_attributes() {
     for face in &mut mapped.faces {
         face.uvs = face.verts.iter().map(|&v| from_above[v]).collect();
     }
-    let spoiled = |change: &dyn Fn(&mut sculta_core::mesh::Face)| {
+    let spoiled = |change: &dyn Fn(&mut oxide_cad_core::mesh::Face)| {
         let mut m = mapped.clone();
         change(&mut m.faces[2]);
         joined(&m, 0.01)
@@ -2541,7 +2541,7 @@ fn planar_triangle_joins_need_a_fold_below_the_limit_and_equal_attributes() {
 
 #[test]
 fn issue_818_invariants_tri_fast_path_matches_general_path() {
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::primitives::make_box;
 
     // Adding a disjoint valid quad cube forces the general path while shifting counts by exact constants.
     let assert_matches_general = |tri_mesh: &PolyMesh, label: &str| {
@@ -2660,10 +2660,10 @@ fn issue_829_pinched_vertex_skips_bad_edge_diagnosis_with_identical_message() {
 
 #[test]
 fn issue_828_817_823_self_intersection_predicates_and_bvh_self_walk_agree() {
-    use sculta_core::boolean::{
+    use oxide_cad_core::boolean::{
         check_self_intersections_with_witness, face_pairs_self_intersect, SELF_INTERSECTION_BUDGET,
     };
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::primitives::make_box;
 
     // Quad box + triangulated box: clean in both full check and all-pairs check.
     let qbox = make_box(2.0, 2.0, 2.0, 1);
@@ -2712,7 +2712,7 @@ fn issue_828_817_823_self_intersection_predicates_and_bvh_self_walk_agree() {
     ));
 
     // Subdivided clean mesh (~6k tris) clears cleanly through the zero-Tri-copy BVH self-walk.
-    let dense = sculta_core::ops::subsurf_catmull_clark(&qbox, 4, 2);
+    let dense = oxide_cad_core::ops::subsurf_catmull_clark(&qbox, 4, 2);
     let (ov, wit) = check_self_intersections_with_witness(&dense, SELF_INTERSECTION_BUDGET);
     assert_eq!(ov, OverlapCheck::Clear);
     assert!(wit.is_none());
@@ -2720,9 +2720,9 @@ fn issue_828_817_823_self_intersection_predicates_and_bvh_self_walk_agree() {
 
 #[test]
 fn issue_826_827_stl_binary_and_ascii_fast_paths_preserve_weld_and_errors() {
-    use sculta_core::export::write_stl_binary_bytes;
-    use sculta_core::import::read_stl_bytes;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::export::write_stl_binary_bytes;
+    use oxide_cad_core::import::read_stl_bytes;
+    use oxide_cad_core::primitives::make_box;
 
     // 1. Binary STL roundtrip preserves exact vertex count and watertightness.
     let cube = make_box(2.0, 2.0, 2.0, 1);
@@ -2778,11 +2778,11 @@ fn issue_826_827_stl_binary_and_ascii_fast_paths_preserve_weld_and_errors() {
 
 #[test]
 fn issue_820_indexed_triangles_export_and_glb_roundtrip() {
-    use sculta_core::export::{
+    use oxide_cad_core::export::{
         export_indexed_triangles, write_glb_bytes, write_indexed_triangles_bytes,
     };
-    use sculta_core::import::read_glb_bytes;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::import::read_glb_bytes;
+    use oxide_cad_core::primitives::make_box;
 
     let mut cube = make_box(2.0, 2.0, 2.0, 1);
     cube.translate(Vec3::new(1.0e7, 0.0, 0.0));
@@ -2811,7 +2811,7 @@ fn issue_820_indexed_triangles_export_and_glb_roundtrip() {
 
 #[test]
 fn shelling_gears_with_narrow_tooth_necks_keeps_a_solid() {
-    use sculta_core::ops::shell_solid;
+    use oxide_cad_core::ops::shell_solid;
     // Gears, and walls for which the inward offset of a tooth pinches off at its neck.
     let gears = [
         (20, 0.3, 0.074..=0.088),
@@ -2820,7 +2820,7 @@ fn shelling_gears_with_narrow_tooth_necks_keeps_a_solid() {
     ];
     for (teeth, height, necks) in gears {
         let gear =
-            sculta_core::primitives::make_gear(teeth, 0.1, height, 20.0, 0.0, 1).expect("gear");
+            oxide_cad_core::primitives::make_gear(teeth, 0.1, height, 20.0, 0.0, 1).expect("gear");
         let solid_gear = MeshInvariants::compute(&gear).volume;
         let (from, to) = necks.into_inner();
         let material = |open_top: bool| -> Vec<f64> {
@@ -2856,9 +2856,9 @@ fn shelling_gears_with_narrow_tooth_necks_keeps_a_solid() {
 
 #[test]
 fn issue_763_many_vertex_360pt_knob_boolean_exact_without_shift() {
-    use sculta_core::boolean::{boolean_op, with_tool_nudge_report, BoolOp};
-    use sculta_core::curves::make_extrude_2d_with_holes;
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::boolean::{boolean_op, with_tool_nudge_report, BoolOp};
+    use oxide_cad_core::curves::make_extrude_2d_with_holes;
+    use oxide_cad_core::primitives::make_box;
 
     let mut plate = make_box(30.0, 30.0, 3.0, 1);
     plate.translate(Vec3::new(0.0, 0.0, 1.5));
@@ -2913,10 +2913,10 @@ fn issue_763_many_vertex_360pt_knob_boolean_exact_without_shift() {
 
 #[test]
 fn issue_788_symmetric_bevel_miter_creases_and_2x_ssaa() {
-    use sculta_core::ops::bevel_edges;
-    use sculta_core::primitives::make_box;
-    use sculta_core::render::{render_view_png_with_options, PreviewOptions};
-    use sculta_core::selector::EdgeSelector;
+    use oxide_cad_core::ops::bevel_edges;
+    use oxide_cad_core::primitives::make_box;
+    use oxide_cad_core::render::{render_view_png_with_options, PreviewOptions};
+    use oxide_cad_core::selector::EdgeSelector;
 
     let b = make_box(200.0, 140.0, 200.0, 1);
     let b1 = bevel_edges(&b, &EdgeSelector::Vertical, 24.0, 1, 2).expect("vertical bevel");
@@ -2979,8 +2979,8 @@ fn issue_788_symmetric_bevel_miter_creases_and_2x_ssaa() {
 
 #[test]
 fn issue_146_svg_blueprint_hlr_and_adaptive_vol() {
-    use sculta_core::primitives::make_box;
-    use sculta_core::render::render_blueprint_svg_string;
+    use oxide_cad_core::primitives::make_box;
+    use oxide_cad_core::render::render_blueprint_svg_string;
 
     // 1. Isometric panel removes the 3 hidden back edges of a box (9 visible edges, not 12).
     let cube = make_box(2.0, 2.0, 2.0, 1);
@@ -3010,7 +3010,7 @@ fn issue_146_svg_blueprint_hlr_and_adaptive_vol() {
 
 #[test]
 fn issue_845_obj_import_handles_cr_only_records() {
-    use sculta_core::import::{read_obj_bytes, read_obj_bytes_with_opts, read_obj_parts};
+    use oxide_cad_core::import::{read_obj_bytes, read_obj_bytes_with_opts, read_obj_parts};
 
     // One quad, with each of the three record endings that OBJ files use.
     for eol in ["\n", "\r\n", "\r"] {
@@ -3041,9 +3041,9 @@ fn issue_845_obj_import_handles_cr_only_records() {
 
 #[test]
 fn issue_838_839_bevel_all_skips_flat_diagonals_and_rim_warns_skipped_holes() {
-    use sculta_core::curves::make_extrude_2d_with_holes;
-    use sculta_core::ops::bevel_edges_with_warning;
-    use sculta_core::selector::EdgeSelector;
+    use oxide_cad_core::curves::make_extrude_2d_with_holes;
+    use oxide_cad_core::ops::bevel_edges_with_warning;
+    use oxide_cad_core::selector::EdgeSelector;
 
     // A 3 x 1.25 plate, 0.2 thick, with one 0.75 x 0.5 hole wound against the outline.
     let outline = [(0.0, 0.0), (3.0, 0.0), (3.0, 1.25), (0.0, 1.25)];
@@ -3099,7 +3099,7 @@ fn issue_838_839_bevel_all_skips_flat_diagonals_and_rim_warns_skipped_holes() {
 
 #[test]
 fn extrusion_holes_must_be_inside_and_apart() {
-    use sculta_core::curves::make_extrude_2d_with_holes;
+    use oxide_cad_core::curves::make_extrude_2d_with_holes;
 
     let square = |x: f64, y: f64, side: f64| {
         vec![(x, y), (x + side, y), (x + side, y + side), (x, y + side)]
@@ -3150,8 +3150,8 @@ fn extrusion_holes_must_be_inside_and_apart() {
 
 #[test]
 fn issue_850_facets_mitred_roof_winding_check_and_tags() {
-    use sculta_core::invariants::MeshInvariants;
-    use sculta_core::primitives::make_facets;
+    use oxide_cad_core::invariants::MeshInvariants;
+    use oxide_cad_core::primitives::make_facets;
 
     // Two roof planes over x = -2.4..2.4 that meet in a level ridge at x = 0, 0.7 above the eaves.
     const RUN: f64 = 2.4;
@@ -3213,10 +3213,10 @@ fn issue_850_facets_mitred_roof_winding_check_and_tags() {
 
 #[test]
 fn issue_852_grid_on_faces_clips_leaning_tapered_and_holed_faces() {
-    use sculta_core::curves::make_extrude_2d_with_holes;
-    use sculta_core::ops::{grid_on_faces, FaceGridOptions};
-    use sculta_core::primitives::make_facets;
-    use sculta_core::selector::FaceSelector;
+    use oxide_cad_core::curves::make_extrude_2d_with_holes;
+    use oxide_cad_core::ops::{grid_on_faces, FaceGridOptions};
+    use oxide_cad_core::primitives::make_facets;
+    use oxide_cad_core::selector::FaceSelector;
 
     // Leaning, tapering trapezoidal facade built from explicit corners.
     let pts = vec![

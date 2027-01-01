@@ -1,6 +1,6 @@
 //! Cache-aligned 128-byte (2-cache-line) 4-wide SoA AABB BVH (`Bvh4` / `BvhNode4`).
 //!
-//! Ported from `wrong-nebula/sculta` v0.6.0 (`crates/sculta-core/src/bvh4.rs`, MIT License).
+//! Ported from `wrong-nebula/sculta` v0.6.0 (`crates/oxide-cad-core/src/bvh4.rs`, MIT License).
 //!
 //! Each [`BvhNode4`] packs 4 child AABBs in `[f32; 4]` SoA layout with IEEE-754 outward
 //! rounding (`min` rounded toward `-inf`, `max` rounded toward `+inf`) so broad-phase

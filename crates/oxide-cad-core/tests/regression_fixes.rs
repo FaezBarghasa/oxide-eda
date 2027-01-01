@@ -1,13 +1,13 @@
-use sculta_core::boolean::has_overlapping_components;
-use sculta_core::export::{write_glb_bytes, write_scene_glb_bytes};
-use sculta_core::import::read_glb_bytes;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::{Material, PolyMesh, Texture};
-use sculta_core::primitives::{make_box, make_cylinder};
-use sculta_core::render::{
+use oxide_cad_core::boolean::has_overlapping_components;
+use oxide_cad_core::export::{write_glb_bytes, write_scene_glb_bytes};
+use oxide_cad_core::import::read_glb_bytes;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::{Material, PolyMesh, Texture};
+use oxide_cad_core::primitives::{make_box, make_cylinder};
+use oxide_cad_core::render::{
     render_blueprint_svg_string, render_quad_png_bytes, render_view_png_bytes,
 };
-use sculta_core::uv::unwrap_lscm;
+use oxide_cad_core::uv::unwrap_lscm;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -104,8 +104,8 @@ fn short_faces_keep_fallback_normals_for_missing_vertices() {
     mesh.verts = vec![Vec3::ZERO, Vec3::Y, Vec3::Z];
     mesh.add_face(vec![0, 1, 2], 1, None);
     mesh.faces
-        .push(sculta_core::Face::new(vec![0, usize::MAX], 2, 0));
-    mesh.faces.push(sculta_core::Face::new(vec![99], 3, 0));
+        .push(oxide_cad_core::Face::new(vec![0, usize::MAX], 2, 0));
+    mesh.faces.push(oxide_cad_core::Face::new(vec![99], 3, 0));
     for weighted in [true, false] {
         mesh.weighted_normals = weighted;
         for angle in [None, Some(35.0)] {
@@ -480,8 +480,8 @@ fn glb_welds_flat_meshes_into_compact_u16_primitives_per_material() {
 
 #[test]
 fn unwrapping_long_tubes_is_repeatable_fold_free_and_fills_the_atlas() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::primitives::make_tube;
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::primitives::make_tube;
 
     let tube = |path: &[(f64, f64)]| {
         let path: Vec<Vec3> = path.iter().map(|&(x, z)| Vec3::new(x, 0.0, z)).collect();
@@ -665,7 +665,7 @@ fn attribute_count(json: &serde_json::Value, mesh: usize, name: &str) -> Option<
 
 #[test]
 fn test_glb_omits_unused_texcoord0_and_welds_smooth_vertices_without_45deg_splits() {
-    use sculta_core::primitives::{make_sphere, make_thread};
+    use oxide_cad_core::primitives::{make_sphere, make_thread};
 
     // The normals of both shapes turn through every octant, so a weld that depended on the
     // dominant axis of a normal would split some of their vertices.
@@ -1139,7 +1139,7 @@ fn test_glb_import_applies_khr_texture_transform_to_texcoord0() {
     // Each corner's UV as the file has it (V down), next to the same corner of the plain import.
     let file_uvs = |m: &PolyMesh| -> Vec<([f64; 2], [f64; 2])> {
         assert_eq!(m.faces.len(), plain.faces.len());
-        let uv = |f: &sculta_core::mesh::Face| {
+        let uv = |f: &oxide_cad_core::mesh::Face| {
             f.uvs
                 .iter()
                 .map(|t| [f64::from(t[0]), 1.0 - f64::from(t[1])])
@@ -1275,11 +1275,11 @@ fn aliased_images_cannot_make_the_import_copy_more_than_the_file_holds() {
 
 #[test]
 fn test_auto_smooth_default_propagation_and_smooth_render() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::mesh::DEFAULT_SMOOTH_ANGLE_DEG;
-    use sculta_core::ops::{decimate_mesh, subsurf_catmull_clark_creased};
-    use sculta_core::primitives::make_sphere;
-    use sculta_core::render::render_view_png_bytes;
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::mesh::DEFAULT_SMOOTH_ANGLE_DEG;
+    use oxide_cad_core::ops::{decimate_mesh, subsurf_catmull_clark_creased};
+    use oxide_cad_core::primitives::make_sphere;
+    use oxide_cad_core::render::render_view_png_bytes;
 
     // 1. Primitives default to 35° weighted auto-smooth
     let sphere = make_sphere(1.0, 24, 16, 1);
@@ -1347,9 +1347,9 @@ fn test_auto_smooth_default_propagation_and_smooth_render() {
 
 #[test]
 fn test_concave_loft_alignment_hollow_loft_and_3d_sheet() {
-    use sculta_core::boolean::has_self_intersections;
-    use sculta_core::invariants::MeshInvariants;
-    use sculta_core::primitives::{make_loft_ext, make_sheet};
+    use oxide_cad_core::boolean::has_self_intersections;
+    use oxide_cad_core::invariants::MeshInvariants;
+    use oxide_cad_core::primitives::{make_loft_ext, make_sheet};
 
     let c_profile = |dx: f64, dy: f64, scale: f64, rot_idx: usize| -> Vec<(f64, f64)> {
         let mut pts = vec![
@@ -1458,11 +1458,11 @@ fn test_concave_loft_alignment_hollow_loft_and_3d_sheet() {
 #[test]
 fn remeshing_a_distant_box_preserves_its_volume_and_winding() {
     let mut mesh = make_box(1.0, 1.0, 1.0, 0);
-    let reference = sculta_core::remesh::remesh_voxel(&mesh, 0.15, 1).unwrap();
+    let reference = oxide_cad_core::remesh::remesh_voxel(&mesh, 0.15, 1).unwrap();
     mesh.translate(Vec3::splat(1e6));
-    let translated = sculta_core::remesh::remesh_voxel(&mesh, 0.15, 1).unwrap();
-    let reference_volume = sculta_core::MeshInvariants::compute(&reference).signed_volume;
-    let translated_volume = sculta_core::MeshInvariants::compute(&translated).signed_volume;
+    let translated = oxide_cad_core::remesh::remesh_voxel(&mesh, 0.15, 1).unwrap();
+    let reference_volume = oxide_cad_core::MeshInvariants::compute(&reference).signed_volume;
+    let translated_volume = oxide_cad_core::MeshInvariants::compute(&translated).signed_volume;
     assert!(
         (translated_volume - reference_volume).abs() < 1e-6,
         "{translated_volume} vs {reference_volume}"
@@ -1575,7 +1575,7 @@ fn glb_import_reads_quantized_positions() {
         let glb = quantized_box_glb(ctype, normalized, corner);
         let mesh = read_glb_bytes(&glb)
             .unwrap_or_else(|e| panic!("componentType {ctype} normalized={normalized}: {e}"));
-        let inv = sculta_core::invariants::MeshInvariants::compute(&mesh);
+        let inv = oxide_cad_core::invariants::MeshInvariants::compute(&mesh);
         // glTF Y-up (2, 4, 6) becomes Sculta Z-up (2, 6, 4).
         for (got, want) in inv.size.iter().zip([2.0, 6.0, 4.0]) {
             assert!(
@@ -1620,7 +1620,7 @@ fn glb_import_names_a_required_compression_extension() {
         let mesh = read_glb_bytes(&assemble_glb(&doc, bin))
             .unwrap_or_else(|e| panic!("{ext} listed only in extensionsUsed: {e}"));
         assert!(
-            (sculta_core::invariants::MeshInvariants::compute(&mesh).volume - 48.0).abs() < 1e-9,
+            (oxide_cad_core::invariants::MeshInvariants::compute(&mesh).volume - 48.0).abs() < 1e-9,
             "{ext}"
         );
     }
@@ -1630,7 +1630,7 @@ fn glb_import_names_a_required_compression_extension() {
 fn summary_reports_non_finite_vertices() {
     let mut mesh = make_box(1.0, 1.0, 1.0, 1);
     mesh.verts[0].x = f64::NAN;
-    let line = sculta_core::MeshInvariants::compute(&mesh).summary_line("box");
+    let line = oxide_cad_core::MeshInvariants::compute(&mesh).summary_line("box");
     assert!(
         line.contains("WT=BAD") && line.contains(" NaN=1 "),
         "{line}"
@@ -1639,8 +1639,8 @@ fn summary_reports_non_finite_vertices() {
 
 #[test]
 fn test_uv_unwrap_analytic_developable_cyl_cone_crosspipe_sphere_and_torus() {
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::primitives::{make_cone, make_icosphere, make_torus};
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::primitives::{make_cone, make_icosphere, make_torus};
 
     // 1. 360° Cylinder (`segs = 32 >= 16`) -> 3 charts (1 isometric band + 2 caps), ~1.000 stretch
     let mut cyl = make_cylinder(1.0, 2.5, 32, 1);
@@ -1713,9 +1713,9 @@ fn test_uv_unwrap_analytic_developable_cyl_cone_crosspipe_sphere_and_torus() {
 
     // 6. Revolved Spherical Dome + Toroidal Fillet + Cylindrical Stem + Planar Base:
     //    verifies `make_revolve` lifts circular-arc runs to `Sphere` & `Torus` and coalesces collinear segments!
-    use sculta_core::analytic::AnalyticSurface;
-    use sculta_core::curves::eval_bezier_3d;
-    use sculta_core::primitives::{make_loft, make_revolve, make_sheet, make_sweep};
+    use oxide_cad_core::analytic::AnalyticSurface;
+    use oxide_cad_core::curves::eval_bezier_3d;
+    use oxide_cad_core::primitives::{make_loft, make_revolve, make_sheet, make_sweep};
 
     let mut rev_pts: Vec<(f64, f64)> = vec![
         (0.0, 0.0),

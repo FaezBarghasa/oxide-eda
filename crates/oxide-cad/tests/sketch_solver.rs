@@ -1,5 +1,5 @@
-//! Regression tests for #883: 2D parametric sketch constraint solver in `sculta-cad`.
-use sculta_cad::{
+//! Regression tests for #883: 2D parametric sketch constraint solver in `oxide-cad`.
+use oxide_cad::{
     solve_sketch, EntityRef, SketchConstraint, SketchEntity, SketchSpec, SketchStatus,
 };
 

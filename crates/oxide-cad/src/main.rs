@@ -1,8 +1,8 @@
-//! sculta-cad: CLI and opt-in stdio MCP binary for STEP AP203/AP214/AP242 import & inspection,
+//! oxide-cad: CLI and opt-in stdio MCP binary for STEP AP203/AP214/AP242 import & inspection,
 //! NURBS surfacing, CNC machinability DFM, ISO 286 fits, metric hardware tables,
 //! parametric slider schemas, and spatial surface probing.
 
-use sculta_cad::{
+use oxide_cad::{
     audit_cnc_mesh, audit_cnc_scene, compute_iso_fit, diff_params, eval_with_params,
     export_scene_to_path, extract_params, import_step_bytes, inspect_step_bytes,
     list_metric_fasteners, load_cad_conversion, load_cad_path, lookup_metric_fastener, mcp,
@@ -57,20 +57,20 @@ impl From<CadError> for CliErr {
 
 fn print_help() {
     println!(
-        "sculta-cad {} — pure-Rust STEP/NURBS import, CNC DFM, ISO 286 fits, parametric schemas & spatial probing\n\
+        "oxide-cad {} — pure-Rust STEP/NURBS import, CNC DFM, ISO 286 fits, parametric schemas & spatial probing\n\
          \n\
          USAGE:\n\
-           sculta-cad inspect-step <file.step> [--json]\n\
-           sculta-cad import-step <file.step> [--out <path>] [--view <v>] [--size <px>] [--no-strict] [--json]\n\
-           sculta-cad convert <input.(step|stp|sculta|glb|gltf|obj|stl|3mf|ply|off|usda|usdz|dae|amf|x3d|wrl|fbx|vox|dxf|svg|blend)> [<output> | -o a,b,...] [--from FMT] [--to FMT] [--dialect pipe|compact] [--from-unit UNIT] [--to-unit|--unit UNIT] [--from-up auto|y|z] [--to-up auto|y|z] [--merge] [--repair] [--ascii|--binary] [--extrude DEPTH] [--section Z] [--voxel-res N] [--pivot P] [--smooth DEG] [--size PX] [--view VIEW] [--json]\n\
-           sculta-cad cnc-check <file.(sculta|step|glb|obj|stl)> [--machine 3axis|5axis|lathe] [--material alu6061|steel304|brass360|delrin] [--min-endmill-r <mm>] [--scale <f64>] [--json]\n\
-           sculta-cad fit <nominal_mm> <hole_band> <shaft_band> [--json]\n\
-           sculta-cad hardware [<M2..M12>] [--json]\n\
-           sculta-cad params <script.sculta> [--set <name>=<val>]... [--no-bounds] [--out <path>] [--view <v>] [--size <px>] [--json]\n\
-           sculta-cad probe <file.(sculta|step|glb|obj|stl)> --point <x,y,z> [--part <name>] [--json]\n\
-           sculta-cad --mcp [--root DIR]... [--log FILE]  limit MCP file access / write JSONL session journal\n\
-           sculta-cad --version\n\
-           sculta-cad --help",
+           oxide-cad inspect-step <file.step> [--json]\n\
+           oxide-cad import-step <file.step> [--out <path>] [--view <v>] [--size <px>] [--no-strict] [--json]\n\
+           oxide-cad convert <input.(step|stp|sculta|glb|gltf|obj|stl|3mf|ply|off|usda|usdz|dae|amf|x3d|wrl|fbx|vox|dxf|svg|blend)> [<output> | -o a,b,...] [--from FMT] [--to FMT] [--dialect pipe|compact] [--from-unit UNIT] [--to-unit|--unit UNIT] [--from-up auto|y|z] [--to-up auto|y|z] [--merge] [--repair] [--ascii|--binary] [--extrude DEPTH] [--section Z] [--voxel-res N] [--pivot P] [--smooth DEG] [--size PX] [--view VIEW] [--json]\n\
+           oxide-cad cnc-check <file.(sculta|step|glb|obj|stl)> [--machine 3axis|5axis|lathe] [--material alu6061|steel304|brass360|delrin] [--min-endmill-r <mm>] [--scale <f64>] [--json]\n\
+           oxide-cad fit <nominal_mm> <hole_band> <shaft_band> [--json]\n\
+           oxide-cad hardware [<M2..M12>] [--json]\n\
+           oxide-cad params <script.sculta> [--set <name>=<val>]... [--no-bounds] [--out <path>] [--view <v>] [--size <px>] [--json]\n\
+           oxide-cad probe <file.(sculta|step|glb|obj|stl)> --point <x,y,z> [--part <name>] [--json]\n\
+           oxide-cad --mcp [--root DIR]... [--log FILE]  limit MCP file access / write JSONL session journal\n\
+           oxide-cad --version\n\
+           oxide-cad --help",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -82,7 +82,7 @@ fn main() {
         return;
     }
     if matches!(args[0].as_str(), "-V" | "--version") {
-        println!("sculta-cad {}", env!("CARGO_PKG_VERSION"));
+        println!("oxide-cad {}", env!("CARGO_PKG_VERSION"));
         return;
     }
     if args[0] == "--mcp" {
@@ -94,9 +94,9 @@ fn main() {
                     process::exit(ExitCode::UsageErr as i32);
                 }
             };
-        let roots = match sculta_core::fs_roots::parse_mcp_root_args(
+        let roots = match oxide_cad_core::fs_roots::parse_mcp_root_args(
             &root_args,
-            std::env::var(sculta_core::fs_roots::ROOT_ENV).ok(),
+            std::env::var(oxide_cad_core::fs_roots::ROOT_ENV).ok(),
         ) {
             Ok(r) => r,
             Err(e) => {
@@ -121,7 +121,7 @@ fn main() {
         "params" => cmd_params(&args[1..]),
         "probe" => cmd_probe(&args[1..]),
         other => Err(CliErr::usage(format!(
-            "unknown subcommand '{other}' (run `sculta-cad --help`)"
+            "unknown subcommand '{other}' (run `oxide-cad --help`)"
         ))),
     };
 
@@ -149,7 +149,7 @@ fn cmd_inspect_step(args: &[String]) -> std::result::Result<ExitCode, CliErr> {
         }
     }
     let path = input.ok_or_else(|| CliErr::usage("missing <file.step>"))?;
-    let bytes = sculta_cad::read_step_file_bounded(Path::new(&path))?;
+    let bytes = oxide_cad::read_step_file_bounded(Path::new(&path))?;
     let summary = inspect_step_bytes(&bytes)?;
     if json_out {
         println!(
@@ -235,7 +235,7 @@ fn cmd_import_step(args: &[String]) -> std::result::Result<ExitCode, CliErr> {
     }
 
     let path = input.ok_or_else(|| CliErr::usage("missing <file.step>"))?;
-    let bytes = sculta_cad::read_step_file_bounded(Path::new(&path))?;
+    let bytes = oxide_cad::read_step_file_bounded(Path::new(&path))?;
     let imported = import_step_bytes(&bytes)?;
     let defects = imported.defect_summary();
     let rejected = strict && defects.is_some();
@@ -415,7 +415,7 @@ fn cmd_fit(args: &[String]) -> std::result::Result<ExitCode, CliErr> {
     }
     if pos.len() != 3 {
         return Err(CliErr::usage(
-            "usage: sculta-cad fit <nominal_mm> <hole_band> <shaft_band> [--json]",
+            "usage: oxide-cad fit <nominal_mm> <hole_band> <shaft_band> [--json]",
         ));
     }
     let nominal = pos[0]
@@ -741,9 +741,9 @@ fn cmd_probe(args: &[String]) -> std::result::Result<ExitCode, CliErr> {
 }
 
 fn cmd_convert(args: &[String]) -> Result<ExitCode, CliErr> {
-    use sculta_core::convert::export_loaded_to_file;
-    use sculta_core::{ConvertOptions, Encoding, Format, PartMode, Pivot, Unit, UpAxis};
-    use sculta_lang::Dialect;
+    use oxide_cad_core::convert::export_loaded_to_file;
+    use oxide_cad_core::{ConvertOptions, Encoding, Format, PartMode, Pivot, Unit, UpAxis};
+    use oxide_cad_lang::Dialect;
     use std::path::PathBuf;
 
     let mut opts = ConvertOptions::new();
@@ -933,13 +933,13 @@ fn cmd_convert(args: &[String]) -> Result<ExitCode, CliErr> {
         }
         _ => {
             return Err(CliErr::usage(
-                "usage: sculta-cad convert <input> [<output> | -o a,b,...] [options]",
+                "usage: oxide-cad convert <input> [<output> | -o a,b,...] [options]",
             ));
         }
     };
     if out_paths.is_empty() {
         return Err(CliErr::usage(
-            "sculta-cad convert requires an output path (positional or --out/-o)",
+            "oxide-cad convert requires an output path (positional or --out/-o)",
         ));
     }
 

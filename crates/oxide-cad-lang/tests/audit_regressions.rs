@@ -1,15 +1,15 @@
-use sculta_core::export::write_glb_bytes_with_unit;
-use sculta_core::import::{read_glb_bytes, read_obj_bytes};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::ops::extrude_faces;
-use sculta_core::primitives::make_box;
-use sculta_core::remesh::remesh_voxel;
-use sculta_core::selector::FaceSelector;
-use sculta_core::spatial::clearance;
-use sculta_core::uv::unwrap_lscm;
-use sculta_core::{Material, Scene, Unit};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::export::write_glb_bytes_with_unit;
+use oxide_cad_core::import::{read_glb_bytes, read_obj_bytes};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::ops::extrude_faces;
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::remesh::remesh_voxel;
+use oxide_cad_core::selector::FaceSelector;
+use oxide_cad_core::spatial::clearance;
+use oxide_cad_core::uv::unwrap_lscm;
+use oxide_cad_core::{Material, Scene, Unit};
+use oxide_cad_lang::{eval_script, Dialect};
 use std::time::Instant;
 
 fn make_glb(json_str: &str, bin: &[u8]) -> Vec<u8> {
@@ -125,7 +125,7 @@ fn glb_import_ignores_base_color_alpha_for_opaque_materials() {
 fn remesh_voxel_handles_huge_and_infinite_voxel_size() {
     let b = make_box(1.0, 1.0, 1.0, 1);
     for vs in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        let refused = sculta_core::remesh::remesh_voxel(&b, vs, 2);
+        let refused = oxide_cad_core::remesh::remesh_voxel(&b, vs, 2);
         assert!(refused.is_err(), "voxel size {vs}");
     }
 
@@ -272,8 +272,8 @@ fn remesh_voxel_unions_overlapping_shells_without_xor_cavity() {
 
 #[test]
 fn decimate_mesh_preserves_4_tri_tetrahedron_component() {
-    use sculta_core::ops::decimate_mesh;
-    use sculta_core::PolyMesh;
+    use oxide_cad_core::ops::decimate_mesh;
+    use oxide_cad_core::PolyMesh;
 
     // Build a multi-component mesh: a box (12 tris) + a regular tetrahedron (4 tris).
     let mut m = make_box(2.0, 2.0, 2.0, 1);
@@ -296,8 +296,8 @@ fn decimate_mesh_preserves_4_tri_tetrahedron_component() {
 
 #[test]
 fn inset_and_bevel_preserve_materials_and_weld_syncs_uvs() {
-    use sculta_core::ops::{bevel_edges, inset_faces};
-    use sculta_core::selector::EdgeSelector;
+    use oxide_cad_core::ops::{bevel_edges, inset_faces};
+    use oxide_cad_core::selector::EdgeSelector;
 
     let mut b = make_box(2.0, 2.0, 2.0, 1);
     b.assign_material(
@@ -357,7 +357,7 @@ fn inset_and_bevel_preserve_materials_and_weld_syncs_uvs() {
 }
 #[test]
 fn remove_part_keeps_last_modified_on_remaining_part_and_step_triangulates_nonplanar_quads() {
-    use sculta_core::export::write_step_bytes_with_unit;
+    use oxide_cad_core::export::write_step_bytes_with_unit;
 
     let mut s = Scene::new();
     s.strict_manifold = true;
@@ -526,7 +526,7 @@ fn reserved_constant_assignment_rejected_and_bare_selector_last_assignment_diagn
 
 #[test]
 fn issue_80_subsurfed_loft_add_cone_left_and_right_valid_solids() {
-    use sculta_core::boolean::has_self_intersections;
+    use oxide_cad_core::boolean::has_self_intersections;
 
     // Both bodies are lofts of rounded ovals along x (turned from z), symmetric in y, with a slim
     // cone from inside the body through its side, once at +y and once mirrored at -y.
@@ -569,7 +569,7 @@ right = _body | add(_horn | rot(55, 0, 0) | move(0.12, -0.65, 0.42))
 
 #[test]
 fn issue_116_lattice_mast_crossing_box_and_tube_beams() {
-    use sculta_core::boolean::has_self_intersections;
+    use oxide_cad_core::boolean::has_self_intersections;
 
     // A triangular tower, 4 wide, with 2.4 per tier. Each tier has two diagonals in each of its three
     // faces, which cross in the middle, and a ring of three beams at its top: 3 + 9T beams in all.
@@ -714,7 +714,7 @@ fn glb_materials_use_the_gltf_defaults_for_omitted_pbr_factors() {
 
 #[test]
 fn issue_127_hollow_sphere_two_far_apart_cuts_stay_watertight() {
-    use sculta_core::boolean::has_self_intersections;
+    use oxide_cad_core::boolean::has_self_intersections;
 
     // The wall is 0.07 thick, 3.5% of the radius, and each coarse 0.16 ball breaks through it.
     let batched = r#"
@@ -749,7 +749,7 @@ float = _ball | cut(_drill, at=on_wall(37, 22)) | cut(_drill, at=on_wall(232, -4
 
 #[test]
 fn issue_129_bevel_outer_rim_on_holed_and_stepped_discs() {
-    use sculta_core::boolean::has_self_intersections;
+    use oxide_cad_core::boolean::has_self_intersections;
 
     // A disc of radius 20 and thickness 3, a 24-sided hole of radius 4.5 off its centre, rims 0.8.
     let script = r#"
@@ -801,7 +801,7 @@ with_boss = _disc | add(cyl(11, 4, segs=96), at=(0, 0, 2.5)) | bevel(outer_rim, 
 
 #[test]
 fn issue_130_remesh_sphere_nurbs_tube_union_watertight_across_voxel_sizes() {
-    use sculta_core::boolean::has_self_intersections;
+    use oxide_cad_core::boolean::has_self_intersections;
 
     // From a quarter to two thirds of the tube radius (0.024).
     for vs in [0.006, 0.009, 0.012, 0.016] {
@@ -927,7 +927,7 @@ fn gpu_instance_rotation_uses_accessor_stride_and_parent_transform() {
         "accessors":[{"bufferView":0,"type":"VEC3","componentType":5126,"count":3},
                      {"bufferView":1,"byteOffset":4,"type":"VEC4","componentType":5120,"normalized":true,"count":2}]
     }"#;
-    let parts = sculta_core::import::read_glb_parts(&make_glb(json, &bin), Some(false)).unwrap();
+    let parts = oxide_cad_core::import::read_glb_parts(&make_glb(json, &bin), Some(false)).unwrap();
     assert_eq!(parts.len(), 2);
     assert_eq!(parts[0].1.aabb().max.x, 12.0);
     assert_eq!(parts[1].1.aabb().min.x, 8.0);

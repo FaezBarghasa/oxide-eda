@@ -1,8 +1,8 @@
-use sculta_core::export::write_stl_binary_bytes;
-use sculta_core::import::import_mesh_bytes;
-use sculta_core::scene::Scene;
-use sculta_lang::{eval_script, Dialect};
-use sculta_print::{
+use oxide_cad_core::export::write_stl_binary_bytes;
+use oxide_cad_core::import::import_mesh_bytes;
+use oxide_cad_core::scene::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
+use oxide_cad_print::{
     compute_checked_pose, default_material_for_printer, export_3mf_bytes, get_printer,
     load_sculta_script, mcp, resolve_bore_fit, verify_spec_on_mesh, BoreOrientation,
     CalibrationStatus, DfmCheckStatus, DfmOptions, Export3mfOptions, FeatureCheckStatus,
@@ -214,7 +214,7 @@ fn issue_881_bore_spec_position_diameter_through_blind_and_1to1_matching() {
     assert_eq!(r_dup.failed_count, 1);
 
     // 5. Empty mesh reports `unchecked` with an explicit reason (never conflated with pass).
-    let empty = sculta_core::PolyMesh::new();
+    let empty = oxide_cad_core::PolyMesh::new();
     let r_empty = verify_spec_on_mesh(&empty, &spec, None);
     assert!(!r_empty.passed);
     assert_eq!(r_empty.unchecked_count, 1);
@@ -438,8 +438,8 @@ fn cli_and_mcp_parity_for_placement_spec_and_calibration() {
     assert_eq!(body_fit["target_finished_bore_diameter_mm"], 10.3);
     assert_eq!(body_fit["compensated_cutter_diameter_mm"], 10.5);
 
-    // CLI binary smoke: `sculta-print fit --shaft 10 --clearance 0.15 --orientation horizontal --json`
-    let bin = env!("CARGO_BIN_EXE_sculta-print");
+    // CLI binary smoke: `oxide-cad-print fit --shaft 10 --clearance 0.15 --orientation horizontal --json`
+    let bin = env!("CARGO_BIN_EXE_oxide-cad-print");
     let out = Command::new(bin)
         .args([
             "fit",
@@ -452,7 +452,7 @@ fn cli_and_mcp_parity_for_placement_spec_and_calibration() {
             "--json",
         ])
         .output()
-        .expect("run sculta-print fit");
+        .expect("run oxide-cad-print fit");
     assert!(out.status.success());
     let fit_json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("fit json");
     assert_eq!(fit_json["calibration_status"], "missing");

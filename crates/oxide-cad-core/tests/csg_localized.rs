@@ -3,14 +3,14 @@
 //! closed 2-manifold with the exact volume, and a certified result must pass the full
 //! self-intersection check from scratch.
 
-use sculta_core::analytic::AnalyticSurface;
-use sculta_core::boolean::{
+use oxide_cad_core::analytic::AnalyticSurface;
+use oxide_cad_core::boolean::{
     boolean_batch, boolean_op, check_self_intersections, BoolOp, OverlapCheck,
 };
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::{Face, Material, Pivot, PolyMesh, TangentMode};
-use sculta_core::primitives::{make_box, make_cylinder, make_sphere};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::{Face, Material, Pivot, PolyMesh, TangentMode};
+use oxide_cad_core::primitives::{make_box, make_cylinder, make_sphere};
 use std::f64::consts::PI;
 
 /// Deterministic xorshift stream in `[0, 1)`.

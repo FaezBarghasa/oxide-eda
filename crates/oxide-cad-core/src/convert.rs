@@ -1,4 +1,4 @@
-//! Universal 3D format converter for Sculta.
+//! Universal 3D format converter for Oxide EDA.
 //!
 //! Converts 3D meshes, voxel volumes, 2D CAD profiles, and multi-part scenes across pure-Rust
 //! import formats (`.glb`, `.gltf`, `.obj`, `.stl`, `.3mf`, `.ply`, `.off`, `.usda`, `.usdz`,
@@ -491,7 +491,7 @@ pub struct LoadedConversion {
 }
 
 impl LoadedConversion {
-    /// Wrap an already-evaluated or externally imported [`Scene`] (e.g. from `.sculta` or `sculta-cad` STEP)
+    /// Wrap an already-evaluated or externally imported [`Scene`] (e.g. from `.sculta` or `oxide-cad` STEP)
     /// so it can be normalized (unit/axis/merge/pivot/smooth) and exported through the converter.
     ///
     /// # Errors
@@ -612,7 +612,7 @@ fn ensure_can_import(format: Format) -> Result<(), ConvertError> {
         return Ok(());
     }
     let hint = match step_import_hint(format.extension()) {
-        Some(h) => format!(". {h} or run `sculta-cad convert`"),
+        Some(h) => format!(". {h} or run `oxide-cad convert`"),
         None => String::new(),
     };
     Err(ConvertError::FormatCannotImport {

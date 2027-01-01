@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::surfaces::Axis2Placement3D;
 use crate::vrml::parser::VrmlMesh;
 
-/// Maximum STEP payload accepted by bounded inspection helpers (32 MiB, matching `sculta-cad`).
+/// Maximum STEP payload accepted by bounded inspection helpers (32 MiB, matching `oxide-cad`).
 pub const MAX_STEP_BYTES: usize = 32 * 1024 * 1024;
 /// Maximum STEP Part 21 entities inspected in a single document.
 pub const MAX_STEP_ENTITIES: usize = 500_000;

@@ -1,4 +1,4 @@
-//! Expression helpers for Sculta-Pipe: floor division, ranges, comprehension iterables and list `+`.
+//! Expression helpers for Oxide EDA-Pipe: floor division, ranges, comprehension iterables and list `+`.
 
 use crate::pipeline::Val;
 

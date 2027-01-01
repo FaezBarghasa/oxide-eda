@@ -9,7 +9,7 @@ description = "AEDA v2.0 (#!aeda/2) canonical neuro-symbolic EDA codec, SIMD par
 [dependencies]
 oxide-types = { workspace = true }
 # MPL-2.0 file-level weak copyleft (compatible with GPL-3.0-or-later; zero UI/wgpu deps).
-ocs_geom = { workspace = true }
+oxide_geom = { workspace = true }
 memchr = { workspace = true }
 memmap2 = { workspace = true }
 sha2 = { workspace = true }

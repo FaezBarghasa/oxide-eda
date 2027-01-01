@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 #[derive(Subcommand)]
 pub enum McadCommand {
-    /// Export an analytic B-Rep STEP solid (`sculta-core::step_brep` via `native_step`).
+    /// Export an analytic B-Rep STEP solid (`oxide-cad-core::step_brep` via `native_step`).
     StepExport {
         #[arg(long, default_value_t = 80.0)]
         width: f64,
@@ -49,7 +49,7 @@ pub enum McadCommand {
         #[arg(long, default_value_t = 128)]
         height: usize,
     },
-    /// Look up a metric fastener and compute an ISO 286 hole/shaft fit (`sculta-cad::fits`).
+    /// Look up a metric fastener and compute an ISO 286 hole/shaft fit (`oxide-cad::fits`).
     IsoFit {
         #[arg(long, default_value = "M3")]
         fastener: String,
@@ -58,16 +58,16 @@ pub enum McadCommand {
         #[arg(long, default_value = "g6")]
         shaft_class: String,
     },
-    /// Evaluate a parametric `sculta-lang` CAD script for RF shields / enclosures.
+    /// Evaluate a parametric `oxide-cad-lang` CAD script for RF shields / enclosures.
     CadPipe {
         #[arg(long)]
         script: String,
     },
-    /// Print the formal GBNF grammar for zero-syntax-error LLM CAD decoding (`sculta-lang`).
+    /// Print the formal GBNF grammar for zero-syntax-error LLM CAD decoding (`oxide-cad-lang`).
     CadGrammar,
-    /// List available isotropic linear-elastic FEM materials (`sculta-fem`).
+    /// List available isotropic linear-elastic FEM materials (`oxide-cad-fem`).
     FemMaterials,
-    /// Run a static linear-elastic FEM stress/deflection solve on a PCB substrate (`sculta-fem`).
+    /// Run a static linear-elastic FEM stress/deflection solve on a PCB substrate (`oxide-cad-fem`).
     FemSolve {
         #[arg(long, default_value = "al_6061_t6")]
         material: String,
@@ -80,7 +80,7 @@ pub enum McadCommand {
         #[arg(long, default_value_t = -5.0)]
         fz_n: f64,
     },
-    /// Export a PCB substrate as a slicer-ready `.3mf` archive (`sculta-print::export_3mf`).
+    /// Export a PCB substrate as a slicer-ready `.3mf` archive (`oxide-cad-print::export_3mf`).
     Export3mf {
         #[arg(long, default_value = "bambu_p1s")]
         printer: String,
@@ -93,7 +93,7 @@ pub enum McadCommand {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Auto-orient a PCB substrate for minimal 3D-print supports (`sculta-print::orient`).
+    /// Auto-orient a PCB substrate for minimal 3D-print supports (`oxide-cad-print::orient`).
     AutoOrient {
         #[arg(long, default_value = "bambu_p1s")]
         printer: String,
@@ -104,7 +104,7 @@ pub enum McadCommand {
         #[arg(long, default_value_t = 1.6)]
         thickness: f64,
     },
-    /// Render a visual PNG DFM defect heatmap (`sculta-print::heatmap`).
+    /// Render a visual PNG DFM defect heatmap (`oxide-cad-print::heatmap`).
     DfmHeatmap {
         #[arg(long, default_value = "bambu_p1s")]
         printer: String,
@@ -119,12 +119,12 @@ pub enum McadCommand {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Extract named numeric parameters from a `sculta-lang` CAD script (`sculta-cad::params`).
+    /// Extract named numeric parameters from a `oxide-cad-lang` CAD script (`oxide-cad::params`).
     CadParams {
         #[arg(long)]
         script: String,
     },
-    /// Evaluate a unit-aware EDA length expression into millimetres (`ocs_expr`).
+    /// Evaluate a unit-aware EDA length expression into millimetres (`oxide_expr`).
     EvalExpr { expr: String },
 }
 
@@ -262,13 +262,13 @@ pub fn run_mcad_command(cmd: McadCommand) -> Result<(), Box<dyn std::error::Erro
             );
         }
         McadCommand::CadPipe { script } => {
-            let mut scene = sculta_core::Scene::new();
-            let obs = sculta_lang::eval_script(&mut scene, sculta_lang::Dialect::Pipe, &script)
-                .map_err(|e| format!("sculta-lang eval failed: {e}"))?;
+            let mut scene = oxide_cad_core::Scene::new();
+            let obs = oxide_cad_lang::eval_script(&mut scene, oxide_cad_lang::Dialect::Pipe, &script)
+                .map_err(|e| format!("oxide-cad-lang eval failed: {e}"))?;
             println!("{obs:?}");
         }
         McadCommand::CadGrammar => {
-            print!("{}", sculta_lang::SPEC_PIPE_GBNF);
+            print!("{}", oxide_cad_lang::SPEC_PIPE_GBNF);
         }
         McadCommand::FemMaterials => {
             let names = oxide_physics::native_mcad::fem_material_names();

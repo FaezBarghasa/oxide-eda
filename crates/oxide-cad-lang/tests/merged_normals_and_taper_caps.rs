@@ -1,8 +1,8 @@
-use sculta_core::curves::eval_pchip_scales;
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::render::render_view_png_bytes;
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::curves::eval_pchip_scales;
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::render::render_view_png_bytes;
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 #[test]
 fn merged_scene_preserves_per_part_smooth_and_flat_normals_regardless_of_name_order() {

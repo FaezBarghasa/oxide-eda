@@ -3,10 +3,10 @@
 
 use crate::bvh::TriBvh;
 use crate::profiles::{MaterialProfile, PrinterProfile, Tech};
-use sculta_core::math::{Aabb, Vec3};
-use sculta_core::mesh::{edge_key, EdgeAdjacency};
-use sculta_core::spatial::clearance;
-use sculta_core::{MeshInvariants, PolyMesh, Scene};
+use oxide_cad_core::math::{Aabb, Vec3};
+use oxide_cad_core::mesh::{edge_key, EdgeAdjacency};
+use oxide_cad_core::spatial::clearance;
+use oxide_cad_core::{MeshInvariants, PolyMesh, Scene};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -4229,10 +4229,10 @@ fn is_loop_supported_by_prev(
 mod tests {
     use super::*;
     use crate::profiles::{get_material, get_printer};
-    use sculta_core::boolean::{boolean_op, BoolOp};
-    use sculta_core::curves::make_extrude_2d_with_holes;
-    use sculta_core::ops::shell_solid;
-    use sculta_core::primitives::{make_box, make_cone, make_cylinder, make_extrude_2d};
+    use oxide_cad_core::boolean::{boolean_op, BoolOp};
+    use oxide_cad_core::curves::make_extrude_2d_with_holes;
+    use oxide_cad_core::ops::shell_solid;
+    use oxide_cad_core::primitives::{make_box, make_cone, make_cylinder, make_extrude_2d};
 
     #[test]
     fn test_clean_box_passes_all_checks() {
@@ -4628,9 +4628,9 @@ mod tests {
     }
 
     #[test]
-    fn test_sculta_lang_meters_to_mm_audit_and_json_roundtrip() {
+    fn test_oxide_cad_lang_meters_to_mm_audit_and_json_roundtrip() {
         use crate::units::{resolve_unit_scale, scale_scene_to_mm, scene_aabb, UnitMode};
-        use sculta_lang::{eval_script, Dialect};
+        use oxide_cad_lang::{eval_script, Dialect};
 
         let mut scene = Scene::new();
         eval_script(
@@ -5066,9 +5066,9 @@ mod tests {
     fn test_stl_reimported_cones_chamfers_and_slivers_wall_thickness() {
         use crate::orient::auto_orient;
         use crate::units::scale_mesh_to_mm;
-        use sculta_core::export::export_mesh_bytes;
-        use sculta_core::import::import_mesh_bytes;
-        use sculta_lang::{eval_script, Dialect};
+        use oxide_cad_core::export::export_mesh_bytes;
+        use oxide_cad_core::import::import_mesh_bytes;
+        use oxide_cad_lang::{eval_script, Dialect};
 
         let x1c = get_printer("bambu_x1c").unwrap();
         let p1s = get_printer("bambu_p1s").unwrap();
@@ -5227,9 +5227,9 @@ bracket = box(0.060, 0.040, 0.006, z0=0)
 
     #[test]
     fn test_blunt_razor_wedges_pointed_cones_pyramids_and_small_chamfers() {
-        use sculta_core::export::export_mesh_bytes;
-        use sculta_core::import::import_mesh_bytes;
-        use sculta_lang::{eval_script, Dialect};
+        use oxide_cad_core::export::export_mesh_bytes;
+        use oxide_cad_core::import::import_mesh_bytes;
+        use oxide_cad_lang::{eval_script, Dialect};
 
         let x1c = get_printer("bambu_x1c").unwrap();
         let pla = get_material("PLA").unwrap();
@@ -5335,8 +5335,8 @@ bracket = box(0.060, 0.040, 0.006, z0=0)
 
     #[test]
     fn test_wide_planform_spearheads_fail_while_broad_pyramid_passes() {
-        use sculta_core::export::export_mesh_bytes;
-        use sculta_core::import::import_mesh_bytes;
+        use oxide_cad_core::export::export_mesh_bytes;
+        use oxide_cad_core::import::import_mesh_bytes;
 
         let x1c = get_printer("bambu_x1c").unwrap();
         let pla = get_material("PLA").unwrap();
@@ -5414,8 +5414,8 @@ bracket = box(0.060, 0.040, 0.006, z0=0)
 
     #[test]
     fn test_wide_planform_chisel_and_rounded_spearheads_fail() {
-        use sculta_core::export::export_mesh_bytes;
-        use sculta_core::import::import_mesh_bytes;
+        use oxide_cad_core::export::export_mesh_bytes;
+        use oxide_cad_core::import::import_mesh_bytes;
 
         let x1c = get_printer("bambu_x1c").unwrap();
         let pla = get_material("PLA").unwrap();
@@ -5595,7 +5595,7 @@ bracket = box(0.060, 0.040, 0.006, z0=0)
 
     #[test]
     fn test_two_pillar_plus_cantilever_fails_bridges() {
-        use sculta_lang::{eval_script, Dialect};
+        use oxide_cad_lang::{eval_script, Dialect};
 
         let x1c = get_printer("bambu_x1c").unwrap();
         let pla = get_material("PLA").unwrap();
@@ -5620,8 +5620,8 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
 
     #[test]
     fn test_three_sided_sharp_needle_fails_while_broad_pyramid_passes() {
-        use sculta_core::export::export_mesh_bytes;
-        use sculta_core::import::import_mesh_bytes;
+        use oxide_cad_core::export::export_mesh_bytes;
+        use oxide_cad_core::import::import_mesh_bytes;
 
         let x1c = get_printer("bambu_x1c").unwrap();
         let pla = get_material("PLA").unwrap();

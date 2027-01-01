@@ -8,15 +8,15 @@
 //! - Analytic surfaces (`PLANE`, `CYLINDRICAL_SURFACE`, `CONICAL_SURFACE`, `SPHERICAL_SURFACE`,
 //!   `TOROIDAL_SURFACE`, `B_SPLINE_SURFACE_WITH_KNOTS`) and boundary curves (`LINE`, `CIRCLE`,
 //!   `ELLIPSE`, `B_SPLINE_CURVE_WITH_KNOTS`)
-//! - Reconstructed [`sculta_core::Scene`] with named parts, AP214 materials, and [`AnalyticSurface`]
+//! - Reconstructed [`oxide_cad_core::Scene`] with named parts, AP214 materials, and [`AnalyticSurface`]
 //!   provenance preserved on tessellated faces.
 
 use crate::nurbs::{eval_bspline_curve_step, NurbsSurface, NurbsTessOptions};
 use crate::{CadError, Result};
-use sculta_core::analytic::{AnalyticSurface, SurfaceRef};
-use sculta_core::math::Vec3;
-use sculta_core::mesh::Material;
-use sculta_core::{PolyMesh, Scene, Unit};
+use oxide_cad_core::analytic::{AnalyticSurface, SurfaceRef};
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::Material;
+use oxide_cad_core::{PolyMesh, Scene, Unit};
 use serde::Serialize;
 use smallvec::SmallVec;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -178,7 +178,7 @@ pub fn inspect_step_bytes(bytes: &[u8]) -> Result<StepDocumentSummary> {
     Ok(parse_step_bytes(bytes)?.summarize())
 }
 
-/// Import an ISO 10303-21 STEP file into a [`sculta_core::Scene`] with named parts, AP214 colors,
+/// Import an ISO 10303-21 STEP file into a [`oxide_cad_core::Scene`] with named parts, AP214 colors,
 /// declared model units, and preserved [`AnalyticSurface`] tags.
 pub fn import_step_bytes(bytes: &[u8]) -> Result<StepImportedScene> {
     let doc = parse_step_bytes(bytes)?;

@@ -1,14 +1,14 @@
 //! Edits of connectivity: insets, ring cuts, bridges, edge dissolving and halving, and undoing
 //! subdivision.
 
-use sculta_core::bridge::bridge_loops;
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::{DirectedFaceIndex, PolyMesh};
-use sculta_core::ops::{extrude_faces, inset_faces, inset_individual_faces, subsurf_catmull_clark};
-use sculta_core::primitives::make_box;
-use sculta_core::quad_ring::cut_quad_ring;
-use sculta_core::selector::FaceSelector;
+use oxide_cad_core::bridge::bridge_loops;
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::{DirectedFaceIndex, PolyMesh};
+use oxide_cad_core::ops::{extrude_faces, inset_faces, inset_individual_faces, subsurf_catmull_clark};
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::quad_ring::cut_quad_ring;
+use oxide_cad_core::selector::FaceSelector;
 
 const UNIT_SQUARE: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
 

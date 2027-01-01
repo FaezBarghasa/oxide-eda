@@ -1899,7 +1899,7 @@ pub fn write_ply_bytes(mesh: &PolyMesh) -> Result<Vec<u8>, String> {
     writeln!(out, "format binary_little_endian 1.0").map_err(|e| e.to_string())?;
     writeln!(
         out,
-        "comment Exported by sculta-core {}",
+        "comment Exported by oxide-cad-core {}",
         env!("CARGO_PKG_VERSION")
     )
     .map_err(|e| e.to_string())?;
@@ -1956,7 +1956,7 @@ pub fn write_ply_ascii_bytes(mesh: &PolyMesh) -> Result<Vec<u8>, String> {
     writeln!(out, "format ascii 1.0").map_err(|e| e.to_string())?;
     writeln!(
         out,
-        "comment Exported by sculta-core {}",
+        "comment Exported by oxide-cad-core {}",
         env!("CARGO_PKG_VERSION")
     )
     .map_err(|e| e.to_string())?;

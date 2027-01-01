@@ -1,6 +1,6 @@
-use sculta_cad::step_import::{import_step_bytes, inspect_step_bytes};
-use sculta_core::analytic::AnalyticSurface;
-use sculta_core::invariants::MeshInvariants;
+use oxide_cad::step_import::{import_step_bytes, inspect_step_bytes};
+use oxide_cad_core::analytic::AnalyticSurface;
+use oxide_cad_core::invariants::MeshInvariants;
 
 /// Realistic OCCT / build123d STEP AP214 encoding of `Cylinder(5, 8)` centered at Z in [-4, 4]:
 /// - Top and bottom planar caps bounded by a single `SURFACE_CURVE` wrapping a closed `CIRCLE`.

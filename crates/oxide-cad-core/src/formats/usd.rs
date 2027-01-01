@@ -56,7 +56,7 @@ pub fn write_scene_usda_bytes_with_unit(
     let _ = writeln!(out, "    defaultPrim = \"ScultaScene\"");
     let _ = writeln!(
         out,
-        "    doc = \"Exported by sculta-core {}\"",
+        "    doc = \"Exported by oxide-cad-core {}\"",
         env!("CARGO_PKG_VERSION")
     );
     let _ = writeln!(out, "    metersPerUnit = {mpu}");

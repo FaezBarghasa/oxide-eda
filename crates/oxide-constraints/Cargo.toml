@@ -1,5 +1,5 @@
 [package]
-name = "ocs_constraints"
+name = "oxide_constraints"
 version = "0.1.0"
 edition = "2024"
 license = "LGPL-2.1-or-later"
@@ -7,3 +7,6 @@ description = "Two-dimensional geometric constraint solver"
 
 [dependencies]
 nalgebra = "0.35"
+
+[lints]
+workspace = true

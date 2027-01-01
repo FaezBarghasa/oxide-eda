@@ -6,10 +6,10 @@ license.workspace = true
 
 [dependencies]
 oxide-types = { workspace = true }
-sculta-core = { workspace = true }
-ocs_geom = { workspace = true }
-ocs_expr = { workspace = true }
-ocs_constraints = { workspace = true }
+oxide-cad-core = { workspace = true }
+oxide_geom = { workspace = true }
+oxide_expr = { workspace = true }
+oxide_constraints = { workspace = true }
 rstar = "0.14.0"
 uuid = { workspace = true }
 

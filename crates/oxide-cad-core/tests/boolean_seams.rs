@@ -5,11 +5,11 @@
 //! - Two round prisms of the same radius with different facets (near-parallel faces crossing at
 //!   small angles), intersected.
 
-use sculta_core::boolean::{boolean_op, BoolOp};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::PolyMesh;
-use sculta_core::primitives::{make_box, make_cone};
+use oxide_cad_core::boolean::{boolean_op, BoolOp};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::PolyMesh;
+use oxide_cad_core::primitives::{make_box, make_cone};
 
 /// 564 x 560 x 18, from (18, 0, 100) to (582, 560, 118).
 fn board() -> PolyMesh {

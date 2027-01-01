@@ -1,13 +1,13 @@
 //! #490: every boolean entry point reports a shifted tool inside a report scope and behaves the
 //! same outside one; a strict scene refuses such results without touching its state.
 
-use sculta_core::boolean::{
+use oxide_cad_core::boolean::{
     boolean_batch, boolean_op, boolean_op_certified, boolean_op_owned_certified,
     with_tool_nudge_report, BoolOp, BOOLEAN_APPROXIMATE_CODE,
 };
-use sculta_core::math::Vec3;
-use sculta_core::primitives::make_box;
-use sculta_core::{PolyMesh, Scene};
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::{PolyMesh, Scene};
 
 /// A cube of side 2 and a barely turned unit cube overlapping it by a millionth.
 fn fixtures() -> (PolyMesh, PolyMesh) {

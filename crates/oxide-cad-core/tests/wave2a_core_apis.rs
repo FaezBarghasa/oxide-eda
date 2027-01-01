@@ -1,4 +1,4 @@
-use sculta_core::{
+use oxide_cad_core::{
     boolean::{boolean_op_with_corner_map, boolean_op_with_uvs, BoolOp, BooleanSource},
     export::{write_glb_bytes, write_step_bytes},
     export_opts::{
@@ -276,7 +276,7 @@ fn boolean_returns_untouched_quads_whole() {
             boolean_op_with_uvs(&base, &tool, BoolOp::Difference, None, 3).expect("boolean");
         let pieces = |face: usize| {
             let own = BooleanSource::Base(face);
-            let of_face = out.faces.iter().zip(&sources).filter(|(_, &s)| s == own);
+            let of_face = out.faces.iter().zip(&sources).filter(|&(_, &s)| s == own);
             of_face
                 .map(|(f, _)| (f.verts.len(), f.uvs.clone()))
                 .collect::<Vec<_>>()
@@ -306,7 +306,7 @@ fn issue_836_hlr_step_and_inplace_boolean_smoke() {
                 0.0,
             ));
             plate =
-                sculta_core::boolean::boolean_op(&plate, &hole, BoolOp::Difference, None, op_id)
+                oxide_cad_core::boolean::boolean_op(&plate, &hole, BoolOp::Difference, None, op_id)
                     .expect("plate hole cut");
             op_id += 1;
         }

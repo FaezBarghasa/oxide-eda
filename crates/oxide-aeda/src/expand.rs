@@ -191,7 +191,7 @@ pub struct Solid3dDescriptor {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ExpandedGeometry {
     pub primitives_2d: Vec<Primitive2d>,
-    /// Closed copper band boundary edges produced by `ocs_geom` for `Polyline` geometry.
+    /// Closed copper band boundary edges produced by `oxide_geom` for `Polyline` geometry.
     pub band_edges_2d: Vec<[[f64; 2]; 2]>,
     pub solids_3d: Vec<Solid3dDescriptor>,
 }
@@ -336,45 +336,45 @@ pub fn expand_parametric_primitives(aspect: &AspectBlock) -> ExpandedGeometry {
 }
 
 /// Offset an open 2D polyline trace (in mm) into its cleaned closed copper band
-/// boundary edges by reusing `ocs_geom` (`MPL-2.0`, file-level copyleft, compatible
+/// boundary edges by reusing `oxide_geom` (`MPL-2.0`, file-level copyleft, compatible
 /// with workspace `GPL-3.0-or-later`).
 ///
 /// Note on P3 license boundaries:
-/// - `ocs_geom` (`MPL-2.0`) is reused directly here for 2D offsetting & area.
-/// - `ocs_expr` (`GPL-3.0-or-later`, `Plain | Length | Angle` only) is intentionally
+/// - `oxide_geom` (`MPL-2.0`) is reused directly here for 2D offsetting & area.
+/// - `oxide_expr` (`GPL-3.0-or-later`, `Plain | Length | Angle` only) is intentionally
 ///   not linked into `oxide-aeda`; SI electrical/thermal checks stay in `crate::units`.
-/// - `ocs_constraints` (`LGPL-2.1-or-later`) remains scoped to `pcb-geom`.
+/// - `oxide_constraints` (`LGPL-2.1-or-later`) remains scoped to `pcb-geom`.
 pub fn offset_polyline_band_edges(points_mm: &[[f64; 2]], width_mm: f64) -> Vec<[[f64; 2]; 2]> {
     if points_mm.len() < 2 || !width_mm.is_finite() || width_mm <= 0.0 {
         return Vec::new();
     }
-    let polyline = ocs_geom::geom2d::Polyline {
+    let polyline = oxide_geom::geom2d::Polyline {
         vertices: points_mm
             .iter()
             .copied()
-            .map(ocs_geom::geom2d::PolylineVertex::straight)
+            .map(oxide_geom::geom2d::PolylineVertex::straight)
             .collect(),
         closed: false,
     };
     let widths = vec![[width_mm, width_mm]; points_mm.len() - 1];
-    ocs_geom::geom2d::band::polyline_band_boundary(&polyline, &widths, 0.25)
+    oxide_geom::geom2d::band::polyline_band_boundary(&polyline, &widths, 0.25)
         .edges
         .into_iter()
         .map(|edge| edge.points)
         .collect()
 }
 
-/// Compute the signed area (in mm²) of a 2D polygon ring via `ocs_geom`.
+/// Compute the signed area (in mm²) of a 2D polygon ring via `oxide_geom`.
 pub fn polygon_signed_area_mm2(ring: &[[f64; 2]]) -> f64 {
-    ocs_geom::geom2d::arrangement::signed_area(ring)
+    oxide_geom::geom2d::arrangement::signed_area(ring)
 }
 
 #[cfg(test)]
-mod ocs_geom_reuse_tests {
+mod oxide_geom_reuse_tests {
     use super::*;
 
     #[test]
-    fn offset_polyline_and_signed_area_delegate_to_ocs_geom() {
+    fn offset_polyline_and_signed_area_delegate_to_oxide_geom() {
         let edges = offset_polyline_band_edges(&[[0.0, 0.0], [10.0, 0.0]], 2.0);
         assert_eq!(
             edges.len(),

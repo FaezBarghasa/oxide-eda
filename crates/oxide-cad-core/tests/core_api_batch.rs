@@ -1,12 +1,12 @@
 //! Read-only position, normal and frame queries: each returns new data and leaves its input alone.
 
-use sculta_core::boundary::winding_plan;
-use sculta_core::box_grid::box_frame;
-use sculta_core::deform::{deform_simple, taper_positions, wave_heights, WaveMotion};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::PolyMesh;
-use sculta_core::primitives::{make_box, make_cylinder, make_sweep};
+use oxide_cad_core::boundary::winding_plan;
+use oxide_cad_core::box_grid::box_frame;
+use oxide_cad_core::deform::{deform_simple, taper_positions, wave_heights, WaveMotion};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::PolyMesh;
+use oxide_cad_core::primitives::{make_box, make_cylinder, make_sweep};
 
 const UNIT_SQUARE: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
 

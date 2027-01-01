@@ -1,6 +1,6 @@
 //! Booleans that only worked with a shifted tool: refused in strict mode, reported otherwise.
-use sculta_core::{LintOptions, MeshInvariants, Scene};
-use sculta_lang::{eval_script_typed, Dialect};
+use oxide_cad_core::{LintOptions, MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script_typed, Dialect};
 
 const CODE: &str = "SCULTA_BOOLEAN_APPROXIMATE";
 
@@ -142,10 +142,10 @@ fn the_mark_follows_the_history_and_not_the_warnings() {
 #[test]
 fn direct_parser_public_entries_enforce_strict_mode() {
     let mut s = strict_scene();
-    let err = sculta_lang::pipeline::eval_pipe_typed(&mut s, NEAR).expect_err("pipe direct");
+    let err = oxide_cad_lang::pipeline::eval_pipe_typed(&mut s, NEAR).expect_err("pipe direct");
     assert!(err.is_invariant_violation() && err.to_string().contains(CODE));
     assert!(s.part_names().is_empty());
-    let err = sculta_lang::compact::eval_compact(
+    let err = oxide_cad_lang::compact::eval_compact(
         &mut s,
         "new a box 2 2 2\nadd a box 1 1 1 rot 0 0 0.0000001 @ 1.499999 1 1.5",
     )

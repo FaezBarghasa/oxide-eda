@@ -1,11 +1,11 @@
 //! #490: exercise each perturbation branch and check that exact controls stay quiet.
 
-use sculta_core::boolean::{
+use oxide_cad_core::boolean::{
     boolean_op, with_tool_nudge_report, BoolOp, ToolNudge, ToolNudgeKind, BOOLEAN_APPROXIMATE_CODE,
 };
-use sculta_core::math::Vec3;
-use sculta_core::primitives::{make_box, make_cylinder, make_sphere};
-use sculta_core::{PolyMesh, Scene};
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::{make_box, make_cylinder, make_sphere};
+use oxide_cad_core::{PolyMesh, Scene};
 
 /// Cube of side `size` turned by `turn_deg` about Z, then moved to `at`.
 fn moved_box(size: f64, at: Vec3, turn_deg: f64) -> PolyMesh {

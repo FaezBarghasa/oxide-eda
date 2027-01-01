@@ -1,6 +1,6 @@
-use sculta_core::export::write_glb_bytes;
-use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::export::write_glb_bytes;
+use oxide_cad_core::{MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 
 fn parse_glb_chunks(glb: &[u8]) -> (serde_json::Value, &[u8]) {
     assert!(

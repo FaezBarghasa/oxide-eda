@@ -1,6 +1,6 @@
 //! O(V) structural/geometric mesh deduplication and TRS recovery for GPU instancing.
 //!
-//! Adapted from `wrong-nebula/sculta` v0.6.0 (`crates/sculta-core/src/instancing.rs`, MIT License).
+//! Adapted from `wrong-nebula/sculta` v0.6.0 (`crates/oxide-cad-core/src/instancing.rs`, MIT License).
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};

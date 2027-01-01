@@ -2,13 +2,13 @@
 //! exact minimum setup cover, independent brute-force oracle agreement, check #1-#5 invariance,
 //! and 50k-triangle performance budget.
 
-use sculta_cad::{
+use oxide_cad::{
     analyze_3axis_accessibility, audit_cnc_mesh, audit_cnc_scene, ApproachDir, CncCheckStatus,
     CncMachine, CncMaterial, CncOptions,
 };
-use sculta_core::math::Vec3;
-use sculta_core::{PolyMesh, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::{PolyMesh, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 use std::time::Instant;
 
 fn eval_part(script: &str, name: &str) -> PolyMesh {

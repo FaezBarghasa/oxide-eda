@@ -89,7 +89,7 @@ pub struct BoardMeshOptions {
     /// Empty = no collisions (all bodies keep library/neutral colour).
     pub colliding: HashSet<String>,
     /// Optional project directory used to resolve relative / `${KIPRJMOD}`
-    /// 3D model paths (`sculta_cad::step_import` / `sculta_core::import`).
+    /// 3D model paths (`oxide_cad::step_import` / `oxide_cad_core::import`).
     pub project_dir: Option<std::path::PathBuf>,
 }
 
@@ -368,7 +368,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
     if let Some(contour) = outline {
         // Collect real circular drill holes from THT/NPTH pads so the FR4 slab
         // is genuinely perforated via `pcb_geom::ocs_ops::triangulate_polygon_with_holes`
-        // (`ocs_geom::geom2d::triangulate_rings`).
+        // (`oxide_geom::geom2d::triangulate_rings`).
         let mut rings: Vec<pcb_geom::ocs_ops::RingMm> = Vec::new();
         rings.push(contour.iter().map(|&[x, y]| [x as f64, y as f64]).collect());
         let hole_segs = (options.via_segments.max(16) as usize).min(128);
@@ -511,7 +511,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
                 }
                 // Thru-hole / connect / NPTH: when a drill diameter is present,
                 // emit a true perforated annular ring (copper face minus drill
-                // hole via `ocs_geom::geom2d::triangulate_rings`) so mounting
+                // hole via `oxide_geom::geom2d::triangulate_rings`) so mounting
                 // holes and THT pads are visibly drilled through the PCB.
                 _ => {
                     let zs: Vec<f64> = z_map.values().copied().collect();
@@ -662,7 +662,7 @@ pub fn build_board_mesh(board: &PcbBoard, options: &BoardMeshOptions) -> MeshDat
             let is_bottom = fp.layer.to_ascii_lowercase().contains("bottom")
                 || fp.layer.eq_ignore_ascii_case("b.cu");
             // Prefer real `.step`/`.glb`/`.stl`/`.obj` 3D bodies via M1
-            // (`sculta_cad::step_import` / `sculta_core::import`) when present.
+            // (`oxide_cad::step_import` / `oxide_cad_core::import`) when present.
             if let Some(model_path) = fp
                 .bodies
                 .first()

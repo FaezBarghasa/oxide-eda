@@ -1,12 +1,12 @@
-use sculta_core::boolean::{boolean_op, BoolOp};
-use sculta_core::export::export_mesh_bytes;
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::ops::bevel_edges;
-use sculta_core::primitives::{make_box, make_cylinder};
-use sculta_core::print_facets::refine_curved_facets;
-use sculta_core::selector::EdgeSelector;
-use sculta_core::PolyMesh;
+use oxide_cad_core::boolean::{boolean_op, BoolOp};
+use oxide_cad_core::export::export_mesh_bytes;
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::ops::bevel_edges;
+use oxide_cad_core::primitives::{make_box, make_cylinder};
+use oxide_cad_core::print_facets::refine_curved_facets;
+use oxide_cad_core::selector::EdgeSelector;
+use oxide_cad_core::PolyMesh;
 
 fn u32_at(bytes: &[u8], at: usize) -> usize {
     u32::from_le_bytes(bytes[at..at + 4].try_into().expect("four bytes")) as usize

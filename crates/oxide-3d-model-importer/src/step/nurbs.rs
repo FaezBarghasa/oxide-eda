@@ -6,7 +6,7 @@ use super::surfaces::{cross, normalize_or};
 /// Hard safety cap preventing adversarial files from allocating unbounded points.
 pub const MAX_CURVE_SAMPLES: usize = 256;
 
-/// Maximum supported NURBS degree (supports G3/G4 degree 5–9 and matches `sculta-cad` / OCCT).
+/// Maximum supported NURBS degree (supports G3/G4 degree 5–9 and matches `oxide-cad` / OCCT).
 pub const MAX_NURBS_DEGREE: usize = 25;
 
 /// Expand STEP `B_SPLINE_*_WITH_KNOTS` multiplicity + unique-knot arrays into a flat knot vector.

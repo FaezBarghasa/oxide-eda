@@ -1,6 +1,6 @@
 //! A mesh that no name keeps: the first one becomes `result`, later ones are errors.
-use sculta_core::{Scene, Unit};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::{Scene, Unit};
+use oxide_cad_lang::{eval_script, Dialect};
 
 fn strict_scene() -> Scene {
     let mut scene = Scene::new();

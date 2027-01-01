@@ -1,14 +1,14 @@
-use sculta_core::boolean::BoolOp;
-use sculta_core::export::export_mesh_bytes_with_unit;
-use sculta_core::features::extract_features;
-use sculta_core::import::import_mesh_bytes;
-use sculta_core::math::Vec3;
-use sculta_core::ops::bevel_edges;
-use sculta_core::primitives::{
+use oxide_cad_core::boolean::BoolOp;
+use oxide_cad_core::export::export_mesh_bytes_with_unit;
+use oxide_cad_core::features::extract_features;
+use oxide_cad_core::import::import_mesh_bytes;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::ops::bevel_edges;
+use oxide_cad_core::primitives::{
     make_box, make_cylinder, make_extrude_2d, make_pipe, make_sphere, make_torus,
 };
-use sculta_core::selector::EdgeSelector;
-use sculta_core::{Scene, Unit};
+use oxide_cad_core::selector::EdgeSelector;
+use oxide_cad_core::{Scene, Unit};
 
 #[test]
 fn concave_faces_are_sampled_on_their_surface() {
@@ -138,7 +138,7 @@ fn flange_with_five_holes_survives_stl_and_glb_roundtrip() {
     assert_eq!(n2, "flange");
     assert!(std::ptr::eq(p1, p2), "expected cached MeshFeatures pointer");
 
-    let verify_flange = |label: &str, f: &sculta_core::MeshFeatures| {
+    let verify_flange = |label: &str, f: &oxide_cad_core::MeshFeatures| {
         assert_eq!(
             f.planes.len(),
             6,
@@ -331,7 +331,7 @@ fn analytic_surfaces_give_machine_exact_bore_radius_even_at_low_segs() {
 #[test]
 fn flat_rim_chamfers_are_planes_not_cylinders() {
     // A bevel in one segment gives four flat strips next to the six faces of the block.
-    let assert_flat = |m: &sculta_core::PolyMesh, what: String| {
+    let assert_flat = |m: &oxide_cad_core::PolyMesh, what: String| {
         let found = extract_features(m);
         assert_eq!(
             (found.planes.len(), found.cylinders.len()),

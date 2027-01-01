@@ -1,8 +1,8 @@
 //! Operation arguments that the kernel refuses, and the nearby values that it accepts.
-use sculta_core::ops::{bevel_edges, decimate_mesh};
-use sculta_core::primitives::make_box;
-use sculta_core::{EdgeSelector, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::ops::{bevel_edges, decimate_mesh};
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::{EdgeSelector, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 
 #[test]
 fn out_of_range_sizes_are_errors_and_the_limits_are_not() {
@@ -228,7 +228,7 @@ def thick(a, b, c, n, t) = slab(a, b, c, n, t / 2 / sqrt(n[0] ** 2 + n[1] ** 2 +
     assert!(!obs.boolean_approximate, "tent should join without perturbation");
     assert!(obs.warnings.is_empty(), "unexpected warnings: {:?}", obs.warnings);
     let tent = scene.get_part("tent").unwrap();
-    let inv = sculta_core::invariants::MeshInvariants::compute(tent);
+    let inv = oxide_cad_core::invariants::MeshInvariants::compute(tent);
     assert!(inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0 && inv.genus == 0, "{inv:?}");
     // Neighbours overlap in a wedge of about (t^2 / 4) tan(fold / 2) along each shared edge, so the
     // union is a little smaller than the sum of the plates.

@@ -1,8 +1,8 @@
 //! Face-attached local workplanes and persistent topological reference tracking across rebuilds (#884).
 
-use sculta_core::analytic::AnalyticSurface;
-use sculta_core::math::Vec3;
-use sculta_core::{PolyMesh, Scene};
+use oxide_cad_core::analytic::AnalyticSurface;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::{PolyMesh, Scene};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet, VecDeque};
 
@@ -323,7 +323,7 @@ fn build_workplane(
 ) -> Workplane {
     let n = patch.normal.normalized();
     let preferred = edge_axis_hint.map(|e| Vec3::new(e[0], e[1], e[2]));
-    let x = sculta_core::analytic::ortho_ref_dir(n, preferred);
+    let x = oxide_cad_core::analytic::ortho_ref_dir(n, preferred);
     let y = n.cross(x).normalized();
     Workplane {
         name: name.to_string(),

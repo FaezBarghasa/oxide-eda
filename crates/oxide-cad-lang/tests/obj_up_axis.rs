@@ -1,7 +1,7 @@
-use sculta_core::export::{write_obj_bytes, write_obj_bytes_with_yup};
-use sculta_core::import::{read_obj_bytes, read_obj_bytes_with_opts, read_obj_parts_with_opts};
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::export::{write_obj_bytes, write_obj_bytes_with_yup};
+use oxide_cad_core::import::{read_obj_bytes, read_obj_bytes_with_opts, read_obj_parts_with_opts};
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 /// A ramp-shaped prism, 1.6 wide, 0.7 high and 4.2 long. It is longest along Y and has no up-axis comment.
 const LONG_RAMP_OBJ: &str = "\
@@ -59,7 +59,7 @@ p_zup = load("long_ramp.obj", yup=false)
     assert!((s_zup.y - 4.2).abs() < 1e-6 && (s_zup.z - 0.7).abs() < 1e-6);
 
     // 3. Export emits `# up: Z` by default and `# up: Y` when yup=true; re-import auto-detects both.
-    let tall_z = sculta_core::primitives::make_box(1.0, 1.0, 3.0, 1);
+    let tall_z = oxide_cad_core::primitives::make_box(1.0, 1.0, 3.0, 1);
     let z_bytes = write_obj_bytes(&tall_z).unwrap();
     let z_text = std::str::from_utf8(&z_bytes).unwrap();
     assert!(z_text.contains("# up: Z"), "missing # up: Z header");

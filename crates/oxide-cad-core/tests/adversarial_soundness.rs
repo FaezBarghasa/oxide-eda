@@ -7,18 +7,18 @@
 //! - Under-fuzzed modeling ops (`remesh_voxel`, `bisect_mesh`, `deform_simple`,
 //!   `deform_lattice`, `eval_nurbs_3d` + `make_sweep` / `make_sweep_advanced`)
 
-use sculta_core::boolean::{
+use oxide_cad_core::boolean::{
     check_overlapping_components, check_self_intersections, OverlapCheck, SELF_INTERSECTION_BUDGET,
 };
-use sculta_core::curves::{eval_nurbs_3d, make_sweep_advanced};
-use sculta_core::deform::{deform_lattice, deform_simple};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::PolyMesh;
-use sculta_core::ops::shell_solid;
-use sculta_core::primitives::{make_box, make_cylinder, make_sphere, make_sweep};
-use sculta_core::remesh::{bisect_mesh, remesh_voxel};
-use sculta_core::Scene;
+use oxide_cad_core::curves::{eval_nurbs_3d, make_sweep_advanced};
+use oxide_cad_core::deform::{deform_lattice, deform_simple};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::PolyMesh;
+use oxide_cad_core::ops::shell_solid;
+use oxide_cad_core::primitives::{make_box, make_cylinder, make_sphere, make_sweep};
+use oxide_cad_core::remesh::{bisect_mesh, remesh_voxel};
+use oxide_cad_core::Scene;
 use std::time::Instant;
 
 fn add_tet(m: &mut PolyMesh, a: Vec3, b: Vec3, c: Vec3, d: Vec3) {

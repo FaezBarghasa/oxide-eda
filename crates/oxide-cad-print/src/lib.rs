@@ -1,4 +1,4 @@
-//! sculta-print: Pure-Rust 3D printing DFM audit, unit bridging, orientation,
+//! oxide-cad-print: Pure-Rust 3D printing DFM audit, unit bridging, orientation,
 //! diagnostic heatmap, slicer-ready .3mf / .step export, CLI, and opt-in MCP.
 
 pub mod bvh;
@@ -45,14 +45,14 @@ pub use units::{
     resolve_unit_scale, scale_mesh_to_mm, scale_scene_to_mm, scene_aabb, UnitMode, UnitScale,
 };
 
-use sculta_core::export::{
+use oxide_cad_core::export::{
     export_mesh_bytes, write_glb_bytes_with_unit, write_scene_glb_bytes_with_options,
 };
-use sculta_core::import::import_mesh_bytes_with_opts;
-use sculta_core::math::{Aabb, Vec3};
-use sculta_core::print_facets::refine_curved_facets;
-use sculta_core::{PolyMesh, Scene, Unit};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::import::import_mesh_bytes_with_opts;
+use oxide_cad_core::math::{Aabb, Vec3};
+use oxide_cad_core::print_facets::refine_curved_facets;
+use oxide_cad_core::{PolyMesh, Scene, Unit};
+use oxide_cad_lang::{eval_script, Dialect};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -89,8 +89,8 @@ pub enum PrintError {
     #[error("export error: {0}")]
     Export(String),
     #[error("scene error: {0}")]
-    Scene(#[from] sculta_core::SceneError),
-    #[error("sculta-lang evaluation error: {0}")]
+    Scene(#[from] oxide_cad_core::SceneError),
+    #[error("oxide-cad-lang evaluation error: {0}")]
     Lang(String),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -893,7 +893,7 @@ pub fn load_input_path(path_or_stdin: &str) -> Result<LoadedInput> {
 }
 
 fn check_root(roots: &[PathBuf], p: &str, what: &str) -> Result<()> {
-    sculta_core::fs_roots::check_inside_roots(roots, p, what)
+    oxide_cad_core::fs_roots::check_inside_roots(roots, p, what)
         .map_err(|e| PrintError::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, e)))
 }
 

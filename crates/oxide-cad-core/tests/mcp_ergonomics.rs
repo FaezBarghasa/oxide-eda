@@ -1,7 +1,7 @@
-use sculta_core::math::Vec3;
-use sculta_core::{Material, Scene, SceneError};
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::{Material, Scene, SceneError};
 
-/// Minimal RFC 1951 fixed-Huffman + PNG Sub-filter RGB decoder matching `sculta_core::render`.
+/// Minimal RFC 1951 fixed-Huffman + PNG Sub-filter RGB decoder matching `oxide_cad_core::render`.
 fn decode_png_rgb(png: &[u8]) -> (u32, u32, Vec<u8>) {
     assert!(png.len() > 33, "PNG too short");
     assert_eq!(

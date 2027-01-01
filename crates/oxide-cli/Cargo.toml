@@ -36,8 +36,8 @@ oxide-ai = { path = "../oxide-ai" }
 oxide-gfx = { path = "../oxide-gfx" }
 oxide-renderer = { path = "../oxide-renderer" }
 oxide-3d-model-importer = { path = "../oxide-3d-model-importer" }
-sculta-core = { workspace = true }
-sculta-lang = { workspace = true }
+oxide-cad-core = { workspace = true }
+oxide-cad-lang = { workspace = true }
 wgpu = "27"
 glam = "0.34.4"
 image = { version = "0.25", default-features = false, features = ["png"] }

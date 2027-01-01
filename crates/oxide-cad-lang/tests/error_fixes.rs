@@ -3,8 +3,8 @@
 //! These cases are idioms that agents bring from OpenSCAD, CadQuery, build123d and bpy
 //! when they have not read the spec. Every fix shown must itself evaluate.
 
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 fn scene() -> Scene {
     let mut s = Scene::new();

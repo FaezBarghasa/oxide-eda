@@ -1,14 +1,14 @@
 //! Declarative feature & bore metrology verification gate on exported meshes (#881, #882).
 //!
-//! Combines `sculta_core::features::MeshFeatures` cylindrical bore extraction with active BVH
+//! Combines `oxide_cad_core::features::MeshFeatures` cylindrical bore extraction with active BVH
 //! axial (through vs blind depth) and radial diameter probes, plus strict 1-to-1 matching so
 //! multiple requirements can never be satisfied by the same hole.
 
 use crate::bvh::TriBvh;
 use crate::calibration::{resolve_bore_fit, BoreOrientation, FitCalibrationProfile, FitResolution};
-use sculta_core::features::extract_features;
-use sculta_core::math::Vec3;
-use sculta_core::PolyMesh;
+use oxide_cad_core::features::extract_features;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::PolyMesh;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 

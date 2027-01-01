@@ -1,6 +1,6 @@
-use sculta_core::math::Vec3;
-use sculta_core::primitives::make_box;
-use sculta_fem::{
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_fem::{
     list_materials, lookup_material, solve_static_fem, BoundaryPlane, FemError, FemOptions,
     DEFAULT_GRID_CELLS, DEFAULT_MIN_GRID_CELLS,
 };
@@ -16,7 +16,7 @@ fn cantilever_beam_matches_euler_bernoulli_and_safety_factor() {
     //   w = F * L^3 / (3 * E * I) = 100 * 1e6 / (3 * 68900 * 833.3333) = 0.58055 mm
     //   sigma_root = F * L * (h/2) / I = 100 * 100 * 5 / 833.3333 = 60.0 MPa
     //   SF = 276 / 60 = 4.6
-    let beam = sculta_core::primitives::make_box(100.0, 10.0, 10.0, 1);
+    let beam = oxide_cad_core::primitives::make_box(100.0, 10.0, 10.0, 1);
     let opts = FemOptions {
         material: "alu6061".into(),
         fixed: BoundaryPlane::MinX,
@@ -63,7 +63,7 @@ fn axial_bar_tension_matches_exact_formula() {
     // 50 x 10 x 10 mm steel bar under 10,000 N axial tension (+X):
     //   stress = F / A = 10,000 / 100 = 100.0 MPa
     //   delta = F * L / (E * A) = 10,000 * 50 / (205,000 * 100) = 0.02439 mm
-    let bar = sculta_core::primitives::make_box(50.0, 10.0, 10.0, 1);
+    let bar = oxide_cad_core::primitives::make_box(50.0, 10.0, 10.0, 1);
     let opts = FemOptions {
         material: "steel1018".into(),
         fixed: BoundaryPlane::MinX,

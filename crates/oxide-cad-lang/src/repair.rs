@@ -1,4 +1,4 @@
-//! Error-path repair for Sculta-Pipe: turn a failed line into one verified, corrected line.
+//! Error-path repair for Oxide EDA-Pipe: turn a failed line into one verified, corrected line.
 //!
 //! An agent that has never read the spec writes what it already knows (OpenSCAD, CadQuery,
 //! bpy habits). Instead of answering with the full list of accepted names, a failed eval

@@ -1,6 +1,6 @@
 #![allow(deprecated)]
-//! sculta-cad: Opt-in pure-Rust mechanical CAD, STEP/NURBS import, NURBS surfacing,
-//! CNC machinability DFM, ISO 286 fit analysis, CLI, and stdio MCP plugin for Sculta.
+//! oxide-cad: Opt-in pure-Rust mechanical CAD, STEP/NURBS import, NURBS surfacing,
+//! CNC machinability DFM, ISO 286 fit analysis, CLI, and stdio MCP plugin for Oxide EDA.
 
 pub mod cnc_dfm;
 pub mod fits;
@@ -49,9 +49,9 @@ pub use workplane::{
     ReferenceStatus, Workplane,
 };
 
-use sculta_core::import::import_mesh_bytes;
-use sculta_core::{PolyMesh, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::import::import_mesh_bytes;
+use oxide_cad_core::{PolyMesh, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, thiserror::Error)]
@@ -69,8 +69,8 @@ pub enum CadError {
     #[error("export error: {0}")]
     Export(String),
     #[error("scene error: {0}")]
-    Scene(#[from] sculta_core::SceneError),
-    #[error("sculta-lang evaluation error: {0}")]
+    Scene(#[from] oxide_cad_core::SceneError),
+    #[error("oxide-cad-lang evaluation error: {0}")]
     Lang(String),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -90,7 +90,7 @@ pub fn load_cad_path(path: &Path) -> Result<LoadedCadInput> {
 }
 
 fn check_root(roots: &[PathBuf], p: &Path, what: &str) -> Result<()> {
-    sculta_core::fs_roots::check_inside_roots(roots, &p.to_string_lossy(), what)
+    oxide_cad_core::fs_roots::check_inside_roots(roots, &p.to_string_lossy(), what)
         .map_err(|e| CadError::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, e)))
 }
 
@@ -186,14 +186,14 @@ fn eval_sculta_scene(script: &str, roots: &[PathBuf]) -> Result<LoadedCadInput> 
     Ok(LoadedCadInput::Scene(scene))
 }
 
-/// Load any CAD/3D/2D file or `.sculta` script into a normalized [`sculta_core::convert::LoadedConversion`]
+/// Load any CAD/3D/2D file or `.sculta` script into a normalized [`oxide_cad_core::convert::LoadedConversion`]
 /// (supporting `.step`/`.stp`, `.sculta`, and all core converter formats).
 pub fn load_cad_conversion(
     input: &Path,
     from_override: Option<&str>,
     dialect: Dialect,
-    opts: &sculta_core::ConvertOptions,
-) -> Result<sculta_core::convert::LoadedConversion> {
+    opts: &oxide_cad_core::ConvertOptions,
+) -> Result<oxide_cad_core::convert::LoadedConversion> {
     let ext = from_override
         .map(|s| s.trim().trim_start_matches('.').to_ascii_lowercase())
         .unwrap_or_else(|| {
@@ -207,7 +207,7 @@ pub fn load_cad_conversion(
         "step" | "stp" => {
             let bytes = read_step_file_bounded(input)?;
             let imported = import_step_bytes(&bytes)?;
-            sculta_core::convert::LoadedConversion::from_scene(imported.scene, "step", opts)
+            oxide_cad_core::convert::LoadedConversion::from_scene(imported.scene, "step", opts)
                 .map_err(|e| CadError::InvalidGeometry(e.to_string()))
         }
         "sculta" => {
@@ -218,18 +218,18 @@ pub fn load_cad_conversion(
                 scene.unit = u;
             }
             eval_script(&mut scene, dialect, &src).map_err(CadError::Lang)?;
-            sculta_core::convert::LoadedConversion::from_scene(scene, "sculta", opts)
+            oxide_cad_core::convert::LoadedConversion::from_scene(scene, "sculta", opts)
                 .map_err(|e| CadError::InvalidGeometry(e.to_string()))
         }
         _ => {
             let fmt = match from_override {
                 Some(raw) => Some(
-                    sculta_core::Format::from_extension(raw)
+                    oxide_cad_core::Format::from_extension(raw)
                         .map_err(|e| CadError::InvalidOption(e.to_string()))?,
                 ),
                 None => None,
             };
-            sculta_core::convert::load_scene_from_file(input, fmt, opts)
+            oxide_cad_core::convert::load_scene_from_file(input, fmt, opts)
                 .map_err(|e| CadError::InvalidGeometry(e.to_string()))
         }
     }
@@ -240,10 +240,10 @@ pub fn load_cad_conversion(
 pub fn convert_cad_file(
     input: &Path,
     output: &Path,
-    opts: &sculta_core::ConvertOptions,
-) -> Result<sculta_core::ConvertReport> {
+    opts: &oxide_cad_core::ConvertOptions,
+) -> Result<oxide_cad_core::ConvertReport> {
     let loaded = load_cad_conversion(input, None, Dialect::Pipe, opts)?;
-    sculta_core::convert::export_loaded_to_file(&loaded, output, None, opts)
+    oxide_cad_core::convert::export_loaded_to_file(&loaded, output, None, opts)
         .map_err(|e| CadError::Export(e.to_string()))
 }
 

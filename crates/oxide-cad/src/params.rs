@@ -15,8 +15,8 @@
 //! automatic bounds so every numeric parameter is immediately inspectable and overridable.
 
 use crate::{CadError, Result};
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;

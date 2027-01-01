@@ -1,5 +1,5 @@
 [package]
-name = "sculta-lang"
+name = "oxide-cad-lang"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-sculta-core = { workspace = true }
+oxide-cad-core = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]

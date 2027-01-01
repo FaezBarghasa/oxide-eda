@@ -1,10 +1,10 @@
-use sculta_core::{
+use oxide_cad_core::{
     export::write_stl_binary_bytes,
     import::read_stl_bytes,
     invariants::MeshInvariants,
     Scene,
 };
-use sculta_lang::{eval_script_typed, Dialect};
+use oxide_cad_lang::{eval_script_typed, Dialect};
 
 #[test]
 fn issue_898_bevel_superellipse_shape_in_sculta_pipe() {

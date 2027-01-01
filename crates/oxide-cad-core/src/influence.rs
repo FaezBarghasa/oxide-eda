@@ -63,9 +63,9 @@ impl PolyMesh {
     /// a mesh with a non-finite vertex.
     ///
     /// ```
-    /// use sculta_core::influence::Distance;
-    /// use sculta_core::math::Vec3;
-    /// use sculta_core::PolyMesh;
+    /// use oxide_cad_core::influence::Distance;
+    /// use oxide_cad_core::math::Vec3;
+    /// use oxide_cad_core::PolyMesh;
     ///
     /// // A strip of two unit squares; pull on its left end.
     /// let mut strip = PolyMesh::new();

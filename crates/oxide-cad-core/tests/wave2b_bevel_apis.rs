@@ -1,13 +1,13 @@
 //! Bevels of explicit edges and vertices: clamping, profiles, materials and corner attributes.
 
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::{Material, PolyMesh};
-use sculta_core::ops::{
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::{Material, PolyMesh};
+use oxide_cad_core::ops::{
     bevel_edge_pairs_clamped, bevel_edge_pairs_profiled, bevel_vertices, bevel_vertices_profile,
     BevelMeasure, BevelUvCorner, VertexCapCharts,
 };
-use sculta_core::primitives::{make_box, make_cone};
+use oxide_cad_core::primitives::{make_box, make_cone};
 
 /// The three edges that meet at box vertex 5.
 const CORNER_EDGES: [(usize, usize); 3] = [(1, 5), (4, 5), (5, 6)];
@@ -140,7 +140,7 @@ fn strip_quads_take_the_nearer_face_and_stop_charts_at_a_seam() {
     let mut quads: Vec<[Vec3; 4]> = (6..9).map(|f| quad(&three, f)).collect();
     let samples = charts.strip_samples(1, 5, &quads).unwrap();
     let sources =
-        |s: &[sculta_core::ops::StripSample]| s.iter().map(|s| s.face).collect::<Vec<_>>();
+        |s: &[oxide_cad_core::ops::StripSample]| s.iter().map(|s| s.face).collect::<Vec<_>>();
     assert_eq!(sources(&samples), [2, 2, 5]);
     for s in &samples {
         // U is about 0 near the edge, plus ten times the face number.
@@ -153,7 +153,7 @@ fn strip_quads_take_the_nearer_face_and_stop_charts_at_a_seam() {
         assert_eq!(s.colors, [[0.25, 0.5, 0.75, 1.0]; 4]);
     }
     // Both charts end on the original edge, where U is a whole multiple of ten.
-    let on_edge = |s: &sculta_core::ops::StripSample, u: f32| {
+    let on_edge = |s: &oxide_cad_core::ops::StripSample, u: f32| {
         s.uvs.iter().filter(|uv| (uv[0] - u).abs() < 1e-5).count()
     };
     assert_eq!(

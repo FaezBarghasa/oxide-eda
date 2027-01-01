@@ -1,4 +1,4 @@
-//! sculta-lang: Parsers and transactional evaluators for Sculta's modeling languages.
+//! oxide-cad-lang: Parsers and transactional evaluators for Oxide EDA's modeling languages.
 //!
 //! - `pipeline` (`Sculta-Pipe`, default): Declarative pipe notation
 //!   (`name = prim(...) | op(...)`) with named keyword arguments and semantic selectors.
@@ -11,7 +11,7 @@ mod pipe_expr;
 pub mod pipeline;
 mod repair;
 
-use sculta_core::{Observation, Scene, SceneError};
+use oxide_cad_core::{Observation, Scene, SceneError};
 use std::fmt;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -106,7 +106,7 @@ pub fn eval_script_with_unit(
     scene: &mut Scene,
     dialect: Dialect,
     src: &str,
-    unit: Option<sculta_core::Unit>,
+    unit: Option<oxide_cad_core::Unit>,
 ) -> Result<Observation, String> {
     eval_script_with_unit_typed(scene, dialect, src, unit).map_err(|e| e.to_string())
 }
@@ -119,7 +119,7 @@ pub fn eval_script_with_unit_typed(
     scene: &mut Scene,
     dialect: Dialect,
     src: &str,
-    unit: Option<sculta_core::Unit>,
+    unit: Option<oxide_cad_core::Unit>,
 ) -> Result<Observation, LangError> {
     // Editors on some systems save UTF-8 with a byte order mark. Only one, only at the start.
     let src = src.strip_prefix('\u{FEFF}').unwrap_or(src);
@@ -156,7 +156,7 @@ fn eval_script_core(
     scene: &mut Scene,
     dialect: Dialect,
     src: &str,
-    unit: Option<sculta_core::Unit>,
+    unit: Option<oxide_cad_core::Unit>,
 ) -> Result<Observation, LangError> {
     #[cfg(not(target_arch = "wasm32"))]
     let t0 = Instant::now();
@@ -169,7 +169,7 @@ fn eval_script_core(
         sc.take_notes();
         sc.take_warnings();
         sc.subsurf_seam_warnings.clear();
-        let ((), events) = sculta_core::boolean::with_tool_nudge_report(|| match dialect {
+        let ((), events) = oxide_cad_core::boolean::with_tool_nudge_report(|| match dialect {
             Dialect::Pipe => pipeline::eval_pipe_inner(sc, src),
             Dialect::Compact => compact::eval_compact_inner(sc, src).map_err(|e| {
                 if is_invariant_violation_err(&e) {
@@ -206,7 +206,7 @@ pub fn is_invariant_violation_err(err: &str) -> bool {
 /// Formal GBNF grammar for zero-syntax-error constrained decoding (llama.cpp / XGrammar / vLLM).
 pub const SPEC_PIPE_GBNF: &str = include_str!("../grammar/sculta_pipe.gbnf");
 
-/// Concise reference for Sculta-Pipe (~485 o200k tokens).
+/// Concise reference for Oxide EDA-Pipe (~485 o200k tokens).
 /// Keeps core MCP tool schemas strictly under 800 tokens; advanced topics load on demand via `spec_topic`.
 pub const SPEC_PIPE: &str = r#"Sculta-Pipe (Z-up, watertight, default m; scalars persist; # comment, // floor-div):
 name = expr | op (multi-line |; _tmp local; del("name"); def f(a=1)=expr; a if c else b; [e for i in range(n) if c], [e for i in xs], [e for (x,z) in pairs]; mesh lists union; [..]+[..]; add/cut/union([..]); len/sum; math +-*/ // % < <= > >= == != and or not sqrt sin cos tan asin acos atan atan2 abs pi; "+" joins str+num; last exports, pass --scene/scene=true for all).
@@ -361,7 +361,7 @@ pub fn spec_topic(topic: &str) -> Result<&'static str, String> {
     }
 }
 
-/// Concise reference and EBNF for Sculta-DSL (compact positional notation).
+/// Concise reference and EBNF for Oxide EDA-DSL (compact positional notation).
 pub const SPEC_COMPACT: &str = r#"Sculta-DSL, one statement per line, Z-up, default meters.
 # starts a comment.
 EBNF:
@@ -445,7 +445,7 @@ mod tests {
             (Dialect::Compact, "units mm\nnew p box 10 20 30"),
         ] {
             let (s, obs) = run_strict(dialect, src);
-            assert_eq!(s.unit, sculta_core::Unit::Millimeter, "{src}");
+            assert_eq!(s.unit, oxide_cad_core::Unit::Millimeter, "{src}");
             assert!(obs.text.contains("unit=mm"), "{src}: {}", obs.text);
             let mesh = s.get_part("p").unwrap();
             assert!(has(&s.export_mesh_bytes(mesh, "step").unwrap(), ".MILLI."), "{src}");
@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn units_default_to_metres_and_failures_keep_them() {
         let (mut s, obs) = run_strict(Dialect::Pipe, "p = box(1, 1, 1)");
-        assert_eq!(s.unit, sculta_core::Unit::Meter);
+        assert_eq!(s.unit, oxide_cad_core::Unit::Meter);
         assert!(
             !obs.text.contains("unit="),
             "default metre scenes omit the unit= suffix"
@@ -476,7 +476,7 @@ mod tests {
                 panic!("{src}: must fail");
             };
             assert!(problem.contains(expected), "{src}: {problem}");
-            assert_eq!(s.unit, sculta_core::Unit::Meter, "{src}: the unit is restored");
+            assert_eq!(s.unit, oxide_cad_core::Unit::Meter, "{src}: the unit is restored");
         }
     }
 

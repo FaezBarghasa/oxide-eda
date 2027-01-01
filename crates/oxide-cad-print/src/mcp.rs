@@ -1,4 +1,4 @@
-//! Opt-in JSON-RPC 2.0 stdio MCP server for `sculta-print` (`391` `o200k` tokens).
+//! Opt-in JSON-RPC 2.0 stdio MCP server for `oxide-cad-print` (`391` `o200k` tokens).
 
 use crate::calibration::{resolve_bore_fit, BoreOrientation, FitCalibrationProfile};
 use crate::dfm::{
@@ -288,7 +288,7 @@ fn check_out_paths(
     paths: &[Option<&String>],
 ) -> std::result::Result<(), String> {
     for p in paths.iter().flatten() {
-        sculta_core::fs_roots::check_inside_roots(roots, p, "output path")?;
+        oxide_cad_core::fs_roots::check_inside_roots(roots, p, "output path")?;
     }
     Ok(())
 }
@@ -304,7 +304,7 @@ fn load_spec_arg(
             if trimmed.starts_with('{') {
                 SpecContract::from_json_str(trimmed).map(Some)
             } else {
-                sculta_core::fs_roots::check_inside_roots(roots, trimmed, "spec path")?;
+                oxide_cad_core::fs_roots::check_inside_roots(roots, trimmed, "spec path")?;
                 SpecContract::from_path(Path::new(trimmed)).map(Some)
             }
         }
@@ -324,7 +324,7 @@ fn load_calibration_arg(
             if trimmed.starts_with('{') {
                 FitCalibrationProfile::from_json_str(trimmed).map(Some)
             } else {
-                sculta_core::fs_roots::check_inside_roots(roots, trimmed, "calibration path")?;
+                oxide_cad_core::fs_roots::check_inside_roots(roots, trimmed, "calibration path")?;
                 FitCalibrationProfile::from_path(Path::new(trimmed)).map(Some)
             }
         }
@@ -744,7 +744,7 @@ pub fn handle_jsonrpc_value_with_roots(req: &Value, roots: &[PathBuf]) -> Option
                 "protocolVersion": "2024-11-05",
                 "capabilities": { "tools": {} },
                 "serverInfo": {
-                    "name": "sculta-print-mcp",
+                    "name": "oxide-cad-print-mcp",
                     "version": env!("CARGO_PKG_VERSION")
                 }
             }
@@ -808,7 +808,7 @@ pub fn handle_jsonrpc_value_with_roots(req: &Value, roots: &[PathBuf]) -> Option
                 content.push(json!({
                     "type": "image",
                     "mimeType": "image/png",
-                    "data": sculta_core::base64_encode(&png_bytes),
+                    "data": oxide_cad_core::base64_encode(&png_bytes),
                 }));
             }
             json!({
@@ -931,7 +931,7 @@ fn append_journal(
     let summary = text.lines().next().unwrap_or("");
     let entry = json!({
         "rec": format!("r{rec_seq}"),
-        "server": "sculta-print",
+        "server": "oxide-cad-print",
         "tool": tool,
         "rev": 0,
         "ms": (elapsed_ms * 100.0).round() / 100.0,

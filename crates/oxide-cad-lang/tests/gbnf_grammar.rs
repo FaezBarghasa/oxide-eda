@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sculta_lang::SPEC_PIPE_GBNF;
+use oxide_cad_lang::SPEC_PIPE_GBNF;
 
 /// The fixture the CLI end-to-end tests use for a syntax error; the grammar must refuse it too.
 const INVALID_FIXTURE: &str = "tests/e2e/fixtures/invalid_syntax.sculta";
@@ -482,8 +482,8 @@ fn the_grammar_refuses_the_invalid_syntax_fixture_where_it_breaks() {
 
 #[test]
 fn grammar_and_parser_agree_on_comments_strings_and_comprehensions() {
-    use sculta_core::Scene;
-    use sculta_lang::{eval_script, Dialect};
+    use oxide_cad_core::Scene;
+    use oxide_cad_lang::{eval_script, Dialect};
 
     let grammar = Grammar::parse(SPEC_PIPE_GBNF).expect("Sculta-Pipe grammar");
     let mut refused = Vec::new();

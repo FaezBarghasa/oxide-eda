@@ -1,6 +1,6 @@
-use sculta_core::export::export_mesh_bytes;
-use sculta_core::math::Vec3;
-use sculta_core::primitives::make_box;
+use oxide_cad_core::export::export_mesh_bytes;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::make_box;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -34,7 +34,7 @@ impl Drop for TempDirGuard {
 }
 
 fn bin_path() -> &'static str {
-    env!("CARGO_BIN_EXE_sculta-print")
+    env!("CARGO_BIN_EXE_oxide-cad-print")
 }
 
 fn run_cli(args: &[&str], stdin_data: Option<&[u8]>) -> Output {
@@ -46,14 +46,14 @@ fn run_cli(args: &[&str], stdin_data: Option<&[u8]>) -> Output {
         cmd.stdin(Stdio::null());
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().expect("spawn sculta-print");
+    let mut child = cmd.spawn().expect("spawn oxide-cad-print");
     if let Some(bytes) = stdin_data {
         let mut stdin = child.stdin.take().expect("open stdin");
         if let Err(e) = stdin.write_all(bytes) {
             assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "write stdin: {e}");
         }
     }
-    child.wait_with_output().expect("wait sculta-print")
+    child.wait_with_output().expect("wait oxide-cad-print")
 }
 
 fn assert_png_valid(bytes: &[u8]) {
@@ -106,7 +106,7 @@ fn test_cli_help_version_and_usage_errors() {
 
     let ver = run_cli(&["--version"], None);
     assert_eq!(ver.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&ver.stdout).contains("sculta-print"));
+    assert!(String::from_utf8_lossy(&ver.stdout).contains("oxide-cad-print"));
 
     let bad_cmd = run_cli(&["bogus_cmd"], None);
     assert_eq!(bad_cmd.status.code(), Some(2));
@@ -200,10 +200,10 @@ fn test_cli_check_formats_units_heatmap_and_exit_codes() {
         let p = dir.join(&format!("part.{ext}"));
         std::fs::write(
             &p,
-            sculta_core::export::export_mesh_bytes_with_unit(
+            oxide_cad_core::export::export_mesh_bytes_with_unit(
                 &box_mm,
                 ext,
-                sculta_core::Unit::Millimeter,
+                oxide_cad_core::Unit::Millimeter,
             )
             .unwrap(),
         )
@@ -439,7 +439,7 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn sculta-print --mcp");
+        .expect("spawn oxide-cad-print --mcp");
 
     let mut stdin = child.stdin.take().unwrap();
     let mut reader = BufReader::new(child.stdout.take().unwrap());
@@ -463,7 +463,7 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#,
     );
     assert_eq!(init["result"]["protocolVersion"], "2024-11-05");
-    assert_eq!(init["result"]["serverInfo"]["name"], "sculta-print-mcp");
+    assert_eq!(init["result"]["serverInfo"]["name"], "oxide-cad-print-mcp");
 
     // 2. notifications produce zero stdout (verified by sending notification before ping -> next line is ping id=2)
     stdin
@@ -620,7 +620,7 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
     assert_eq!(fail_chk["result"]["content"][1]["mimeType"], "image/png");
     assert_eq!(
         fail_chk["result"]["content"][1]["data"].as_str().unwrap(),
-        sculta_core::base64_encode(&hm_bytes)
+        oxide_cad_core::base64_encode(&hm_bytes)
     );
 
     // 8. print_prep (auto-orient + out .3mf + heatmap_out)
@@ -671,7 +671,7 @@ fn test_mcp_stdio_all_4_tools_and_protocol_boundaries() {
     assert_eq!(prep["result"]["content"][1]["mimeType"], "image/png");
     assert_eq!(
         prep["result"]["content"][1]["data"].as_str().unwrap(),
-        sculta_core::base64_encode(&prep_hm_bytes)
+        oxide_cad_core::base64_encode(&prep_hm_bytes)
     );
 
     // 9. print_export (.3mf multi-part + orient: true, and .step)
@@ -1011,7 +1011,7 @@ endsolid\n";
         String::from_utf8_lossy(&ascii_chk.stderr)
     );
 
-    // 3. Stdin NUL-header truncated binary STL returns invalid mesh error, not sculta-lang syntax error
+    // 3. Stdin NUL-header truncated binary STL returns invalid mesh error, not oxide-cad-lang syntax error
     let mut trunc_stl = vec![0u8; 80];
     trunc_stl.extend_from_slice(&10u32.to_le_bytes());
     let trunc_chk = run_cli(&["check", "-", "--json"], Some(&trunc_stl));
@@ -1257,7 +1257,7 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
     let obj_json: Value = serde_json::from_slice(&obj_res.stdout).unwrap();
     assert_eq!(obj_json["printable"], json!(true));
 
-    // Open single-triangle OBJ with comment & 'o box(1)' must parse as OBJ (exit 3 watertight fail), not sculta-lang
+    // Open single-triangle OBJ with comment & 'o box(1)' must parse as OBJ (exit 3 watertight fail), not oxide-cad-lang
     let open_obj = b"# Created by Blender (3.6.0)\n# units = mm\no box(1)\nv 0 0 0\nv 10 0 0\nv 0 10 0\nf 1 2 3\n";
     let open_obj_res = run_cli(&["check", "-", "--unit", "mm", "--json"], Some(open_obj));
     assert_eq!(
@@ -1269,7 +1269,7 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
     let open_obj_json: Value = serde_json::from_slice(&open_obj_res.stdout).unwrap();
     assert_eq!(open_obj_json["checks"]["watertight"], json!("fail"));
 
-    // 5. Valid Sculta-Pipe scripts starting with OBJ/STL-like tokens still evaluate in sculta-lang
+    // 5. Valid Sculta-Pipe scripts starting with OBJ/STL-like tokens still evaluate in oxide-cad-lang
     for script in [
         "v = box(0.02, 0.02, 0.02, z0=0)\nv",
         "o = box(0.02, 0.02, 0.02, z0=0)\no",
@@ -1293,8 +1293,8 @@ fn test_cli_bounds_endpoints_and_stdin_comment_name_sniffing() {
     assert_eq!(solid_facet.status.code(), Some(1));
     let sf_err = String::from_utf8_lossy(&solid_facet.stderr);
     assert!(
-        sf_err.contains("sculta-lang evaluation error"),
-        "expected sculta-lang error (not STL), got: {sf_err}"
+        sf_err.contains("oxide-cad-lang evaluation error"),
+        "expected oxide-cad-lang error (not STL), got: {sf_err}"
     );
 }
 
@@ -1455,7 +1455,7 @@ p = box(0.010, 0.020, 0.020, at=(0.005, 0.010, 0.010))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn sculta-print --mcp");
+        .expect("spawn oxide-cad-print --mcp");
     let mut stdin = child.stdin.take().unwrap();
     let mut reader = BufReader::new(child.stdout.take().unwrap());
 
@@ -1615,7 +1615,7 @@ fn print_instances_survive_check_orientation_and_export() {
         let (summary, bytes) =
             export_fixture(script, "obj", &["--unit", "mm", "--scale", "2", "--orient"]);
         assert_eq!(summary["parts"], count);
-        let mesh = sculta_core::import::import_mesh_bytes_with_opts(&bytes, "obj", None).unwrap();
+        let mesh = oxide_cad_core::import::import_mesh_bytes_with_opts(&bytes, "obj", None).unwrap();
         let mut dims = mesh.aabb().size().to_array();
         dims.sort_by(f64::total_cmp);
         assert!((dims[2] - if count == 3 { 92.0 } else { 44.0 }).abs() < 1e-5);
@@ -1634,7 +1634,7 @@ fn print_auto_units_follow_the_script_and_glb_format() {
         let src = format!("units(\"{unit}\")\np=box(10,1,1)");
         let (summary, bytes) = export_fixture(&src, "stl", &[]);
         assert_eq!(summary["unit"]["source_unit"], unit);
-        let mesh = sculta_core::import::import_mesh_bytes_with_opts(&bytes, "stl", None).unwrap();
+        let mesh = oxide_cad_core::import::import_mesh_bytes_with_opts(&bytes, "stl", None).unwrap();
         assert!((mesh.aabb().size().x - width_mm).abs() < 1e-5);
     }
     let (overridden, _) = export_fixture(
@@ -1660,7 +1660,7 @@ fn print_glb_uses_metres_for_vertices_and_placements() {
         ),
     ] {
         let (_, bytes) = export_fixture(script, "glb", &[]);
-        let mesh = sculta_core::import::read_glb_bytes(&bytes).unwrap();
+        let mesh = oxide_cad_core::import::read_glb_bytes(&bytes).unwrap();
         assert!((mesh.aabb().size().x - width_m).abs() < 1e-7);
     }
 }
@@ -1732,7 +1732,7 @@ fn test_compact_json_detail_modes_and_output_unit() {
 /// A closed, outward-facing tetrahedron for `load()` tests.
 const TET_OBJ: &str = "v 0 0 0\nv 10 0 0\nv 0 10 0\nv 0 0 10\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n";
 
-/// Send `calls` (tool name, arguments) to `sculta-print --mcp <extra>` and return each result.
+/// Send `calls` (tool name, arguments) to `oxide-cad-print --mcp <extra>` and return each result.
 fn run_mcp_calls(extra: &[&str], calls: &[(&str, Value)]) -> Vec<(bool, String)> {
     let mut child = Command::new(bin_path())
         .arg("--mcp")
@@ -1742,7 +1742,7 @@ fn run_mcp_calls(extra: &[&str], calls: &[(&str, Value)]) -> Vec<(bool, String)>
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn sculta-print --mcp");
+        .expect("spawn oxide-cad-print --mcp");
     {
         let mut stdin = child.stdin.take().expect("child stdin");
         for (i, (name, args)) in calls.iter().enumerate() {
@@ -1755,7 +1755,7 @@ fn run_mcp_calls(extra: &[&str], calls: &[(&str, Value)]) -> Vec<(bool, String)>
     }
     let out = child
         .wait_with_output()
-        .expect("wait for sculta-print --mcp");
+        .expect("wait for oxide-cad-print --mcp");
     assert_eq!(
         out.status.code(),
         Some(0),
@@ -1913,9 +1913,9 @@ fn test_mcp_root_limits_reads_writes_and_load() {
 fn print_3mf_curves_get_finer_facets_in_any_unit_and_orientation() {
     let faces = |script: &str, ext: &str, flags: &[&str]| {
         let (_, bytes) = export_fixture(script, ext, flags);
-        let mesh = sculta_core::import::import_mesh_bytes_with_opts(&bytes, ext, None).unwrap();
+        let mesh = oxide_cad_core::import::import_mesh_bytes_with_opts(&bytes, ext, None).unwrap();
         assert!(
-            sculta_core::MeshInvariants::compute(&mesh).is_valid_solid(),
+            oxide_cad_core::MeshInvariants::compute(&mesh).is_valid_solid(),
             "{script} {flags:?}"
         );
         mesh.faces.len()

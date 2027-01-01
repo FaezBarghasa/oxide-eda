@@ -1,15 +1,15 @@
-//! Typed `oxide-eda` 2D PCB geometry operations backed directly by `ocs_geom`
+//! Typed `oxide-eda` 2D PCB geometry operations backed directly by `oxide_geom`
 //! (`i_overlay` polygon booleans, `cavalier_contours` offsetting, and hole-aware
 //! ear-clipping triangulation — zero duplicated geometry code).
 
-use ocs_geom::geom2d::{
+use oxide_geom::geom2d::{
     area_within, area_without, fit_arc_chain, joined_areas, offset_polyline, signed_area,
     triangulate_rings, ArcFitVertex, Curve, Line, Polyline, PolylineVertex, Tolerance,
 };
-use ocs_geom::geom2d::arrangement::{bounded_faces, gap_bridges};
-use ocs_geom::geom2d::fillet::{Fillet, fillet_between_rays, fillets_between};
-use ocs_geom::geom2d::curve_offset::offset_curve;
-use ocs_geom::geom2d::shrink_wrap::{WrapMode, WrapPath, shrink_wrap};
+use oxide_geom::geom2d::arrangement::{bounded_faces, gap_bridges};
+use oxide_geom::geom2d::fillet::{Fillet, fillet_between_rays, fillets_between};
+use oxide_geom::geom2d::curve_offset::offset_curve;
+use oxide_geom::geom2d::shrink_wrap::{WrapMode, WrapPath, shrink_wrap};
 use oxide_types::schematic::Point;
 
 /// Closed 2D ring in millimetres.
@@ -195,17 +195,17 @@ pub fn intersect_copper_with_rule(
     }
 }
 
-/// Convert `oxide-types` points to an `ocs_geom` ring.
+/// Convert `oxide-types` points to an `oxide_geom` ring.
 pub fn points_to_ring(pts: &[Point]) -> RingMm {
     pts.iter().map(|p| [p.x, p.y]).collect()
 }
 
-/// Convert an `ocs_geom` ring back to `oxide-types` points.
+/// Convert an `oxide_geom` ring back to `oxide-types` points.
 pub fn ring_to_points(ring: &[[f64; 2]]) -> Vec<Point> {
     ring.iter().map(|&[x, y]| Point::new(x, y)).collect()
 }
 
-/// Unsigned enclosed area (mm²) of a closed ring via `ocs_geom::geom2d::signed_area`.
+/// Unsigned enclosed area (mm²) of a closed ring via `oxide_geom::geom2d::signed_area`.
 pub fn ring_area_mm2(ring: &[[f64; 2]]) -> f64 {
     signed_area(ring).abs()
 }
@@ -226,13 +226,13 @@ pub fn intersect_copper_rings(a: &[RingMm], b: &[RingMm]) -> Vec<RingMm> {
 }
 
 /// Triangulate outer contour + arbitrary holes/slots into `(vertices, triangle_indices)`
-/// using `ocs_geom::geom2d::triangulate_rings` (even-odd fill with hole bridging).
+/// using `oxide_geom::geom2d::triangulate_rings` (even-odd fill with hole bridging).
 pub fn triangulate_polygon_with_holes(rings: &[RingMm]) -> (Vec<[f64; 2]>, Vec<[usize; 3]>) {
     triangulate_rings(rings)
 }
 
 /// Offset a closed straight-segment outline ring by `distance_mm` toward `side_mm`
-/// via `ocs_geom::geom2d::offset_polyline` (`cavalier_contours`).
+/// via `oxide_geom::geom2d::offset_polyline` (`cavalier_contours`).
 pub fn offset_outline_mm(ring: &[[f64; 2]], distance_mm: f64, side_mm: [f64; 2]) -> Vec<RingMm> {
     if ring.len() < 3 || distance_mm <= 0.0 {
         return Vec::new();
@@ -257,7 +257,7 @@ pub fn offset_outline_mm(ring: &[[f64; 2]], distance_mm: f64, side_mm: [f64; 2])
 
 /// Self-heal unclosed or intersecting `Edge.Cuts` / copper segments by bridging
 /// gaps up to `max_gap_mm` and extracting all bounded planar faces via
-/// `ocs_geom::geom2d::arrangement::{gap_bridges, bounded_faces}`.
+/// `oxide_geom::geom2d::arrangement::{gap_bridges, bounded_faces}`.
 pub fn recover_closed_outlines_mm(
     segments: &[([f64; 2], [f64; 2])],
     max_gap_mm: f64,
@@ -278,7 +278,7 @@ pub fn recover_closed_outlines_mm(
 }
 
 /// Compress a planar polyline (e.g. a sampled G1–G4 routed curve) into a
-/// tangent-continuous circular arc chain via `ocs_geom::geom2d::arc_fit::fit_arc_chain`.
+/// tangent-continuous circular arc chain via `oxide_geom::geom2d::arc_fit::fit_arc_chain`.
 pub fn compress_polyline_to_arcs_mm(
     points: &[[f64; 2]],
     closed: bool,
@@ -288,7 +288,7 @@ pub fn compress_polyline_to_arcs_mm(
 }
 
 /// Compute tight shrink-wrap courtyard/keepout hull outlines around `rings`
-/// crossing openings up to `gap_mm` via `ocs_geom::geom2d::shrink_wrap::shrink_wrap`.
+/// crossing openings up to `gap_mm` via `oxide_geom::geom2d::shrink_wrap::shrink_wrap`.
 pub fn shrink_wrap_outline_mm(rings: &[RingMm], gap_mm: f64) -> Result<Vec<RingMm>, String> {
     let paths: Vec<WrapPath> = rings
         .iter()
@@ -314,14 +314,14 @@ pub fn shrink_wrap_outline_mm(rings: &[RingMm], gap_mm: f64) -> Result<Vec<RingM
         .collect())
 }
 
-/// Offset a general planar `ocs_geom::geom2d::Curve` (line, arc, spline) by
-/// `distance_mm` within `tolerance_mm` via `ocs_geom::geom2d::curve_offset::offset_curve`.
+/// Offset a general planar `oxide_geom::geom2d::Curve` (line, arc, spline) by
+/// `distance_mm` within `tolerance_mm` via `oxide_geom::geom2d::curve_offset::offset_curve`.
 pub fn offset_curve_mm(curve: &Curve, distance_mm: f64, tolerance_mm: f64) -> Option<Curve> {
     offset_curve(curve, distance_mm, tolerance_mm.max(1e-6))
 }
 
 /// Analytic circular corner fillet between two rays meeting at `apex` via
-/// `ocs_geom::geom2d::fillet::fillet_between_rays`.
+/// `oxide_geom::geom2d::fillet::fillet_between_rays`.
 pub fn fillet_between_rays_mm(
     apex: [f64; 2],
     dir1: [f64; 2],
@@ -332,7 +332,7 @@ pub fn fillet_between_rays_mm(
 }
 
 /// Analytic circular fillets between two general planar curves (lines/arcs) via
-/// `ocs_geom::geom2d::fillet::fillets_between`.
+/// `oxide_geom::geom2d::fillet::fillets_between`.
 pub fn fillets_between_curves_mm(a: &Curve, b: &Curve, radius_mm: f64) -> Vec<Fillet> {
     fillets_between(a, b, radius_mm, Tolerance::new(1e-4))
 }

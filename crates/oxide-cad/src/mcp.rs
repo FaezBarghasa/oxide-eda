@@ -1,4 +1,4 @@
-//! Opt-in JSON-RPC 2.0 stdio MCP server for `sculta-cad`.
+//! Opt-in JSON-RPC 2.0 stdio MCP server for `oxide-cad`.
 //!
 //! Exposes 6 focused mechanical CAD tools without touching `sculta-mcp`'s core token budget:
 //! - `cad_inspect_step`: Inspect STEP AP203/AP214/AP242 schema, units, assembly tree, colors, surfaces.
@@ -220,7 +220,7 @@ fn append_journal(
     let summary = text.lines().next().unwrap_or("");
     let entry = json!({
         "rec": format!("r{rec_seq}"),
-        "server": "sculta-cad",
+        "server": "oxide-cad",
         "tool": tool,
         "rev": 0,
         "ms": (elapsed_ms * 100.0).round() / 100.0,
@@ -354,7 +354,7 @@ pub fn handle_request_with_roots(req: &Value, roots: &[PathBuf]) -> Option<Value
                 "protocolVersion": "2024-11-05",
                 "capabilities": { "tools": {} },
                 "serverInfo": {
-                    "name": "sculta-cad",
+                    "name": "oxide-cad",
                     "version": env!("CARGO_PKG_VERSION")
                 }
             }
@@ -417,7 +417,7 @@ fn dispatch_tool(
 }
 
 fn check_root(roots: &[PathBuf], p: &str, what: &str) -> std::result::Result<(), String> {
-    sculta_core::fs_roots::check_inside_roots(roots, p, what)
+    oxide_cad_core::fs_roots::check_inside_roots(roots, p, what)
 }
 
 fn load_step_bytes_arg(args: &Value, roots: &[PathBuf]) -> std::result::Result<Vec<u8>, String> {
@@ -593,7 +593,7 @@ fn tool_probe(args: &Value, roots: &[PathBuf]) -> std::result::Result<Value, Str
         let scene = match loaded {
             LoadedCadInput::Scene(s) => s,
             LoadedCadInput::Mesh(m) => {
-                let mut s = sculta_core::Scene::new();
+                let mut s = oxide_cad_core::Scene::new();
                 s.strict_manifold = false;
                 s.set_part("part", m).map_err(|e| e.to_string())?;
                 s
@@ -646,7 +646,7 @@ fn tool_resolve_workplane(args: &Value, roots: &[PathBuf]) -> std::result::Resul
     let scene = match loaded {
         LoadedCadInput::Scene(s) => s,
         LoadedCadInput::Mesh(m) => {
-            let mut s = sculta_core::Scene::new();
+            let mut s = oxide_cad_core::Scene::new();
             s.strict_manifold = false;
             s.set_part("part", m).map_err(|e| e.to_string())?;
             s

@@ -1,7 +1,7 @@
-use sculta_cad::step_import::{import_step_bytes, inspect_step_bytes};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::scene::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad::step_import::{import_step_bytes, inspect_step_bytes};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::scene::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 use std::time::Instant;
 
 #[test]
@@ -717,7 +717,7 @@ bracket = box(40, 24, t, z0=0) | add(_flange)
 /// before parsing/tessellation.
 #[test]
 fn test_issue_911_step_dedup_and_budgets() {
-    use sculta_cad::step_import::MAX_STEP_BYTES;
+    use oxide_cad::step_import::MAX_STEP_BYTES;
 
     // 1. 50,000 repeated references to one triangular ADVANCED_FACE in CLOSED_SHELL must
     //    produce 1 triangle (not 50,000) and finish in milliseconds.

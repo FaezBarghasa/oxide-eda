@@ -1,15 +1,15 @@
 //! Lookups, UV islands, weights and per-vertex position queries.
 
-use sculta_core::boolean::CornerSample;
-use sculta_core::boundary::winding_plan;
-use sculta_core::box_grid::sharp_box_grid;
-use sculta_core::edge_split::split_edge_fans;
-use sculta_core::influence::Distance;
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::{DirectedFaceIndex, EdgeAdjacency, PolyMesh, SurfaceReport};
-use sculta_core::primitives::make_box;
-use sculta_core::uv::indexed_islands;
+use oxide_cad_core::boolean::CornerSample;
+use oxide_cad_core::boundary::winding_plan;
+use oxide_cad_core::box_grid::sharp_box_grid;
+use oxide_cad_core::edge_split::split_edge_fans;
+use oxide_cad_core::influence::Distance;
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::{DirectedFaceIndex, EdgeAdjacency, PolyMesh, SurfaceReport};
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_core::uv::indexed_islands;
 
 fn mesh_of(verts: &[[f64; 3]], faces: &[&[usize]]) -> PolyMesh {
     let mut mesh = PolyMesh::new();

@@ -38,15 +38,15 @@ members = [
     "crates/oxide-gerber-import",
     "crates/oxide-legacy-import",
     "crates/oxide-a11y",
-    "crates/sculta-core",
-    "crates/sculta-lang",
-    "crates/sculta-cad",
-    "crates/sculta-print",
-    "crates/sculta-sheet",
-    "crates/sculta-fem",
-    "crates/ocs_constraints",
-    "crates/ocs_expr",
-    "crates/ocs_geom",
+    "crates/oxide-cad-core",
+    "crates/oxide-cad-lang",
+    "crates/oxide-cad",
+    "crates/oxide-cad-print",
+    "crates/oxide-cad-sheet",
+    "crates/oxide-cad-fem",
+    "crates/oxide-constraints",
+    "crates/oxide-expr",
+    "crates/oxide-geom",
     "xtask",
 ]
 # A bare `cargo build` / `cargo test` at the root only builds the daily-
@@ -99,15 +99,15 @@ repository = "https://github.com/FaezBarghasa/oxide-eda"
 
 [workspace.dependencies]
 # Integrated pure-Rust CAD/3D/CSG/STEP/DFM/FEM/constraint crates (zero wgpu/iced conflicts)
-sculta-core = { path = "crates/sculta-core" }
-sculta-lang = { path = "crates/sculta-lang" }
-sculta-cad = { path = "crates/sculta-cad" }
-sculta-print = { path = "crates/sculta-print" }
-sculta-sheet = { path = "crates/sculta-sheet" }
-sculta-fem = { path = "crates/sculta-fem" }
-ocs_constraints = { path = "crates/ocs_constraints" }
-ocs_expr = { path = "crates/ocs_expr" }
-ocs_geom = { path = "crates/ocs_geom" }
+oxide-cad-core = { path = "crates/oxide-cad-core" }
+oxide-cad-lang = { path = "crates/oxide-cad-lang" }
+oxide-cad = { path = "crates/oxide-cad" }
+oxide-cad-print = { path = "crates/oxide-cad-print" }
+oxide-cad-sheet = { path = "crates/oxide-cad-sheet" }
+oxide-cad-fem = { path = "crates/oxide-cad-fem" }
+oxide_constraints = { path = "crates/oxide-constraints" }
+oxide_expr = { path = "crates/oxide-expr" }
+oxide_geom = { path = "crates/oxide-geom" }
 smallvec = "2.0.0"
 
 # UI framework
@@ -238,15 +238,8 @@ quinn = "0.11"
 h3 = "0.0.8"
 h3-quinn = "0.0.10"
 tokio = { version = "1", features = ["full"] }
-surrealdb = { version = "3.2.4", features = ["kv-mem"] }
+surrealdb = { version = "4.1.6", features = ["kv-mem"] }
 pdf-extract = "0.12.0"
-tower-http = { version = "0.7.1", features = [
-    "cors",
-    "trace",
-    "auth",
-    "validate-request",
-    "limit",
-] }
 # Per-IP rate limiting for the library server (HI-2). Closes the DoS surface
 # on `/locks` (unbounded acquire) + mutating routes. `governor` is the
 # underlying token-bucket impl.

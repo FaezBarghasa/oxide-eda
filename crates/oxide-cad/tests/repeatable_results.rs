@@ -1,9 +1,9 @@
 //! STEP colours and workplane faces come in an order given by the model. Every standard hash map
 //! gets its own seed, so repeating a call in one process shows an order that comes from a map.
-use sculta_cad::step_import::inspect_step_bytes;
-use sculta_cad::{resolve_face_reference, FaceReference, ReferenceStatus};
-use sculta_core::scene::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad::step_import::inspect_step_bytes;
+use oxide_cad::{resolve_face_reference, FaceReference, ReferenceStatus};
+use oxide_cad_core::scene::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 const CALLS: usize = 24;
 

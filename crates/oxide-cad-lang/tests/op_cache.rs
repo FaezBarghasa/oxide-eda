@@ -1,6 +1,6 @@
 //! A scene that remembers finished operations must be indistinguishable from one that does not.
-use sculta_core::{LintOptions, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::{LintOptions, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 
 /// The same scripts, run side by side without and with a cache.
 struct Pair {

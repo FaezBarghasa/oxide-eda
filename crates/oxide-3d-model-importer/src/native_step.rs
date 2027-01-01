@@ -1,8 +1,8 @@
 //! Native `oxide-3d-model-importer` STEP AP203/AP214/AP242 B-Rep import/export API.
 
 use crate::sculta_bridge::step_import::{self, StepImportedScene};
-use sculta_core::export::write_step_bytes;
-use sculta_core::primitives::make_box;
+use oxide_cad_core::export::write_step_bytes;
+use oxide_cad_core::primitives::make_box;
 
 /// Summary of an imported STEP assembly/solid returned to `oxide-eda` callers.
 #[derive(Debug, Clone)]
@@ -15,8 +15,8 @@ pub struct NativeStepSummary {
     pub defect_summary: Option<String>,
 }
 
-/// Export any watertight `sculta_core::PolyMesh` as an ISO 10303-21 analytic B-Rep STEP payload.
-pub fn export_mesh_step(mesh: &sculta_core::PolyMesh) -> Result<Vec<u8>, String> {
+/// Export any watertight `oxide_cad_core::PolyMesh` as an ISO 10303-21 analytic B-Rep STEP payload.
+pub fn export_mesh_step(mesh: &oxide_cad_core::PolyMesh) -> Result<Vec<u8>, String> {
     write_step_bytes(mesh)
 }
 
@@ -90,8 +90,8 @@ pub fn resolve_kicad_model_path(raw: &str, project_dir: Option<&Path>) -> PathBu
     p
 }
 
-/// Fan-triangulate a `sculta_core::PolyMesh` into flat indexed triangles with face normals.
-pub fn polymesh_to_triangles(name: String, mesh: &sculta_core::PolyMesh) -> TriangulatedPart {
+/// Fan-triangulate a `oxide_cad_core::PolyMesh` into flat indexed triangles with face normals.
+pub fn polymesh_to_triangles(name: String, mesh: &oxide_cad_core::PolyMesh) -> TriangulatedPart {
     let mut positions = Vec::with_capacity(mesh.faces.len() * 3);
     let mut normals = Vec::with_capacity(mesh.faces.len() * 3);
     let mut indices = Vec::with_capacity(mesh.faces.len() * 3);
@@ -139,8 +139,8 @@ pub fn polymesh_to_triangles(name: String, mesh: &sculta_core::PolyMesh) -> Tria
     }
 }
 
-/// Load a `.step`/`.stp` (via `sculta_cad::step_import`) or `.glb`/`.stl`/`.obj`
-/// (via `sculta_core::import`) into triangulated parts, caching by canonical path.
+/// Load a `.step`/`.stp` (via `oxide_cad::step_import`) or `.glb`/`.stl`/`.obj`
+/// (via `oxide_cad_core::import`) into triangulated parts, caching by canonical path.
 pub fn load_model_triangles_cached(
     raw_path: &str,
     project_dir: Option<&Path>,
@@ -159,21 +159,21 @@ pub fn load_model_triangles_cached(
     let parts = match ext.as_str() {
         "step" | "stp" => {
             let (_summary, imported) = import_step_native(&bytes)?;
-            let repair_opts = sculta_core::repair::RepairOptions::default();
+            let repair_opts = oxide_cad_core::repair::RepairOptions::default();
             let mut out = Vec::new();
             for name in imported.scene.part_names() {
                 if let Ok(mesh) = imported.scene.get_part(&name) {
-                    let (repaired, _report) = sculta_core::repair::repair_mesh(mesh, &repair_opts);
+                    let (repaired, _report) = oxide_cad_core::repair::repair_mesh(mesh, &repair_opts);
                     out.push(polymesh_to_triangles(name, &repaired));
                 }
             }
             out
         }
         "glb" | "stl" | "obj" => {
-            let mesh = sculta_core::import::import_mesh_bytes(&bytes, &ext)
+            let mesh = oxide_cad_core::import::import_mesh_bytes(&bytes, &ext)
                 .map_err(|e| format!("import {}: {e}", path.display()))?;
             let (repaired, _report) =
-                sculta_core::repair::repair_mesh(&mesh, &sculta_core::repair::RepairOptions::default());
+                oxide_cad_core::repair::repair_mesh(&mesh, &oxide_cad_core::repair::RepairOptions::default());
             let label = path
                 .file_stem()
                 .and_then(|s| s.to_str())

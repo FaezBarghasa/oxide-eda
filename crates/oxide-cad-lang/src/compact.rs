@@ -1,9 +1,9 @@
 //! Sculta-DSL: Compact EBNF-specified positional line-oriented modeling dialect.
 
-use sculta_core::boolean::BoolOp;
-use sculta_core::math::Vec3;
-use sculta_core::selector::{EdgeSelector, FaceSelector};
-use sculta_core::{PolyMesh, Scene};
+use oxide_cad_core::boolean::BoolOp;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::selector::{EdgeSelector, FaceSelector};
+use oxide_cad_core::{PolyMesh, Scene};
 
 fn parse_f(s: &str, line: usize) -> Result<f64, String> {
     // `inf`, `nan` and `1e999` parse as f64 too: a non-finite operand or result is an error, not a value.
@@ -98,7 +98,7 @@ fn parse_prim(
                     "line {line}: box requires finite dimensions > 1e-9 (sx={sx}, sy={sy}, sz={sz})"
                 ));
             }
-            sculta_core::primitives::make_box(sx, sy, sz, op_id)
+            oxide_cad_core::primitives::make_box(sx, sy, sz, op_id)
         }
         "cyl" => {
             if idx + 2 > tokens.len() {
@@ -122,7 +122,7 @@ fn parse_prim(
                     .expect("axis token is non-empty");
                 idx += 1;
             }
-            sculta_core::primitives::make_cylinder(r, h, segs, op_id)
+            oxide_cad_core::primitives::make_cylinder(r, h, segs, op_id)
         }
         "cone" => {
             if idx + 3 > tokens.len() {
@@ -147,7 +147,7 @@ fn parse_prim(
                     .expect("axis token is non-empty");
                 idx += 1;
             }
-            sculta_core::primitives::make_cone(r0, r1, h, segs, op_id)
+            oxide_cad_core::primitives::make_cone(r0, r1, h, segs, op_id)
         }
         "sph" | "sphere" => {
             if idx >= tokens.len() {
@@ -163,7 +163,7 @@ fn parse_prim(
                 segs = parse_f(tokens[idx], line)? as usize;
                 idx += 1;
             }
-            sculta_core::primitives::make_sphere(r, segs, (segs / 2).max(12), op_id)
+            oxide_cad_core::primitives::make_sphere(r, segs, (segs / 2).max(12), op_id)
         }
         "ico" | "icosphere" => {
             if idx >= tokens.len() {
@@ -185,8 +185,8 @@ fn parse_prim(
             let maj = parse_f(tokens[idx], line)?;
             let min = parse_f(tokens[idx + 1], line)?;
             idx += 2;
-            sculta_core::primitives::validate_torus_radii(maj, min).map_err(|e| format!("line {line}: {e}"))?;
-            sculta_core::primitives::make_torus(maj, min, 32, 16, op_id)
+            oxide_cad_core::primitives::validate_torus_radii(maj, min).map_err(|e| format!("line {line}: {e}"))?;
+            oxide_cad_core::primitives::make_torus(maj, min, 32, 16, op_id)
         }
         "rev" => {
             if idx + 3 > tokens.len() {
@@ -200,7 +200,7 @@ fn parse_prim(
                 prof.push(parse_pair(tokens[idx], line)?);
                 idx += 1;
             }
-            let (mesh, warning) = sculta_core::primitives::make_revolve_with_warning(&prof, segs, op_id)
+            let (mesh, warning) = oxide_cad_core::primitives::make_revolve_with_warning(&prof, segs, op_id)
                 .map_err(|e| format!("line {line}: {e}"))?;
             if warning.is_some() {
                 // Compact pairs use r,z without parentheses. Keep the user's original token.
@@ -231,7 +231,7 @@ fn parse_prim(
                 segs = parse_f(tokens[idx], line)? as usize;
                 idx += 1;
             }
-            sculta_core::primitives::make_arc_tube(c, rx, rz, a0, a1, r, segs, 12, op_id)
+            oxide_cad_core::primitives::make_arc_tube(c, rx, rz, a0, a1, r, segs, 12, op_id)
                 .map_err(|e| format!("line {line}: {e}"))?
         }
         "tube" => {
@@ -245,7 +245,7 @@ fn parse_prim(
                 pts.push(parse_triple(tokens[idx], line)?);
                 idx += 1;
             }
-            sculta_core::primitives::make_tube(&pts, r, 12, false, op_id)
+            oxide_cad_core::primitives::make_tube(&pts, r, 12, false, op_id)
                 .map_err(|e| format!("line {line}: {e}"))?
         }
         "ext2" => {
@@ -260,7 +260,7 @@ fn parse_prim(
                 pts.push(parse_pair(tokens[idx], line)?);
                 idx += 1;
             }
-            sculta_core::primitives::make_extrude_2d(&pts, z0, z1, op_id)
+            oxide_cad_core::primitives::make_extrude_2d(&pts, z0, z1, op_id)
                 .map_err(|e| format!("line {line}: {e}"))?
         }
         _ => return Err(format!("line {line}: unknown primitive '{kind}'")),
@@ -462,7 +462,7 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                             inst.translate(p);
                         }
                         let op_id = scene.next_op();
-                        cur = sculta_core::boolean::boolean_op(&cur, &inst, op_kind, None, op_id)
+                        cur = oxide_cad_core::boolean::boolean_op(&cur, &inst, op_kind, None, op_id)
                             .map_err(|e| format!("line {line}: {e}"))?;
                     }
                     scene.set_part(target, cur).map_err(|e| format!("line {line}: {e}"))?;
@@ -568,7 +568,7 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
             }
             "undo" => {
                 scene.undo().map_err(|e| match e {
-                    sculta_core::SceneError::NothingToUndo => format!(
+                    oxide_cad_core::SceneError::NothingToUndo => format!(
                         "line {line}: {e}. Undo reverts a whole earlier eval. \
                          Within this script, use ckpt x before editing and rb x to restore it."
                     ),
@@ -582,7 +582,7 @@ pub(crate) fn eval_compact_inner(scene: &mut Scene, src: &str) -> Result<(), Str
                     ));
                 };
                 scene.unit =
-                    sculta_core::Unit::parse(name).map_err(|e| format!("line {line}: {e}"))?;
+                    oxide_cad_core::Unit::parse(name).map_err(|e| format!("line {line}: {e}"))?;
             }
             // Allow omitting 'new' shorthand: `box ID sx sy sz`
             other if is_prim_kw(other) => {

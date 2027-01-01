@@ -1,4 +1,4 @@
-use pcb_geom::vendor_bridge::{boolean, ocs_constraints, sculta_primitives};
+use pcb_geom::vendor_bridge::{boolean, oxide_constraints, sculta_primitives};
 
 #[test]
 fn vendored_sculta_boolean_cuts_real_mounting_hole_in_pcb_plate() {
@@ -25,17 +25,17 @@ fn vendored_sculta_boolean_cuts_real_mounting_hole_in_pcb_plate() {
 }
 
 #[test]
-fn vendored_ocs_constraints_builds_and_partitions_2d_system() {
-    let mut sys = ocs_constraints::system::System::new();
+fn vendored_oxide_constraints_builds_and_partitions_2d_system() {
+    let mut sys = oxide_constraints::system::System::new();
     let x1 = sys.add_param(0.0, false);
     let y1 = sys.add_param(0.0, false);
     let x2 = sys.add_param(10.0, false);
     let y2 = sys.add_param(0.0, false);
     let d = sys.add_param(10.0, true);
-    let p1 = ocs_constraints::geo::Point::new(x1, y1);
-    let p2 = ocs_constraints::geo::Point::new(x2, y2);
+    let p1 = oxide_constraints::geo::Point::new(x1, y1);
+    let p2 = oxide_constraints::geo::Point::new(x2, y2);
     sys.add_constraint(std::rc::Rc::new(
-        ocs_constraints::constraints::point_line::P2PDistance::new(p1, p2, d),
+        oxide_constraints::constraints::point_line::P2PDistance::new(p1, p2, d),
     ));
 
     let subs = sys.partition();

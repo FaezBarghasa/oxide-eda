@@ -1,6 +1,6 @@
 //! Deterministic headless CPU PBR software rasterizer oracle.
 //!
-//! Adapted from `wrong-nebula/sculta` v0.6.0 (`crates/sculta-core/src/render.rs`, MIT License).
+//! Adapted from `wrong-nebula/sculta` v0.6.0 (`crates/oxide-cad-core/src/render.rs`, MIT License).
 //!
 //! Eliminates software-GLX / `llvmpipe` hangs during CI visual regression checks by producing
 //! a deterministic RGB8 framebuffer and FNV-1a checksum directly on the CPU with zero GPU driver.

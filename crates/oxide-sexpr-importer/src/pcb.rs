@@ -287,7 +287,7 @@ pub fn parse_sexpr_pcb(input: &str) -> Result<PcbBoard> {
         if best_loop.is_empty()
             && let Some(raw_segs) = raw_segs_for_arrangement
         {
-            // Self-healing fallback via `ocs_geom::geom2d::arrangement`
+            // Self-healing fallback via `oxide_geom::geom2d::arrangement`
             // (gap bridging + exact planar face extraction).
             let faces = pcb_geom::ocs_ops::recover_closed_outlines_mm(&raw_segs, 0.5);
             if let Some(largest) = faces.into_iter().max_by(|a, b| {

@@ -14,3 +14,6 @@ serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
 anyhow = { workspace = true }
+
+[lints]
+workspace = true

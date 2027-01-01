@@ -1483,7 +1483,7 @@ fn gpu_instance_matrices(
 
 /// Import a glTF 2.0 binary `.glb` mesh from bytes (positions, triangle indices, node transforms, PBR materials).
 /// By default (`yup_override = None`), converts glTF 2.0 Y-up coordinates into Sculta's Z-up convention
-/// `(x, y, z) -> (x, -z, y)`, while auto-detecting legacy `sculta-core 0.2`/`0.4` Z-up exports.
+/// `(x, y, z) -> (x, -z, y)`, while auto-detecting legacy `oxide-cad-core 0.2`/`0.4` Z-up exports.
 pub fn read_glb_bytes(bytes: &[u8]) -> Result<PolyMesh, String> {
     read_glb_bytes_with_opts(bytes, None)
 }
@@ -2066,7 +2066,7 @@ fn read_gltf_document(
     }
 
     // Determine whether to convert glTF Y-up -> Sculta Z-up: (x, y, z) -> (x, -z, y).
-    // Standard glTF 2.0 is strictly Y-up; legacy sculta-core 0.2/0.4 GLBs without `asset.extras.sculta_yup`
+    // Standard glTF 2.0 is strictly Y-up; legacy oxide-cad-core 0.2/0.4 GLBs without `asset.extras.sculta_yup`
     // were emitted Z-up and are preserved transparently for backwards compatibility.
     let convert_yup = if let Some(explicit) = yup_override {
         explicit
@@ -2083,7 +2083,7 @@ fn read_gltf_document(
             .and_then(|a| a.get("generator"))
             .and_then(|v| v.as_str())
             .unwrap_or("");
-        !(generator.starts_with("sculta-core 0.2") || generator.starts_with("sculta-core 0.4"))
+        !(generator.starts_with("oxide-cad-core 0.2") || generator.starts_with("oxide-cad-core 0.4"))
     };
 
     let accessors = gltf
@@ -3197,7 +3197,7 @@ pub(crate) fn step_import_hint(ext: &str) -> Option<String> {
     let ext = ext.to_ascii_lowercase();
     matches!(ext.as_str(), "step" | "stp").then(|| {
         format!(
-            "Convert STEP with the optional CLI `sculta-cad import-step part.{ext} --out part.glb`"
+            "Convert STEP with the optional CLI `oxide-cad import-step part.{ext} --out part.glb`"
         )
     })
 }

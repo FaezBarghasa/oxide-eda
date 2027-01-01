@@ -1,7 +1,7 @@
-use sculta_cad::step_import::{import_step_bytes, inspect_step_bytes};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad::step_import::{import_step_bytes, inspect_step_bytes};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 /// Helper: export a 10x10x10 mm box to STEP and locate the top (+Z) face & its PLANE surface ID.
 fn box_10mm_step_and_top_plane() -> (String, usize) {

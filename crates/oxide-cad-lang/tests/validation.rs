@@ -1,7 +1,7 @@
 //! Argument checking in both dialects: what is refused, how the message reads, and which nearby
 //! forms stay valid.
-use sculta_core::Scene;
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::Scene;
+use oxide_cad_lang::{eval_script, Dialect};
 
 fn strict_scene() -> Scene {
     let mut scene = Scene::new();
@@ -127,7 +127,7 @@ fn pipe_valid_deform_argument_forms_still_shape_the_part() {
         if let Err(e) = eval_script(&mut s, Dialect::Pipe, src) {
             panic!("{src} -> {e}");
         }
-        let got = sculta_core::MeshInvariants::compute(s.get_part("p").unwrap()).size;
+        let got = oxide_cad_core::MeshInvariants::compute(s.get_part("p").unwrap()).size;
         assert!((0..3).all(|i| (got[i] - want[i]).abs() < 1e-9), "{src} -> size {got:?}, want {want:?}");
     }
 }
@@ -136,7 +136,7 @@ fn pipe_valid_deform_argument_forms_still_shape_the_part() {
 fn pipe_deform_refines_only_faces_that_cross_the_axis() {
     // A twist about z turns each slice z = const rigidly, so a gear's end faces stay as they are,
     // and subdivs= sets how finely the flanks are cut along z.
-    fn part(src: &str) -> std::sync::Arc<sculta_core::mesh::PolyMesh> {
+    fn part(src: &str) -> std::sync::Arc<oxide_cad_core::mesh::PolyMesh> {
         let mut s = strict_scene();
         if let Err(e) = eval_script(&mut s, Dialect::Pipe, src) {
             panic!("{src} -> {e}");
@@ -146,7 +146,7 @@ fn pipe_deform_refines_only_faces_that_cross_the_axis() {
         };
         std::sync::Arc::clone(g)
     }
-    fn end_face_tris(m: &sculta_core::mesh::PolyMesh) -> usize {
+    fn end_face_tris(m: &oxide_cad_core::mesh::PolyMesh) -> usize {
         let z0 = m.aabb().min.z;
         (0..m.faces.len())
             .filter(|&fi| {
@@ -426,7 +426,7 @@ fn valid_mirror_and_align_axes_act_on_that_axis() {
         if let Err(e) = eval_script(&mut s, dialect, src) {
             panic!("{src} -> {e}");
         }
-        let got = sculta_core::MeshInvariants::compute(s.get_part("p").unwrap()).bbox_min;
+        let got = oxide_cad_core::MeshInvariants::compute(s.get_part("p").unwrap()).bbox_min;
         assert!(
             (0..3).all(|i| (got[i] - want[i]).abs() < 1e-9),
             "{src} -> bbox min {got:?}, want {want:?}"
@@ -499,8 +499,8 @@ fn pipe_unknown_names_get_a_suggestion_and_a_verified_fix() {
 }
 
 #[test]
-fn pipe_load_of_a_step_file_names_the_sculta_cad_import() {
-    // Core load() reads .glb, .obj and .stl. STEP import lives in the opt-in sculta-cad, so the
+fn pipe_load_of_a_step_file_names_the_oxide_cad_import() {
+    // Core load() reads .glb, .obj and .stl. STEP import lives in the opt-in oxide-cad, so the
     // error names the command that turns the file into something load() reads.
     for ext in ["step", "STP"] {
         let path =
@@ -514,7 +514,7 @@ fn pipe_load_of_a_step_file_names_the_sculta_cad_import() {
             ),
             "{e}"
         );
-        assert!(e.contains("sculta-cad import-step"), "{e}");
+        assert!(e.contains("oxide-cad import-step"), "{e}");
     }
 }
 
@@ -526,14 +526,14 @@ fn sandbox_step_load_points_to_a_glb_without_requesting_a_step_upload() {
         let src = format!("p = load(\"plate.{ext}\")");
         let err = eval_script(&mut scene, Dialect::Pipe, &src).unwrap_err();
         assert!(
-            err.contains("filesystem import disabled") && err.contains("sculta-cad import-step"),
+            err.contains("filesystem import disabled") && err.contains("oxide-cad import-step"),
             "{err}"
         );
         assert!(!err.contains("upload 'plate."), "{err}");
     }
     let err = eval_script(&mut scene, Dialect::Pipe, "p = load(\"plate.glb\")").unwrap_err();
     assert!(
-        err.contains("upload 'plate.glb'") && !err.contains("sculta-cad"),
+        err.contains("upload 'plate.glb'") && !err.contains("oxide-cad"),
         "{err}"
     );
 }
@@ -708,7 +708,7 @@ fn valid_radial_and_deform_axes_still_orient_the_part() {
         if let Err(e) = eval_script(&mut s, Dialect::Pipe, src) {
             panic!("{src} -> {e}");
         }
-        let got = sculta_core::MeshInvariants::compute(s.get_part("p").unwrap()).size;
+        let got = oxide_cad_core::MeshInvariants::compute(s.get_part("p").unwrap()).size;
         assert!(
             (0..3).all(|i| (got[i] - want[i]).abs() < 1e-9),
             "{src} -> size {got:?}, want {want:?}"
@@ -860,7 +860,7 @@ fn valid_primitive_axes_orient_the_part() {
         if let Err(e) = eval_script(&mut s, dialect, src) {
             panic!("{src} -> {e}");
         }
-        let got = sculta_core::MeshInvariants::compute(s.get_part("p").unwrap()).size;
+        let got = oxide_cad_core::MeshInvariants::compute(s.get_part("p").unwrap()).size;
         assert!(
             (0..3).all(|i| (got[i] - want[i]).abs() < 1e-9),
             "{src} -> size {got:?}, want {want:?}"
@@ -1044,7 +1044,7 @@ fn finite_numbers_still_parse_in_every_notation() {
         "p = box(1e0, 1.5e-1, 2E+0) | move(deg(1), 0, 0)",
     )
     .unwrap();
-    let inv = sculta_core::MeshInvariants::compute(s.get_part("p").unwrap());
+    let inv = oxide_cad_core::MeshInvariants::compute(s.get_part("p").unwrap());
     assert!(
         (inv.volume - 0.3).abs() < 1e-9,
         "1 x 0.15 x 2 box, got vol={}",
@@ -1058,7 +1058,7 @@ fn finite_numbers_still_parse_in_every_notation() {
 
     let mut s = strict_scene();
     eval_script(&mut s, Dialect::Compact, "new a box 1e0 2/4 3*0.5").unwrap();
-    let inv = sculta_core::MeshInvariants::compute(s.get_part("a").unwrap());
+    let inv = oxide_cad_core::MeshInvariants::compute(s.get_part("a").unwrap());
     assert!(
         (inv.volume - 0.75).abs() < 1e-9,
         "1 x 0.5 x 1.5 box, got vol={}",
@@ -1185,7 +1185,7 @@ fn one_leading_byte_order_mark_is_ignored() {
 #[test]
 fn too_small_boxes_are_told_the_limit_everywhere() {
     let direct = strict_scene()
-        .add_box("p", 1.0, 1.0, 1e-9, sculta_core::math::Vec3::ZERO)
+        .add_box("p", 1.0, 1.0, 1e-9, oxide_cad_core::math::Vec3::ZERO)
         .expect_err("the limit itself is refused")
         .to_string();
     for err in [
@@ -1252,7 +1252,7 @@ vault = box(4, 3, 3) | cut(box(2.4, 1.8, 1.6, at=(0, 0, 0.3))) | deform("bend", 
     let step_loss = (std::f64::consts::FRAC_PI_2 / 8.0).sin() / (std::f64::consts::FRAC_PI_2 / 8.0);
 
     let decks = s.get_part("decks").unwrap();
-    let d_inv = sculta_core::invariants::MeshInvariants::compute(decks);
+    let d_inv = oxide_cad_core::invariants::MeshInvariants::compute(decks);
     assert!(d_inv.watertight && d_inv.non_manifold_edges == 0 && d_inv.boundary_edges == 0);
     let radius = 4.0 / std::f64::consts::FRAC_PI_2;
     let ideal = 12.0 * (0.1 * (1.0 + 0.665 / radius) + 0.16 * (1.0 - 0.635 / radius));
@@ -1264,7 +1264,7 @@ vault = box(4, 3, 3) | cut(box(2.4, 1.8, 1.6, at=(0, 0, 0.3))) | deform("bend", 
 
     // The blades are centred on the neutral layer: 9 * 0.5 * 0.6 * 0.06.
     let blades = s.get_part("blades").unwrap();
-    let b_inv = sculta_core::invariants::MeshInvariants::compute(blades);
+    let b_inv = oxide_cad_core::invariants::MeshInvariants::compute(blades);
     assert!(b_inv.watertight && b_inv.non_manifold_edges == 0 && b_inv.boundary_edges == 0);
     assert_eq!(b_inv.components, 9);
     assert!(
@@ -1275,7 +1275,7 @@ vault = box(4, 3, 3) | cut(box(2.4, 1.8, 1.6, at=(0, 0, 0.3))) | deform("bend", 
 
     // The box keeps 36, the cavity of 6.912 shrinks a little: its centre is 0.3 over the middle.
     let vault = s.get_part("vault").unwrap();
-    let v_inv = sculta_core::invariants::MeshInvariants::compute(vault);
+    let v_inv = oxide_cad_core::invariants::MeshInvariants::compute(vault);
     let ideal = 36.0 - 6.912 * (1.0 - 0.3 * std::f64::consts::FRAC_PI_6 / 4.0);
     assert!(
         v_inv.watertight && v_inv.volume > 0.99 * ideal && v_inv.volume < 1.001 * ideal,
@@ -1300,7 +1300,7 @@ fn issue_805_remesh_box_slab_cut_passes_strict_without_nudge() {
             "z={z} should cut exactly on the single slab plane without perturbation"
         );
         let lower = s.get_part("lower").unwrap();
-        let inv = sculta_core::invariants::MeshInvariants::compute(lower);
+        let inv = oxide_cad_core::invariants::MeshInvariants::compute(lower);
         assert!(
             inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0 && inv.volume > 0.0,
             "z={z}: {inv:?}"
@@ -1330,7 +1330,7 @@ fn issue_802_equal_radius_sphere_cut_on_cylinder_axis_passes_strict() {
             "{code} should pass without boolean approximation"
         );
         let mesh = s.get_part("plug").unwrap();
-        let inv = sculta_core::invariants::MeshInvariants::compute(mesh);
+        let inv = oxide_cad_core::invariants::MeshInvariants::compute(mesh);
         assert!(
             inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0,
             "{code}: {inv:?}"
@@ -1345,7 +1345,7 @@ fn issue_802_equal_radius_sphere_cut_on_cylinder_axis_passes_strict() {
 
 #[test]
 fn issue_830_similarity_transforms_carry_cached_checks_and_guard_huge_moves() {
-    use sculta_core::boolean::OverlapCheck;
+    use oxide_cad_core::boolean::OverlapCheck;
 
     // 1. Non-strict: observe populates caches; move/rot/uniform-scale preserve cached verdicts.
     let mut loose = Scene::new();
@@ -1376,8 +1376,8 @@ fn issue_830_similarity_transforms_carry_cached_checks_and_guard_huge_moves() {
 
 #[test]
 fn issue_764_subsurf_boolean_seam_creases_and_wrinkle_hint() {
-    use sculta_core::invariants::LintOptions;
-    use sculta_core::ops::count_sharp_dihedral_edges;
+    use oxide_cad_core::invariants::LintOptions;
+    use oxide_cad_core::ops::count_sharp_dihedral_edges;
 
     // 1. Plain subsurf(1) after curved boolean emits seam-wrinkle warning + lint finding.
     let mut s_plain = Scene::new();

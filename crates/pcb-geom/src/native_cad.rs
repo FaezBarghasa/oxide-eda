@@ -5,7 +5,7 @@
 //! - 2D polygon offset/expansion for copper pours, solder mask, and keepouts (`offset_polygon_2d`)
 //! - 2D geometric constraint partitioning (`partition_distance_constraints`)
 
-use crate::vendor_bridge::{boolean, ocs_constraints, sculta_primitives};
+use crate::vendor_bridge::{boolean, oxide_constraints, sculta_primitives};
 use std::rc::Rc;
 
 /// Circular mounting hole drilled through a PCB substrate (mm).
@@ -23,7 +23,7 @@ pub fn build_pcb_solid_with_holes(
     length_mm: f64,
     thickness_mm: f64,
     holes: &[MountingHoleSpec],
-) -> Result<sculta_core::PolyMesh, String> {
+) -> Result<oxide_cad_core::PolyMesh, String> {
     let mut board = sculta_primitives::make_box(width_mm, length_mm, thickness_mm, 1);
     for (idx, h) in holes.iter().enumerate() {
         let mut cyl = sculta_primitives::make_cylinder(
@@ -32,7 +32,7 @@ pub fn build_pcb_solid_with_holes(
             h.segments.max(12),
             (idx + 2) as u32,
         );
-        cyl.translate(sculta_core::math::Vec3::new(h.cx_mm, h.cy_mm, 0.0));
+        cyl.translate(oxide_cad_core::math::Vec3::new(h.cx_mm, h.cy_mm, 0.0));
         board = boolean::boolean_op(
             &board,
             &cyl,
@@ -55,17 +55,17 @@ pub struct ConstraintPartitionSummary {
 pub fn partition_distance_constraints(
     pairs: &[((f64, f64), (f64, f64), f64)],
 ) -> ConstraintPartitionSummary {
-    let mut sys = ocs_constraints::system::System::new();
+    let mut sys = oxide_constraints::system::System::new();
     for &(a, b, dist) in pairs {
         let ax = sys.add_param(a.0, false);
         let ay = sys.add_param(a.1, false);
         let bx = sys.add_param(b.0, false);
         let by = sys.add_param(b.1, false);
         let d = sys.add_param(dist, true);
-        let pa = ocs_constraints::geo::Point::new(ax, ay);
-        let pb = ocs_constraints::geo::Point::new(bx, by);
+        let pa = oxide_constraints::geo::Point::new(ax, ay);
+        let pb = oxide_constraints::geo::Point::new(bx, by);
         sys.add_constraint(Rc::new(
-            ocs_constraints::constraints::point_line::P2PDistance::new(pa, pb, d),
+            oxide_constraints::constraints::point_line::P2PDistance::new(pa, pb, d),
         ));
     }
     let subs = sys.partition();
@@ -76,63 +76,63 @@ pub fn partition_distance_constraints(
 }
 
 /// Cut a watertight 3D PCB or enclosure solid with plane `normal · x = offset`
-/// via `sculta_core::remesh::bisect_mesh` (caps the cross-section cut face).
+/// via `oxide_cad_core::remesh::bisect_mesh` (caps the cross-section cut face).
 pub fn bisect_solid_mesh(
-    mesh: &sculta_core::PolyMesh,
+    mesh: &oxide_cad_core::PolyMesh,
     normal: [f64; 3],
     offset: f64,
     keep_above: bool,
-) -> Result<sculta_core::PolyMesh, String> {
-    let n = sculta_core::math::Vec3::new(normal[0], normal[1], normal[2]);
-    sculta_core::remesh::bisect_mesh(mesh, n, offset, keep_above, 900)
+) -> Result<oxide_cad_core::PolyMesh, String> {
+    let n = oxide_cad_core::math::Vec3::new(normal[0], normal[1], normal[2]);
+    oxide_cad_core::remesh::bisect_mesh(mesh, n, offset, keep_above, 900)
 }
 
-/// Watertight voxel remesh of a 3D PCB/enclosure solid via `sculta_core::remesh::remesh_voxel`.
+/// Watertight voxel remesh of a 3D PCB/enclosure solid via `oxide_cad_core::remesh::remesh_voxel`.
 pub fn remesh_solid_voxel(
-    mesh: &sculta_core::PolyMesh,
+    mesh: &oxide_cad_core::PolyMesh,
     voxel_size_mm: f64,
-) -> Result<sculta_core::PolyMesh, String> {
-    sculta_core::remesh::remesh_voxel(mesh, voxel_size_mm, 901)
+) -> Result<oxide_cad_core::PolyMesh, String> {
+    oxide_cad_core::remesh::remesh_voxel(mesh, voxel_size_mm, 901)
 }
 
 /// Smooth-filleted SDF boolean blend (union / subtract / intersect) between two 3D solids
-/// via `sculta_core::sdf_blend::smooth_boolean`.
+/// via `oxide_cad_core::sdf_blend::smooth_boolean`.
 pub fn smooth_boolean_solid(
-    a: &sculta_core::PolyMesh,
-    b: &sculta_core::PolyMesh,
-    op: sculta_core::sdf_blend::SmoothBoolOp,
+    a: &oxide_cad_core::PolyMesh,
+    b: &oxide_cad_core::PolyMesh,
+    op: oxide_cad_core::sdf_blend::SmoothBoolOp,
     blend_radius_mm: f64,
     voxel_size_mm: f64,
-) -> Result<sculta_core::PolyMesh, String> {
-    sculta_core::sdf_blend::smooth_boolean(a, b, op, blend_radius_mm, voxel_size_mm, 902)
+) -> Result<oxide_cad_core::PolyMesh, String> {
+    oxide_cad_core::sdf_blend::smooth_boolean(a, b, op, blend_radius_mm, voxel_size_mm, 902)
 }
 
 /// Extrude UTF-8 silkscreen / enclosure marking text from a TrueType font buffer
-/// into a watertight 3D mesh via `sculta_core::ttf::make_text_3d_ttf`.
+/// into a watertight 3D mesh via `oxide_cad_core::ttf::make_text_3d_ttf`.
 pub fn emboss_text_3d_ttf(
     text: &str,
     font_bytes: &[u8],
     height_mm: f64,
     depth_mm: f64,
-) -> Result<sculta_core::PolyMesh, String> {
-    sculta_core::ttf::make_text_3d_ttf(text, font_bytes, height_mm, depth_mm, 903)
+) -> Result<oxide_cad_core::PolyMesh, String> {
+    oxide_cad_core::ttf::make_text_3d_ttf(text, font_bytes, height_mm, depth_mm, 903)
 }
 
 /// Build a conservative directed-rounding 4-wide SIMD BVH over world-space AABBs
-/// via `sculta_core::bvh4::Bvh4` (guaranteed never to false-negative a clearance hit).
-pub fn build_conservative_bvh4(boxes: &[([f64; 3], [f64; 3])]) -> sculta_core::bvh4::Bvh4 {
-    sculta_core::bvh4::Bvh4::build(
+/// via `oxide_cad_core::bvh4::Bvh4` (guaranteed never to false-negative a clearance hit).
+pub fn build_conservative_bvh4(boxes: &[([f64; 3], [f64; 3])]) -> oxide_cad_core::bvh4::Bvh4 {
+    oxide_cad_core::bvh4::Bvh4::build(
         boxes.len(),
         |i| {
             let (mn, mx) = boxes[i];
-            sculta_core::math::Aabb {
-                min: sculta_core::math::Vec3::new(mn[0], mn[1], mn[2]),
-                max: sculta_core::math::Vec3::new(mx[0], mx[1], mx[2]),
+            oxide_cad_core::math::Aabb {
+                min: oxide_cad_core::math::Vec3::new(mn[0], mn[1], mn[2]),
+                max: oxide_cad_core::math::Vec3::new(mx[0], mx[1], mx[2]),
             }
         },
         |i| {
             let (mn, mx) = boxes[i];
-            sculta_core::math::Vec3::new(
+            oxide_cad_core::math::Vec3::new(
                 0.5 * (mn[0] + mx[0]),
                 0.5 * (mn[1] + mx[1]),
                 0.5 * (mn[2] + mx[2]),
@@ -198,11 +198,11 @@ mod tests {
     fn smooth_boolean_union_blends_two_overlapping_boxes() {
         let a = sculta_primitives::make_box(10.0, 10.0, 10.0, 1);
         let mut b = sculta_primitives::make_box(10.0, 10.0, 10.0, 2);
-        b.translate(sculta_core::math::Vec3::new(6.0, 0.0, 0.0));
+        b.translate(oxide_cad_core::math::Vec3::new(6.0, 0.0, 0.0));
         let blended = smooth_boolean_solid(
             &a,
             &b,
-            sculta_core::sdf_blend::SmoothBoolOp::Union,
+            oxide_cad_core::sdf_blend::SmoothBoolOp::Union,
             1.5,
             0.8,
         )
@@ -219,8 +219,8 @@ mod tests {
             ([0.0, 10.0, 0.0], [8.0, 12.0, 3.0]),
         ];
         let bvh = build_conservative_bvh4(&boxes);
-        let lo = sculta_core::bvh4::f64_to_f32_down(0.1);
-        let hi = sculta_core::bvh4::f64_to_f32_up(0.1);
+        let lo = oxide_cad_core::bvh4::f64_to_f32_down(0.1);
+        let hi = oxide_cad_core::bvh4::f64_to_f32_up(0.1);
         assert!(lo as f64 <= 0.1 && hi as f64 >= 0.1);
         assert!(!bvh.nodes.is_empty());
     }

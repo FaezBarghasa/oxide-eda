@@ -1,8 +1,8 @@
-//! Tests for Sculta-Pipe comparisons, boolean logic, conditional expressions,
+//! Tests for Oxide EDA-Pipe comparisons, boolean logic, conditional expressions,
 //! filtered list comprehensions, `deform("shear", ...)`, and transform hints.
 
-use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script, spec_topic, Dialect, SPEC_PIPE, SPEC_PIPE_GBNF};
+use oxide_cad_core::{MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script, spec_topic, Dialect, SPEC_PIPE, SPEC_PIPE_GBNF};
 
 fn run(src: &str) -> Result<Scene, String> {
     let mut s = Scene::new();

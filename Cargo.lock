@@ -8791,27 +8791,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ocs_constraints"
-version = "0.1.0"
-dependencies = [
- "nalgebra",
-]
-
-[[package]]
-name = "ocs_expr"
-version = "0.1.0"
-
-[[package]]
-name = "ocs_geom"
-version = "0.1.0"
-dependencies = [
- "cavalier_contours",
- "i_overlay 9.5.0",
- "rustc-hash 2.1.5",
- "spade",
-]
-
-[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8951,9 +8930,9 @@ name = "oxide-3d-model-importer"
 version = "1.5.0"
 dependencies = [
  "base64 0.23.1",
+ "oxide-cad",
+ "oxide-cad-core",
  "oxide-types",
- "sculta-cad",
- "sculta-core",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -8976,8 +8955,8 @@ dependencies = [
  "anyhow",
  "memchr",
  "memmap2",
- "ocs_geom",
  "oxide-types",
+ "oxide_geom",
  "proptest",
  "serde",
  "serde_json",
@@ -9120,6 +9099,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxide-cad"
+version = "0.1.0"
+dependencies = [
+ "oxide-cad-core",
+ "oxide-cad-lang",
+ "serde",
+ "serde_json",
+ "smallvec 2.0.0",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "oxide-cad-core"
+version = "0.6.0"
+dependencies = [
+ "cc",
+ "serde",
+ "serde_json",
+ "smallvec 2.0.0",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "oxide-cad-fem"
+version = "0.1.0"
+dependencies = [
+ "oxide-cad-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "oxide-cad-lang"
+version = "1.5.0"
+dependencies = [
+ "oxide-cad-core",
+ "serde_json",
+]
+
+[[package]]
+name = "oxide-cad-print"
+version = "0.4.2"
+dependencies = [
+ "oxide-cad-core",
+ "oxide-cad-lang",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "oxide-cad-sheet"
+version = "0.1.0"
+dependencies = [
+ "oxide-cad-core",
+ "serde",
+ "serde_json",
+ "smallvec 2.0.0",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "oxide-cli"
 version = "1.5.0"
 dependencies = [
@@ -9132,6 +9174,8 @@ dependencies = [
  "oxide-ai",
  "oxide-altium-importer",
  "oxide-bom",
+ "oxide-cad-core",
+ "oxide-cad-lang",
  "oxide-doc",
  "oxide-engine",
  "oxide-erc",
@@ -9147,8 +9191,6 @@ dependencies = [
  "oxide-sim",
  "oxide-types",
  "pcb-geom",
- "sculta-core",
- "sculta-lang",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -9403,12 +9445,12 @@ dependencies = [
 name = "oxide-physics"
 version = "1.5.0"
 dependencies = [
+ "oxide-cad",
+ "oxide-cad-core",
+ "oxide-cad-fem",
+ "oxide-cad-print",
+ "oxide-cad-sheet",
  "oxide-types",
- "sculta-cad",
- "sculta-core",
- "sculta-fem",
- "sculta-print",
- "sculta-sheet",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -9560,6 +9602,27 @@ dependencies = [
  "iced",
  "iced_aw",
  "oxide-types",
+]
+
+[[package]]
+name = "oxide_constraints"
+version = "0.1.0"
+dependencies = [
+ "nalgebra",
+]
+
+[[package]]
+name = "oxide_expr"
+version = "0.1.0"
+
+[[package]]
+name = "oxide_geom"
+version = "0.1.0"
+dependencies = [
+ "cavalier_contours",
+ "i_overlay 9.5.0",
+ "rustc-hash 2.1.5",
+ "spade",
 ]
 
 [[package]]
@@ -9730,13 +9793,13 @@ dependencies = [
 name = "pcb-geom"
 version = "1.5.0"
 dependencies = [
- "ocs_constraints",
- "ocs_expr",
- "ocs_geom",
+ "oxide-cad-core",
  "oxide-types",
+ "oxide_constraints",
+ "oxide_expr",
+ "oxide_geom",
  "proptest",
  "rstar 0.14.0",
- "sculta-core",
  "uuid",
 ]
 
@@ -11682,69 +11745,6 @@ dependencies = [
  "memmap2",
  "smithay-client-toolkit 0.19.2",
  "tiny-skia 0.11.4",
-]
-
-[[package]]
-name = "sculta-cad"
-version = "0.1.0"
-dependencies = [
- "sculta-core",
- "sculta-lang",
- "serde",
- "serde_json",
- "smallvec 2.0.0",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sculta-core"
-version = "0.6.0"
-dependencies = [
- "cc",
- "serde",
- "serde_json",
- "smallvec 2.0.0",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sculta-fem"
-version = "0.1.0"
-dependencies = [
- "sculta-core",
- "serde",
- "serde_json",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sculta-lang"
-version = "1.5.0"
-dependencies = [
- "sculta-core",
- "serde_json",
-]
-
-[[package]]
-name = "sculta-print"
-version = "0.4.2"
-dependencies = [
- "sculta-core",
- "sculta-lang",
- "serde",
- "serde_json",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sculta-sheet"
-version = "0.1.0"
-dependencies = [
- "sculta-core",
- "serde",
- "serde_json",
- "smallvec 2.0.0",
- "thiserror 2.0.24",
 ]
 
 [[package]]

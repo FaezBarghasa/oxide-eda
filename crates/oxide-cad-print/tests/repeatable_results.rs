@@ -1,8 +1,8 @@
 //! The printability report must not vary between calls. Every standard hash map gets its own seed,
 //! so repeating the audit in one process shows an order that comes from a map.
-use sculta_core::math::Vec3;
-use sculta_core::primitives::make_box;
-use sculta_print::{audit_mesh, default_material_for_printer, get_printer, DfmOptions};
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::make_box;
+use oxide_cad_print::{audit_mesh, default_material_for_printer, get_printer, DfmOptions};
 
 #[test]
 fn first_floating_island_is_always_the_same() {

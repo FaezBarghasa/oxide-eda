@@ -4,8 +4,8 @@
 //! 3. Smooth SDF Booleans (`smooth_add`/`smooth_cut`/`smooth_intersect`)
 //! 4. Topology-Preserving Mesh Healing (`repair()`)
 
-use sculta_core::{MeshInvariants, Scene};
-use sculta_lang::{eval_script, eval_script_typed, Dialect, LangError};
+use oxide_cad_core::{MeshInvariants, Scene};
+use oxide_cad_lang::{eval_script, eval_script_typed, Dialect, LangError};
 
 fn is_wt(inv: &MeshInvariants) -> bool {
     inv.watertight && inv.non_manifold_edges == 0 && inv.boundary_edges == 0

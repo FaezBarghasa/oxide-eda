@@ -1,23 +1,23 @@
-//! Comprehensive unit, integration, and deterministic fuzz tests for Sculta's
+//! Comprehensive unit, integration, and deterministic fuzz tests for Oxide EDA's
 //! 4 core modeling additions:
 //! 1. 2D Sketch Primitives + 2D Booleans (`sketch2d`)
 //! 2. Spatial & Kinematic Articulation Sweeps + Assembly Connectivity (`spatial`)
 //! 3. True Smooth SDF Blending (`sdf_blend`)
 //! 4. Topology-Preserving Mesh Healing (`repair`) + `ConvertOptions::repair`
 
-use sculta_core::boolean::{boolean_op, BoolOp};
-use sculta_core::convert::{convert_bytes, ConvertOptions, Format};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::{Material, PolyMesh};
-use sculta_core::primitives::{make_box, make_cylinder, make_sphere};
-use sculta_core::repair::{repair_mesh, RepairOptions};
-use sculta_core::sdf_blend::{smooth_boolean, SmoothBoolOp};
-use sculta_core::sketch2d::{
+use oxide_cad_core::boolean::{boolean_op, BoolOp};
+use oxide_cad_core::convert::{convert_bytes, ConvertOptions, Format};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::{Material, PolyMesh};
+use oxide_cad_core::primitives::{make_box, make_cylinder, make_sphere};
+use oxide_cad_core::repair::{repair_mesh, RepairOptions};
+use oxide_cad_core::sdf_blend::{smooth_boolean, SmoothBoolOp};
+use oxide_cad_core::sketch2d::{
     boolean_2d, chamfer_2d, circle_2d, ellipse_2d, extrude_region_2d, fillet_2d, offset_2d,
     rect_2d, regpoly_2d, signed_area_2d, slot_2d, BoolOp2d, JoinStyle2d,
 };
-use sculta_core::spatial::{is_assembly_connected, slide_clearance, swing_clearance};
+use oxide_cad_core::spatial::{is_assembly_connected, slide_clearance, swing_clearance};
 use smallvec::smallvec;
 use std::f64::consts::PI;
 
@@ -50,7 +50,7 @@ fn region_net_area(loops: &[Vec<(f64, f64)>]) -> f64 {
         let probe = lp[0];
         let mut depth = 0usize;
         for (j, other) in loops.iter().enumerate() {
-            if i != j && sculta_core::sketch2d::point_in_loop_2d(probe, other) {
+            if i != j && oxide_cad_core::sketch2d::point_in_loop_2d(probe, other) {
                 depth += 1;
             }
         }

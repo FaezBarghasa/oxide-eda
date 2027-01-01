@@ -10,3 +10,6 @@ description = "Legacy EDA lineage importers (PADS, PCAD, CADSTAR text subsets; C
 oxide-types = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 //! `icosphere` in both dialects: levels, placement and refused arguments.
-use sculta_core::{math::Vec3, MeshInvariants, PolyMesh, Scene};
-use sculta_lang::{eval_script, Dialect};
+use oxide_cad_core::{math::Vec3, MeshInvariants, PolyMesh, Scene};
+use oxide_cad_lang::{eval_script, Dialect};
 
 /// Run a one-line script and return the part that it defines. It is an error if there is a warning
 /// or any other part.

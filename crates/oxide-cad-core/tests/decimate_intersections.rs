@@ -1,13 +1,13 @@
 //! Decimation must not push one wall of a thin part through another: when the input passes the
 //! strict self-intersection check, so must the output.
 
-use sculta_core::boolean::{check_self_intersections, OverlapCheck, SELF_INTERSECTION_BUDGET};
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::Material;
-use sculta_core::ops::decimate_mesh;
-use sculta_core::primitives::{make_pipe, make_sphere, make_torus};
-use sculta_core::{PolyMesh, Scene};
+use oxide_cad_core::boolean::{check_self_intersections, OverlapCheck, SELF_INTERSECTION_BUDGET};
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::Material;
+use oxide_cad_core::ops::decimate_mesh;
+use oxide_cad_core::primitives::{make_pipe, make_sphere, make_torus};
+use oxide_cad_core::{PolyMesh, Scene};
 
 /// The same geometry without any stored certificate.
 fn uncertified(m: &PolyMesh) -> PolyMesh {
@@ -115,7 +115,7 @@ fn close_concentric_spheres_stay_clean_and_repeatable() {
         f.uvs.reverse();
         f.surface = f
             .surface
-            .map(|s| sculta_core::SurfaceRef::new(s.id, !s.same_sense));
+            .map(|s| oxide_cad_core::SurfaceRef::new(s.id, !s.same_sense));
     }
     hollow.append_mesh(&cavity);
     let first = decimate_cleanly(&hollow);

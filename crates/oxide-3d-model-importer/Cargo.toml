@@ -14,8 +14,8 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 base64 = "0.23.1"
-sculta-core.workspace = true
-sculta-cad.workspace = true
+oxide-cad-core.workspace = true
+oxide-cad.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

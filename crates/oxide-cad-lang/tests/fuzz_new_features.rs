@@ -4,19 +4,19 @@
 //! 3. Diagnostic Render Modes (`Shaded`, `Section`, `Wire`, `Scale`) across scales, shapes & views
 //! 4. Declarative `assert` contracts, `swing_clear`/`slide_clear`, `stdlib` macros, and parser fuzzing
 
-use sculta_core::invariants::MeshInvariants;
-use sculta_core::math::Vec3;
-use sculta_core::mesh::PolyMesh;
-use sculta_core::primitives::{make_box, make_cylinder, make_sphere};
-use sculta_core::render::{render_view_png_with_options, PreviewOptions, RenderMode};
-use sculta_core::repair::{repair_mesh, RepairOptions};
-use sculta_core::sketch2d::{
+use oxide_cad_core::invariants::MeshInvariants;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::mesh::PolyMesh;
+use oxide_cad_core::primitives::{make_box, make_cylinder, make_sphere};
+use oxide_cad_core::render::{render_view_png_with_options, PreviewOptions, RenderMode};
+use oxide_cad_core::repair::{repair_mesh, RepairOptions};
+use oxide_cad_core::sketch2d::{
     boolean_2d, chamfer_2d, circle_2d, ellipse_2d, extrude_region_2d, fillet_2d, offset_2d,
     rect_2d, regpoly_2d, slot_2d, BoolOp2d, JoinStyle2d,
 };
-use sculta_core::spatial::{slide_clearance, swing_clearance};
-use sculta_core::{Scene, Unit};
-use sculta_lang::{eval_script, eval_script_typed, spec_topic, Dialect};
+use oxide_cad_core::spatial::{slide_clearance, swing_clearance};
+use oxide_cad_core::{Scene, Unit};
+use oxide_cad_lang::{eval_script, eval_script_typed, spec_topic, Dialect};
 
 struct Rng(u64);
 impl Rng {
@@ -791,11 +791,11 @@ fn fuzz_60_visual_lint_profile_and_compact_fresh_diff() {
             );
         }
 
-        let rep_gen = scene.lint(sculta_core::LintOptions::for_profile(
-            sculta_core::LintProfile::General,
+        let rep_gen = scene.lint(oxide_cad_core::LintOptions::for_profile(
+            oxide_cad_core::LintProfile::General,
         ));
-        let rep_vis = scene.lint(sculta_core::LintOptions::for_profile(
-            sculta_core::LintProfile::Visual,
+        let rep_vis = scene.lint(oxide_cad_core::LintOptions::for_profile(
+            oxide_cad_core::LintProfile::Visual,
         ));
         assert!(
             rep_gen.findings.iter().any(|f| f.code == "PART_INTERSECTION"),
@@ -805,7 +805,7 @@ fn fuzz_60_visual_lint_profile_and_compact_fresh_diff() {
             rep_vis
                 .contacts
                 .iter()
-                .any(|c| c.kind == sculta_core::ContactKind::Intersecting),
+                .any(|c| c.kind == oxide_cad_core::ContactKind::Intersecting),
             "seed {seed}: visual profile must preserve contact graph entry"
         );
         let vis_has_ix = rep_vis.findings.iter().any(|f| f.code == "PART_INTERSECTION");

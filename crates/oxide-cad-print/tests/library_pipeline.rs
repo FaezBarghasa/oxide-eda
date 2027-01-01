@@ -1,7 +1,7 @@
-use sculta_core::export::export_mesh_bytes;
-use sculta_core::math::Vec3;
-use sculta_core::primitives::{make_box, make_cone};
-use sculta_print::{
+use oxide_cad_core::export::export_mesh_bytes;
+use oxide_cad_core::math::Vec3;
+use oxide_cad_core::primitives::{make_box, make_cone};
+use oxide_cad_print::{
     default_material_for_printer, export_step_mm_bytes, get_material, get_printer,
     list_heat_inserts, list_materials, list_printers, load_input_or_inline, load_input_path,
     load_mesh_bytes, load_sculta_script, parse_tech, DfmCheckStatus, DfmOptions, Export3mfOptions,
@@ -351,10 +351,10 @@ fn test_unit_bridge_and_input_formats_stl_obj_glb_sculta() {
 
     let stl_bytes = export_mesh_bytes(&box_mm, "stl").unwrap();
     let obj_bytes = export_mesh_bytes(&box_mm, "obj").unwrap();
-    let glb_bytes = sculta_core::export::write_glb_bytes_with_unit(
+    let glb_bytes = oxide_cad_core::export::write_glb_bytes_with_unit(
         &box_mm,
         true,
-        sculta_core::Unit::Millimeter,
+        oxide_cad_core::Unit::Millimeter,
     )
     .unwrap();
 
@@ -481,7 +481,7 @@ fn test_unit_bridge_and_input_formats_stl_obj_glb_sculta() {
         let err =
             load_input_or_inline(missing).expect_err(&format!("expected Io error for {missing}"));
         assert!(
-            matches!(err, sculta_print::PrintError::Io(ref io_err) if io_err.kind() == std::io::ErrorKind::NotFound),
+            matches!(err, oxide_cad_print::PrintError::Io(ref io_err) if io_err.kind() == std::io::ErrorKind::NotFound),
             "expected NotFound for '{missing}', got: {err}"
         );
     }

@@ -1,6 +1,6 @@
 //! Hot/cold triangle layout and `Bvh4`-localized CSG partitioner (zero `HashMap`).
 //!
-//! Adapted from `wrong-nebula/sculta` v0.6.0 (`crates/sculta-core/src/boolean.rs`, MIT License).
+//! Adapted from `wrong-nebula/sculta` v0.6.0 (`crates/oxide-cad-core/src/boolean.rs`, MIT License).
 //!
 //! Splits operand A against operand B's `Bvh4` into:
 //! - `a_hit`: triangles whose AABB overlaps at least one triangle AABB in B (must split/clip).

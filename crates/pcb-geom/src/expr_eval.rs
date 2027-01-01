@@ -1,8 +1,8 @@
-//! Unit-aware infix dimension & parameter expression evaluator backed by `ocs_expr`
+//! Unit-aware infix dimension & parameter expression evaluator backed by `oxide_expr`
 //! (zero external deps, pure Rust): supports `"2.54mm + 12mil"`, `"1.6mm + 2*0.035mm"`,
 //! `"1in"`, `"sqrt(2) * 5mm"`, etc., with dimensional checking (`Length(1)` vs `Angle`).
 
-use ocs_expr::{
+use oxide_expr::{
     eval_dimensioned, eval_math, parse_expr, AngleMode, Dim, DimEnv, DimError, Dimensioned,
     ParseOptions, UnitTable,
 };
@@ -11,7 +11,7 @@ use std::ops::Range;
 /// Evaluate an EDA length expression into millimetres (`f64`).
 ///
 /// Bare numbers are interpreted as millimetres. Explicit suffixes (`mm`, `cm`, `m`,
-/// `in`, `mil`, `um`, etc.) are converted to millimetres using `ocs_expr`'s unit table.
+/// `in`, `mil`, `um`, etc.) are converted to millimetres using `oxide_expr`'s unit table.
 pub fn eval_length_mm(input: &str) -> Result<f64, String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {

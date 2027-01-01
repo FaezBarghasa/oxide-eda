@@ -1830,7 +1830,7 @@ pub(crate) fn write_named_glb_bytes(
         ..
     } = body;
     let mut json_bytes = format!(
-        r#"{{"asset":{{"version":"2.0","generator":"sculta-core 0.4","extras":{{"sculta_yup":{}{}}}}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":{name_json}{}}}],"meshes":[{{"name":{name_json},"primitives":[{}]{mesh_ext}}}]{}{},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}]}}"#,
+        r#"{{"asset":{{"version":"2.0","generator":"oxide-cad-core 0.4","extras":{{"sculta_yup":{}{}}}}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":{name_json}{}}}],"meshes":[{{"name":{name_json},"primitives":[{}]{mesh_ext}}}]{}{},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}]}}"#,
         yup_flag,
         asset_decals_json,
         node_extras_json,
@@ -2718,7 +2718,7 @@ pub(crate) fn write_grouped_scene_glb(
     json_bytes.extend_from_slice(br#"],"asset":{"extras":{"sculta_yup":"#);
     json_bytes.extend_from_slice(if opts.yup { b"true" } else { b"false" });
     json_bytes
-        .extend_from_slice(br#"},"generator":"sculta-core 0.4","version":"2.0"},"bufferViews":["#);
+        .extend_from_slice(br#"},"generator":"oxide-cad-core 0.4","version":"2.0"},"bufferViews":["#);
     for (i, bv) in bviews.iter().enumerate() {
         if i > 0 {
             json_bytes.push(b',');
@@ -3536,9 +3536,9 @@ pub fn write_obj_bytes(mesh: &PolyMesh) -> Result<Vec<u8>, String> {
 pub fn write_obj_bytes_with_yup(mesh: &PolyMesh, yup: bool) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(mesh.verts.len() * 64 + mesh.faces.len() * 32 + 64);
     out.extend_from_slice(if yup {
-        b"# Exported by sculta-core 0.4\n# up: Y\n"
+        b"# Exported by oxide-cad-core 0.4\n# up: Y\n"
     } else {
-        b"# Exported by sculta-core 0.4\n# up: Z\n"
+        b"# Exported by oxide-cad-core 0.4\n# up: Z\n"
     });
     let (mut v_off, mut vt_off, mut vn_off) = (0usize, 0usize, 0usize);
     write_obj_mesh_records(&mut out, mesh, yup, &mut v_off, &mut vt_off, &mut vn_off)?;
@@ -3565,9 +3565,9 @@ pub fn write_scene_obj_bytes_with_yup(
     }
     let mut out = Vec::with_capacity(total_v * 64 + total_f * 32 + parts.len() * 24 + 64);
     out.extend_from_slice(if yup {
-        b"# Exported by sculta-core 0.4 (multi-object scene)\n# up: Y\n"
+        b"# Exported by oxide-cad-core 0.4 (multi-object scene)\n# up: Y\n"
     } else {
-        b"# Exported by sculta-core 0.4 (multi-object scene)\n# up: Z\n"
+        b"# Exported by oxide-cad-core 0.4 (multi-object scene)\n# up: Z\n"
     });
     let (mut v_offset, mut vt_offset, mut vn_offset) = (0usize, 0usize, 0usize);
     for &(name, mesh) in parts {
@@ -3630,7 +3630,7 @@ pub fn write_stl_binary_bytes(mesh: &PolyMesh) -> Result<Vec<u8>, String> {
         .sum();
     let mut out = Vec::with_capacity(84 + est_tris * 50);
     let mut header = [0u8; 80];
-    let msg = b"sculta-core 0.4 binary STL";
+    let msg = b"oxide-cad-core 0.4 binary STL";
     header[..msg.len()].copy_from_slice(msg);
     out.extend_from_slice(&header);
     out.extend_from_slice(&0u32.to_le_bytes());
@@ -4917,7 +4917,7 @@ pub fn write_grouped_scene_step_bytes_with_unit(
     );
     s.push_str(rep_name);
     s.push_str(
-        ".step','2026-12-03T00:00:00',('sculta'),('sculta-core 0.4'),'sculta-core','sculta','');\n\
+        ".step','2026-12-03T00:00:00',('sculta'),('oxide-cad-core 0.4'),'oxide-cad-core','sculta','');\n\
          FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\n\
          ENDSEC;\n\
          DATA;\n\

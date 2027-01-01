@@ -350,7 +350,7 @@ fn mid_drc_tints_colliding_bodies_in_the_mesh() {
 /// crystal) and `Dome` (LED, TO-92) produce geometry where the
 /// pad-derived fallback would produce a box. The primitive maths
 /// mirrors sculta's `make_cone`/`make_sphere`
-/// (`reference/sculta/crates/sculta-core/src/primitives.rs`).
+/// (`reference/sculta/crates/oxide-cad-core/src/primitives.rs`).
 #[test]
 fn library_body_shapes_mesh_cylinder_and_dome() {
     use oxide_renderer::pcb3d::{BoardMeshOptions, build_board_mesh};

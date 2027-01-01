@@ -319,7 +319,7 @@ pub(crate) fn parse_spice_number(value: &str) -> Option<f64> {
 /// Parse a Properties drawing numeric field. Angle fields parse as plain
 /// degrees (`f64`); length fields accept unit-aware infix expressions
 /// (`"2.54mm + 10mil"`, `"1.6mm + 2*35um"`, `"1in"`) evaluated to mm via
-/// `pcb_geom::expr_eval::eval_length_mm` (backed by `ocs_expr`).
+/// `pcb_geom::expr_eval::eval_length_mm` (backed by `oxide_expr`).
 pub(crate) fn parse_drawing_field_value(
     field_id: crate::panels::DrawingFieldId,
     text: &str,

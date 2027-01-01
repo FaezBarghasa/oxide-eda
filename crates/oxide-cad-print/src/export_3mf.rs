@@ -4,10 +4,10 @@
 use crate::profiles::{MaterialProfile, PrinterProfile};
 use crate::units::scale_mesh_to_mm;
 use crate::PrintError;
-use sculta_core::math::{Aabb, Vec3};
-use sculta_core::print_facets::refine_curved_facets;
-use sculta_core::render::render_quad_png_bytes;
-use sculta_core::{Material, PolyMesh, Scene};
+use oxide_cad_core::math::{Aabb, Vec3};
+use oxide_cad_core::print_facets::refine_curved_facets;
+use oxide_cad_core::render::render_quad_png_bytes;
+use oxide_cad_core::{Material, PolyMesh, Scene};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::borrow::Cow;
@@ -887,7 +887,7 @@ fn export_3mf_parts(
     // per-mat_id compacted sub-meshes, and parent assembly <components>.
     let mut model_xml = String::with_capacity(4096);
     model_xml.push_str(
-        r#"<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/05"><metadata name="Application">sculta-print</metadata><resources>"#,
+        r#"<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/05"><metadata name="Application">oxide-cad-print</metadata><resources>"#,
     );
 
     model_xml.push_str(r#"<basematerials id="1">"#);
@@ -1303,7 +1303,7 @@ pub fn export_3mf_scene_bytes(
 
 /// Export a [`PolyMesh`] assumed to already be in **millimeters** to an analytic
 /// B-Rep ISO-10303-21 AP214 `.step` byte buffer (`SI_UNIT(.MILLI.,.METRE.)`),
-/// delegating to `sculta_core::export::write_step_bytes_with_unit`.
+/// delegating to `oxide_cad_core::export::write_step_bytes_with_unit`.
 pub fn export_step_mm_bytes(mesh: &PolyMesh) -> crate::Result<Vec<u8>> {
     export_step_scaled_mm_bytes(mesh, 1.0)
 }
@@ -1328,7 +1328,7 @@ pub fn export_step_scaled_mm_bytes(mesh: &PolyMesh, scale_to_mm: f64) -> crate::
             face.verts.pop();
         }
     }
-    sculta_core::export::write_step_bytes_with_unit(&scaled, sculta_core::Unit::Millimeter)
+    oxide_cad_core::export::write_step_bytes_with_unit(&scaled, oxide_cad_core::Unit::Millimeter)
         .map_err(PrintError::Export)
 }
 
@@ -1336,7 +1336,7 @@ pub fn export_step_scaled_mm_bytes(mesh: &PolyMesh, scale_to_mm: f64) -> crate::
 pub(crate) mod tests {
     use super::*;
     use crate::profiles::{get_material, get_printer};
-    use sculta_core::primitives::make_box;
+    use oxide_cad_core::primitives::make_box;
 
     // ------------------------------------------------------------------------
     // Pure-Rust RFC-1951 Inflate + ZIP Parser for Independent Test Verification
@@ -1866,7 +1866,7 @@ pub(crate) mod tests {
         assert!(scaled_step.contains("20.000000"));
         assert!(scaled_step.contains("15.000000"));
 
-        let meter_cyl = sculta_core::primitives::make_cylinder(0.01, 0.02, 32, 1);
+        let meter_cyl = oxide_cad_core::primitives::make_cylinder(0.01, 0.02, 32, 1);
         let cyl_step =
             String::from_utf8(export_step_scaled_mm_bytes(&meter_cyl, 1000.0).unwrap()).unwrap();
         assert!(cyl_step.contains("CYLINDRICAL_SURFACE"));

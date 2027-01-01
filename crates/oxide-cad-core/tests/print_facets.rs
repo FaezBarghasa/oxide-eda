@@ -1,11 +1,11 @@
 //! `.3mf` export adds facets to curved faces until they follow the exact surface.
 
-use sculta_core::boolean::{boolean_op, check_self_intersections, BoolOp, OverlapCheck};
-use sculta_core::export::export_mesh_bytes_with_unit;
-use sculta_core::import::import_mesh_bytes;
-use sculta_core::primitives::{make_box, make_cone, make_cylinder, make_sphere, make_torus};
-use sculta_core::print_facets::refine_curved_facets;
-use sculta_core::{AnalyticSurface, MeshInvariants, PolyMesh, Unit};
+use oxide_cad_core::boolean::{boolean_op, check_self_intersections, BoolOp, OverlapCheck};
+use oxide_cad_core::export::export_mesh_bytes_with_unit;
+use oxide_cad_core::import::import_mesh_bytes;
+use oxide_cad_core::primitives::{make_box, make_cone, make_cylinder, make_sphere, make_torus};
+use oxide_cad_core::print_facets::refine_curved_facets;
+use oxide_cad_core::{AnalyticSurface, MeshInvariants, PolyMesh, Unit};
 use std::borrow::Cow;
 
 /// Largest and area-weighted mean distance between the curved faces and their exact surfaces,
