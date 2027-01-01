@@ -1,21 +1,17 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 name: PR License Declaration
 
-# Clean-room guard. This tree is Apache-2.0; contributions must not copy from
-# license-gated source files — anything under GPL/copyleft or another licence
-# incompatible with Apache-2.0. Opening a PR affirms none were used, so no
-# self-declaration fields are required — a PR that says nothing passes.
+# Clean-room guard. This tree is GPL-3.0-or-later; contributions must not copy
+# from proprietary, non-commercial, or GPL-3.0-incompatible source files.
+# Opening a PR affirms none were used, so no self-declaration fields are
+# required — a PR that says nothing passes.
 #
-# The only hard block is a PR whose description *explicitly admits* a
-# license-gated source (a `License-gated sources: yes` line); that work belongs
-# in the GPL-3.0-or-later companion repo oxide-kicad-import, not here.
-#
-# See CONTRIBUTING.md and docs/LICENSING.md for the rationale.
+# See CONTRIBUTING.md and docs/LICENSING.md for the current policy.
 
 on:
   pull_request:
-    branches: [main, trunk]
+    branches: [main, trunk, master]
     types: [opened, edited, reopened, synchronize]
 
 concurrency:
@@ -27,22 +23,18 @@ jobs:
     name: PR-description self-declaration
     runs-on: ubuntu-latest
     steps:
-      - name: Block PRs that admit a license-gated source
+      - name: Block PRs that admit a GPL-3.0-incompatible source
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           set -e
           # Hard block: an explicit admission that the contribution draws on a
-          # license-gated source file — one under GPL/copyleft or any other
-          # licence incompatible with this Apache-2.0 tree. Such work belongs
-          # in the GPL-3.0 companion repo. A PR that makes no such admission is
-          # treated as clean and passes.
+          # source incompatible with GPL-3.0-or-later (e.g. proprietary / FSL /
+          # non-commercial). A PR that makes no such admission passes.
           if echo "$BODY" | grep -qiE "license-gated sources?:[[:space:]]*yes"; then
-            echo "::error::This PR's description admits a license-gated source file."
-            echo "::error::Such contributions belong in the GPL-3.0-or-later companion repo:"
-            echo "::error::  https://github.com/alplabai/oxide-kicad-import"
-            echo "::error::See docs/LICENSING.md for the rationale behind the two-repo split."
+            echo "::error::This PR's description admits a GPL-3.0-incompatible source file."
+            echo "::error::See docs/LICENSING.md for the repository licensing policy."
             exit 1
           fi
 
-          echo "No license-gated source admitted — contribution treated as clean."
+          echo "No incompatible source admitted — contribution treated as clean."

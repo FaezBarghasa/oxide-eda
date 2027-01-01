@@ -6,22 +6,17 @@ Brief description of what this PR does and why.
 
 -
 
-## License compliance (issue #62)
+## License compliance
 
 - [ ] This is original work, or derived only from sources whose licence I read
-      and confirmed Apache-2.0-compatible.
+      and confirmed **GPL-3.0-or-later**-compatible.
 
 **Derived from something? Name the source and its licence:** _(one line, or `n/a`)_
 
-A port is a derivative work — rewriting a project in Rust does not reset its
-licence. GPL/copyleft, **any** Creative Commons licence (CC BY included), and any
-"non-commercial" / "no resale" term are all incompatible here; Oxide Pro is sold
-from this source. Full list:
-[CONTRIBUTING.md](../CONTRIBUTING.md#license-compliance-for-contributions).
-Unsure about a source? [Ask in an issue](https://github.com/alplabai/oxide/issues/new) —
-that's cheaper than finding out at review. If it *is* license-gated, add a line
-`License-gated sources: yes` and CI routes it to the GPL-3.0 companion repo
-[oxide-kicad-import](https://github.com/alplabai/oxide-kicad-import).
+Proprietary, FSL-1.1, and "non-commercial" / "no resale" sources are
+incompatible here. Full policy:
+[docs/LICENSING.md](../docs/LICENSING.md). If a source is incompatible, add a
+line `License-gated sources: yes` so CI flags it before review.
 
 ## Labels
 
@@ -54,7 +49,7 @@ Hard CI gates (must pass to merge):
 
 - [ ] `cargo check --workspace` compiles (**Check**)
 - [ ] `cargo test --workspace` passes (**Test**)
-- [ ] `cargo deny check licenses` clean — no GPL transitive deps (**License audit**)
+- [ ] `cargo deny check licenses` clean — only GPL-3.0-or-later-compatible deps (**License audit**)
 - [ ] License-compliance question above is answered (**self-declaration**)
 - [ ] `cargo fmt --all -- --check` clean (**fmt · rustfmt**)
 - [ ] `cargo clippy --workspace --all-targets --all-features -- -D warnings`

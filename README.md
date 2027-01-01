@@ -41,7 +41,7 @@ formats one-way. Run it once against your project; open the resulting
 
 **Two editions from one codebase:**
 
-- **Oxide Community** (Apache-2.0, free forever) — full schematic + PCB
+- **Oxide Community** (GPL-3.0-or-later, free forever) — full schematic + PCB
   editor, routing, DRC, CAM output; 3D viewer (Phase 1), simulation UI
   (Phase 3), and plugin system (Phase 8) land in later releases
 - **Oxide Pro** (subscription) — adds Signal AI (Claude-powered design
@@ -290,9 +290,9 @@ In-repo documentation lives under [`docs/`](docs/):
 
 - [ROADMAP.md](docs/ROADMAP.md) — version plan and milestones
 - [PARITY_MATRIX.md](docs/PARITY_MATRIX.md) — 14-surface Altium switcher parity & exit KPIs
-- [PROVENANCE_AND_LICENSE.md](docs/PROVENANCE_AND_LICENSE.md) — Apache-2.0 provenance & dependency audit
+- [PROVENANCE_AND_LICENSE.md](docs/PROVENANCE_AND_LICENSE.md) — provenance & dependency audit
 - [CLEAN_ROOM_POLICY.md](docs/CLEAN_ROOM_POLICY.md) — quarantined references & clean-room rules
-- [LICENSING.md](docs/LICENSING.md) — Apache-2.0 / GPL-3.0 separation boundary
+- [LICENSING.md](docs/LICENSING.md) — GPL-3.0-or-later policy & vendored third-party attributions
 - [UI_TEST_AUDIT.md](docs/UI_TEST_AUDIT.md) — screenshot duplicate & visual review audit
 - [REPOSITORY_AND_CODEBASE.md](docs/REPOSITORY_AND_CODEBASE.md) — workspace architecture & conventions
 
@@ -325,9 +325,9 @@ workflow, crate map, code style, and good first issues.
 
 ## License
 
-Oxide EDA is licensed under the [Apache License 2.0](LICENSE).
-See [`NOTICE`](NOTICE) for upstream attribution (`alplabai/signex`, Apache-2.0)
-and [`docs/LICENSING.md`](docs/LICENSING.md) for the Apache-2.0 / GPL-3.0
-separation boundary governing KiCad import tooling.
+Oxide EDA is licensed under the [GNU General Public License v3.0 or later](LICENSE)
+(`GPL-3.0-or-later`). Prior commits remain under `Apache-2.0` (`LICENSE-APACHE`).
+See [`NOTICE`](NOTICE) and [`docs/LICENSING.md`](docs/LICENSING.md) for upstream
+attributions and vendored third-party crate licenses.
 
 Copyright 2026 Faez Barghasa / Contributors

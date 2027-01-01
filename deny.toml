@@ -1,7 +1,8 @@
-# cargo-deny configuration for oxide
+# cargo-deny configuration for oxide-eda
 #
-# Enforces Apache-clean licensing: the main repo's transitive dependency
-# closure may not contain GPL / AGPL / unlicensed crates.
+# Enforces GPL-3.0-or-later compatible licensing across the workspace
+# dependency closure (including vendored MIT / MPL-2.0 / LGPL-2.1-or-later
+# crates).
 #
 # Run locally: `cargo deny check licenses`
 
@@ -10,8 +11,10 @@
 all-features = true
 
 [licenses]
-# Allowlist: permissive licenses compatible with Apache-2.0 redistribution.
+# Allowlist: GPL-3.0-or-later and compatible licenses.
 allow = [
+    "GPL-3.0-or-later",
+    "LGPL-2.1-or-later",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
     "MIT",
@@ -22,16 +25,15 @@ allow = [
     "Unicode-3.0",
     "Zlib",
     "CC0-1.0",          # public-domain dedications
-    "MPL-2.0",          # weak-copyleft, file-level — acceptable for libraries
-    "BSL-1.0",          # Boost — Apache-compatible
+    "MPL-2.0",          # weak-copyleft, file-level — compatible with GPL-3.0-or-later
+    "BSL-1.0",          # Boost
     "0BSD",             # zero-clause BSD
     "Unlicense",
-    "NCSA",             # University of Illinois/NCSA — BSD-3-equivalent, OSI-approved, Apache-compatible (libfuzzer-sys transitive)
-    "CDLA-Permissive-2.0", # Community Data License Agreement — Linux Foundation, OSI-style permissive (webpki-roots transitive via reqwest/sqlx)
+    "NCSA",             # University of Illinois/NCSA — BSD-3-equivalent
+    "CDLA-Permissive-2.0", # Community Data License Agreement — permissive
 ]
 
-# Anything not in the allowlist is rejected. GPL / AGPL / LGPL / etc are
-# explicitly absent from the allowlist and therefore denied by default.
+# Anything not in the allowlist is rejected (e.g. proprietary / FSL / non-commercial).
 confidence-threshold = 0.93
 
 # Per-crate exceptions. Use sparingly — every entry is an audit trail
