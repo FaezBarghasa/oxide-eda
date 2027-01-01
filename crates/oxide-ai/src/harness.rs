@@ -44,6 +44,9 @@ pub struct ActionMask {
     pub valid_shards: Vec<String>,
     pub valid_sids: BTreeMap<String, Vec<String>>,
     pub valid_keys: BTreeMap<String, Vec<String>>,
+    /// Shard-scoped `(shard -> sid -> keys)` lookup preventing cross-shard SID key collisions.
+    #[serde(default)]
+    pub scoped_keys: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     /// Pre-sorted deduplicated SID list for O(log N + K) prefix masking (F-06).
     #[serde(default)]
     pub sorted_sids: Vec<String>,
@@ -64,6 +67,24 @@ impl ActionMask {
         self.valid_keys
             .get(sid)
             .is_some_and(|list| list.iter().any(|k| k == key))
+    }
+
+    pub fn contains_scoped_key(&self, shard: &str, sid: &str, key: &str) -> bool {
+        if let Some(by_sid) = self.scoped_keys.get(shard) {
+            return by_sid
+                .get(sid)
+                .is_some_and(|list| list.iter().any(|k| k == key));
+        }
+        self.contains_key(sid, key)
+    }
+
+    fn keys_for(&self, shard: &str, sid: &str) -> &[String] {
+        self.scoped_keys
+            .get(shard)
+            .and_then(|by_sid| by_sid.get(sid))
+            .or_else(|| self.valid_keys.get(sid))
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     /// Return all valid SIDs matching a partial decoded prefix in O(log N + K) (F-06).
@@ -87,7 +108,7 @@ impl ActionMask {
 
         for (shard, sids) in &self.valid_sids {
             for sid in sids {
-                let keys = self.valid_keys.get(sid).map(Vec::as_slice).unwrap_or(&[]);
+                let keys = self.keys_for(shard, sid);
                 if keys.is_empty() {
                     continue;
                 }
@@ -118,7 +139,7 @@ impl ActionMask {
         let mut branches = Vec::new();
         for (shard, sids) in &self.valid_sids {
             for sid in sids {
-                let keys = self.valid_keys.get(sid).map(Vec::as_slice).unwrap_or(&[]);
+                let keys = self.keys_for(shard, sid);
                 if keys.is_empty() {
                     continue;
                 }
@@ -375,7 +396,7 @@ impl OxideEnv {
             } => {
                 if !self.cached_mask.contains_shard(shard)
                     || !self.cached_mask.contains_sid(shard, sid)
-                    || !self.cached_mask.contains_key(sid, key)
+                    || !self.cached_mask.contains_scoped_key(shard, sid, key)
                 {
                     error_kind = Some(ErrorKind::InvalidAction);
                 } else if let Some(orig_bytes) = self.shards_mem.get(shard)
@@ -573,6 +594,7 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
     let mut valid_shards = Vec::with_capacity(shards_mem.len());
     let mut valid_sids: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut valid_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut scoped_keys: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
 
     for (rel, bytes) in shards_mem {
         valid_shards.push(rel.clone());
@@ -580,9 +602,12 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
             continue;
         };
         let mut sids = Vec::new();
+        let shard_keys = scoped_keys.entry(rel.clone()).or_default();
         for a in &doc.aspects {
             sids.push(a.target.0.clone());
-            valid_keys.insert(a.target.0.clone(), a.params.keys().cloned().collect());
+            let keys: Vec<String> = a.params.keys().cloned().collect();
+            shard_keys.insert(a.target.0.clone(), keys.clone());
+            valid_keys.insert(a.target.0.clone(), keys);
         }
         sids.sort();
         sids.dedup();
@@ -596,6 +621,7 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
         valid_shards,
         valid_sids,
         valid_keys,
+        scoped_keys,
         sorted_sids,
     }
 }

@@ -487,3 +487,87 @@ proptest! {
         prop_assert_eq!(parsed.aspects[0].params.get("width"), Some(&w));
     }
 }
+
+#[test]
+fn cross_thread_structural_merkle_determinism() {
+    let build_doc = || {
+        let mut doc = AedaDocument::default();
+        doc.board.name = "det_board".into();
+        doc.aspects.push(AspectBlock {
+            kind: AspectKind::Interface,
+            target: Sid("module.buck".into()),
+            params: [
+                ("ports".into(), "VIN,VOUT,GND".into()),
+                ("vin_max".into(), "24 V".into()),
+            ]
+            .into_iter()
+            .collect(),
+            geometry: Vec::new(),
+            rules: Vec::new(),
+            body_lines: Vec::new(),
+            span: Default::default(),
+        });
+        doc.aspects.push(AspectBlock {
+            kind: AspectKind::PcbGeometry,
+            target: Sid("module.buck.sw".into()),
+            params: [("width".into(), "0.45 mm".into())].into_iter().collect(),
+            geometry: Vec::new(),
+            rules: Vec::new(),
+            body_lines: Vec::new(),
+            span: Default::default(),
+        });
+        doc.aspects.push(AspectBlock {
+            kind: AspectKind::Thermal,
+            target: Sid("module.buck.therm".into()),
+            params: [
+                ("i_rms".into(), "2.5 A".into()),
+                ("max_dt".into(), "20.0".into()),
+            ]
+            .into_iter()
+            .collect(),
+            geometry: Vec::new(),
+            rules: Vec::new(),
+            body_lines: Vec::new(),
+            span: Default::default(),
+        });
+        doc
+    };
+
+    let results: Vec<(String, String)> = std::thread::scope(|s| {
+        (0..4)
+            .map(|_| {
+                s.spawn(|| {
+                    let shard_dir = tempfile::tempdir().expect("shard tempdir");
+                    let pack_dir = tempfile::tempdir().expect("pack tempdir");
+                    let doc = build_doc();
+
+                    let written = shard_document(&doc, shard_dir.path(), 0).expect("shard");
+                    assert_eq!(written.len(), 3);
+                    let (idx, _ledger) = Tier0Index::build_cold(shard_dir.path()).expect("index");
+
+                    let packed_path = pack_dir.path().join("packed.oxmod");
+                    oxide_aeda::pack_module_inline(shard_dir.path(), &packed_path).expect("pack");
+                    let packed_bytes = std::fs::read(&packed_path).expect("read packed");
+                    let packed_hash = oxide_aeda::full_sha256_hex(&packed_bytes);
+
+                    (idx.root_hash, packed_hash)
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|h| h.join().expect("thread join"))
+            .collect()
+    });
+
+    let first = &results[0];
+    for (i, r) in results.iter().enumerate().skip(1) {
+        assert_eq!(
+            r.0, first.0,
+            "thread {i} shard root_hash differed from thread 0"
+        );
+        assert_eq!(
+            r.1, first.1,
+            "thread {i} packed module hash differed from thread 0"
+        );
+    }
+}
