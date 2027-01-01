@@ -191,6 +191,8 @@ pub struct Solid3dDescriptor {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ExpandedGeometry {
     pub primitives_2d: Vec<Primitive2d>,
+    /// Closed copper band boundary edges produced by `ocs_geom` for `Polyline` geometry.
+    pub band_edges_2d: Vec<[[f64; 2]; 2]>,
     pub solids_3d: Vec<Solid3dDescriptor>,
 }
 
@@ -243,16 +245,22 @@ pub fn expand_parametric_primitives(aspect: &AspectBlock) -> ExpandedGeometry {
                 points,
             } => {
                 let w = parse_mm(width_mm, 0.15);
-                for (idx, win) in points.windows(2).enumerate() {
+                let pts_mm: Vec<[f64; 2]> = points
+                    .iter()
+                    .map(|(x, y)| [parse_mm(x, 0.0), parse_mm(y, 0.0)])
+                    .collect();
+                for (idx, win) in pts_mm.windows(2).enumerate() {
                     out.primitives_2d.push(Primitive2d::Segment {
                         id: format!("{id}_{idx}"),
-                        x1_mm: parse_mm(&win[0].0, 0.0),
-                        y1_mm: parse_mm(&win[0].1, 0.0),
-                        x2_mm: parse_mm(&win[1].0, 0.0),
-                        y2_mm: parse_mm(&win[1].1, 0.0),
+                        x1_mm: win[0][0],
+                        y1_mm: win[0][1],
+                        x2_mm: win[1][0],
+                        y2_mm: win[1][1],
                         width_mm: w,
                     });
                 }
+                out.band_edges_2d
+                    .extend(offset_polyline_band_edges(&pts_mm, w));
             }
             ParametricGeom::ViaArray {
                 id,
@@ -369,11 +377,19 @@ mod ocs_geom_reuse_tests {
     #[test]
     fn offset_polyline_and_signed_area_delegate_to_ocs_geom() {
         let edges = offset_polyline_band_edges(&[[0.0, 0.0], [10.0, 0.0]], 2.0);
-        assert!(
-            edges.len() >= 4,
-            "expected closed band boundary for trace segment, got {} edges",
-            edges.len()
+        assert_eq!(
+            edges.len(),
+            4,
+            "single straight segment band should have 4 boundary edges"
         );
+        let min_x = edges
+            .iter()
+            .flat_map(|e| [e[0][0], e[1][0]])
+            .fold(f64::INFINITY, f64::min);
+        let max_x = edges
+            .iter()
+            .flat_map(|e| [e[0][0], e[1][0]])
+            .fold(f64::NEG_INFINITY, f64::max);
         let max_y = edges
             .iter()
             .flat_map(|e| [e[0][1], e[1][1]])
@@ -382,10 +398,29 @@ mod ocs_geom_reuse_tests {
             .iter()
             .flat_map(|e| [e[0][1], e[1][1]])
             .fold(f64::INFINITY, f64::min);
+        assert!((min_x - 0.0).abs() < 1e-6);
+        assert!((max_x - 10.0).abs() < 1e-6);
         assert!((max_y - 1.0).abs() < 1e-6);
         assert!((min_y + 1.0).abs() < 1e-6);
 
         let area = polygon_signed_area_mm2(&[[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0]]);
         assert!((area - 12.0).abs() < 1e-9);
+
+        let aspect = AspectBlock {
+            kind: crate::model::AspectKind::PcbGeometry,
+            target: crate::model::Sid("module.t.sw".into()),
+            params: Default::default(),
+            geometry: vec![ParametricGeom::Polyline {
+                id: "seg".into(),
+                width_mm: "2.0 mm".into(),
+                points: vec![("0.0".into(), "0.0".into()), ("10.0".into(), "0.0".into())],
+            }],
+            rules: Vec::new(),
+            body_lines: Vec::new(),
+            span: Default::default(),
+        };
+        let expanded = expand_parametric_primitives(&aspect);
+        assert_eq!(expanded.primitives_2d.len(), 1);
+        assert_eq!(expanded.band_edges_2d.len(), 4);
     }
 }

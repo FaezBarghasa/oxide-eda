@@ -63,6 +63,7 @@ impl ActionMask {
             .is_some_and(|list| list.iter().any(|s| s == sid))
     }
 
+    #[deprecated(note = "use contains_scoped_key to avoid cross-shard SID collisions")]
     pub fn contains_key(&self, sid: &str, key: &str) -> bool {
         self.valid_keys
             .get(sid)
@@ -75,7 +76,9 @@ impl ActionMask {
                 .get(sid)
                 .is_some_and(|list| list.iter().any(|k| k == key));
         }
-        self.contains_key(sid, key)
+        self.valid_keys
+            .get(sid)
+            .is_some_and(|list| list.iter().any(|k| k == key))
     }
 
     fn keys_for(&self, shard: &str, sid: &str) -> &[String] {
@@ -314,15 +317,15 @@ impl OxideEnv {
         let mut seen_hashes = BTreeSet::new();
         seen_hashes.insert(last_merkle);
 
-        let (initial_diags, baseline_contracts) =
-            verify_from_mem(&shards_mem, cached_stackup.as_ref(), &config);
         let mut verify_cache = VerifyCache::new();
         let stackup_hash = stackup_hash_of(&cached_stackup, &shard_hashes_mem);
-        verify_cache.insert(
-            hex_digest(&last_merkle),
-            stackup_hash,
-            initial_diags,
-            baseline_contracts,
+        let (_initial_diags, baseline_contracts) = verify_from_mem_cached(
+            &shards_mem,
+            &shard_hashes_mem,
+            cached_stackup.as_ref(),
+            &stackup_hash,
+            &config,
+            &mut verify_cache,
         );
 
         Ok(Self {
@@ -478,17 +481,15 @@ impl OxideEnv {
 
         let stackup_hash = stackup_hash_of(&self.cached_stackup, &self.shard_hashes_mem);
         let merkle_hex = hex_digest(&current_merkle);
-        // F-01: cache stores the real `contracts_evaluated` count alongside diagnostics.
-        let (violations, contracts_evaluated) =
-            if let Some(cached) = self.verify_cache.get(&merkle_hex, &stackup_hash) {
-                (cached.diagnostics.clone(), cached.contracts_evaluated)
-            } else {
-                let (diags, count) =
-                    verify_from_mem(&self.shards_mem, self.cached_stackup.as_ref(), &self.config);
-                self.verify_cache
-                    .insert(merkle_hex.clone(), stackup_hash, diags.clone(), count);
-                (diags, count)
-            };
+        // Per-shard Merkle-keyed cache: mutating 1 shard only re-evaluates that shard.
+        let (violations, contracts_evaluated) = verify_from_mem_cached(
+            &self.shards_mem,
+            &self.shard_hashes_mem,
+            self.cached_stackup.as_ref(),
+            &stackup_hash,
+            &self.config,
+            &mut self.verify_cache,
+        );
 
         let mut all_violations = violations;
         all_violations.extend(extra_violations);
@@ -607,7 +608,10 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
             sids.push(a.target.0.clone());
             let keys: Vec<String> = a.params.keys().cloned().collect();
             shard_keys.insert(a.target.0.clone(), keys.clone());
-            valid_keys.insert(a.target.0.clone(), keys);
+            let merged = valid_keys.entry(a.target.0.clone()).or_default();
+            merged.extend(keys);
+            merged.sort();
+            merged.dedup();
         }
         sids.sort();
         sids.dedup();
@@ -662,132 +666,162 @@ fn load_stackup_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> Option<Stack
     None
 }
 
-fn verify_from_mem(
+fn verify_from_mem_cached(
     shards_mem: &BTreeMap<String, Vec<u8>>,
+    shard_hashes: &BTreeMap<String, String>,
+    stackup: Option<&StackupContext>,
+    stackup_hash: &str,
+    config: &EnvConfig,
+    cache: &mut VerifyCache,
+) -> (Vec<ContractDiagnostic>, usize) {
+    let mut diagnostics = Vec::new();
+    let mut contracts_evaluated = 0usize;
+
+    for (rel, bytes) in shards_mem {
+        let shard_hash = shard_hashes.get(rel).map(String::as_str).unwrap_or("");
+        if let Some(cached) = cache.get(shard_hash, stackup_hash) {
+            diagnostics.extend(cached.diagnostics.iter().cloned());
+            contracts_evaluated += cached.contracts_evaluated;
+            continue;
+        }
+        let (shard_diags, shard_contracts) = verify_single_shard(rel, bytes, stackup, config);
+        cache.insert(
+            shard_hash.to_string(),
+            stackup_hash.to_string(),
+            shard_diags.clone(),
+            shard_contracts,
+        );
+        diagnostics.extend(shard_diags);
+        contracts_evaluated += shard_contracts;
+    }
+
+    (diagnostics, contracts_evaluated)
+}
+
+fn verify_single_shard(
+    rel: &str,
+    bytes: &[u8],
     stackup: Option<&StackupContext>,
     config: &EnvConfig,
 ) -> (Vec<ContractDiagnostic>, usize) {
     let mut diagnostics = Vec::new();
     let mut contracts_evaluated = 0usize;
 
-    for (rel, bytes) in shards_mem {
-        let doc = match parse_aeda_bytes(bytes) {
-            Ok(d) => d,
-            Err(oxide_aeda::AedaError::LegacyTomlFormat(_)) => continue,
-            Err(err) => {
-                diagnostics.push(ContractDiagnostic {
-                    tier: 'A',
-                    severity: DiagnosticSeverity::Error,
-                    file: rel.clone(),
-                    sid: "syntax".to_string(),
-                    contract: "syntax_error".to_string(),
-                    expected: "valid #!aeda/2 or aspect syntax".to_string(),
-                    actual: err.to_string(),
-                    repair_hint: None,
-                });
-                continue;
-            }
-        };
+    let doc = match parse_aeda_bytes(bytes) {
+        Ok(d) => d,
+        Err(oxide_aeda::AedaError::LegacyTomlFormat(_)) => return (diagnostics, 0),
+        Err(err) => {
+            diagnostics.push(ContractDiagnostic {
+                tier: 'A',
+                severity: DiagnosticSeverity::Error,
+                file: rel.to_string(),
+                sid: "syntax".to_string(),
+                contract: "syntax_error".to_string(),
+                expected: "valid #!aeda/2 or aspect syntax".to_string(),
+                actual: err.to_string(),
+                repair_hint: None,
+            });
+            return (diagnostics, 0);
+        }
+    };
 
-        diagnostics.extend(check_tier_a(&doc, rel));
+    diagnostics.extend(check_tier_a(&doc, rel));
 
-        // F-05: manufacturability bounds check on any `width` param.
-        for a in &doc.aspects {
-            if let Some(w_str) = a.params.get("width")
-                && let Ok(q) = oxide_aeda::parse_quantity(w_str)
-                && let Some(w_mm) = q.to_mm_f64()
-                && (w_mm < config.min_trace_mm || w_mm > config.max_trace_mm)
-            {
-                contracts_evaluated += 1;
-                diagnostics.push(ContractDiagnostic {
-                    tier: 'B',
-                    severity: DiagnosticSeverity::Error,
-                    file: rel.clone(),
-                    sid: a.target.0.clone(),
-                    contract: "trace_width_bounds".to_string(),
-                    expected: format!(
-                        "[{:.2} mm .. {:.2} mm]",
-                        config.min_trace_mm, config.max_trace_mm
+    // F-05: manufacturability bounds check on any `width` param.
+    for a in &doc.aspects {
+        if let Some(w_str) = a.params.get("width")
+            && let Ok(q) = oxide_aeda::parse_quantity(w_str)
+            && let Some(w_mm) = q.to_mm_f64()
+            && (w_mm < config.min_trace_mm || w_mm > config.max_trace_mm)
+        {
+            contracts_evaluated += 1;
+            diagnostics.push(ContractDiagnostic {
+                tier: 'B',
+                severity: DiagnosticSeverity::Error,
+                file: rel.to_string(),
+                sid: a.target.0.clone(),
+                contract: "trace_width_bounds".to_string(),
+                expected: format!(
+                    "[{:.2} mm .. {:.2} mm]",
+                    config.min_trace_mm, config.max_trace_mm
+                ),
+                actual: format!("{w_mm:.3} mm"),
+                repair_hint: Some(RepairHint {
+                    param: "width".to_string(),
+                    suggested_value: format!(
+                        "{:.2} mm",
+                        w_mm.clamp(config.min_trace_mm, config.max_trace_mm)
                     ),
-                    actual: format!("{w_mm:.3} mm"),
-                    repair_hint: Some(RepairHint {
-                        param: "width".to_string(),
-                        suggested_value: format!(
-                            "{:.2} mm",
-                            w_mm.clamp(config.min_trace_mm, config.max_trace_mm)
-                        ),
-                        reason: "Clamp trace width to manufacturable bounds".to_string(),
-                    }),
-                });
-            }
+                    reason: "Clamp trace width to manufacturable bounds".to_string(),
+                }),
+            });
         }
+    }
 
-        if !doc.parts.is_empty() || !doc.nets.is_empty() {
-            contracts_evaluated += 1;
-            let erc = evaluate_aeda_oracle(&doc);
-            for finding in erc.findings {
-                diagnostics.push(ContractDiagnostic {
-                    tier: 'B',
-                    severity: if erc.reward < 0.0 {
-                        DiagnosticSeverity::Error
-                    } else {
-                        DiagnosticSeverity::Warning
-                    },
-                    file: rel.clone(),
-                    sid: finding.target,
-                    contract: format!("aeda_oracle_erc::{:?}", finding.code),
-                    expected: "zero ERC findings".to_string(),
-                    actual: finding.message,
-                    repair_hint: None,
-                });
-            }
+    if !doc.parts.is_empty() || !doc.nets.is_empty() {
+        contracts_evaluated += 1;
+        let erc = evaluate_aeda_oracle(&doc);
+        for finding in erc.findings {
+            diagnostics.push(ContractDiagnostic {
+                tier: 'B',
+                severity: if erc.reward < 0.0 {
+                    DiagnosticSeverity::Error
+                } else {
+                    DiagnosticSeverity::Warning
+                },
+                file: rel.to_string(),
+                sid: finding.target,
+                contract: format!("aeda_oracle_erc::{:?}", finding.code),
+                expected: "zero ERC findings".to_string(),
+                actual: finding.message,
+                repair_hint: None,
+            });
         }
+    }
 
-        for q in extract_impedance_queries_with_stackup(&doc, rel, stackup) {
-            contracts_evaluated += 1;
-            let res =
-                microstrip_z0_and_diff(q.width_mm, q.spacing_mm, q.height_mm, q.thickness_mm, q.er);
-            let err_pct = ((res.z0_ohm - q.target_z0_ohm) / q.target_z0_ohm).abs() * 100.0;
-            if err_pct > q.tolerance_pct {
-                let ratio = res.z0_ohm / q.target_z0_ohm;
-                let suggested_w =
-                    (q.width_mm * ratio).clamp(config.min_trace_mm, config.max_trace_mm);
-                diagnostics.push(ContractDiagnostic {
-                    tier: 'B',
-                    severity: DiagnosticSeverity::Error,
-                    file: q.file,
-                    sid: q.sid,
-                    contract: "microstrip_z0".to_string(),
-                    expected: format!("{:.1} Ohm +- {:.1}%", q.target_z0_ohm, q.tolerance_pct),
-                    actual: format!("{:.2} Ohm ({err_pct:.1}% off)", res.z0_ohm),
-                    repair_hint: Some(RepairHint {
-                        param: "width".to_string(),
-                        suggested_value: format!("{suggested_w:.3} mm"),
-                        reason: "Adjust trace width toward target microstrip Z0".to_string(),
-                    }),
-                });
-            }
+    for q in extract_impedance_queries_with_stackup(&doc, rel, stackup) {
+        contracts_evaluated += 1;
+        let res =
+            microstrip_z0_and_diff(q.width_mm, q.spacing_mm, q.height_mm, q.thickness_mm, q.er);
+        let err_pct = ((res.z0_ohm - q.target_z0_ohm) / q.target_z0_ohm).abs() * 100.0;
+        if err_pct > q.tolerance_pct {
+            let ratio = res.z0_ohm / q.target_z0_ohm;
+            let suggested_w = (q.width_mm * ratio).clamp(config.min_trace_mm, config.max_trace_mm);
+            diagnostics.push(ContractDiagnostic {
+                tier: 'B',
+                severity: DiagnosticSeverity::Error,
+                file: q.file,
+                sid: q.sid,
+                contract: "microstrip_z0".to_string(),
+                expected: format!("{:.1} Ohm +- {:.1}%", q.target_z0_ohm, q.tolerance_pct),
+                actual: format!("{:.2} Ohm ({err_pct:.1}% off)", res.z0_ohm),
+                repair_hint: Some(RepairHint {
+                    param: "width".to_string(),
+                    suggested_value: format!("{suggested_w:.3} mm"),
+                    reason: "Adjust trace width toward target microstrip Z0".to_string(),
+                }),
+            });
         }
+    }
 
-        for q in extract_thermal_queries_with_stackup(&doc, rel, stackup) {
-            contracts_evaluated += 1;
-            let min_w = ipc2152_baseline_width_mm(q.current_a, q.max_temp_rise_c, q.thickness_mm);
-            if q.width_mm < min_w {
-                diagnostics.push(ContractDiagnostic {
-                    tier: 'B',
-                    severity: DiagnosticSeverity::Error,
-                    file: q.file,
-                    sid: q.sid,
-                    contract: "ipc2152_ampacity".to_string(),
-                    expected: format!(">= {min_w:.3} mm for {:.2} A", q.current_a),
-                    actual: format!("{:.3} mm", q.width_mm),
-                    repair_hint: Some(RepairHint {
-                        param: "width".to_string(),
-                        suggested_value: format!("{:.3} mm", min_w * 1.05),
-                        reason: "Widen trace to meet IPC-2152 temperature rise limit".to_string(),
-                    }),
-                });
-            }
+    for q in extract_thermal_queries_with_stackup(&doc, rel, stackup) {
+        contracts_evaluated += 1;
+        let min_w = ipc2152_baseline_width_mm(q.current_a, q.max_temp_rise_c, q.thickness_mm);
+        if q.width_mm < min_w {
+            diagnostics.push(ContractDiagnostic {
+                tier: 'B',
+                severity: DiagnosticSeverity::Error,
+                file: q.file,
+                sid: q.sid,
+                contract: "ipc2152_ampacity".to_string(),
+                expected: format!(">= {min_w:.3} mm for {:.2} A", q.current_a),
+                actual: format!("{:.3} mm", q.width_mm),
+                repair_hint: Some(RepairHint {
+                    param: "width".to_string(),
+                    suggested_value: format!("{:.3} mm", min_w * 1.05),
+                    reason: "Widen trace to meet IPC-2152 temperature rise limit".to_string(),
+                }),
+            });
         }
     }
 

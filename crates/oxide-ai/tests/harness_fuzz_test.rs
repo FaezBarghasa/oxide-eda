@@ -62,7 +62,6 @@ fn write_200_component_project(dir: &std::path::Path) {
     )
     .unwrap();
 
-    // 200 distinct modules/components across 10 shards (20 aspects per shard).
     for shard_idx in 0..10 {
         let mut content = String::from("#!aeda/2 u=100um\n");
         for local_idx in 0..20 {
@@ -79,34 +78,54 @@ fn write_200_component_project(dir: &std::path::Path) {
     }
 }
 
+fn sample_value_for_key(key: &str, rng: &mut SplitMix64) -> &'static str {
+    let pool: &[&str] = match key {
+        "width" | "spacing" | "prepreg_height" => {
+            &["0.05 mm", "0.11 mm", "0.22 mm", "0.60 mm", "1.20 mm"]
+        }
+        "copper_outer" => &["0.018 mm", "0.035 mm", "0.070 mm"],
+        "i_rms" => &["0.5 A", "1.5 A", "3.0 A"],
+        "max_dt" => &["15.0", "25.0", "40.0"],
+        "target_z0" => &["50.0", "90.0", "100.0"],
+        "z0_tol_pct" => &["5.0", "10.0", "15.0"],
+        "er" => &["3.6", "4.2", "4.6"],
+        "ports" => &["VIN,VOUT,GND", "VIN,VOUT,GND,EN"],
+        _ => &["1.0"],
+    };
+    pool[(rng.next_u64() as usize) % pool.len()]
+}
+
 #[test]
 fn hundred_random_rollouts_zero_panics_zero_invalid_masked_and_deterministic_replay() {
     let dir = make_temp_dir("100_rollouts");
     write_small_project(&dir);
 
-    let widths = ["0.05 mm", "0.20 mm", "0.35 mm", "0.80 mm", "1.20 mm"];
-    let mut total_steps = 0usize;
+    let mut mutate_steps = 0usize;
+    let mut mutate_secs = 0.0f64;
+    let mut verify_steps = 0usize;
+    let mut verify_secs = 0.0f64;
     let mut invalid_masked = 0usize;
-    let start = Instant::now();
 
     for rollout in 0..100u64 {
         let mut rng = SplitMix64(0xAEDA_2026_0000 + rollout);
         let mut env = OxideEnv::open(
             &dir,
             EnvConfig {
-                max_steps: 24,
+                max_steps: 32,
                 ..Default::default()
             },
         )
         .expect("open env");
 
-        // Verify scoped_keys prevents collision when `module.buck.sw` appears in
-        // both `buck.therm.oxsim` (has `i_rms`) and `buck.oxpcb` (has `target_z0`).
+        // Verify scoped_keys isolates identical SIDs across shards AND valid_keys unions them.
         let init_mask = env.valid_action_mask();
         assert!(init_mask.contains_scoped_key("buck.therm.oxsim", "module.buck.sw", "i_rms"));
         assert!(!init_mask.contains_scoped_key("buck.oxpcb", "module.buck.sw", "i_rms"));
         assert!(init_mask.contains_scoped_key("buck.oxpcb", "module.buck.sw", "target_z0"));
         assert!(!init_mask.contains_scoped_key("buck.therm.oxsim", "module.buck.sw", "target_z0"));
+        let merged = init_mask.valid_keys.get("module.buck.sw").unwrap();
+        assert!(merged.contains(&"i_rms".to_string()));
+        assert!(merged.contains(&"target_z0".to_string()));
 
         let mut actions = Vec::new();
         let mut hashes_a = Vec::new();
@@ -114,26 +133,25 @@ fn hundred_random_rollouts_zero_panics_zero_invalid_masked_and_deterministic_rep
 
         for _ in 0..16 {
             let mask = env.valid_action_mask();
-            let action = match rng.next_u64() % 4 {
+            let roll = rng.next_u64() % 6;
+            let action = match roll {
                 0 => {
                     let s = &mask.valid_shards[(rng.next_u64() as usize) % mask.valid_shards.len()];
                     OxideAction::ReadShard { shard: s.clone() }
                 }
-                1 | 2 => {
+                1..=3 => {
                     let candidates: Vec<(&String, &String, &String)> = mask
                         .scoped_keys
                         .iter()
                         .flat_map(|(shard, by_sid)| {
                             by_sid.iter().flat_map(move |(sid, keys)| {
-                                keys.iter()
-                                    .filter(|k| k.as_str() == "width")
-                                    .map(move |k| (shard, sid, k))
+                                keys.iter().map(move |k| (shard, sid, k))
                             })
                         })
                         .collect();
                     let (shard, sid, key) =
                         candidates[(rng.next_u64() as usize) % candidates.len()];
-                    let val = widths[(rng.next_u64() as usize) % widths.len()];
+                    let val = sample_value_for_key(key, &mut rng);
                     OxideAction::PatchParam {
                         shard: shard.clone(),
                         sid: sid.clone(),
@@ -141,26 +159,34 @@ fn hundred_random_rollouts_zero_panics_zero_invalid_masked_and_deterministic_rep
                         value: val.into(),
                     }
                 }
+                4 => OxideAction::Rollback { tag: "c0".into() },
                 _ => OxideAction::Verify,
             };
 
+            let t0 = Instant::now();
             let res = env.step(action.clone());
+            let dt = t0.elapsed().as_secs_f64();
+            if matches!(action, OxideAction::PatchParam { .. }) {
+                mutate_steps += 1;
+                mutate_secs += dt;
+            } else if matches!(action, OxideAction::Verify) {
+                verify_steps += 1;
+                verify_secs += dt;
+            }
             if res.reward.error_kind == Some(ErrorKind::InvalidAction) {
                 invalid_masked += 1;
             }
             actions.push(action);
             hashes_a.push(res.merkle_hash);
-            total_steps += 1;
         }
 
-        // Cross-thread replay must yield bit-identical merkle hashes on a sample of rollouts.
         if rollout < 10 {
             let dir_replay = dir.clone();
             let hashes_b = std::thread::spawn(move || {
                 let mut env_b = OxideEnv::open(
                     &dir_replay,
                     EnvConfig {
-                        max_steps: 24,
+                        max_steps: 32,
                         ..Default::default()
                     },
                 )
@@ -177,9 +203,11 @@ fn hundred_random_rollouts_zero_panics_zero_invalid_masked_and_deterministic_rep
         }
     }
 
-    let elapsed = start.elapsed().as_secs_f64().max(1e-6);
-    let sps = total_steps as f64 / elapsed;
-    println!("100-rollout fuzz: {total_steps} steps in {elapsed:.3}s ({sps:.1} steps/s)");
+    let mutate_sps = mutate_steps as f64 / mutate_secs.max(1e-6);
+    let verify_sps = verify_steps as f64 / verify_secs.max(1e-6);
+    println!(
+        "100-rollout fuzz (all variants & keys): mutate={mutate_steps} ({mutate_sps:.1} steps/s), verify={verify_steps} ({verify_sps:.1} steps/s)"
+    );
 
     assert_eq!(
         invalid_masked, 0,
@@ -215,12 +243,28 @@ fn two_hundred_component_board_tier_b_verify_cache_latency() {
     }
     let warm_avg_us = warm_start.elapsed().as_micros() as f64 / warm_iters as f64;
 
+    // Single-shard mutation latency (should re-verify only 1/10 shards thanks to per-shard cache).
+    let mut_start = Instant::now();
+    let mut_res = env.step(OxideAction::PatchParam {
+        shard: "bank_00.therm.oxsim".into(),
+        sid: "comp.u000".into(),
+        key: "width".into(),
+        value: "0.55 mm".into(),
+    });
+    let mut_ms = mut_start.elapsed().as_secs_f64() * 1000.0;
+    assert_eq!(mut_res.reward.contracts_evaluated, 200);
+    assert!(mut_res.reward.connectivity_preserved);
+
     println!(
-        "200-component board: cold open+verify={open_ms:.2} ms, warm VerifyCache={warm_avg_us:.1} us/step"
+        "200-component board: cold open+verify={open_ms:.2} ms, warm VerifyCache={warm_avg_us:.1} us/step, 1-shard patch={mut_ms:.2} ms"
     );
     assert!(
         warm_avg_us < 1000.0,
         "expected warm VerifyCache < 1 ms/step, got {warm_avg_us:.1} us"
+    );
+    assert!(
+        mut_ms < open_ms,
+        "expected 1-shard patch ({mut_ms:.2} ms) faster than cold open+verify ({open_ms:.2} ms)"
     );
 
     let _ = std::fs::remove_dir_all(&dir);
