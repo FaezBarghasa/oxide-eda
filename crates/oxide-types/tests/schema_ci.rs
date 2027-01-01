@@ -24,25 +24,29 @@ fn load_schema(name: &str) -> Value {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("schema {name} must be valid JSON: {e}"))
 }
 
-fn compiled_schema(name: &str) -> jsonschema::JSONSchema {
-    jsonschema::JSONSchema::compile(&load_schema(name))
+fn compiled_schema(name: &str) -> jsonschema::Validator {
+    jsonschema::validator_for(&load_schema(name))
         .unwrap_or_else(|e| panic!("schema {name} must compile as JSON Schema: {e}"))
 }
 
 /// Validate + honest error message: the first few validation errors,
 /// rendered, so a CI failure says *what* broke.
 fn validate(schema_name: &str, instance: &Value) -> Result<(), String> {
-    compiled_schema(schema_name)
-        .validate(instance)
-        .map_err(|errs| {
-            let all: Vec<String> = errs.map(|e| e.to_string()).collect();
-            let shown: Vec<String> = all.iter().take(3).cloned().collect();
-            format!(
-                "{} (+{} more)",
-                shown.join("; "),
-                all.len().saturating_sub(3)
-            )
-        })
+    let validator = compiled_schema(schema_name);
+    let all: Vec<String> = validator
+        .iter_errors(instance)
+        .map(|e| e.to_string())
+        .collect();
+    if all.is_empty() {
+        Ok(())
+    } else {
+        let shown: Vec<String> = all.iter().take(3).cloned().collect();
+        Err(format!(
+            "{} (+{} more)",
+            shown.join("; "),
+            all.len().saturating_sub(3)
+        ))
+    }
 }
 
 #[test]

@@ -54,7 +54,9 @@ pub(super) fn commit_touches_path(
     }
 
     let mut diff_opts = git2::DiffOptions::new();
-    diff_opts.pathspec(rel_path);
+    diff_opts
+        .pathspec(rel_path)
+        .map_err(|e| LibraryError::Backend(format!("git pathspec: {e}")))?;
 
     for parent in commit.parents() {
         let old_tree = parent
