@@ -26,11 +26,12 @@ and what it means for users and contributors.
 ## TL;DR
 
 | Repository | License | Contains |
-|---|---|---|
+| --- | --- | --- |
 | `alplabai/oxide` (this repo) | **Apache-2.0** | Native Oxide EDA tooling. Schematic + PCB editor, 3D viewer, simulation, plugin system. Reads/writes `.snxsch`/`.snxpcb`/`.snxsym`/`.snxfpt`/`.snxlib`/`.snxprj` natively. |
 | `alplabai/oxide-kicad-import` (separate) | **GPL-3.0-or-later** | One-way converter from KiCad files (`.kicad_sch`/`.kicad_pcb`/`.kicad_sym`/`.kicad_pro`) to Oxide's native formats. Optional install. |
 
 For users:
+
 - **No KiCad files?** Download Oxide Community. Done.
 - **Have existing KiCad projects?** Download Oxide Community + the
   companion converter. Run the converter once against your `.kicad_pro`
@@ -38,6 +39,7 @@ For users:
   `.snxprj` in Oxide from then on.
 
 For redistributors and embedders:
+
 - Oxide Community itself has zero GPL transitive dependencies. You can
   embed, link against, or redistribute it under Apache-2.0 without
   inheriting any reciprocal-license obligations.
@@ -202,7 +204,7 @@ the source you worked from, not the distance between the outputs.
 **Incompatible classes:**
 
 | Class | Examples | Why it fails here |
-|---|---|---|
+| --- | --- | --- |
 | GPL / copyleft | GPL-2.0/3.0, AGPL, LGPL | Reciprocal terms relicense Oxide. LGPL included — a binding is a link. Copyleft solvers are reached across a process boundary only; see [EXTERNAL_TOOLS.md §4](EXTERNAL_TOOLS.md#4-the-gpl--lgpl-bridge-boundary), the dependency-side counterpart to this section. |
 | **Any Creative Commons licence** | CC BY, CC BY-SA, CC BY-NC | CC is not a software licence — Creative Commons states this itself and recommends against using CC for code. CC BY's attribution terms do not compose with Apache-2.0's `NOTICE` model; BY-SA is copyleft; BY-NC adds a field-of-use bar. CC0 is a public-domain dedication rather than a licence in this sense and is fine. |
 | Non-commercial / no-resale / any field-of-use restriction | CC BY-NC, "you may not resell this tool", "personal use only" | **Oxide Pro is sold from this tree.** See below. |
