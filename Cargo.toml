@@ -85,7 +85,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.5.0"
+version = "0.1.8"
 edition = "2024"
 # MSRV tracks the pinned toolchain (`rust-toolchain.toml` channel). We build,
 # test, and support exactly one toolchain — the pinned stable — so the declared
@@ -141,14 +141,18 @@ iced_aw = { version = "0.14.0", default-features = false, features = [
 # The `flex` feature is the pure-Rust CPU backend (Burn 0.22 deprecates
 # burn-ndarray): deterministic headless training/inference and zero wgpu
 # duplication (AGENTS.md §1 single-wgpu-version gate).
-burn = { version = "0.22", default-features = false, features = ["std", "optim", "flex"] }
+burn = { version = "0.22", default-features = false, features = [
+    "std",
+    "optim",
+    "flex",
+] }
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 memmap2 = "0.9"
 memchr = "2.8"
-jsonschema = "0.18"
+jsonschema = "0.68.0"
 toml = "1.1.6"
 semver = { version = "1", features = ["serde"] }
 
@@ -166,14 +170,14 @@ flate2 = "1.0"
 rayon = "1.10"
 
 # File dialogs
-rfd = "0.17.2"
+rfd = "0.18.0"
 
 # DSL parser
-chumsky = "0.13.0"
+chumsky = "0.14.2"
 regex = "1"
 
 # Output generation
-pdf-writer = "0.15.0"
+pdf-writer = "0.16.0"
 rust_xlsxwriter = "0.99.1"
 tiny-skia = "0.12.0"
 ttf-parser = "0.25"
@@ -213,11 +217,11 @@ chrono = { version = "0.4", features = ["serde"] }
 sha2 = "0.11.0"
 
 # Library subsystem — Phase 1 (adapters: local-git, database server, distributor APIs, search, AI-stub)
-git2 = { version = "0.21.0", default-features = false, features = [
+git2 = { version = "0.22.0", default-features = false, features = [
     "vendored-libgit2",
 ] }
 keyring = "4.2.0"
-tantivy = "0.26.2"
+tantivy = "0.27.0"
 # NOTE: oauth2 is declared directly in oxide-library (it needs
 # default-features = false + the reqwest-blocking feature set, which cannot
 # be expressed by inheriting a workspace entry). No crate inherits an
@@ -235,10 +239,10 @@ actix-web = { version = "4", default-features = false, features = [
 ] }
 actix-cors = "0.7"
 quinn = "0.11"
-h3 = "0.0.8"
-h3-quinn = "0.0.10"
+h3 = "0.0.9"
+h3-quinn = "0.0.12"
 tokio = { version = "1", features = ["full"] }
-surrealdb = { version = "4.1.6", features = ["kv-mem"] }
+surrealdb = { version = "4.1.5", features = ["kv-mem"] }
 pdf-extract = "0.12.0"
 # Per-IP rate limiting for the library server (HI-2). Closes the DoS surface
 # on `/locks` (unbounded acquire) + mutating routes. `governor` is the
