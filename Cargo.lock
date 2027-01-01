@@ -8978,6 +8978,7 @@ dependencies = [
  "flate2",
  "memchr",
  "memmap2",
+ "ocs_geom",
  "oxide-types",
  "proptest",
  "serde",

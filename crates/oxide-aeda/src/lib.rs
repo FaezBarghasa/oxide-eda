@@ -34,7 +34,7 @@ pub use delta::{
 };
 pub use expand::{
     ExpandedGeometry, Primitive2d, Solid3dDescriptor, expand_modules, expand_parametric_primitives,
-    parse_range_id,
+    offset_polyline_band_edges, parse_range_id, polygon_signed_area_mm2,
 };
 pub use index::{EDA_STATE_DIR, ModuleIndexEntry, ShardIndexEntry, Tier0Index};
 pub use ledger::{

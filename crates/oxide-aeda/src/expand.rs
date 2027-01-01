@@ -326,3 +326,66 @@ pub fn expand_parametric_primitives(aspect: &AspectBlock) -> ExpandedGeometry {
 
     out
 }
+
+/// Offset an open 2D polyline trace (in mm) into its cleaned closed copper band
+/// boundary edges by reusing `ocs_geom` (`MPL-2.0`, file-level copyleft, safe
+/// for Apache-2.0 `oxide-aeda`).
+///
+/// Note on P3 license boundaries:
+/// - `ocs_geom` (`MPL-2.0`) is reused directly here for 2D offsetting & area.
+/// - `ocs_expr` (`GPL-3.0-or-later`, `Plain | Length | Angle` only) is intentionally
+///   NOT linked into Apache-2.0 `oxide-aeda`; SI electrical/thermal checks stay in
+///   `crate::units`.
+/// - `ocs_constraints` (`LGPL-2.1-or-later`) remains scoped to `pcb-geom`.
+pub fn offset_polyline_band_edges(points_mm: &[[f64; 2]], width_mm: f64) -> Vec<[[f64; 2]; 2]> {
+    if points_mm.len() < 2 || !width_mm.is_finite() || width_mm <= 0.0 {
+        return Vec::new();
+    }
+    let polyline = ocs_geom::geom2d::Polyline {
+        vertices: points_mm
+            .iter()
+            .copied()
+            .map(ocs_geom::geom2d::PolylineVertex::straight)
+            .collect(),
+        closed: false,
+    };
+    let widths = vec![[width_mm, width_mm]; points_mm.len() - 1];
+    ocs_geom::geom2d::band::polyline_band_boundary(&polyline, &widths, 0.25)
+        .edges
+        .into_iter()
+        .map(|edge| edge.points)
+        .collect()
+}
+
+/// Compute the signed area (in mm²) of a 2D polygon ring via `ocs_geom`.
+pub fn polygon_signed_area_mm2(ring: &[[f64; 2]]) -> f64 {
+    ocs_geom::geom2d::arrangement::signed_area(ring)
+}
+
+#[cfg(test)]
+mod ocs_geom_reuse_tests {
+    use super::*;
+
+    #[test]
+    fn offset_polyline_and_signed_area_delegate_to_ocs_geom() {
+        let edges = offset_polyline_band_edges(&[[0.0, 0.0], [10.0, 0.0]], 2.0);
+        assert!(
+            edges.len() >= 4,
+            "expected closed band boundary for trace segment, got {} edges",
+            edges.len()
+        );
+        let max_y = edges
+            .iter()
+            .flat_map(|e| [e[0][1], e[1][1]])
+            .fold(f64::NEG_INFINITY, f64::max);
+        let min_y = edges
+            .iter()
+            .flat_map(|e| [e[0][1], e[1][1]])
+            .fold(f64::INFINITY, f64::min);
+        assert!((max_y - 1.0).abs() < 1e-6);
+        assert!((min_y + 1.0).abs() < 1e-6);
+
+        let area = polygon_signed_area_mm2(&[[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0]]);
+        assert!((area - 12.0).abs() < 1e-9);
+    }
+}
