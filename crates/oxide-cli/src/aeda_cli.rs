@@ -249,7 +249,9 @@ pub fn run_aeda_command(args: AedaArgs) -> Result<(), Box<dyn std::error::Error>
             let mask = env.valid_action_mask();
             match format.as_str() {
                 "gbnf" => println!("{}", mask.to_gbnf_grammar()),
-                "json-schema" => println!("{}", serde_json::to_string_pretty(&mask.to_json_schema())?),
+                "json-schema" => {
+                    println!("{}", serde_json::to_string_pretty(&mask.to_json_schema())?)
+                }
                 _ => println!("{}", serde_json::to_string_pretty(&mask)?),
             }
             Ok(())

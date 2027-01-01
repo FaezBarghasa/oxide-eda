@@ -779,7 +779,7 @@ fn verify_single_shard(
         },
     };
 
-    diagnostics.extend(check_tier_a(&doc, rel));
+    diagnostics.extend(check_tier_a(doc, rel));
 
     // F-05: manufacturability bounds check on any `width` param.
     for a in &doc.aspects {
@@ -814,7 +814,7 @@ fn verify_single_shard(
 
     if !doc.parts.is_empty() || !doc.nets.is_empty() {
         contracts_evaluated += 1;
-        let erc = evaluate_aeda_oracle(&doc);
+        let erc = evaluate_aeda_oracle(doc);
         for finding in erc.findings {
             diagnostics.push(ContractDiagnostic {
                 tier: 'B',
@@ -833,7 +833,7 @@ fn verify_single_shard(
         }
     }
 
-    for q in extract_impedance_queries_with_stackup(&doc, rel, stackup) {
+    for q in extract_impedance_queries_with_stackup(doc, rel, stackup) {
         contracts_evaluated += 1;
         let res =
             microstrip_z0_and_diff(q.width_mm, q.spacing_mm, q.height_mm, q.thickness_mm, q.er);
@@ -858,7 +858,7 @@ fn verify_single_shard(
         }
     }
 
-    for q in extract_thermal_queries_with_stackup(&doc, rel, stackup) {
+    for q in extract_thermal_queries_with_stackup(doc, rel, stackup) {
         contracts_evaluated += 1;
         let min_w = ipc2152_baseline_width_mm(q.current_a, q.max_temp_rise_c, q.thickness_mm);
         if q.width_mm < min_w {
