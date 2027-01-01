@@ -269,3 +269,48 @@ fn two_hundred_component_board_tier_b_verify_cache_latency() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn identical_shards_keep_distinct_diagnostic_paths_and_inline_aspects_merge_scoped_keys() {
+    let dir = make_temp_dir("cache_alias_and_inline");
+    let dup_body = "#!aeda/2 u=100um\naspect thermal for module.dup.sw {\n  i_rms = 5.0 A\n  width = 0.10 mm\n  max_dt = 20.0\n}\n";
+    std::fs::write(dir.join("dup_a.therm.oxsim"), dup_body).unwrap();
+    std::fs::write(dir.join("dup_b.therm.oxsim"), dup_body).unwrap();
+    std::fs::write(
+        dir.join("packed.oxmod"),
+        concat!(
+            "#!aeda/2 u=100um\n",
+            "aspect thermal for module.packed.sw {\n  i_rms = 1.0 A\n  width = 0.50 mm\n}\n",
+            "aspect pcb for module.packed.sw {\n  target_z0 = 50.0\n  spacing = 0.20 mm\n}\n",
+        ),
+    )
+    .unwrap();
+
+    let mut env = OxideEnv::open(&dir, EnvConfig::default()).expect("open env");
+
+    // 1. Inline-packed duplicate SID inside a single shard must keep ALL keys in scoped_keys.
+    let mask = env.valid_action_mask();
+    assert!(mask.contains_scoped_key("packed.oxmod", "module.packed.sw", "i_rms"));
+    assert!(mask.contains_scoped_key("packed.oxmod", "module.packed.sw", "width"));
+    assert!(mask.contains_scoped_key("packed.oxmod", "module.packed.sw", "target_z0"));
+    assert!(mask.contains_scoped_key("packed.oxmod", "module.packed.sw", "spacing"));
+
+    // 2. Identical-content shards must each carry their own `file` path on VerifyCache hit.
+    let res = env.step(OxideAction::Verify);
+    let ampacity_files: Vec<&str> = res
+        .violations
+        .iter()
+        .filter(|d| d.contract == "ipc2152_ampacity")
+        .map(|d| d.file.as_str())
+        .collect();
+    assert!(
+        ampacity_files.contains(&"dup_a.therm.oxsim"),
+        "expected dup_a.therm.oxsim in diagnostics, got {ampacity_files:?}"
+    );
+    assert!(
+        ampacity_files.contains(&"dup_b.therm.oxsim"),
+        "expected dup_b.therm.oxsim in diagnostics, got {ampacity_files:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

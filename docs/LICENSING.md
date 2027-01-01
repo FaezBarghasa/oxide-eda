@@ -12,8 +12,11 @@
 > `ocs_constraints` remain excluded from `oxide-aeda`.
 > Extracted WGSL shaders in `crates/oxide-renderer/src/shaders/` derive from
 > `OpenCADStudio` (`GPL-3.0-or-later`). `reference/signex/` (`FSL-1.1-ALv2`)
-> remains **strictly excluded**. The historical Apache-2.0 split rationale below
-> is retained for archive context.
+> remains **strictly excluded**. Note: `crates/oxide-3d-model-importer/src/{native_step,resolver,step_library}.rs`
+> contain runtime env-var path resolvers (`${KICAD*_3DMODEL_DIR}`, `${KIPRJMOD}`)
+> for locating user-installed 3D STEP libraries; they contain zero GPL parser
+> code. The historical Apache-2.0 split rationale below is retained for archive
+> context.
 
 Oxide was originally **Apache-2.0**. KiCad migration support — when a user has existing KiCad files —
 ships as a separate **GPL-3.0-or-later** companion tool,

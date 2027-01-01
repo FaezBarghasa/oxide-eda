@@ -14,11 +14,9 @@ memchr = { workspace = true }
 memmap2 = { workspace = true }
 sha2 = { workspace = true }
 uuid = { workspace = true }
-chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-flate2 = { workspace = true }
 
 [dev-dependencies]
 anyhow = { workspace = true }

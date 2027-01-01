@@ -18,9 +18,10 @@ use std::path::Path;
 use std::time::Instant;
 
 use oxide_aeda::{
-    AspectKind, ContractDiagnostic, DiagnosticSeverity, RepairHint, StackupContext, VerifyCache,
-    check_tier_a, extract_impedance_queries_with_stackup, extract_thermal_queries_with_stackup,
-    full_sha256_hex, parse_aeda_bytes, patch_param_literal_in_text,
+    AedaDocument, AspectKind, ContractDiagnostic, DiagnosticSeverity, RepairHint, StackupContext,
+    VerifyCache, check_tier_a, extract_impedance_queries_with_stackup,
+    extract_thermal_queries_with_stackup, full_sha256_hex, parse_aeda_bytes,
+    patch_param_literal_in_text,
 };
 use oxide_erc::aeda_oracle::evaluate_aeda_oracle;
 use oxide_physics::analytical::{ipc2152_baseline_width_mm, microstrip_z0_and_diff};
@@ -278,6 +279,8 @@ pub struct OxideEnv {
     pub config: EnvConfig,
     /// In-memory shard contents (F-03 / F-04).
     shards_mem: BTreeMap<String, Vec<u8>>,
+    /// Cached parsed AST per shard (eliminates 3xN full-board reparses on single-shard edits).
+    parsed_docs: BTreeMap<String, Option<AedaDocument>>,
     /// Full 64-hex SHA-256 per shard (F-07).
     shard_hashes_mem: BTreeMap<String, String>,
     cached_mask: ActionMask,
@@ -302,28 +305,31 @@ impl OxideEnv {
         session.auto_git_commit = false;
 
         let mut shards_mem = BTreeMap::new();
+        let mut parsed_docs = BTreeMap::new();
         let mut shard_hashes_mem = BTreeMap::new();
         for rel in session.index.shards.keys() {
             let abs = session.resolve_confined_path(rel)?;
             let bytes = std::fs::read(&abs).map_err(|e| format!("read `{rel}`: {e}"))?;
             shard_hashes_mem.insert(rel.clone(), full_sha256_hex(&bytes));
+            parsed_docs.insert(rel.clone(), parse_aeda_bytes(&bytes).ok());
             shards_mem.insert(rel.clone(), bytes);
         }
 
-        let cached_mask = build_mask_from_mem(&shards_mem);
-        let cached_connectivity = compute_connectivity_from_mem(&shards_mem);
-        let cached_stackup = load_stackup_from_mem(&shards_mem);
+        let cached_mask = build_mask_from_docs(&parsed_docs);
+        let cached_connectivity = compute_connectivity_from_docs(&parsed_docs);
+        let cached_stackup = load_stackup_from_docs(&parsed_docs);
         let last_merkle = compute_merkle_from_hashes(&shard_hashes_mem);
         let mut seen_hashes = BTreeSet::new();
         seen_hashes.insert(last_merkle);
 
         let mut verify_cache = VerifyCache::new();
-        let stackup_hash = stackup_hash_of(&cached_stackup, &shard_hashes_mem);
+        let cache_ctx_hash = verify_context_hash(&cached_stackup, &shard_hashes_mem, &config);
         let (_initial_diags, baseline_contracts) = verify_from_mem_cached(
             &shards_mem,
+            &parsed_docs,
             &shard_hashes_mem,
             cached_stackup.as_ref(),
-            &stackup_hash,
+            &cache_ctx_hash,
             &config,
             &mut verify_cache,
         );
@@ -332,6 +338,7 @@ impl OxideEnv {
             session,
             config,
             shards_mem,
+            parsed_docs,
             shard_hashes_mem,
             cached_mask,
             cached_connectivity,
@@ -380,6 +387,7 @@ impl OxideEnv {
         let mut error_kind: Option<ErrorKind> = None;
         let mut extra_violations: Vec<ContractDiagnostic> = Vec::new();
         let mut mutated = false;
+        let mut stackup_dirty = false;
 
         match action {
             OxideAction::ReadShard { ref shard } => {
@@ -417,8 +425,23 @@ impl OxideEnv {
                                     extra_violations.extend(tier_a);
                                 } else {
                                     let new_bytes = patched.into_bytes();
+                                    let had_stackup = self
+                                        .parsed_docs
+                                        .get(shard)
+                                        .and_then(Option::as_ref)
+                                        .is_some_and(|d| {
+                                            d.aspects.iter().any(|a| a.kind == AspectKind::Stackup)
+                                        });
+                                    let has_stackup = parsed
+                                        .aspects
+                                        .iter()
+                                        .any(|a| a.kind == AspectKind::Stackup);
+                                    if had_stackup || has_stackup {
+                                        stackup_dirty = true;
+                                    }
                                     self.shard_hashes_mem
                                         .insert(shard.clone(), full_sha256_hex(&new_bytes));
+                                    self.parsed_docs.insert(shard.clone(), Some(parsed));
                                     self.shards_mem.insert(shard.clone(), new_bytes);
                                     self.dirty_shards.insert(shard.clone());
                                     self.tokens_used = self
@@ -447,13 +470,17 @@ impl OxideEnv {
             OxideAction::Rollback { ref tag } => {
                 if let Some(snapshot) = self.checkpoints.get(tag).cloned() {
                     self.shards_mem = snapshot;
+                    self.parsed_docs.clear();
                     self.shard_hashes_mem.clear();
                     for (rel, bytes) in &self.shards_mem {
                         self.shard_hashes_mem
                             .insert(rel.clone(), full_sha256_hex(bytes));
+                        self.parsed_docs
+                            .insert(rel.clone(), parse_aeda_bytes(bytes).ok());
                         self.dirty_shards.insert(rel.clone());
                     }
                     mutated = true;
+                    stackup_dirty = true;
                 } else {
                     error_kind = Some(ErrorKind::InvalidAction);
                 }
@@ -461,9 +488,11 @@ impl OxideEnv {
         }
 
         if mutated {
-            self.cached_mask = build_mask_from_mem(&self.shards_mem);
-            self.cached_connectivity = compute_connectivity_from_mem(&self.shards_mem);
-            self.cached_stackup = load_stackup_from_mem(&self.shards_mem);
+            self.cached_mask = build_mask_from_docs(&self.parsed_docs);
+            self.cached_connectivity = compute_connectivity_from_docs(&self.parsed_docs);
+            if stackup_dirty {
+                self.cached_stackup = load_stackup_from_docs(&self.parsed_docs);
+            }
         }
 
         let current_merkle = compute_merkle_from_hashes(&self.shard_hashes_mem);
@@ -479,14 +508,16 @@ impl OxideEnv {
         }
         self.last_merkle = current_merkle;
 
-        let stackup_hash = stackup_hash_of(&self.cached_stackup, &self.shard_hashes_mem);
+        let cache_ctx_hash =
+            verify_context_hash(&self.cached_stackup, &self.shard_hashes_mem, &self.config);
         let merkle_hex = hex_digest(&current_merkle);
         // Per-shard Merkle-keyed cache: mutating 1 shard only re-evaluates that shard.
         let (violations, contracts_evaluated) = verify_from_mem_cached(
             &self.shards_mem,
+            &self.parsed_docs,
             &self.shard_hashes_mem,
             self.cached_stackup.as_ref(),
-            &stackup_hash,
+            &cache_ctx_hash,
             &self.config,
             &mut self.verify_cache,
         );
@@ -591,15 +622,15 @@ impl OxideEnv {
     }
 }
 
-fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
-    let mut valid_shards = Vec::with_capacity(shards_mem.len());
+fn build_mask_from_docs(parsed_docs: &BTreeMap<String, Option<AedaDocument>>) -> ActionMask {
+    let mut valid_shards = Vec::with_capacity(parsed_docs.len());
     let mut valid_sids: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut valid_keys: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut scoped_keys: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
 
-    for (rel, bytes) in shards_mem {
+    for (rel, doc_opt) in parsed_docs {
         valid_shards.push(rel.clone());
-        let Ok(doc) = parse_aeda_bytes(bytes) else {
+        let Some(doc) = doc_opt.as_ref() else {
             continue;
         };
         let mut sids = Vec::new();
@@ -607,7 +638,10 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
         for a in &doc.aspects {
             sids.push(a.target.0.clone());
             let keys: Vec<String> = a.params.keys().cloned().collect();
-            shard_keys.insert(a.target.0.clone(), keys.clone());
+            let scoped = shard_keys.entry(a.target.0.clone()).or_default();
+            scoped.extend(keys.iter().cloned());
+            scoped.sort();
+            scoped.dedup();
             let merged = valid_keys.entry(a.target.0.clone()).or_default();
             merged.extend(keys);
             merged.sort();
@@ -630,10 +664,12 @@ fn build_mask_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> ActionMask {
     }
 }
 
-fn compute_connectivity_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> [u8; 32] {
+fn compute_connectivity_from_docs(
+    parsed_docs: &BTreeMap<String, Option<AedaDocument>>,
+) -> [u8; 32] {
     let mut buf = String::new();
-    for bytes in shards_mem.values() {
-        let Ok(doc) = parse_aeda_bytes(bytes) else {
+    for doc_opt in parsed_docs.values() {
+        let Some(doc) = doc_opt.as_ref() else {
             continue;
         };
         for n in &doc.nets {
@@ -654,11 +690,13 @@ fn compute_connectivity_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> [u8;
     sha256_bytes_raw(buf.as_bytes())
 }
 
-fn load_stackup_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> Option<StackupContext> {
-    for (rel, bytes) in shards_mem {
-        if let Ok(doc) = parse_aeda_bytes(bytes)
+fn load_stackup_from_docs(
+    parsed_docs: &BTreeMap<String, Option<AedaDocument>>,
+) -> Option<StackupContext> {
+    for (rel, doc_opt) in parsed_docs {
+        if let Some(doc) = doc_opt.as_ref()
             && doc.aspects.iter().any(|a| a.kind == AspectKind::Stackup)
-            && let Some(ctx) = StackupContext::from_document(&doc, rel)
+            && let Some(ctx) = StackupContext::from_document(doc, rel)
         {
             return Some(ctx);
         }
@@ -668,9 +706,10 @@ fn load_stackup_from_mem(shards_mem: &BTreeMap<String, Vec<u8>>) -> Option<Stack
 
 fn verify_from_mem_cached(
     shards_mem: &BTreeMap<String, Vec<u8>>,
+    parsed_docs: &BTreeMap<String, Option<AedaDocument>>,
     shard_hashes: &BTreeMap<String, String>,
     stackup: Option<&StackupContext>,
-    stackup_hash: &str,
+    context_hash: &str,
     config: &EnvConfig,
     cache: &mut VerifyCache,
 ) -> (Vec<ContractDiagnostic>, usize) {
@@ -679,15 +718,22 @@ fn verify_from_mem_cached(
 
     for (rel, bytes) in shards_mem {
         let shard_hash = shard_hashes.get(rel).map(String::as_str).unwrap_or("");
-        if let Some(cached) = cache.get(shard_hash, stackup_hash) {
-            diagnostics.extend(cached.diagnostics.iter().cloned());
+        if let Some(cached) = cache.get(shard_hash, context_hash) {
+            diagnostics.extend(cached.diagnostics.iter().cloned().map(|mut d| {
+                // Re-stamp file path so identical-content shards keep deduplication
+                // without misattributing diagnostics to the first-seen path.
+                d.file = rel.clone();
+                d
+            }));
             contracts_evaluated += cached.contracts_evaluated;
             continue;
         }
-        let (shard_diags, shard_contracts) = verify_single_shard(rel, bytes, stackup, config);
+        let cached_doc = parsed_docs.get(rel).and_then(Option::as_ref);
+        let (shard_diags, shard_contracts) =
+            verify_single_shard(rel, bytes, cached_doc, stackup, config);
         cache.insert(
             shard_hash.to_string(),
-            stackup_hash.to_string(),
+            context_hash.to_string(),
             shard_diags.clone(),
             shard_contracts,
         );
@@ -701,28 +747,36 @@ fn verify_from_mem_cached(
 fn verify_single_shard(
     rel: &str,
     bytes: &[u8],
+    cached_doc: Option<&AedaDocument>,
     stackup: Option<&StackupContext>,
     config: &EnvConfig,
 ) -> (Vec<ContractDiagnostic>, usize) {
     let mut diagnostics = Vec::new();
     let mut contracts_evaluated = 0usize;
 
-    let doc = match parse_aeda_bytes(bytes) {
-        Ok(d) => d,
-        Err(oxide_aeda::AedaError::LegacyTomlFormat(_)) => return (diagnostics, 0),
-        Err(err) => {
-            diagnostics.push(ContractDiagnostic {
-                tier: 'A',
-                severity: DiagnosticSeverity::Error,
-                file: rel.to_string(),
-                sid: "syntax".to_string(),
-                contract: "syntax_error".to_string(),
-                expected: "valid #!aeda/2 or aspect syntax".to_string(),
-                actual: err.to_string(),
-                repair_hint: None,
-            });
-            return (diagnostics, 0);
-        }
+    let owned_doc;
+    let doc = match cached_doc {
+        Some(d) => d,
+        None => match parse_aeda_bytes(bytes) {
+            Ok(d) => {
+                owned_doc = d;
+                &owned_doc
+            }
+            Err(oxide_aeda::AedaError::LegacyTomlFormat(_)) => return (diagnostics, 0),
+            Err(err) => {
+                diagnostics.push(ContractDiagnostic {
+                    tier: 'A',
+                    severity: DiagnosticSeverity::Error,
+                    file: rel.to_string(),
+                    sid: "syntax".to_string(),
+                    contract: "syntax_error".to_string(),
+                    expected: "valid #!aeda/2 or aspect syntax".to_string(),
+                    actual: err.to_string(),
+                    repair_hint: None,
+                });
+                return (diagnostics, 0);
+            }
+        },
     };
 
     diagnostics.extend(check_tier_a(&doc, rel));
@@ -828,12 +882,21 @@ fn verify_single_shard(
     (diagnostics, contracts_evaluated)
 }
 
-fn stackup_hash_of(stackup: &Option<StackupContext>, hashes: &BTreeMap<String, String>) -> String {
-    stackup
+fn verify_context_hash(
+    stackup: &Option<StackupContext>,
+    hashes: &BTreeMap<String, String>,
+    config: &EnvConfig,
+) -> String {
+    let stackup_part = stackup
         .as_ref()
         .and_then(|s| hashes.get(&s.source_file))
-        .cloned()
-        .unwrap_or_else(|| "none".to_string())
+        .map(String::as_str)
+        .unwrap_or("none");
+    format!(
+        "{stackup_part}:{:016x}:{:016x}",
+        config.min_trace_mm.to_bits(),
+        config.max_trace_mm.to_bits()
+    )
 }
 
 fn compute_merkle_from_hashes(hashes: &BTreeMap<String, String>) -> [u8; 32] {

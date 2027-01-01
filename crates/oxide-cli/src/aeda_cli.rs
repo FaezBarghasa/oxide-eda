@@ -6,6 +6,7 @@ use oxide_aeda::{
     mmap_load_aeda, pack_module_inline, parse_delta_text, shard_document, write_aeda_atomic,
 };
 use oxide_ai::aeda_session::{KvCachePrefix, ShardSession};
+use oxide_ai::harness::{EnvConfig, OxideEnv};
 use oxide_erc::aeda_oracle::evaluate_aeda_oracle;
 use oxide_sim::aeda_spice::compile_aeda_to_ngspice;
 use pcb_geom::dirty_tile_drc::{CapsuleNm, DirtyTileDrc};
@@ -90,6 +91,13 @@ pub enum AedaAction {
     },
     /// Create/checkout a `git2` branch for isolated AI rollouts.
     GitBranch { project_dir: PathBuf, name: String },
+    /// Emit the dynamic constrained-decoding `ActionMask` (JSON Schema or GBNF) from `OxideEnv`.
+    EnvMask {
+        project_dir: PathBuf,
+        /// Output format: `mask` (default), `json-schema`, or `gbnf`.
+        #[arg(long, default_value = "mask")]
+        format: String,
+    },
 }
 
 pub fn run_aeda_command(args: AedaArgs) -> Result<(), Box<dyn std::error::Error>> {
@@ -231,6 +239,19 @@ pub fn run_aeda_command(args: AedaArgs) -> Result<(), Box<dyn std::error::Error>
             let git = session.git_adapter()?;
             git.create_or_checkout_branch(&name)?;
             println!("{}", serde_json::json!({ "branch": name }));
+            Ok(())
+        }
+        AedaAction::EnvMask {
+            project_dir,
+            format,
+        } => {
+            let env = OxideEnv::open(&project_dir, EnvConfig::default())?;
+            let mask = env.valid_action_mask();
+            match format.as_str() {
+                "gbnf" => println!("{}", mask.to_gbnf_grammar()),
+                "json-schema" => println!("{}", serde_json::to_string_pretty(&mask.to_json_schema())?),
+                _ => println!("{}", serde_json::to_string_pretty(&mask)?),
+            }
             Ok(())
         }
     }

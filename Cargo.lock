@@ -8974,8 +8974,6 @@ name = "oxide-aeda"
 version = "1.5.0"
 dependencies = [
  "anyhow",
- "chrono",
- "flate2",
  "memchr",
  "memmap2",
  "ocs_geom",
@@ -9001,7 +8999,6 @@ dependencies = [
  "oxide-net",
  "oxide-output",
  "oxide-physics",
- "oxide-rf",
  "oxide-router",
  "oxide-rules",
  "oxide-sim",
