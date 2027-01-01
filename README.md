@@ -244,7 +244,7 @@ broken layout — these GPUs are not supported.
 
 ## Building
 
-**Prerequisites:** Rust 1.97.0 — pinned via `rust-toolchain.toml`, so `rustup`
+**Prerequisites:** Rust 1.100.0 — pinned via `rust-toolchain.toml`, so `rustup`
 installs it automatically; this is also the MSRV (we build and support exactly
 this toolchain) — and a GPU supporting Vulkan, Metal, or DX12.
 

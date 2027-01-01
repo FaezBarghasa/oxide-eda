@@ -4912,12 +4912,12 @@ pub fn write_grouped_scene_step_bytes_with_unit(
     s.push_str(
         "ISO-10303-21;\n\
          HEADER;\n\
-         FILE_DESCRIPTION(('Sculta Pure-Rust Manifold Solid B-Rep'),'2;1');\n\
+         FILE_DESCRIPTION(('Oxide-CAD Pure-Rust Manifold Solid B-Rep'),'2;1');\n\
          FILE_NAME('",
     );
     s.push_str(rep_name);
     s.push_str(
-        ".step','2026-12-03T00:00:00',('sculta'),('oxide-cad-core 0.4'),'oxide-cad-core','sculta','');\n\
+        ".step','2026-12-03T00:00:00',('oxide-cad'),('oxide-cad-core 0.6'),'oxide-cad-core','oxide-cad','');\n\
          FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\n\
          ENDSEC;\n\
          DATA;\n\

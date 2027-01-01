@@ -1,6 +1,6 @@
 [package]
 name = "oxide-a11y"
-version = "1.5.0"
+version.workspace = true
 edition = "2024"
 license.workspace = true
 description = "Out-of-tree OS accessibility semantic IR and Linux AT-SPI2 bridge for Oxide-EDA (no iced fork)."

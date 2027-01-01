@@ -1,6 +1,6 @@
 [package]
 name = "oxide-legacy-import"
-version = "1.5.0"
+version.workspace = true
 edition = "2024"
 rust-version = "1.97"
 license.workspace = true

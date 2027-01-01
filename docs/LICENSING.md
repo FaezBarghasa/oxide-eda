@@ -8,11 +8,11 @@ under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**; see
 
 | Scope | SPDX License | Notes |
 | --- | --- | --- |
-| Root `Cargo.toml`, `xtask`, all first-party `oxide-*`, `chrome-catalog`, `pcb-geom`, `sculta-lang` (40/47 packages) | `GPL-3.0-or-later` | Declared once via `[workspace.package].license` in root `Cargo.toml` and inherited with `license.workspace = true`. |
-| `crates/ocs_expr` | `GPL-3.0-or-later` | Vendored from OpenCADStudio (not linked into `oxide-aeda`). |
-| `crates/ocs_constraints` | `LGPL-2.1-or-later` | Vendored from OpenCADStudio (scoped to `pcb-geom`). |
-| `crates/ocs_geom` | `MPL-2.0` | Vendored from OpenCADStudio (`nlib`/`solidcore` disabled); reused directly in `oxide-aeda::expand`. |
-| `crates/sculta-{cad,core,fem,print,sheet}` | `MIT` | Vendored from Sculta v0.6.0. |
+| Root `Cargo.toml`, `xtask`, all first-party `oxide-*`, `chrome-catalog`, `pcb-geom`, `oxide-cad-lang` (40/47 packages) | `GPL-3.0-or-later` | Declared once via `[workspace.package].license` in root `Cargo.toml` and inherited with `license.workspace = true`. |
+| `crates/oxide-expr` (`oxide_expr`) | `GPL-3.0-or-later` | Vendored from OpenCADStudio (not linked into `oxide-aeda`). |
+| `crates/oxide-constraints` (`oxide_constraints`) | `LGPL-2.1-or-later` | Vendored from OpenCADStudio (scoped to `pcb-geom`). |
+| `crates/oxide-geom` (`oxide_geom`) | `MPL-2.0` | Vendored from OpenCADStudio (`nlib`/`solidcore` disabled); reused directly in `oxide-aeda::expand`. |
+| `crates/oxide-cad`, `crates/oxide-cad-{core,fem,print,sheet}` | `MIT` | Vendored from Sculta v0.6.0 (`oxide-cad-lang` inherits workspace `GPL-3.0-or-later`). |
 | `crates/oxide-renderer/src/shaders/` | `GPL-3.0-or-later` | Extracted WGSL shaders derived from OpenCADStudio. |
 | `reference/signex/` | `FSL-1.1-ALv2` | **Strictly excluded** from all builds (enforced by `.github/workflows/license-guard.yml`). |
 

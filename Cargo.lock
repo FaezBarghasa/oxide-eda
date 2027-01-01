@@ -2234,7 +2234,7 @@ dependencies = [
 
 [[package]]
 name = "chrome-catalog"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "iced",
  "oxide-types",
@@ -9115,7 +9115,7 @@ checksum = "c1b04fb49957986fdce4d6ee7a65027d55d4b6d2265e5848bbb507b58ccfdb6f"
 
 [[package]]
 name = "oxide-3d-model-importer"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "base64 0.23.1",
  "oxide-cad",
@@ -9138,7 +9138,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-aeda"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "memchr",
@@ -9156,7 +9156,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-ai"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-aeda",
  "oxide-altium-importer",
@@ -9178,7 +9178,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-altium-importer"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "byteorder",
  "chrono",
@@ -9196,7 +9196,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-app"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -9259,7 +9259,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-bake"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-library",
  "oxide-sketch",
@@ -9274,7 +9274,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-bom"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "oxide-library",
@@ -9321,7 +9321,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-cad-lang"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-cad-core",
  "serde_json",
@@ -9351,7 +9351,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-cli"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "clap",
@@ -9389,7 +9389,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-compute"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "bytemuck",
  "log",
@@ -9406,7 +9406,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-cosim"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "oxide-mcu",
@@ -9433,7 +9433,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-engine"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "oxide-aeda",
@@ -9450,7 +9450,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-erc"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-aeda",
  "oxide-net",
@@ -9461,7 +9461,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-erc-dsl"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "chumsky",
  "oxide-erc",
@@ -9481,7 +9481,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-gfx"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -9510,9 +9510,8 @@ dependencies = [
 
 [[package]]
 name = "oxide-library"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
- "anyhow",
  "chrono",
  "csv",
  "dirs 7.0.0",
@@ -9543,7 +9542,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-library-server"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "actix-cors",
  "actix-web",
@@ -9568,7 +9567,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-mcu"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "oxide-types",
@@ -9580,7 +9579,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-ml"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "burn",
  "log",
@@ -9598,7 +9597,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-net"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-types",
  "serde",
@@ -9609,7 +9608,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-output"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "oxide-3d-model-importer",
@@ -9631,7 +9630,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-physics"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-cad",
  "oxide-cad-core",
@@ -9646,7 +9645,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-proto"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "oxide-types",
@@ -9658,7 +9657,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-renderer"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "naga 27.0.3",
  "oxide-3d-model-importer",
@@ -9676,7 +9675,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-rf"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "oxide-sim",
@@ -9688,7 +9687,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-router"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "i_overlay 4.0.7",
  "oxide-aeda",
@@ -9711,7 +9710,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-rules"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-physics",
  "oxide-types",
@@ -9725,7 +9724,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-sexpr-importer"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "criterion",
@@ -9737,7 +9736,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-sim"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-aeda",
  "oxide-library",
@@ -9756,7 +9755,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-sketch"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "approx",
  "oxide-types",
@@ -9770,7 +9769,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-types"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "jsonschema",
  "memmap2",
@@ -9784,7 +9783,7 @@ dependencies = [
 
 [[package]]
 name = "oxide-widgets"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "iced",
@@ -9979,7 +9978,7 @@ dependencies = [
 
 [[package]]
 name = "pcb-geom"
-version = "0.1.8"
+version = "1.5.0"
 dependencies = [
  "oxide-cad-core",
  "oxide-types",

@@ -1347,7 +1347,7 @@ static PIPE_OP_NAMES: &[&str] = &[
 const RENDER_SCENE_NAMES: &[&str] = &[
     "camera", "light", "lamp", "sun", "spot", "point_light", "spot_light", "sun_light", "area_light", "env", "sky", "world",
 ];
-const RENDER_SCENE_HINT: &str = " (frame a preview with the native CLI `sculta render --camera frame.json --out preview.png scene.sculta`. \
+const RENDER_SCENE_HINT: &str = " (frame a preview with the native CLI `oxide-cad render --camera frame.json --out preview.png scene.sculta`. \
      Add lights in a renderer such as Jolteon)";
 
 /// Tilt/slant/shear verbs can look like typos for unrelated names (`lean` -> `len`, `shear` -> `shell`).

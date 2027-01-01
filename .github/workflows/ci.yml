@@ -78,7 +78,7 @@ jobs:
       #
       # The cost: a toolchain bump that introduces a new lint turns this red
       # on whichever PR happens to bump it. That is deliberate and contained —
-      # `rust-toolchain.toml` pins 1.97.0, so new lints only ever arrive in a
+      # `rust-toolchain.toml` pins 1.100.0, so new lints only ever arrive in a
       # PR that changes that pin, never in an unrelated one.
       #
       # Silencing a lint to get green defeats the point. Fix the code; if a
