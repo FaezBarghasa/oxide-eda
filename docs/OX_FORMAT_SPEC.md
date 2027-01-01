@@ -45,3 +45,9 @@ All native Oxide EDA saves use exclusively the 18 plain-text, Git-diffable `.ox*
 
 - **Speed Save (`Ctrl+S`, target `< 5 ms` p99):** Merkle `@H` block-diff writes only changed blocks to `<file>.ox*.tmp`, calls `fsync`, and atomically renames over the target.
 - **Auto-Save (target `< 200 µs` p99):** Committed `AedaDelta` batches append asynchronously to embedded SurrealDB (`SurrealKV`) at `.oxide/workspace.surrealkv/` (gitignored). Clean exit checkpoints; unclean exit triggers 1-click recovery.
+
+## 4. Geometry & License-Boundary Reuse (P3)
+
+- **`oxide-aeda::expand`** delegates 2D trace band offsetting (`offset_polyline_band_edges`, full-width `[w, w]`) and polygon signed area (`polygon_signed_area_mm2`) to `ocs_geom` (`MPL-2.0`, file-level copyleft, compatible with `Apache-2.0`).
+- **`ocs_expr`** (`GPL-3.0-or-later`, `Plain | Length(i8) | Angle` only) is **not** linked into `oxide-aeda`; SI electrical/thermal dimensional analysis lives in `oxide-aeda::units`.
+- **`ocs_constraints`** (`LGPL-2.1-or-later`) remains scoped to `pcb-geom`.

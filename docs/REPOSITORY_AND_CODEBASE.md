@@ -120,7 +120,7 @@ oxide/
 ├── README.md
 ├── LICENSE
 ├── crates/
-│   ├── oxide-aeda/                # AEDA v2.0 (#!aeda/2) + aspect IR, units, contracts/VerifyCache, Tier-0 index & ledger
+│   ├── oxide-aeda/                # AEDA v2.0 (#!aeda/2) + aspect IR, units, contracts/VerifyCache, ocs_geom expand, Tier-0 index & ledger
 │   ├── oxide-app/                 # desktop application shell (apex)
 │   ├── oxide-types/               # shared domain types (foundation)
 │   ├── oxide-engine/              # command / patch / undo engine
@@ -130,7 +130,10 @@ oxide/
 │   ├── oxide-physics/             # Layer stackup, transmission lines, material physics
 │   ├── oxide-router/              # Interactive routing & topological autorouter (A*, Situs, Glossing)
 │   ├── oxide-compute/             # GPU-accelerated compute (wgpu WGSL & CPU Rayon for DRC, Thermal, FDTD, Congestion)
-│   ├── oxide-ai/                  # Native AI harness (ShardSession, OxideEnv RLVR, ActionMask, trajectory compactor) & MCP
+│   ├── oxide-ai/                  # Native AI harness (ShardSession, OxideEnv RLVR, scoped ActionMask, fuzz tests, trajectory compactor) & MCP
+│   ├── ocs_geom/                  # 2D curve algebra, band offsetting & signed area (MPL-2.0; reused by oxide-aeda & pcb-geom)
+│   ├── ocs_expr/                  # CAD entry-mode dimensional expr parser/eval (GPL-3.0-or-later; not linked into oxide-aeda)
+│   ├── ocs_constraints/           # 2D geometric constraint solver (LGPL-2.1-or-later; scoped to pcb-geom)
 │   ├── oxide-ml/                  # Embedded pure-Rust ONNX inference engine (tract-onnx, learned routing heuristics)
 │   ├── oxide-sim/                 # Native SPICE & transient/AC simulation engine
 │   ├── oxide-rf/                  # RF & Telecommunications S-parameters, modulations & eye diagrams

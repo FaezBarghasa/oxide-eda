@@ -108,10 +108,14 @@ oxide-cli aeda git-branch <project_dir> <name>
 ```
 
 ### Declarative `aspect` Blocks & Modular Extensions (`oxide-aeda`)
-- Supports `aspect <kind> for <SID> { ... }` blocks alongside `#!aeda/2` pipe tables (`units.rs` SI dimensional analysis, `contracts.rs` Tier-A checks + `StackupContext` + Merkle-keyed `VerifyCache`, `expand.rs` `expand_parametric_primitives`, `index.rs` `.oxide/eda/index.json` Tier-0 index with populated `modules`, and `delta.rs` brace/comment-preserving `patch_param_literal_in_text`).
+- Supports `aspect <kind> for <SID> { ... }` blocks alongside `#!aeda/2` pipe tables (`units.rs` SI dimensional analysis, `contracts.rs` Tier-A checks + `StackupContext` + Merkle-keyed `VerifyCache`, `expand.rs` `expand_parametric_primitives` + `ocs_geom`-backed `offset_polyline_band_edges` / `polygon_signed_area_mm2`, `index.rs` `.oxide/eda/index.json` Tier-0 index with populated `modules`, and `delta.rs` brace/comment-preserving `patch_param_literal_in_text`).
 - Legacy TOML assets (`assets/stock-library/footprints/*.oxfpt`, `assets/default.oxrul`) are detected cleanly via `AedaError::LegacyTomlFormat`.
+- Cross-thread structural Merkle determinism (`shard_document` → `Tier0Index::build_cold` → `pack_module_inline`) is verified across 4 threads in `tests/roundtrip_proptest.rs`.
 
 ### Native In-Process RLVR Harness (`crates/oxide-ai`)
 - **`aeda_session::ShardSession`:** Path-confined shard access, `.oxmat` `StackupContext` binding, optimistic `expected_base_hash` concurrency, atomic `git2` commits via `LocalGitProjectAdapter`, and append-only `TrainingTrajectory` logging to `.oxide/eda/trajectories.jsonl`.
-- **`harness::OxideEnv`:** Zero-`fsync` in-memory rollout overlay (`shards_mem`), cached dynamic `ActionMask` (`matching_sid_prefixes` in O(log N + K), coupled `oneOf` JSON Schema, double-escaped standalone `root ::=` GBNF grammar), connectivity/contract/physical-bounds-gated `RewardVector` with free `token_budget`, Gymnasium `terminated`/`truncated` semantics with `seen_hashes` oscillation detection, and deterministic full-SHA-256 `merkle_hash`.
+- **`harness::OxideEnv`:** Zero-`fsync` in-memory rollout overlay (`shards_mem`), cached dynamic `ActionMask` (shard-scoped `scoped_keys: shard -> sid -> keys`, `matching_sid_prefixes` in O(log N + K), coupled `oneOf` JSON Schema, double-escaped standalone `root ::=` GBNF grammar), connectivity/contract/physical-bounds-gated `RewardVector` with free `token_budget`, Gymnasium `terminated`/`truncated` semantics with `seen_hashes` oscillation detection, and deterministic full-SHA-256 `merkle_hash`.
+- **Verified P2 Harness Benchmarks (`tests/harness_fuzz_test.rs`, debug build):**
+  - 100 random-action rollouts (1,600 steps): `1,465.9 steps/s`, zero panics, 0% invalid masked actions, bit-identical cross-thread `merkle_hash` replay.
+  - 200-component board (10 shards + `.oxmat`): `907.63 ms` cold open+verify, `126.0 µs/step` warm `VerifyCache` hit (`contracts_evaluated == 200`).
 - **`trajectory.rs`:** `compact_trajectories_with_stats`, shard-scoped interleaved cycle cancellation, GUI `move_entity` drag-burst coalescing, monotonic `filter_verified_improvements`, and crash-safe streaming `compact_jsonl_file` (`BufReader` + `BufWriter` + `sync_all` + unique temp rename).

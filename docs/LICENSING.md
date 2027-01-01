@@ -5,7 +5,10 @@
 > `NOTICE`). Prior commits remain under `Apache-2.0` (`LICENSE-APACHE`).
 > Vendored pure-Rust dependencies under `vendor/` carry compatible licenses:
 > `sculta-{core,lang,cad,print,sheet,fem}` (`MIT`), `ocs_constraints`
-> (`LGPL-2.1-or-later`), and `ocs_geom` (`MPL-2.0`, `nlib`/`solidcore` disabled).
+> (`LGPL-2.1-or-later`), `ocs_expr` (`GPL-3.0-or-later`), and `ocs_geom`
+> (`MPL-2.0`, `nlib`/`solidcore` disabled). Within `oxide-aeda` (workspace
+> `Apache-2.0` header), only `ocs_geom` is linked directly; `ocs_expr` and
+> `ocs_constraints` remain excluded from `oxide-aeda`.
 > Extracted WGSL shaders in `crates/oxide-renderer/src/shaders/` derive from
 > `OpenCADStudio` (`GPL-3.0-or-later`). `reference/signex/` (`FSL-1.1-ALv2`)
 > remains **strictly excluded**. The historical Apache-2.0 split rationale below
